@@ -535,7 +535,7 @@ export class SoundEngine implements AudioController {
         break;
       }
       case 'PARTY_FINISHED_EATING': {
-        if (event.nextState === 'SKIP_ESCAPING') {
+        if (event.nextState === 'JINX_ESCAPING') {
           this.playSfx('angry_steam_buzz', { volumeScale: 0.9 });
         } else {
           this.playSfx('eat_happy_chime');
@@ -579,7 +579,7 @@ export class SoundEngine implements AudioController {
         this.playSfx('walkout_trombone');
         break;
       }
-      case 'SKIP_CAUGHT': {
+      case 'JINX_CAUGHT': {
         this.playSfx('cash_register');
         break;
       }

@@ -89,7 +89,7 @@ function resolveVenueForLevel(levelId: string): VenueId {
   if (career) return career.venueId;
   const endless = ENDLESS_BY_ID[levelId];
   if (endless) return endless.venueId;
-  return 'greasy_spoon';
+  return 'hustle_hash';
 }
 
 function syncCanvasViewport(
@@ -327,17 +327,17 @@ export function GameCanvas({
     }
   }, [enqueueToasts, levelId, syncBgmPhase]);
 
-  // Mount strictly read-only window.__DINER_DASH_DEBUG__ ONLY while screen-gameplay is active.
+  // Mount strictly read-only window.__HUSTLE_DEBUG__ ONLY while screen-gameplay is active.
   useEffect(() => {
     const handle = createReadOnlyDebugHandle(
       () => stateRef.current!,
       () => canvasRef.current?.getBoundingClientRect() ?? null,
       () => window.devicePixelRatio || 1,
     );
-    window.__DINER_DASH_DEBUG__ = handle;
+    window.__HUSTLE_DEBUG__ = handle;
     return () => {
-      if (window.__DINER_DASH_DEBUG__ === handle) {
-        delete window.__DINER_DASH_DEBUG__;
+      if (window.__HUSTLE_DEBUG__ === handle) {
+        delete window.__HUSTLE_DEBUG__;
       }
     };
   }, []);

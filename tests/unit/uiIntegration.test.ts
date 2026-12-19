@@ -51,12 +51,12 @@ import {
   getShiftStartTutorial,
 } from '../../src/ui/helpers/tutorials';
 
-function makeFreshState(levelId = 'greasy_spoon_1', seed = 12345): GameState {
+function makeFreshState(levelId = 'hustle_hash_1', seed = 12345): GameState {
   return createInitialState({
     levelId,
     seed,
     upgrades: { ...DEFAULT_VENUE_UPGRADES },
-    decor: { ...DEFAULT_VENUE_DECOR.greasy_spoon },
+    decor: { ...DEFAULT_VENUE_DECOR.hustle_hash },
     activeBoosts: [],
     equippedHat: 'none',
   });
@@ -89,8 +89,8 @@ function makeSampleShiftResult(overrides: Partial<ShiftResult> = {}): ShiftResul
     totalScore: 1350,
   };
   return {
-    levelId: 'greasy_spoon_1',
-    venueId: 'greasy_spoon',
+    levelId: 'hustle_hash_1',
+    venueId: 'hustle_hash',
     mode: 'career',
     won: true,
     failReason: null,
@@ -150,7 +150,7 @@ describe('M5 UI Integration — Complete 15-Kind HitTarget -> GameAction Mapping
     const allKinds: InteractiveBoundKind[] = [
       'boss_attack',
       'paparazzi',
-      'skip_escaping',
+      'jinx_escaping',
       'rocket_warning',
       'queue_badge',
       'spill',
@@ -183,8 +183,8 @@ describe('M5 UI Integration — Complete 15-Kind HitTarget -> GameAction Mapping
         expected: { type: 'TAP_PAPARAZZI', paparazziId: 'pap_1' },
       },
       {
-        hit: { kind: 'skip_escaping', id: 'party_9', worldPos: pos },
-        expected: { type: 'TAP_SKIP_ESCAPING', partyId: 'party_9' },
+        hit: { kind: 'jinx_escaping', id: 'party_9', worldPos: pos },
+        expected: { type: 'TAP_JINX_ESCAPING', partyId: 'party_9' },
       },
       {
         hit: { kind: 'rocket_warning', id: 'rw_2', worldPos: pos },
@@ -278,7 +278,7 @@ describe('M5 UI Integration — Complete 15-Kind HitTarget -> GameAction Mapping
     expect(emptyWhenUnselected.action).toBeNull();
   });
 
-  it('detects authentic <= 320ms double-tap Check+Bus ONLY on READY_FOR_CHECK tables', () => {
+  it('detects original <= 320ms double-tap Check+Bus ONLY on READY_FOR_CHECK tables', () => {
     const base = advanceUntilWaitingParty(makeFreshState());
     const table = base.tables[0];
     const party = base.parties.find((p) => p.id === base.waitingQueueIds[0])!;
@@ -439,8 +439,8 @@ describe('M5 UI Integration — Drag-and-Drop Direct Booth Resolution', () => {
           },
         ],
       },
-      flo: {
-        ...base.flo,
+      waitress: {
+        ...base.waitress,
         queue: [
           {
             id: 'q_1',
@@ -486,14 +486,14 @@ describe('M5 UI Integration — Pre-Shift Boosts, Single-Record Latch & Progress
     const p = createPersistenceApi({ storage: null });
     let save: SaveData = { ...createDefaultSaveData(), coins: 200 };
 
-    // Fast Flo (75) + Carry Four (90) = 165 <= 200
-    const t1 = toggleBoostSelection([], 'fast_flo', save.coins);
+    // Fast Pip (75) + Carry Four (90) = 165 <= 200
+    const t1 = toggleBoostSelection([], 'fast_waitress', save.coins);
     expect(t1.changed).toBe(true);
-    expect(t1.next).toEqual(['fast_flo']);
+    expect(t1.next).toEqual(['fast_waitress']);
 
     const t2 = toggleBoostSelection(t1.next, 'carry_four', save.coins);
     expect(t2.changed).toBe(true);
-    expect(computeBoostsCost(t2.next)).toBe(BOOSTS.fast_flo.costCoins + BOOSTS.carry_four.costCoins);
+    expect(computeBoostsCost(t2.next)).toBe(BOOSTS.fast_waitress.costCoins + BOOSTS.carry_four.costCoins);
 
     // Patient People (80) would push to 245 > 200 -> blocked
     const t3 = toggleBoostSelection(t2.next, 'patient_people', save.coins);
@@ -511,8 +511,8 @@ describe('M5 UI Integration — Pre-Shift Boosts, Single-Record Latch & Progress
     // Canceling spent 0 coins
     expect(save.coins).toBe(200);
 
-    // Pruning after shop purchase drops coins from 200 -> 100 keeps only fast_flo (75)
-    expect(pruneAffordableBoosts(t2.next, 100)).toEqual(['fast_flo']);
+    // Pruning after shop purchase drops coins from 200 -> 100 keeps only fast_waitress (75)
+    expect(pruneAffordableBoosts(t2.next, 100)).toEqual(['fast_waitress']);
 
     // Atomic spend on Start Shift deducts exact cost
     save = p.spendCoinsForBoosts(save, t2.next);
@@ -534,21 +534,21 @@ describe('M5 UI Integration — Pre-Shift Boosts, Single-Record Latch & Progress
     expect(first.recorded).toBe(true);
     expect(saveCalls).toBe(1);
     expect(first.nextSave.coins).toBe(result.totalCoinsEarned);
-    expect(first.nextSave.levels.greasy_spoon_1.timesPlayed).toBe(1);
+    expect(first.nextSave.levels.hustle_hash_1.timesPlayed).toBe(1);
 
     // StrictMode duplicate callback with same shiftInstanceId = 1 must be a strict no-op!
     const dup = recorder.recordOnce(1, first.nextSave, result, p.recordShiftResult, mockSaveFn);
     expect(dup.recorded).toBe(false);
     expect(saveCalls).toBe(1);
     expect(dup.nextSave.coins).toBe(result.totalCoinsEarned);
-    expect(dup.nextSave.levels.greasy_spoon_1.timesPlayed).toBe(1);
+    expect(dup.nextSave.levels.hustle_hash_1.timesPlayed).toBe(1);
 
     // New shiftInstanceId = 2 records normally
     const secondRun = recorder.recordOnce(2, first.nextSave, result, p.recordShiftResult, mockSaveFn);
     expect(secondRun.recorded).toBe(true);
     expect(saveCalls).toBe(2);
     expect(secondRun.nextSave.coins).toBe(result.totalCoinsEarned * 2);
-    expect(secondRun.nextSave.levels.greasy_spoon_1.timesPlayed).toBe(2);
+    expect(secondRun.nextSave.levels.hustle_hash_1.timesPlayed).toBe(2);
     expect(recorder.getLastRecordedInstanceId()).toBe(2);
 
     // Out-of-order replay of shiftInstanceId = 1 after 2 (1 -> 2 -> 1) MUST remain strictly idempotent!
@@ -563,7 +563,7 @@ describe('M5 UI Integration — Pre-Shift Boosts, Single-Record Latch & Progress
     expect(saveCalls).toBe(2);
     expect(outOfOrderReplay.nextSave).toBe(secondRun.nextSave);
     expect(outOfOrderReplay.nextSave.coins).toBe(result.totalCoinsEarned * 2);
-    expect(outOfOrderReplay.nextSave.levels.greasy_spoon_1.timesPlayed).toBe(2);
+    expect(outOfOrderReplay.nextSave.levels.hustle_hash_1.timesPlayed).toBe(2);
     expect(recorder.getLastRecordedInstanceId()).toBe(2);
   });
 
@@ -571,45 +571,45 @@ describe('M5 UI Integration — Pre-Shift Boosts, Single-Record Latch & Progress
     const p = createPersistenceApi({ storage: null });
     const base = createDefaultSaveData();
 
-    // Winning Shift 5 unlocks deep_sea_1 via persistence.recordShiftResult
+    // Winning Shift 5 unlocks lagoon_luau_1 via persistence.recordShiftResult
     const shift5Result = makeSampleShiftResult({
-      levelId: 'greasy_spoon_5',
-      venueId: 'greasy_spoon',
+      levelId: 'hustle_hash_5',
+      venueId: 'hustle_hash',
       starsEarned: 2,
     });
     const afterShift5 = p.recordShiftResult(base, shift5Result);
     const nextAfter5 = resolveNextCareerLevel(shift5Result, afterShift5);
-    expect(nextAfter5.nextLevel?.id).toBe('deep_sea_1');
+    expect(nextAfter5.nextLevel?.id).toBe('lagoon_luau_1');
     expect(nextAfter5.isUnlocked).toBe(true);
 
-    // If deep_sea_1 is still locked in save, reports lockedMessage cleanly
+    // If lagoon_luau_1 is still locked in save, reports lockedMessage cleanly
     const lockedCheck = resolveNextCareerLevel(shift5Result, base);
-    expect(lockedCheck.nextLevel?.id).toBe('deep_sea_1');
+    expect(lockedCheck.nextLevel?.id).toBe('lagoon_luau_1');
     expect(lockedCheck.isUnlocked).toBe(false);
-    expect(lockedCheck.lockedMessage).toContain('Deep Sea Diner');
+    expect(lockedCheck.lockedMessage).toContain('Lagoon Luau Lounge');
 
-    // Final shift (rocket_diner_5) and Endless mode return nextLevel: null
+    // Final shift (moonbase_malt_5) and Endless mode return nextLevel: null
     expect(
-      resolveNextCareerLevel(makeSampleShiftResult({ levelId: 'rocket_diner_5', venueId: 'rocket_diner' }), base)
+      resolveNextCareerLevel(makeSampleShiftResult({ levelId: 'moonbase_malt_5', venueId: 'moonbase_malt' }), base)
         .nextLevel,
     ).toBeNull();
     expect(
       resolveNextCareerLevel(
-        makeSampleShiftResult({ levelId: 'endless_greasy_spoon', mode: 'endless', won: false }),
+        makeSampleShiftResult({ levelId: 'endless_hustle_hash', mode: 'endless', won: false }),
         base,
       ).nextLevel,
     ).toBeNull();
 
     // Venue unlock hint and shop affordability check
-    expect(getVenueUnlockHint(base, 'deep_sea')).toContain('10★');
-    expect(canAffordAnyVenueUpgrade(base, 'greasy_spoon')).toBe(false);
-    expect(canAffordAnyVenueUpgrade({ ...base, coins: 200 }, 'greasy_spoon')).toBe(true);
+    expect(getVenueUnlockHint(base, 'lagoon_luau')).toContain('10★');
+    expect(canAffordAnyVenueUpgrade(base, 'hustle_hash')).toBe(false);
+    expect(canAffordAnyVenueUpgrade({ ...base, coins: 200 }, 'hustle_hash')).toBe(true);
   });
 });
 
 describe('M5 UI Integration — Strictly Read-Only Debug Handle, Formatting & Tutorials', () => {
   it('exposes strictly read-only frozen debug handle with ONLY getSnapshot & getInteractiveBounds', () => {
-    let currentState = advanceUntilWaitingParty(makeFreshState('greasy_spoon_1', 4242));
+    let currentState = advanceUntilWaitingParty(makeFreshState('hustle_hash_1', 4242));
     let rect = { left: 0, top: 0, width: 1280, height: 720 };
 
     const handle = createReadOnlyDebugHandle(
@@ -696,18 +696,18 @@ describe('M5 UI Integration — Strictly Read-Only Debug Handle, Formatting & Tu
 
     // Tutorial toast extraction & deduplication
     const seen = new Set<string>();
-    const intro = getShiftStartTutorial('greasy_spoon_1', seen);
+    const intro = getShiftStartTutorial('hustle_hash_1', seen);
     expect(intro).not.toBeNull();
     seen.add(intro!.key);
-    expect(getShiftStartTutorial('greasy_spoon_1', seen)).toBeNull();
+    expect(getShiftStartTutorial('hustle_hash_1', seen)).toBeNull();
 
     const events: GameEvent[] = [
-      { type: 'PARTY_ARRIVED', partyId: 'p1', archetype: 'shakes', pos: { x: 95, y: 260 } },
-      { type: 'PARTY_ARRIVED', partyId: 'p2', archetype: 'shakes', pos: { x: 95, y: 320 } },
+      { type: 'PARTY_ARRIVED', partyId: 'p1', archetype: 'fizz', pos: { x: 95, y: 260 } },
+      { type: 'PARTY_ARRIVED', partyId: 'p2', archetype: 'fizz', pos: { x: 95, y: 320 } },
       { type: 'SPILL_SPAWNED', spillId: 'sp1', pos: { x: 500, y: 400 } },
     ];
     const toasts = extractTutorialToastsFromEvents(events, state, seen);
-    expect(toasts.map((t) => t.key)).toEqual(['arch_shakes', 'mech_spill']);
+    expect(toasts.map((t) => t.key)).toEqual(['arch_fizz', 'mech_spill']);
     for (const t of toasts) seen.add(t.key);
     expect(extractTutorialToastsFromEvents(events, state, seen)).toEqual([]);
   });
@@ -727,7 +727,7 @@ describe('M5 UI Integration — Strictly Read-Only Debug Handle, Formatting & Tu
     const latch = createPreShiftLaunchLatch();
     let launchCount = 0;
 
-    const invokeStartShift = (boosts: readonly ('fast_flo' | 'carry_four')[]): void => {
+    const invokeStartShift = (boosts: readonly ('fast_waitress' | 'carry_four')[]): void => {
       if (!latch.tryAcquire()) return;
       const charged = api.spendCoinsForBoosts(currentSave, boosts);
       if (charged === currentSave) {
@@ -739,23 +739,23 @@ describe('M5 UI Integration — Strictly Read-Only Debug Handle, Formatting & Tu
     };
 
     // Two synchronous invocations in the same JS turn before React re-renders
-    invokeStartShift(['fast_flo']);
-    invokeStartShift(['fast_flo']);
+    invokeStartShift(['fast_waitress']);
+    invokeStartShift(['fast_waitress']);
     expect(launchCount).toBe(1);
-    expect(currentSave.coins).toBe(200 - BOOSTS.fast_flo.costCoins); // 125, NOT 50!
+    expect(currentSave.coins).toBe(200 - BOOSTS.fast_waitress.costCoins); // 125, NOT 50!
     expect(latch.isLocked()).toBe(true);
 
     // Releasing on next pre-shift open re-arms cleanly; affordability failure also releases latch
     latch.release();
     expect(latch.isLocked()).toBe(false);
     currentSave = { ...currentSave, coins: 10 };
-    invokeStartShift(['fast_flo']);
+    invokeStartShift(['fast_waitress']);
     expect(launchCount).toBe(1);
     expect(latch.isLocked()).toBe(false);
   });
 
   it('rejects OS/browser modifier combos (Ctrl/Meta/Alt) while preserving unmodified gameplay shortcuts (G2-02)', () => {
-    let state = makeFreshState('greasy_spoon_1', 12345);
+    let state = makeFreshState('hustle_hash_1', 12345);
     state = advanceUntilWaitingParty(state);
 
     expect(hasShortcutModifierKey({})).toBe(false);

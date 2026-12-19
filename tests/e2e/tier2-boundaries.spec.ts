@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/test';
 import {
   ALL_VENUES_PATCH,
-  BASE_FLO_SPEED,
-  MAX_FLO_ACTION_QUEUE,
+  BASE_WAITRESS_SPEED,
+  MAX_WAITRESS_ACTION_QUEUE,
   RICH_SHOP_PATCH,
   VALID_BOUND_KINDS,
   assertCanvasMonochrome,
@@ -49,8 +49,8 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     test.setTimeout(45_000);
     const telemetry = attachTelemetry(page);
     await seedProfile(page, ALL_VENUES_PATCH, { seed: 2001 });
-    // deep_sea_1 Wave 2 is Norbert (size 4) at t=9s with ultra-slow 0.025/s decay
-    await launchLevel(page, 'deep_sea_1', { speed15x: true });
+    // lagoon_luau_1 Wave 2 is Odo (size 4) at t=9s with ultra-slow 0.025/s decay
+    await launchLevel(page, 'lagoon_luau_1', { speed15x: true });
 
     const arrived = await waitForSnapshot(
       page,
@@ -90,7 +90,7 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
   test('T2-02 Cancelled drag-and-drop over empty floor springs back cleanly', async ({ page }) => {
     const telemetry = attachTelemetry(page);
     await openGame(page, { seed: 2002, clearStorage: true });
-    await launchLevel(page, 'greasy_spoon_1');
+    await launchLevel(page, 'hustle_hash_1');
 
     const arrived = await waitForSnapshot(
       page,
@@ -123,7 +123,7 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     test.setTimeout(45_000);
     const telemetry = attachTelemetry(page);
     await openGame(page, { seed: 2003, clearStorage: true });
-    await launchLevel(page, 'greasy_spoon_1', { speed15x: true });
+    await launchLevel(page, 'hustle_hash_1', { speed15x: true });
 
     // Seat Wave 1 at table_1
     const w1 = await waitForSnapshot(
@@ -173,7 +173,7 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     test.setTimeout(55_000);
     const telemetry = attachTelemetry(page);
     await openGame(page, { seed: 2004, clearStorage: true });
-    await launchLevel(page, 'greasy_spoon_1', { speed15x: true });
+    await launchLevel(page, 'hustle_hash_1', { speed15x: true });
 
     // Seat Wave 1 at table_1
     const w1 = await waitForSnapshot(
@@ -190,11 +190,11 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
       12_000,
     );
     await clickTable(page, 'table_1');
-    await waitForSnapshot(page, (s) => s.flo.hands.some((h) => h.kind === 'ORDER_TICKET'), 8_000);
+    await waitForSnapshot(page, (s) => s.waitress.hands.some((h) => h.kind === 'ORDER_TICKET'), 8_000);
     await clickStation(page, 'order_wheel');
-    await waitForSnapshot(page, (s) => s.flo.hands.length === 0, 8_000);
+    await waitForSnapshot(page, (s) => s.waitress.hands.length === 0, 8_000);
 
-    // Seat Wave 2 (t=11s) at table_2 so we can fill Flo's hands with [ORDER_TICKET(table_2), MENU]
+    // Seat Wave 2 (t=11s) at table_2 so we can fill Pip's hands with [ORDER_TICKET(table_2), MENU]
     // (zero COFFEE_CUP soothe conflict when double-tapping table_1!)
     const w2 = await waitForSnapshot(
       page,
@@ -205,7 +205,7 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
 
     // Deliver Wave 1 plate to table_1
     await clickPassSlotForTable(page, 'table_1', 15_000);
-    await waitForSnapshot(page, (s) => s.flo.hands.some((h) => h.kind === 'COOKED_DISH'), 8_000);
+    await waitForSnapshot(page, (s) => s.waitress.hands.some((h) => h.kind === 'COOKED_DISH'), 8_000);
     await clickTable(page, 'table_1');
 
     // Wait for table_1 READY_FOR_CHECK and table_2 READY_TO_ORDER
@@ -223,16 +223,16 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     await clickTable(page, 'table_2');
     await waitForSnapshot(
       page,
-      (s) => s.flo.hands.some((h) => h.kind === 'ORDER_TICKET' && h.tableId === 'table_2'),
+      (s) => s.waitress.hands.some((h) => h.kind === 'ORDER_TICKET' && h.tableId === 'table_2'),
       8_000,
     );
     await clickStation(page, 'podium');
     const fullHandsSnap = await waitForSnapshot(
       page,
-      (s) => s.flo.hands.length === 2,
+      (s) => s.waitress.hands.length === 2,
       8_000,
       100,
-      'Flo hands full (2/2: ORDER_TICKET + MENU)',
+      'Pip hands full (2/2: ORDER_TICKET + MENU)',
     );
     const scoreBefore = fullHandsSnap.score;
 
@@ -250,7 +250,7 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
 
     expect(postSnap.score).toBeGreaterThan(scoreBefore);
     expect(postSnap.tables.find((t) => t.id === 'table_1')?.cleanState).toBe('dirty');
-    expect(postSnap.flo.hands.length).toBe(2);
+    expect(postSnap.waitress.hands.length).toBe(2);
 
     assertZeroRuntimeErrors(telemetry);
     assertZeroExternalAudioRequests(telemetry);
@@ -260,8 +260,8 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     test.setTimeout(90_000);
     const telemetry = attachTelemetry(page);
     await seedProfile(page, ALL_VENUES_PATCH, { seed: 2005 });
-    // deep_sea_4 (duration 120s) reaches 5 hands-free line walkouts at ~56.6s sim-time (~38s wall-clock at 1.5x)
-    await launchLevel(page, 'deep_sea_4', { speed15x: true });
+    // lagoon_luau_4 (duration 120s) reaches 5 hands-free line walkouts at ~56.6s sim-time (~38s wall-clock at 1.5x)
+    await launchLevel(page, 'lagoon_luau_4', { speed15x: true });
 
     const lostSnap = await waitForSnapshot(
       page,
@@ -297,12 +297,12 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     assertZeroExternalAudioRequests(telemetry);
   });
 
-  test('T2-06 Jukebox calms ONLY waiting line (not seated) & annoys Kingston (-0.5 heart)', async ({ page }) => {
+  test('T2-06 Jukebox calms ONLY waiting line (not seated) & annoys Marlowe (-0.5 heart)', async ({ page }) => {
     test.setTimeout(45_000);
     const telemetry = attachTelemetry(page);
     await seedProfile(page, ALL_VENUES_PATCH, { seed: 2006 });
-    // deep_sea_4: Wave 1 Rosie (2s) seated, Wave 2 Barb (8s) in line, Wave 3 Kingston (15s) in line
-    await launchLevel(page, 'deep_sea_4', { speed15x: true });
+    // lagoon_luau_4: Wave 1 Poppy (2s) seated, Wave 2 Tilly (8s) in line, Wave 3 Marlowe (15s) in line
+    await launchLevel(page, 'lagoon_luau_4', { speed15x: true });
 
     const w1 = await waitForSnapshot(
       page,
@@ -311,30 +311,30 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     );
     await tapSeatParty(page, w1.waitingParties.find((p) => isSeatReadyInLine(p))!.id, 'table_1');
 
-    // Wait until Kingston & Barb are both settled in line, Barb < 2.35, and seated Rosie < 2.65
+    // Wait until Marlowe & Tilly are both settled in line, Tilly < 2.35, and seated Poppy < 2.65
     const readySnap = await waitForSnapshot(
       page,
       (s) =>
-        s.waitingParties.some((p) => p.archetype === 'kingston' && isSeatReadyInLine(p)) &&
-        s.waitingParties.some((p) => p.archetype === 'barb' && isSeatReadyInLine(p) && p.hearts < 2.35) &&
+        s.waitingParties.some((p) => p.archetype === 'marlowe' && isSeatReadyInLine(p)) &&
+        s.waitingParties.some((p) => p.archetype === 'tilly' && isSeatReadyInLine(p) && p.hearts < 2.35) &&
         s.tables.some((t) => t.id === 'table_1' && (t.partyHearts ?? 3) < 2.65),
       25_000,
       150,
-      'Rosie seated + Barb & Kingston waiting in line',
+      'Poppy seated + Tilly & Marlowe waiting in line',
     );
 
-    const barbId = readySnap.waitingParties.find(
-      (p) => p.archetype === 'barb' && isSeatReadyInLine(p),
+    const tillyId = readySnap.waitingParties.find(
+      (p) => p.archetype === 'tilly' && isSeatReadyInLine(p),
     )!.id;
-    const kingstonId = readySnap.waitingParties.find(
-      (p) => p.archetype === 'kingston' && isSeatReadyInLine(p),
+    const marloweId = readySnap.waitingParties.find(
+      (p) => p.archetype === 'marlowe' && isSeatReadyInLine(p),
     )!.id;
 
     // Sample hearts right before tapping Jukebox
     const preSnap = await getSnapshot(page);
-    const rosieBefore = preSnap.tables.find((t) => t.id === 'table_1')!.partyHearts!;
-    const barbBefore = preSnap.waitingParties.find((p) => p.id === barbId)!.hearts;
-    const kingstonBefore = preSnap.waitingParties.find((p) => p.id === kingstonId)!.hearts;
+    const poppyBefore = preSnap.tables.find((t) => t.id === 'table_1')!.partyHearts!;
+    const tillyBefore = preSnap.waitingParties.find((p) => p.id === tillyId)!.hearts;
+    const marloweBefore = preSnap.waitingParties.find((p) => p.id === marloweId)!.hearts;
 
     await clickStation(page, 'jukebox');
     const postSnap = await waitForSnapshot(
@@ -345,16 +345,16 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
       'Jukebox triggered',
     );
 
-    const rosieAfter = postSnap.tables.find((t) => t.id === 'table_1')!.partyHearts!;
-    const barbAfter = postSnap.waitingParties.find((p) => p.id === barbId)!.hearts;
-    const kingstonAfter = postSnap.waitingParties.find((p) => p.id === kingstonId)!.hearts;
+    const poppyAfter = postSnap.tables.find((t) => t.id === 'table_1')!.partyHearts!;
+    const tillyAfter = postSnap.waitingParties.find((p) => p.id === tillyId)!.hearts;
+    const marloweAfter = postSnap.waitingParties.find((p) => p.id === marloweId)!.hearts;
 
-    // Waiting Barb calmed (+1.0 capped at 3.0)
-    expect(barbAfter).toBeGreaterThan(barbBefore + 0.4);
-    // Waiting Kingston annoyed (-0.5 heart penalty)
-    expect(kingstonAfter).toBeLessThan(kingstonBefore - 0.35);
-    // Seated Rosie NOT healed by line-only Jukebox
-    expect(rosieAfter).toBeLessThanOrEqual(rosieBefore + 0.05);
+    // Waiting Tilly calmed (+1.0 capped at 3.0)
+    expect(tillyAfter).toBeGreaterThan(tillyBefore + 0.4);
+    // Waiting Marlowe annoyed (-0.5 heart penalty)
+    expect(marloweAfter).toBeLessThan(marloweBefore - 0.35);
+    // Seated Poppy NOT healed by line-only Jukebox
+    expect(poppyAfter).toBeLessThanOrEqual(poppyBefore + 0.05);
 
     assertZeroRuntimeErrors(telemetry);
     assertZeroExternalAudioRequests(telemetry);
@@ -364,7 +364,7 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     test.setTimeout(50_000);
     const telemetry = attachTelemetry(page);
     await openGame(page, { seed: 2007, clearStorage: true });
-    await launchLevel(page, 'greasy_spoon_1', { speed15x: true });
+    await launchLevel(page, 'hustle_hash_1', { speed15x: true });
 
     // Seat Wave 1 at table_1 first to guarantee an empty waiting line from t~3.5s until Wave 2 at t=11.0s
     const w1 = await waitForSnapshot(
@@ -380,14 +380,14 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     );
     const seatedHeartsBefore = emptySnap.tables.find((t) => t.id === 'table_1')!.partyHearts!;
 
-    // Tap Jukebox while waiting line is genuinely empty -> wait for Flo's task to settle
+    // Tap Jukebox while waiting line is genuinely empty -> wait for Pip's task to settle
     await clickStation(page, 'jukebox');
     await waitForSnapshot(
       page,
-      (s) => s.flo.currentTask === null && s.flo.queueLength === 0,
+      (s) => s.waitress.currentTask === null && s.waitress.queueLength === 0,
       6_000,
       80,
-      'Flo settles after empty-line Jukebox tap',
+      'Pip settles after empty-line Jukebox tap',
     );
     const postEmpty = await getSnapshot(page);
     const seatedHeartsAfter = postEmpty.tables.find((t) => t.id === 'table_1')!.partyHearts!;
@@ -441,11 +441,11 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     assertZeroExternalAudioRequests(telemetry);
   });
 
-  test('T2-08 Hennui blue-heart seating blocked until Podium Menu delivered', async ({ page }) => {
+  test('T2-08 Mopsy blue-heart seating blocked until Podium Menu delivered', async ({ page }) => {
     test.setTimeout(45_000);
     const telemetry = attachTelemetry(page);
     await seedProfile(page, ALL_VENUES_PATCH, { seed: 2008 });
-    await launchLevel(page, 'deep_sea_2', { speed15x: true });
+    await launchLevel(page, 'lagoon_luau_2', { speed15x: true });
 
     const w1 = await waitForSnapshot(
       page,
@@ -454,39 +454,39 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     );
     await tapSeatParty(page, w1.waitingParties.find((p) => isSeatReadyInLine(p))!.id, 'table_1');
 
-    const hennuiSnap = await waitForSnapshot(
+    const mopsySnap = await waitForSnapshot(
       page,
-      (s) => s.waitingParties.some((p) => p.archetype === 'hennui' && p.blueHearts && isReadyInLine(p)),
+      (s) => s.waitingParties.some((p) => p.archetype === 'mopsy' && p.blueHearts && isReadyInLine(p)),
       18_000,
       120,
-      'Hennui blue-heart settled in line',
+      'Mopsy blue-heart settled in line',
     );
-    const hennui = hennuiSnap.waitingParties.find(
-      (p) => p.archetype === 'hennui' && p.blueHearts && isReadyInLine(p),
+    const mopsy = mopsySnap.waitingParties.find(
+      (p) => p.archetype === 'mopsy' && p.blueHearts && isReadyInLine(p),
     )!;
 
     // Tap-to-seat blocked
-    await tapSeatParty(page, hennui.id, 'table_2');
+    await tapSeatParty(page, mopsy.id, 'table_2');
     let check = await getSnapshot(page);
     expect(check.tables.find((t) => t.id === 'table_2')?.occupiedByPartyId).toBeNull();
-    expect(check.waitingParties.find((p) => p.id === hennui.id)?.state).toBe('WAITING_BLUE_HEARTS');
-    expect(check.waitingParties.find((p) => p.id === hennui.id)?.blueHearts).toBe(true);
+    expect(check.waitingParties.find((p) => p.id === mopsy.id)?.state).toBe('WAITING_BLUE_HEARTS');
+    expect(check.waitingParties.find((p) => p.id === mopsy.id)?.blueHearts).toBe(true);
 
     // Drag-to-seat also blocked
-    await dragSeatParty(page, hennui.id, 'table_2');
+    await dragSeatParty(page, mopsy.id, 'table_2');
     check = await getSnapshot(page);
     expect(check.tables.find((t) => t.id === 'table_2')?.occupiedByPartyId).toBeNull();
-    expect(check.waitingParties.find((p) => p.id === hennui.id)?.blueHearts).toBe(true);
+    expect(check.waitingParties.find((p) => p.id === mopsy.id)?.blueHearts).toBe(true);
 
     assertZeroRuntimeErrors(telemetry);
     assertZeroExternalAudioRequests(telemetry);
   });
 
-  test('T2-09 Shakes McGee rejects Menu and preserves MENU in Flo hand', async ({ page }) => {
+  test('T2-09 Fizz Malone rejects Menu and preserves MENU in Pip hand', async ({ page }) => {
     test.setTimeout(45_000);
     const telemetry = attachTelemetry(page);
     await seedProfile(page, ALL_VENUES_PATCH, { seed: 2009 });
-    await launchLevel(page, 'greasy_spoon_3', { speed15x: true });
+    await launchLevel(page, 'hustle_hash_3', { speed15x: true });
 
     const w1 = await waitForSnapshot(
       page,
@@ -495,113 +495,113 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     );
     await tapSeatParty(page, w1.waitingParties.find((p) => isSeatReadyInLine(p))!.id, 'table_1');
 
-    const shakesSnap = await waitForSnapshot(
+    const fizzSnap = await waitForSnapshot(
       page,
-      (s) => s.waitingParties.some((p) => p.archetype === 'shakes' && isSeatReadyInLine(p)),
+      (s) => s.waitingParties.some((p) => p.archetype === 'fizz' && isSeatReadyInLine(p)),
       18_000,
       120,
-      'Shakes waiting in line',
+      'Fizz waiting in line',
     );
-    const shakes = shakesSnap.waitingParties.find(
-      (p) => p.archetype === 'shakes' && isSeatReadyInLine(p),
+    const fizz = fizzSnap.waitingParties.find(
+      (p) => p.archetype === 'fizz' && isSeatReadyInLine(p),
     )!;
 
     await clickStation(page, 'podium');
-    await waitForSnapshot(page, (s) => s.flo.hands.some((h) => h.kind === 'MENU'), 8_000);
+    await waitForSnapshot(page, (s) => s.waitress.hands.some((h) => h.kind === 'MENU'), 8_000);
 
-    const shakesBound = await waitForEntityBound(page, 'waiting_party', shakes.id, 5_000);
-    await clickBound(page, shakesBound);
+    const fizzBound = await waitForEntityBound(page, 'waiting_party', fizz.id, 5_000);
+    await clickBound(page, fizzBound);
 
-    // Wait for Flo to reach Shakes or reject the menu action
+    // Wait for Pip to reach Fizz or reject the menu action
     await waitForSnapshot(
       page,
-      (s) => s.flo.currentTask === null && s.flo.queueLength === 0,
+      (s) => s.waitress.currentTask === null && s.waitress.queueLength === 0,
       8_000,
       100,
-      'Flo task settled after menu offer to Shakes',
+      'Pip task settled after menu offer to Fizz',
     );
 
     const afterOffer = await getSnapshot(page);
-    expect(afterOffer.flo.hands.some((h) => h.kind === 'MENU')).toBe(true);
-    expect(afterOffer.waitingParties.some((p) => p.id === shakes.id)).toBe(true);
+    expect(afterOffer.waitress.hands.some((h) => h.kind === 'MENU')).toBe(true);
+    expect(afterOffer.waitingParties.some((p) => p.id === fizz.id)).toBe(true);
 
     assertZeroRuntimeErrors(telemetry);
     assertZeroExternalAudioRequests(telemetry);
   });
 
-  test('T2-10 Klaus (2-top) & Agora (6-top) suffer table-size preference heart penalty', async ({ page }) => {
+  test('T2-10 Otto (2-top) & Nook (6-top) suffer table-size preference heart penalty', async ({ page }) => {
     test.setTimeout(45_000);
     const telemetry = attachTelemetry(page);
     await seedProfile(page, ALL_VENUES_PATCH, { seed: 2010 });
-    // rocket_diner_2: Wave 1 Agora (t=2s, size 2), Wave 2 Klaus (t=9s, size 2)
+    // moonbase_malt_2: Wave 1 Nook (t=2s, size 2), Wave 2 Otto (t=9s, size 2)
     // Tables: table_1 (2-top), table_4 (6-top)
-    await launchLevel(page, 'rocket_diner_2', { speed15x: true });
+    await launchLevel(page, 'moonbase_malt_2', { speed15x: true });
 
-    const agoraArrival = await waitForSnapshot(
+    const nookArrival = await waitForSnapshot(
       page,
-      (s) => s.waitingParties.some((p) => p.archetype === 'agora' && isSeatReadyInLine(p)),
+      (s) => s.waitingParties.some((p) => p.archetype === 'nook' && isSeatReadyInLine(p)),
       10_000,
       100,
-      'Agora waiting in line',
+      'Nook waiting in line',
     );
-    const agora = agoraArrival.waitingParties.find(
-      (p) => p.archetype === 'agora' && isSeatReadyInLine(p),
+    const nook = nookArrival.waitingParties.find(
+      (p) => p.archetype === 'nook' && isSeatReadyInLine(p),
     )!;
-    const agoraPreHearts = agora.hearts;
-    await tapSeatParty(page, agora.id, 'table_4'); // 6-top (disliked by Agora!)
+    const nookPreHearts = nook.hearts;
+    await tapSeatParty(page, nook.id, 'table_4'); // 6-top (disliked by Nook!)
 
-    // Wait until Agora finishes walking and sits down (partyState !== 'WALKING_TO_TABLE')
-    const agoraSeated = await waitForSnapshot(
+    // Wait until Nook finishes walking and sits down (partyState !== 'WALKING_TO_TABLE')
+    const nookSeated = await waitForSnapshot(
       page,
       (s) =>
         s.tables.some(
           (t) =>
             t.id === 'table_4' &&
-            t.occupiedByPartyId === agora.id &&
+            t.occupiedByPartyId === nook.id &&
             t.partyState !== null &&
             t.partyState !== 'WALKING_TO_TABLE',
         ),
       8_000,
       100,
-      'Agora seated at disliked 6-top table_4',
+      'Nook seated at disliked 6-top table_4',
     );
-    const agoraTable = agoraSeated.tables.find((t) => t.id === 'table_4')!;
-    expect(agoraTable.capacity).toBe(6);
-    expect(agoraTable.partyHearts!).toBeLessThanOrEqual(agoraPreHearts - 0.8);
-    expect(agoraTable.partyHearts!).toBeLessThanOrEqual(2.2);
+    const nookTable = nookSeated.tables.find((t) => t.id === 'table_4')!;
+    expect(nookTable.capacity).toBe(6);
+    expect(nookTable.partyHearts!).toBeLessThanOrEqual(nookPreHearts - 0.8);
+    expect(nookTable.partyHearts!).toBeLessThanOrEqual(2.2);
 
-    const klausArrival = await waitForSnapshot(
+    const ottoArrival = await waitForSnapshot(
       page,
-      (s) => s.waitingParties.some((p) => p.archetype === 'klaus' && isSeatReadyInLine(p)),
+      (s) => s.waitingParties.some((p) => p.archetype === 'otto' && isSeatReadyInLine(p)),
       15_000,
       100,
-      'Klaus waiting in line',
+      'Otto waiting in line',
     );
-    const klaus = klausArrival.waitingParties.find(
-      (p) => p.archetype === 'klaus' && isSeatReadyInLine(p),
+    const otto = ottoArrival.waitingParties.find(
+      (p) => p.archetype === 'otto' && isSeatReadyInLine(p),
     )!;
-    const klausPreHearts = klaus.hearts;
-    await tapSeatParty(page, klaus.id, 'table_1'); // 2-top (disliked by Klaus!)
+    const ottoPreHearts = otto.hearts;
+    await tapSeatParty(page, otto.id, 'table_1'); // 2-top (disliked by Otto!)
 
-    // Wait until Klaus finishes walking and sits down (partyState !== 'WALKING_TO_TABLE')
-    const klausSeated = await waitForSnapshot(
+    // Wait until Otto finishes walking and sits down (partyState !== 'WALKING_TO_TABLE')
+    const ottoSeated = await waitForSnapshot(
       page,
       (s) =>
         s.tables.some(
           (t) =>
             t.id === 'table_1' &&
-            t.occupiedByPartyId === klaus.id &&
+            t.occupiedByPartyId === otto.id &&
             t.partyState !== null &&
             t.partyState !== 'WALKING_TO_TABLE',
         ),
       8_000,
       100,
-      'Klaus seated at disliked 2-top table_1',
+      'Otto seated at disliked 2-top table_1',
     );
-    const klausTable = klausSeated.tables.find((t) => t.id === 'table_1')!;
-    expect(klausTable.capacity).toBe(2);
-    expect(klausTable.partyHearts!).toBeLessThanOrEqual(klausPreHearts - 0.8);
-    expect(klausTable.partyHearts!).toBeLessThanOrEqual(2.2);
+    const ottoTable = ottoSeated.tables.find((t) => t.id === 'table_1')!;
+    expect(ottoTable.capacity).toBe(2);
+    expect(ottoTable.partyHearts!).toBeLessThanOrEqual(ottoPreHearts - 0.8);
+    expect(ottoTable.partyHearts!).toBeLessThanOrEqual(2.2);
 
     assertZeroRuntimeErrors(telemetry);
     assertZeroExternalAudioRequests(telemetry);
@@ -611,7 +611,7 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     test.setTimeout(60_000);
     const telemetry = attachTelemetry(page);
     await openGame(page, { seed: 2011, clearStorage: true });
-    await launchLevel(page, 'greasy_spoon_1');
+    await launchLevel(page, 'hustle_hash_1');
 
     // Shared setup: wait for Wave 1 in line, then pick up 1 MENU so dish_bin is genuinely valid alongside podium/coffee/jukebox
     const prepareMenuHeldAtPodium = async () => {
@@ -629,16 +629,16 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
       await waitForSnapshot(
         page,
         (s) =>
-          s.flo.hands.some((h) => h.kind === 'MENU') &&
-          s.flo.currentTask === null &&
-          s.flo.queueLength === 0 &&
+          s.waitress.hands.some((h) => h.kind === 'MENU') &&
+          s.waitress.currentTask === null &&
+          s.waitress.queueLength === 0 &&
           s.waitingParties.some((p) => isSeatReadyInLine(p)) &&
           s.stations.podiumReadyMenus >= 1 &&
           s.stations.coffeeReadyCups >= 1 &&
           s.stations.jukeboxCooldown <= 0,
         12_000,
         100,
-        'Flo idle holding MENU with podium/coffee/jukebox ready',
+        'Pip idle holding MENU with podium/coffee/jukebox ready',
       );
     };
 
@@ -664,16 +664,16 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
 
     const preCancel = await waitForSnapshot(
       page,
-      (s) => s.flo.queue.length >= 2,
+      (s) => s.waitress.queue.length >= 2,
       2_000,
       30,
-      'unique-target Flo queue populated for badge cancellation',
+      'unique-target Pip queue populated for badge cancellation',
     );
-    expect(preCancel.flo.queue.length).toBeGreaterThanOrEqual(2);
+    expect(preCancel.waitress.queue.length).toBeGreaterThanOrEqual(2);
 
     const boundsForCancel = await getBounds(page);
-    const lastIdx = preCancel.flo.queue.length - 1;
-    const lastQueuedId = preCancel.flo.queue[lastIdx]!.id;
+    const lastIdx = preCancel.waitress.queue.length - 1;
+    const lastQueuedId = preCancel.waitress.queue[lastIdx]!.id;
     const badge = findQueueBadgeBound(boundsForCancel, lastIdx, lastQueuedId);
     expect(badge).toBeDefined();
     await clickBound(page, badge!);
@@ -681,16 +681,16 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     const postCancel = await waitForSnapshot(
       page,
       (s) =>
-        !s.flo.queue.some((q) => q.id === lastQueuedId) &&
-        s.flo.currentTask?.id !== lastQueuedId,
+        !s.waitress.queue.some((q) => q.id === lastQueuedId) &&
+        s.waitress.currentTask?.id !== lastQueuedId,
       4_000,
       60,
       'queue badge cancel removes targeted queued task',
     );
-    expect(postCancel.flo.queue.some((q) => q.id === lastQueuedId)).toBe(false);
-    expect(postCancel.flo.currentTask?.id).not.toBe(lastQueuedId);
+    expect(postCancel.waitress.queue.some((q) => q.id === lastQueuedId)).toBe(false);
+    expect(postCancel.waitress.currentTask?.id).not.toBe(lastQueuedId);
 
-    // Phase B: Restart cleanly at 1x, then issue 10 rapid alternating clicks -> queueLength must NEVER exceed MAX_FLO_ACTION_QUEUE (8)
+    // Phase B: Restart cleanly at 1x, then issue 10 rapid alternating clicks -> queueLength must NEVER exceed MAX_WAITRESS_ACTION_QUEUE (8)
     await page.getByTestId('btn-pause').click();
     await page.getByTestId('btn-restart-shift').click();
     await waitForSnapshot(
@@ -698,9 +698,9 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
       (s) =>
         s.status === 'active' &&
         s.elapsedSec < 2 &&
-        s.flo.hands.length === 0 &&
-        s.flo.currentTask === null &&
-        s.flo.queueLength === 0,
+        s.waitress.hands.length === 0 &&
+        s.waitress.currentTask === null &&
+        s.waitress.queueLength === 0,
       8_000,
       60,
       'clean shift restart for 10-click queue cap phase',
@@ -713,8 +713,8 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
       const target = capTargets[i % capTargets.length];
       await page.mouse.click(target.cx, target.cy);
       const snap = await getSnapshot(page);
-      expect(snap.flo.queueLength).toBeLessThanOrEqual(MAX_FLO_ACTION_QUEUE);
-      peakQueue = Math.max(peakQueue, snap.flo.queueLength);
+      expect(snap.waitress.queueLength).toBeLessThanOrEqual(MAX_WAITRESS_ACTION_QUEUE);
+      peakQueue = Math.max(peakQueue, snap.waitress.queueLength);
     }
     expect(peakQueue).toBeGreaterThanOrEqual(3);
 
@@ -726,9 +726,9 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
       (s) =>
         s.status === 'active' &&
         s.elapsedSec < 2 &&
-        s.flo.hands.length === 0 &&
-        s.flo.currentTask === null &&
-        s.flo.queueLength === 0,
+        s.waitress.hands.length === 0 &&
+        s.waitress.currentTask === null &&
+        s.waitress.queueLength === 0,
       8_000,
       60,
       'clean shift restart for Dish Bin discard phase',
@@ -736,19 +736,19 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     await ensureSpeed15x(page);
 
     await clickStation(page, 'coffee_station');
-    await waitForSnapshot(page, (s) => s.flo.hands.some((h) => h.kind === 'COFFEE_CUP'), 8_000);
+    await waitForSnapshot(page, (s) => s.waitress.hands.some((h) => h.kind === 'COFFEE_CUP'), 8_000);
     await clickStation(page, 'podium');
-    await waitForSnapshot(page, (s) => s.flo.hands.length === 2, 8_000);
+    await waitForSnapshot(page, (s) => s.waitress.hands.length === 2, 8_000);
 
     await clickStation(page, 'dish_bin');
     const afterDiscard = await waitForSnapshot(
       page,
-      (s) => s.flo.hands.length === 0,
+      (s) => s.waitress.hands.length === 0,
       8_000,
       100,
       'Dish Bin discards unwanted items',
     );
-    expect(afterDiscard.flo.hands.length).toBe(0);
+    expect(afterDiscard.waitress.hands.length).toBe(0);
 
     assertZeroRuntimeErrors(telemetry);
     assertZeroExternalAudioRequests(telemetry);
@@ -758,8 +758,8 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     test.setTimeout(90_000);
     const telemetry = attachTelemetry(page);
     await seedProfile(page, ALL_VENUES_PATCH, { seed: 2012 });
-    // deep_sea_1 (Tier 0: 4 pass slots, 5 tables: 2,2,4,4,6; Waves 1-5 sizes: 2,4,2,2,6)
-    await launchLevel(page, 'deep_sea_1', { speed15x: true });
+    // lagoon_luau_1 (Tier 0: 4 pass slots, 5 tables: 2,2,4,4,6; Waves 1-5 sizes: 2,4,2,2,6)
+    await launchLevel(page, 'lagoon_luau_1', { speed15x: true });
 
     // Seat all 5 waves and drop all 5 orders WITHOUT picking up any plated dishes from Kitchen Pass
     const backpressureRes = await playShiftUntil(
@@ -790,12 +790,12 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     const stillHeld = await waitForSnapshot(
       page,
       (s) =>
-        s.flo.hands.length < s.flo.maxHands &&
-        s.flo.currentTask === null &&
-        s.flo.queueLength === 0,
+        s.waitress.hands.length < s.waitress.maxHands &&
+        s.waitress.currentTask === null &&
+        s.waitress.queueLength === 0,
       8_000,
       100,
-      'Flo hands free & idle before pass pickup',
+      'Pip hands free & idle before pass pickup',
     );
     expect(stillHeld.kitchen.passSlots.filter((p) => p.dishId !== null).length).toBe(4);
     expect(stillHeld.kitchen.stoveSlots.some((st) => st.status === 'holding_ready')).toBe(true);
@@ -807,7 +807,7 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     const afterPickup = await waitForSnapshot(
       page,
       (s) =>
-        s.flo.hands.some((h) => h.kind === 'COOKED_DISH') &&
+        s.waitress.hands.some((h) => h.kind === 'COOKED_DISH') &&
         !s.kitchen.stoveSlots.some((st) => st.status === 'holding_ready'),
       10_000,
       120,
@@ -824,7 +824,7 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     test.setTimeout(45_000);
     const telemetry = attachTelemetry(page);
     await openGame(page, { seed: 2013, clearStorage: true });
-    await launchLevel(page, 'greasy_spoon_1', { speed15x: true });
+    await launchLevel(page, 'hustle_hash_1', { speed15x: true });
 
     // Seat Wave 1 (2R) at table_1
     const w1 = await waitForSnapshot(
@@ -851,7 +851,7 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     // Drop on Order Wheel, pick up plate, deliver food -> switching to DELIVER_FOOD keeps combo === 1 (resets action chain)
     await clickStation(page, 'order_wheel');
     await clickPassSlotForTable(page, 'table_1', 15_000);
-    await waitForSnapshot(page, (s) => s.flo.hands.some((h) => h.kind === 'COOKED_DISH'), 8_000);
+    await waitForSnapshot(page, (s) => s.waitress.hands.some((h) => h.kind === 'COOKED_DISH'), 8_000);
     await clickTable(page, 'table_1');
 
     const afterDeliver = await waitForSnapshot(
@@ -873,7 +873,7 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     await clickTable(page, 'table_1');
     await waitForSnapshot(page, (s) => s.tables.some((t) => t.id === 'table_1' && t.cleanState === 'clean'), 8_000);
     await clickStation(page, 'dish_bin');
-    await waitForSnapshot(page, (s) => s.flo.hands.length === 0, 8_000);
+    await waitForSnapshot(page, (s) => s.waitress.hands.length === 0, 8_000);
 
     // Seat Wave 2 (2B) onto red table_1 -> repaints booth blue, streak resets to 1, colorMatches === 0
     const preMismatch = await waitForSnapshot(
@@ -905,8 +905,8 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     test.setTimeout(75_000);
     const telemetry = attachTelemetry(page);
     await seedProfile(page, ALL_VENUES_PATCH, { seed: 2014 });
-    // rocket_diner_4: isPowerOutageShift: true; Wave 1 Rosie(2R) at 2s, Wave 4 Barb(2R) at 24s
-    await launchLevel(page, 'rocket_diner_4', { speed15x: true });
+    // moonbase_malt_4: isPowerOutageShift: true; Wave 1 Poppy(2R) at 2s, Wave 4 Tilly(2R) at 24s
+    await launchLevel(page, 'moonbase_malt_4', { speed15x: true });
 
     const initSnap = await getSnapshot(page);
     expect(initSnap.powerOutageActive).toBe(true);
@@ -924,7 +924,7 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
       (s) =>
         s.partiesServed >= 1 &&
         s.tables.some((t) => t.id === 'table_1' && t.cleanState === 'clean' && t.occupiedByPartyId === null) &&
-        s.flo.hands.length === 0,
+        s.waitress.hands.length === 0,
       35_000,
       {
         maxTargetServed: 1,
@@ -944,7 +944,7 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
           (p) => p.seatColors[0] === 'red' && p.size === 2 && isSeatReadyInLine(p),
         ),
       30_000,
-      { skipTableIds: ['table_1'], skipPartyArchetypes: ['barb'], enableInterrupts: true },
+      { jinxTableIds: ['table_1'], jinxPartyArchetypes: ['tilly'], enableInterrupts: true },
     );
 
     const redParty = w4Res.snapshot.waitingParties.find(
@@ -990,11 +990,11 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     // Verify safe default progression restored
     await goToVenueMap(page);
     expect(await readTestIdInt(page, 'map-coin-bank')).toBe(0);
-    await expect(page.getByTestId('level-card-greasy_spoon_1')).toBeVisible();
+    await expect(page.getByTestId('level-card-hustle_hash_1')).toBeVisible();
 
     // Clicking locked shift 2 must not launch
     await page
-      .getByTestId('level-card-greasy_spoon_2')
+      .getByTestId('level-card-hustle_hash_2')
       .click({ force: true, timeout: 3_000 })
       .catch(() => undefined);
     await expect(page.getByTestId('modal-pre-shift')).toBeHidden();
@@ -1006,7 +1006,7 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
   test('T2-16 Narrow mobile portrait (375x667) rotate banner, dismissal & tap-to-seat', async ({ page }) => {
     const telemetry = attachTelemetry(page);
     await openGame(page, { seed: 2016, clearStorage: true });
-    await launchLevel(page, 'greasy_spoon_1');
+    await launchLevel(page, 'hustle_hash_1');
 
     // Switch to narrow portrait viewport inside gameplay so a global portrait banner cannot block launchLevel
     await page.setViewportSize({ width: 375, height: 667 });
@@ -1059,7 +1059,7 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     await page.getByTestId('btn-close-shop').click();
 
     // Gameplay seat + order SFX triggers
-    await launchLevel(page, 'greasy_spoon_1', { speed15x: true });
+    await launchLevel(page, 'hustle_hash_1', { speed15x: true });
     const arrived = await waitForSnapshot(
       page,
       (s) => s.waitingParties.some((p) => isSeatReadyInLine(p)),
@@ -1078,31 +1078,31 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     assertZeroRuntimeErrors(telemetry);
   });
 
-  test('T2-18 Strictly read-only window.__DINER_DASH_DEBUG__ (zero mutators + frozen snapshot)', async ({ page }) => {
+  test('T2-18 Strictly read-only window.__HUSTLE_DEBUG__ (zero mutators + frozen snapshot)', async ({ page }) => {
     const telemetry = attachTelemetry(page);
     await openGame(page, { seed: 2018, clearStorage: true });
-    await launchLevel(page, 'greasy_spoon_1');
+    await launchLevel(page, 'hustle_hash_1');
 
     await assertDebugHandleReadOnly(page);
 
     // Explicit negative verification that no cheat mutator keys exist on the debug handle
     const mutatorCheck = await page.evaluate(() => {
-      const dbg = window.__DINER_DASH_DEBUG__ as unknown as Record<string, unknown>;
+      const dbg = window.__HUSTLE_DEBUG__ as unknown as Record<string, unknown>;
       return {
         forceWin: dbg.forceWin,
         addScore: dbg.addScore,
-        teleportFlo: dbg.teleportFlo,
+        teleportWaitress: dbg.teleportWaitress,
         spawnCustomer: dbg.spawnCustomer,
         setState: dbg.setState,
-        skipCook: dbg.skipCook,
+        jinxCook: dbg.jinxCook,
       };
     });
     expect(mutatorCheck.forceWin).toBeUndefined();
     expect(mutatorCheck.addScore).toBeUndefined();
-    expect(mutatorCheck.teleportFlo).toBeUndefined();
+    expect(mutatorCheck.teleportWaitress).toBeUndefined();
     expect(mutatorCheck.spawnCustomer).toBeUndefined();
     expect(mutatorCheck.setState).toBeUndefined();
-    expect(mutatorCheck.skipCook).toBeUndefined();
+    expect(mutatorCheck.jinxCook).toBeUndefined();
 
     assertZeroRuntimeErrors(telemetry);
     assertZeroExternalAudioRequests(telemetry);
@@ -1117,10 +1117,10 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     await discoverSaveStorage(page);
     await goToVenueMap(page);
 
-    await openUpgradeShop(page, 'greasy_spoon');
+    await openUpgradeShop(page, 'hustle_hash');
     expect(await readTestIdInt(page, 'shop-coin-bank')).toBe(0);
     await page
-      .getByTestId('btn-buy-upgrade-flo_shoes')
+      .getByTestId('btn-buy-upgrade-waitress_shoes')
       .click({ force: true, timeout: 3_000 })
       .catch(() => undefined);
     await clickDecorCard(page, 'floor_cherry_check', { force: true, timeout: 3_000 }).catch(
@@ -1138,24 +1138,24 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
 
     const saveAfterZero = await readPersistedSave(page);
     expect(saveAfterZero?.coins).toBe(0);
-    expect(saveAfterZero?.upgradesByVenue.greasy_spoon.flo_shoes).toBe(0);
+    expect(saveAfterZero?.upgradesByVenue.hustle_hash.waitress_shoes).toBe(0);
     expect(saveAfterZero?.ownedDecor.includes('floor_cherry_check')).toBe(false);
     expect(saveAfterZero?.unlockedHats.includes('diner_visor')).toBe(false);
 
-    // Attempting to toggle boost with 0 coins must not activate fast_flo
-    await openLevelBriefing(page, 'greasy_spoon_1');
+    // Attempting to toggle boost with 0 coins must not activate fast_waitress
+    await openLevelBriefing(page, 'hustle_hash_1');
     await page
-      .getByTestId('boost-toggle-fast_flo')
+      .getByTestId('boost-toggle-fast_waitress')
       .click({ force: true, timeout: 3_000 })
       .catch(() => undefined);
     await page.getByTestId('btn-start-shift').click();
     await expect(page.getByTestId('screen-gameplay')).toBeVisible();
     const zeroSnap = await waitForSnapshot(page, (s) => s.status === 'active', 8_000);
-    expect(zeroSnap.flo.speed).toBe(BASE_FLO_SPEED);
+    expect(zeroSnap.waitress.speed).toBe(BASE_WAITRESS_SPEED);
 
     // Part B: Max upgrade tier cap (venue_helper maxTier = 1, 300c) & Max-3 Boost cap
     await seedProfile(page, RICH_SHOP_PATCH, { seed: 2019 });
-    await openUpgradeShop(page, 'greasy_spoon');
+    await openUpgradeShop(page, 'hustle_hash');
     expect(await readTestIdInt(page, 'shop-coin-bank')).toBe(1200);
     await page.getByTestId('btn-buy-upgrade-venue_helper').click();
     await expect.poll(() => readTestIdInt(page, 'shop-coin-bank')).toBe(900);
@@ -1166,12 +1166,12 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     }
     expect(await readTestIdInt(page, 'shop-coin-bank')).toBe(900);
     const saveAfterMax = await readPersistedSave(page);
-    expect(saveAfterMax?.upgradesByVenue.greasy_spoon.venue_helper).toBe(1);
+    expect(saveAfterMax?.upgradesByVenue.hustle_hash.venue_helper).toBe(1);
     await page.getByTestId('btn-close-shop').click();
 
     // Toggle all 4 boosts (costs: 75 + 90 + 110 + 80 = 355, max 3 sum <= 280)
-    await openLevelBriefing(page, 'greasy_spoon_1');
-    for (const boostId of ['fast_flo', 'carry_four', 'order_slingshot', 'patient_people'] as const) {
+    await openLevelBriefing(page, 'hustle_hash_1');
+    for (const boostId of ['fast_waitress', 'carry_four', 'order_slingshot', 'patient_people'] as const) {
       const btn = page.getByTestId(`boost-toggle-${boostId}`);
       if (await btn.isEnabled().catch(() => false)) {
         await btn.click();
@@ -1196,8 +1196,8 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     await openGame(page, { seed: 2020, clearStorage: true });
     await goToVenueMap(page);
 
-    // Locked shift 2 in Greasy Spoon must never open pre-shift modal
-    const shift2Card = page.getByTestId('level-card-greasy_spoon_2');
+    // Locked shift 2 in Hustle & Hash Diner must never open pre-shift modal
+    const shift2Card = page.getByTestId('level-card-hustle_hash_2');
     await expect(shift2Card).toBeVisible();
     if (await shift2Card.isEnabled().catch(() => false)) {
       await shift2Card.click();
@@ -1205,8 +1205,8 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     await expect(page.getByTestId('modal-pre-shift')).toBeHidden();
     await expect(page.getByTestId('screen-venue-map')).toBeVisible();
 
-    // Locked venues (Deep Sea & Rocket Diner)
-    for (const lockedVenue of ['deep_sea', 'rocket_diner'] as const) {
+    // Locked venues (Lagoon Luau & Moonbase Malt Shop)
+    for (const lockedVenue of ['lagoon_luau', 'moonbase_malt'] as const) {
       const tab = page.getByTestId(`venue-tab-${lockedVenue}`);
       await expect(tab).toBeVisible();
       const tabDisabled =
@@ -1242,7 +1242,7 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
       await expect(page.getByTestId('screen-title')).toBeVisible();
     }
 
-    await launchLevel(page, 'greasy_spoon_1');
+    await launchLevel(page, 'hustle_hash_1');
     const snap = await getSnapshot(page);
     expect(Number.isFinite(snap.seed)).toBe(true);
     expect(snap.status).toBe('active');
@@ -1263,7 +1263,7 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     await page.getByTestId('btn-close-how-to-play').click();
 
     // Spot-check all 3 venues live
-    for (const levelId of ['greasy_spoon_1', 'deep_sea_1', 'rocket_diner_1'] as const) {
+    for (const levelId of ['hustle_hash_1', 'lagoon_luau_1', 'moonbase_malt_1'] as const) {
       await launchLevel(page, levelId, { speed15x: true });
       const snap = await waitForSnapshot(
         page,

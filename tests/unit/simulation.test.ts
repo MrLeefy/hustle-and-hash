@@ -6,7 +6,7 @@ import {
   DEFAULT_VENUE_DECOR,
   DEFAULT_VENUE_UPGRADES,
   FIXED_STEP_MAX_DT,
-  MAX_FLO_ACTION_QUEUE,
+  MAX_WAITRESS_ACTION_QUEUE,
   VENUE_LAYOUTS,
   VENUE_VIP_ARCHETYPE,
 } from '../../src/data';
@@ -45,7 +45,7 @@ function makeState(
   opts?: {
     seed?: number;
     upgrades?: Partial<VenueUpgrades>;
-    activeBoosts?: ('fast_flo' | 'carry_four' | 'order_slingshot' | 'patient_people')[];
+    activeBoosts?: ('fast_waitress' | 'carry_four' | 'order_slingshot' | 'patient_people')[];
     equippedHat?:
       | 'none'
       | 'diner_visor'
@@ -56,11 +56,11 @@ function makeState(
       | 'golden_crown';
   },
 ): GameState {
-  const venueId: VenueId = levelId.includes('deep_sea')
-    ? 'deep_sea'
-    : levelId.includes('rocket_diner')
-      ? 'rocket_diner'
-      : 'greasy_spoon';
+  const venueId: VenueId = levelId.includes('lagoon_luau')
+    ? 'lagoon_luau'
+    : levelId.includes('moonbase_malt')
+      ? 'moonbase_malt'
+      : 'hustle_hash';
   return createInitialState({
     levelId,
     seed: opts?.seed ?? 2014,
@@ -72,16 +72,16 @@ function makeState(
 }
 
 // ============================================================================
-// Authentic Player-Input Bot (Drives dispatchAction + stepSimulation ONLY!)
+// original Player-Input Bot (Drives dispatchAction + stepSimulation ONLY!)
 // ============================================================================
 
 function stepAuthenticBot(state: GameState): GameState {
   let s = state;
 
-  // 1. Instant non-disruptive interrupts (Skip, Paparazzi, Boss Attacks)
+  // 1. Instant non-disruptive interrupts (Jinx, Paparazzi, Boss Attacks)
   for (const p of s.parties) {
-    if (p.state === 'SKIP_ESCAPING') {
-      s = dispatchAction(s, { type: 'TAP_SKIP_ESCAPING', partyId: p.id });
+    if (p.state === 'JINX_ESCAPING') {
+      s = dispatchAction(s, { type: 'TAP_JINX_ESCAPING', partyId: p.id });
     }
   }
   for (const papa of [...s.hazards.paparazzi]) {
@@ -91,7 +91,7 @@ function stepAuthenticBot(state: GameState): GameState {
     s = dispatchAction(s, { type: 'TAP_BOSS_ATTACK', attackId: atk.id });
   }
 
-  // 2. Instant hand-free booth seating (preferring Color Matches & Klaus/Agora preferences)
+  // 2. Instant hand-free booth seating (preferring Color Matches & Otto/Nook preferences)
   for (const waitingId of [...s.waitingQueueIds]) {
     const party = s.parties.find((p) => p.id === waitingId);
     if (!party || party.state !== 'WAITING_IN_LINE') continue;
@@ -126,8 +126,8 @@ function stepAuthenticBot(state: GameState): GameState {
     }
   }
 
-  // Keep Flo's queue lean and responsive (1-2 active tasks at a time)
-  if (s.flo.currentTask !== null || s.flo.queue.length > 0 || s.flo.taskTimer > 0) {
+  // Keep Pip's queue lean and responsive (1-2 active tasks at a time)
+  if (s.waitress.currentTask !== null || s.waitress.queue.length > 0 || s.waitress.taskTimer > 0) {
     return s;
   }
 
@@ -137,16 +137,16 @@ function stepAuthenticBot(state: GameState): GameState {
     return dispatchAction(s, { type: 'TAP_ROCKET_WARNING', rocketId: urgentRocket.id });
   }
 
-  // 4. Deliver any held items in Flo's hands FIRST
-  const heldDish = s.flo.hands.find((h) => h.kind === 'COOKED_DISH');
+  // 4. Deliver any held items in Pip's hands FIRST
+  const heldDish = s.waitress.hands.find((h) => h.kind === 'COOKED_DISH');
   if (heldDish && heldDish.kind === 'COOKED_DISH') {
     return dispatchAction(s, { type: 'TAP_TABLE', tableId: heldDish.tableId });
   }
 
-  const heldTickets = s.flo.hands.filter((h) => h.kind === 'ORDER_TICKET');
+  const heldTickets = s.waitress.hands.filter((h) => h.kind === 'ORDER_TICKET');
   if (heldTickets.length > 0) {
     // Also batch another ready order if hand free
-    if (s.flo.hands.length < s.flo.maxHands) {
+    if (s.waitress.hands.length < s.waitress.maxHands) {
       const anotherOrderTable = s.tables.find((t) => {
         if (!t.occupiedByPartyId) return false;
         const p = s.parties.find((pt) => pt.id === t.occupiedByPartyId);
@@ -163,11 +163,11 @@ function stepAuthenticBot(state: GameState): GameState {
     return dispatchAction(s, { type: 'TAP_ORDER_WHEEL' });
   }
 
-  const heldMenu = s.flo.hands.find((h) => h.kind === 'MENU');
+  const heldMenu = s.waitress.hands.find((h) => h.kind === 'MENU');
   if (heldMenu) {
-    const hennui = s.parties.find((p) => p.state === 'WAITING_BLUE_HEARTS');
-    if (hennui) {
-      return dispatchAction(s, { type: 'TAP_WAITING_PARTY', partyId: hennui.id });
+    const mopsy = s.parties.find((p) => p.state === 'WAITING_BLUE_HEARTS');
+    if (mopsy) {
+      return dispatchAction(s, { type: 'TAP_WAITING_PARTY', partyId: mopsy.id });
     }
     const waitingNonShakes = s.parties.find(
       (p) => p.state === 'WAITING_IN_LINE' && !CUSTOMER_ARCHETYPES[p.archetype].rejectsMenus,
@@ -178,7 +178,7 @@ function stepAuthenticBot(state: GameState): GameState {
     return dispatchAction(s, { type: 'TAP_DISH_BIN' });
   }
 
-  const heldSnack = s.flo.hands.find((h) => h.kind === 'SNACK_PLATE');
+  const heldSnack = s.waitress.hands.find((h) => h.kind === 'SNACK_PLATE');
   if (heldSnack) {
     const snackTable = s.tables.find((t) => {
       if (!t.occupiedByPartyId) return false;
@@ -191,9 +191,9 @@ function stepAuthenticBot(state: GameState): GameState {
     return dispatchAction(s, { type: 'TAP_DISH_BIN' });
   }
 
-  const heldCoffee = s.flo.hands.find((h) => h.kind === 'COFFEE_CUP');
+  const heldCoffee = s.waitress.hands.find((h) => h.kind === 'COFFEE_CUP');
   if (heldCoffee) {
-    const shakesTable = s.tables.find((t) => {
+    const fizzTable = s.tables.find((t) => {
       if (!t.occupiedByPartyId) return false;
       const p = s.parties.find((pt) => pt.id === t.occupiedByPartyId);
       return (
@@ -202,10 +202,10 @@ function stepAuthenticBot(state: GameState): GameState {
         CUSTOMER_ARCHETYPES[p.archetype].coffeeOnly
       );
     });
-    if (shakesTable) {
-      return dispatchAction(s, { type: 'TAP_TABLE', tableId: shakesTable.id });
+    if (fizzTable) {
+      return dispatchAction(s, { type: 'TAP_TABLE', tableId: fizzTable.id });
     }
-    // Otherwise soothe lowest-heart non-Shakes seated guest
+    // Otherwise soothe lowest-heart non-Fizz seated guest
     const seatedNonShakes = s.tables
       .map((t) => ({
         table: t,
@@ -228,8 +228,8 @@ function stepAuthenticBot(state: GameState): GameState {
   }
 
   // Dump dirty dishes when hands are full (or when no immediate busable table)
-  if (s.flo.hands.some((h) => h.kind === 'DIRTY_DISHES')) {
-    if (s.flo.hands.length >= s.flo.maxHands) {
+  if (s.waitress.hands.some((h) => h.kind === 'DIRTY_DISHES')) {
+    if (s.waitress.hands.length >= s.waitress.maxHands) {
       return dispatchAction(s, { type: 'TAP_DISH_BIN' });
     }
     const moreDirty = s.tables.find(
@@ -241,22 +241,22 @@ function stepAuthenticBot(state: GameState): GameState {
     return dispatchAction(s, { type: 'TAP_DISH_BIN' });
   }
 
-  // 5. Cure Hennui in waiting line with Podium Menu
-  const waitingHennui = s.parties.find((p) => p.state === 'WAITING_BLUE_HEARTS');
+  // 5. Cure Mopsy in waiting line with Podium Menu
+  const waitingMopsy = s.parties.find((p) => p.state === 'WAITING_BLUE_HEARTS');
   if (
-    waitingHennui &&
+    waitingMopsy &&
     s.stations.podium.readyMenus > 0 &&
     s.stations.podium.disabledTimer <= 0 &&
-    s.flo.hands.length < s.flo.maxHands
+    s.waitress.hands.length < s.waitress.maxHands
   ) {
     s = dispatchAction(s, { type: 'TAP_PODIUM' });
-    s = dispatchAction(s, { type: 'TAP_WAITING_PARTY', partyId: waitingHennui.id });
+    s = dispatchAction(s, { type: 'TAP_WAITING_PARTY', partyId: waitingMopsy.id });
     return s;
   }
 
   // 6. Pick up ready cooked dish from Kitchen Pass
   const readySlot = s.kitchen.passSlots.find((slot) => slot.dishId !== null);
-  if (readySlot && s.flo.hands.length < s.flo.maxHands) {
+  if (readySlot && s.waitress.hands.length < s.waitress.maxHands) {
     return dispatchAction(s, { type: 'TAP_PASS_SLOT', slotIndex: readySlot.slotIndex });
   }
 
@@ -270,8 +270,8 @@ function stepAuthenticBot(state: GameState): GameState {
     return dispatchAction(s, { type: 'TAP_TABLE', tableId: checkTable.id, doubleTap: true });
   }
 
-  // 8. Serve Shakes McGee coffee orders
-  const shakesTable = s.tables.find((t) => {
+  // 8. Serve Fizz Malone coffee orders
+  const fizzTable = s.tables.find((t) => {
     if (!t.occupiedByPartyId) return false;
     const p = s.parties.find((pt) => pt.id === t.occupiedByPartyId);
     return (
@@ -281,13 +281,13 @@ function stepAuthenticBot(state: GameState): GameState {
     );
   });
   if (
-    shakesTable &&
+    fizzTable &&
     s.stations.coffee.readyCups > 0 &&
     s.stations.coffee.disabledTimer <= 0 &&
-    s.flo.hands.length < s.flo.maxHands
+    s.waitress.hands.length < s.waitress.maxHands
   ) {
     s = dispatchAction(s, { type: 'TAP_COFFEE_STATION' });
-    s = dispatchAction(s, { type: 'TAP_TABLE', tableId: shakesTable.id });
+    s = dispatchAction(s, { type: 'TAP_TABLE', tableId: fizzTable.id });
     return s;
   }
 
@@ -307,7 +307,7 @@ function stepAuthenticBot(state: GameState): GameState {
       if (a.party!.isVip !== b.party!.isVip) return a.party!.isVip ? -1 : 1;
       return a.party!.hearts - b.party!.hearts;
     });
-  if (orderTables.length > 0 && s.flo.hands.length < s.flo.maxHands) {
+  if (orderTables.length > 0 && s.waitress.hands.length < s.waitress.maxHands) {
     return dispatchAction(s, { type: 'TAP_TABLE', tableId: orderTables[0].table.id });
   }
 
@@ -316,7 +316,7 @@ function stepAuthenticBot(state: GameState): GameState {
     s.stations.snack.unlocked &&
     s.stations.snack.readySnacks > 0 &&
     s.stations.snack.disabledTimer <= 0 &&
-    s.flo.hands.length < s.flo.maxHands
+    s.waitress.hands.length < s.waitress.maxHands
   ) {
     const snackTable = s.tables.find((t) => {
       if (!t.occupiedByPartyId) return false;
@@ -334,7 +334,7 @@ function stepAuthenticBot(state: GameState): GameState {
   const dirtyTable = s.tables.find(
     (t) => t.occupiedByPartyId === null && t.cleanState === 'dirty' && t.wreckedTimer <= 0,
   );
-  if (dirtyTable && s.flo.hands.length < s.flo.maxHands) {
+  if (dirtyTable && s.waitress.hands.length < s.waitress.maxHands) {
     return dispatchAction(s, { type: 'TAP_TABLE', tableId: dirtyTable.id });
   }
 
@@ -347,7 +347,7 @@ function stepAuthenticBot(state: GameState): GameState {
   if (
     s.stations.coffee.readyCups > 0 &&
     s.stations.coffee.disabledTimer <= 0 &&
-    s.flo.hands.length < s.flo.maxHands
+    s.waitress.hands.length < s.waitress.maxHands
   ) {
     const needsCoffee = s.tables
       .map((t) => ({
@@ -381,7 +381,7 @@ function runCareerShiftWithBot(
   opts?: {
     seed?: number;
     upgrades?: Partial<VenueUpgrades>;
-    activeBoosts?: ('fast_flo' | 'carry_four' | 'order_slingshot' | 'patient_people')[];
+    activeBoosts?: ('fast_waitress' | 'carry_four' | 'order_slingshot' | 'patient_people')[];
     equippedHat?:
       | 'none'
       | 'diner_visor'
@@ -449,7 +449,7 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
   });
 
   it('guarantees strict immutability, sub-step equivalence, deterministic replay, pause/speed controls, and event draining', () => {
-    const s0 = makeState('greasy_spoon_1', { seed: 98765 });
+    const s0 = makeState('hustle_hash_1', { seed: 98765 });
     const s0SnapshotBefore = JSON.stringify(buildDebugSnapshot(s0));
 
     // Step 1.0s in one call vs 20 * 0.05s calls
@@ -471,8 +471,8 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
       { type: 'TAP_PODIUM' },
       { type: 'SET_SPEED', speed: 1.5 },
     ];
-    let runA = makeState('greasy_spoon_1', { seed: 4242 });
-    let runB = makeState('greasy_spoon_1', { seed: 4242 });
+    let runA = makeState('hustle_hash_1', { seed: 4242 });
+    let runB = makeState('hustle_hash_1', { seed: 4242 });
     for (const act of script) {
       runA = dispatchAction(runA, act);
       runB = dispatchAction(runB, act);
@@ -483,7 +483,7 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
     expect(runA.elapsedSec).toBeCloseTo(6.0, 5); // 4.0 * 1.5 speed!
 
     // SET_PAUSED freezes clock and restores 'last_call' cleanly without re-emitting LAST_CALL_STARTED
-    let sPause = makeState('greasy_spoon_1');
+    let sPause = makeState('hustle_hash_1');
     sPause = stepSimulation(sPause, 75.0); // enters last_call
     const beforePauseEvents = consumeEvents(sPause);
     sPause = beforePauseEvents.state;
@@ -501,7 +501,7 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
   });
 
   it('builds a strictly read-only, deeply frozen DebugSnapshot with zero functions/mutators and detached from live GameState', () => {
-    let s = makeState('rocket_diner_5', { upgrades: { venue_helper: 1 } });
+    let s = makeState('moonbase_malt_5', { upgrades: { venue_helper: 1 } });
     s = stepSimulation(s, 3.0);
     spawnSpillAtAnchor(s);
     const snap = buildDebugSnapshot(s);
@@ -523,7 +523,7 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
       (snap as unknown as { score: number }).score = 999999;
     }).toThrow(TypeError);
     expect(() => {
-      (snap.flo.pos as unknown as { x: number }).x = 0;
+      (snap.waitress.pos as unknown as { x: number }).x = 0;
     }).toThrow(TypeError);
     expect(() => {
       (snap.tables as unknown as unknown[]).push({});
@@ -531,7 +531,7 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
 
     // Live state was NOT frozen!
     expect(Object.isFrozen(s)).toBe(false);
-    expect(Object.isFrozen(s.flo)).toBe(false);
+    expect(Object.isFrozen(s.waitress)).toBe(false);
     expect(Object.isFrozen(s.tables)).toBe(false);
     expect(snap.stars).toBe(s.starsEarned);
     expect(snap.stations.helperKind).toBe('divert_o');
@@ -545,30 +545,30 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
       return res.state;
     };
 
-    // Scenario A: Greasy Spoon Shift 5 win (covers ARRIVED, SEATED, ORDER_TAKEN, TICKETS_DROPPED, COOK_STARTED,
+    // Scenario A: Hustle & Hash Diner Shift 5 win (covers ARRIVED, SEATED, ORDER_TAKEN, TICKETS_DROPPED, COOK_STARTED,
     // DISH_READY, DISH_SERVED, SNACK_OR_COFFEE_ORDER_SERVED, PARTY_FINISHED_EATING, CHECK_COLLECTED,
-    // DISHES_CLEARED, DISHES_BINNED, SOOTHE_COFFEE, SKIP_CAUGHT, SPILL_SPAWNED, SPILL_CLEANED,
+    // DISHES_CLEARED, DISHES_BINNED, SOOTHE_COFFEE, JINX_CAUGHT, SPILL_SPAWNED, SPILL_CLEANED,
     // STAR_THRESHOLD_REACHED, LAST_CALL_STARTED, SHIFT_ENDED)
-    const gs5 = runCareerShiftWithBot('greasy_spoon_5', {
-      upgrades: { stove_grill: 2, flo_shoes: 2, coffee_machine: 2 },
+    const gs5 = runCareerShiftWithBot('hustle_hash_5', {
+      upgrades: { stove_grill: 2, waitress_shoes: 2, coffee_machine: 2 },
     });
     for (const e of gs5.events) observed.add(e.type);
 
-    // Scenario B: Deep Sea Shift 5 (covers SOOTHE_MENU, PAPARAZZI_SPAWNED, PAPARAZZI_SHOOED, SNACK)
-    const ds5 = runCareerShiftWithBot('deep_sea_5', {
-      upgrades: { stove_grill: 2, flo_shoes: 2, host_podium: 1, snack_counter: 1 },
+    // Scenario B: Lagoon Luau Shift 5 (covers SOOTHE_MENU, PAPARAZZI_SPAWNED, PAPARAZZI_SHOOED, SNACK)
+    const ds5 = runCareerShiftWithBot('lagoon_luau_5', {
+      upgrades: { stove_grill: 2, waitress_shoes: 2, host_podium: 1, snack_counter: 1 },
     });
     for (const e of ds5.events) observed.add(e.type);
 
-    // Scenario C: Rocket Diner Shift 5 (covers ROCKET_WARNING, ROCKET_SHIELDED, BOSS_ATTACK_SPAWNED, BOSS_ATTACK_CANCELLED)
-    const rd5 = runCareerShiftWithBot('rocket_diner_5', {
-      upgrades: { stove_grill: 3, flo_shoes: 3, venue_helper: 1 },
+    // Scenario C: Moonbase Malt Shop Shift 5 (covers ROCKET_WARNING, ROCKET_SHIELDED, BOSS_ATTACK_SPAWNED, BOSS_ATTACK_CANCELLED)
+    const rd5 = runCareerShiftWithBot('moonbase_malt_5', {
+      upgrades: { stove_grill: 3, waitress_shoes: 3, venue_helper: 1 },
     });
     for (const e of rd5.events) observed.add(e.type);
 
     // Scenario D: Targeted events (SLINGSHOT_LAUNCH, JUKEBOX_PLAYED, PARTY_CRITICAL, PARTY_WALKOUT,
     // ROCKET_HIT, BOSS_ATTACK_HIT, TABLE_WRECKED, ACTION_REJECTED, SOOTHE_COFFEE)
-    let sTgt = makeState('rocket_diner_5', { activeBoosts: ['order_slingshot'] });
+    let sTgt = makeState('moonbase_malt_5', { activeBoosts: ['order_slingshot'] });
     sTgt = stepSimulation(sTgt, 3.0);
     sTgt = collect(sTgt);
 
@@ -601,7 +601,7 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
     const t2 = sTgt.tables[1];
     const van: GameState['parties'][number] = {
       id: 'party_van_ev',
-      archetype: 'vip_van_ryder',
+      archetype: 'vip_baron_crumb',
       isVip: true,
       size: 2,
       seatColors: ['purple', 'purple'],
@@ -647,10 +647,10 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
     applyPartyHeartDelta(sTgt, vanLive, -1.0); // PARTY_WALKOUT
     sTgt = dispatchAction(sTgt, { type: 'TAP_COFFEE_STATION' }); // triggers ACTION_REJECTED if disabled/full
     sTgt = dispatchAction(sTgt, { type: 'TAP_PASS_SLOT', slotIndex: 0 }); // empty slot -> ACTION_REJECTED
-    const linaDummy = { ...van, id: 'party_lina_ev', archetype: 'vip_lina' as const, assignedTableId: 'table_3' };
-    sTgt.tables[2].occupiedByPartyId = linaDummy.id;
-    sTgt.parties.push(linaDummy);
-    const papa = spawnPaparazziForVip(sTgt, linaDummy)!;
+    const lolaDummy = { ...van, id: 'party_lola_ev', archetype: 'vip_lola' as const, assignedTableId: 'table_3' };
+    sTgt.tables[2].occupiedByPartyId = lolaDummy.id;
+    sTgt.parties.push(lolaDummy);
+    const papa = spawnPaparazziForVip(sTgt, lolaDummy)!;
     sTgt = dispatchAction(sTgt, { type: 'TAP_PAPARAZZI', paparazziId: papa.id });
     sTgt = dispatchAction(sTgt, { type: 'TAP_PAPARAZZI', paparazziId: papa.id });
     sTgt = collect(sTgt);
@@ -674,7 +674,7 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
       'JUKEBOX_PLAYED',
       'PARTY_CRITICAL',
       'PARTY_WALKOUT',
-      'SKIP_CAUGHT',
+      'JINX_CAUGHT',
       'SPILL_SPAWNED',
       'SPILL_CLEANED',
       'ROCKET_WARNING',
@@ -717,7 +717,7 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
       JUKEBOX_PLAYED: ['jukebox_riff'],
       PARTY_CRITICAL: ['angry_steam_buzz'],
       PARTY_WALKOUT: ['walkout_trombone'],
-      SKIP_CAUGHT: ['cash_register'],
+      JINX_CAUGHT: ['cash_register'],
       SPILL_SPAWNED: [],
       SPILL_CLEANED: ['podium_soothe'],
       ROCKET_WARNING: ['angry_steam_buzz'],
@@ -741,62 +741,62 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
     expect(drivenSfx.size).toBe(18);
   });
 
-  it('wins Greasy Spoon Shift 1 and Boss Shift 5 authentically via bot-driven GameActions', () => {
-    const gs1 = runCareerShiftWithBot('greasy_spoon_1', { seed: 1001 });
+  it('wins Hustle & Hash Diner Shift 1 and Boss Shift 5 authentically via bot-driven GameActions', () => {
+    const gs1 = runCareerShiftWithBot('hustle_hash_1', { seed: 1001 });
     expect(gs1.state.status).toBe('won');
     expect(gs1.state.starsEarned).toBeGreaterThanOrEqual(1);
     expect(gs1.state.objective.completed).toBe(true);
     expect(gs1.state.walkouts).toBe(0);
     expect(gs1.state.result?.totalCoinsEarned).toBeGreaterThan(0);
 
-    const gs5 = runCareerShiftWithBot('greasy_spoon_5', {
+    const gs5 = runCareerShiftWithBot('hustle_hash_5', {
       seed: 1005,
-      upgrades: { stove_grill: 2, flo_shoes: 2, coffee_machine: 2, plush_booths: 1 },
+      upgrades: { stove_grill: 2, waitress_shoes: 2, coffee_machine: 2, plush_booths: 1 },
     });
     expect(gs5.state.status).toBe('won');
     expect(gs5.state.objective.completed).toBe(true);
     expect(gs5.state.starsEarned).toBeGreaterThanOrEqual(1);
   });
 
-  it('wins Deep Sea Shift 1 and Boss Shift 10 (VIP Lina + Paparazzi + Hennui + Snacks) authentically via bot', () => {
-    const ds1 = runCareerShiftWithBot('deep_sea_1', {
+  it('wins Lagoon Luau Shift 1 and Boss Shift 10 (VIP Lola + Paparazzi + Mopsy + Snacks) authentically via bot', () => {
+    const ds1 = runCareerShiftWithBot('lagoon_luau_1', {
       seed: 2001,
-      upgrades: { stove_grill: 1, flo_shoes: 1, snack_counter: 1 },
+      upgrades: { stove_grill: 1, waitress_shoes: 1, snack_counter: 1 },
     });
     expect(ds1.state.status).toBe('won');
     expect(ds1.state.objective.completed).toBe(true);
 
-    const ds5 = runCareerShiftWithBot('deep_sea_5', {
+    const ds5 = runCareerShiftWithBot('lagoon_luau_5', {
       seed: 2005,
-      upgrades: { stove_grill: 2, flo_shoes: 2, host_podium: 2, snack_counter: 1, plush_booths: 1 },
+      upgrades: { stove_grill: 2, waitress_shoes: 2, host_podium: 2, snack_counter: 1, plush_booths: 1 },
     });
     expect(ds5.state.status).toBe('won');
     expect(ds5.state.objective.completed).toBe(true);
     expect(ds5.state.starsEarned).toBeGreaterThanOrEqual(1);
   });
 
-  it('wins Rocket Diner Shift 1, Shift 14 (Monochrome Power Outage), and Boss Shift 15 (VIP Van Ryder) authentically via bot', () => {
-    const rd1 = runCareerShiftWithBot('rocket_diner_1', {
+  it('wins Moonbase Malt Shop Shift 1, Shift 14 (Monochrome Power Outage), and Boss Shift 15 (VIP Baron Von Crumb) authentically via bot', () => {
+    const rd1 = runCareerShiftWithBot('moonbase_malt_1', {
       seed: 3001,
-      upgrades: { stove_grill: 2, flo_shoes: 2, venue_helper: 1 },
+      upgrades: { stove_grill: 2, waitress_shoes: 2, venue_helper: 1 },
     });
     expect(rd1.state.status).toBe('won');
     expect(rd1.state.objective.completed).toBe(true);
 
-    const rd4 = runCareerShiftWithBot('rocket_diner_4', {
+    const rd4 = runCareerShiftWithBot('moonbase_malt_4', {
       seed: 3004,
-      upgrades: { stove_grill: 2, flo_shoes: 2, host_podium: 2, venue_helper: 1 },
+      upgrades: { stove_grill: 2, waitress_shoes: 2, host_podium: 2, venue_helper: 1 },
     });
     expect(rd4.state.hazards.powerOutageActive).toBe(true);
     expect(rd4.state.status).toBe('won');
     expect(rd4.state.objective.completed).toBe(true);
     expect(rd4.state.colorChain.totalColorMatches).toBeGreaterThanOrEqual(6);
 
-    const rd5 = runCareerShiftWithBot('rocket_diner_5', {
+    const rd5 = runCareerShiftWithBot('moonbase_malt_5', {
       seed: 3005,
       upgrades: {
         stove_grill: 3,
-        flo_shoes: 3,
+        waitress_shoes: 3,
         coffee_machine: 2,
         host_podium: 2,
         plush_booths: 2,
@@ -809,12 +809,12 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
   });
 
   it('runs Endless Shift across escalating waves (>= 4 with venue VIP spawn) and ends cleanly on 5th walkout', () => {
-    for (const endlessId of ['endless_greasy_spoon', 'endless_rocket_diner'] as const) {
+    for (const endlessId of ['endless_hustle_hash', 'endless_moonbase_malt'] as const) {
       let s = makeState(endlessId, {
         seed: 7777,
         upgrades: {
           stove_grill: 3,
-          flo_shoes: 3,
+          waitress_shoes: 3,
           coffee_machine: 2,
           host_podium: 2,
           snack_counter: 2,
@@ -858,7 +858,7 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
 
   it('handles START_SHIFT, SELECT_WAITING_PARTY (ignoring ARRIVING), exact Last Call boundary, phantom DROP_ORDER_WHEEL regressions, and bombed-while-cooling TAP_JUKEBOX', () => {
     // 1. START_SHIFT transitions 'intro' -> 'active' and is a no-op outside 'intro'
-    const sIntro = makeState('greasy_spoon_1');
+    const sIntro = makeState('hustle_hash_1');
     sIntro.status = 'intro';
     const sStarted = dispatchAction(sIntro, { type: 'START_SHIFT' });
     expect(sStarted.status).toBe('active');
@@ -870,7 +870,7 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
     expect(sNoOp.status).toBe('paused');
 
     // 2. SELECT_WAITING_PARTY ignores ARRIVING parties, selects WAITING_IN_LINE -> seats on TAP_TABLE, and deselects on null
-    let sSel = makeState('greasy_spoon_1');
+    let sSel = makeState('hustle_hash_1');
     sSel = stepSimulation(sSel, 2.0); // Wave 1 spawns at exact delaySec=2.0 in 'ARRIVING'
     expect(sSel.parties).toHaveLength(1);
     const pArriving = sSel.parties[0];
@@ -901,9 +901,9 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
 
     // 3. Phantom duplicate DROP_ORDER_WHEEL regression A:
     // [ORDER_TICKET in hand] -> TAP_ORDER_WHEEL -> TAP_COFFEE_STATION -> TAP_PASS_SLOT
-    let sQueue = makeState('greasy_spoon_1');
-    sQueue.flo.pos = { x: 485, y: 600 }; // far from wheel so DROP_ORDER_WHEEL stays currentTask
-    sQueue.flo.hands = [{ kind: 'ORDER_TICKET', tableId: 'table_1', dishId: 'gs_cheeseburger' }];
+    let sQueue = makeState('hustle_hash_1');
+    sQueue.waitress.pos = { x: 485, y: 600 }; // far from wheel so DROP_ORDER_WHEEL stays currentTask
+    sQueue.waitress.hands = [{ kind: 'ORDER_TICKET', tableId: 'table_1', dishId: 'gs_cheeseburger' }];
     sQueue.kitchen.passSlots[0].dishId = 'gs_cheeseburger';
     sQueue.kitchen.passSlots[0].tableId = 'table_2';
     sQueue.kitchen.passSlots[0].tableNumber = 2;
@@ -911,19 +911,19 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
     sQueue = dispatchAction(sQueue, { type: 'TAP_ORDER_WHEEL' });
     sQueue = dispatchAction(sQueue, { type: 'TAP_COFFEE_STATION' });
     sQueue = dispatchAction(sQueue, { type: 'TAP_PASS_SLOT', slotIndex: 0 });
-    expect(sQueue.flo.currentTask?.actionType).toBe('DROP_ORDER_WHEEL');
-    expect(sQueue.flo.queue.map((q) => q.actionType)).toEqual([
+    expect(sQueue.waitress.currentTask?.actionType).toBe('DROP_ORDER_WHEEL');
+    expect(sQueue.waitress.queue.map((q) => q.actionType)).toEqual([
       'PICK_UP_COFFEE',
       'PICK_UP_COOKED_DISH',
     ]);
     // Re-tapping Order Wheel also must NOT enqueue a duplicate DROP_ORDER_WHEEL
     sQueue = dispatchAction(sQueue, { type: 'TAP_ORDER_WHEEL' });
-    expect(sQueue.flo.queue.filter((q) => q.actionType === 'DROP_ORDER_WHEEL')).toHaveLength(0);
+    expect(sQueue.waitress.queue.filter((q) => q.actionType === 'DROP_ORDER_WHEEL')).toHaveLength(0);
 
     // 4. Phantom duplicate DROP_ORDER_WHEEL regression B:
     // Holding 0 tickets and walking to bus dirty table_1 -> TAP_PASS_SLOT must NOT inject DROP_ORDER_WHEEL!
-    let sBus = makeState('greasy_spoon_1');
-    sBus.flo.pos = { x: 835, y: 560 };
+    let sBus = makeState('hustle_hash_1');
+    sBus.waitress.pos = { x: 835, y: 560 };
     sBus.tables[0].cleanState = 'dirty';
     sBus.tables[0].dirtyDishCount = 2;
     sBus.kitchen.passSlots[0].dishId = 'gs_cheeseburger';
@@ -932,11 +932,11 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
 
     sBus = dispatchAction(sBus, { type: 'TAP_TABLE', tableId: 'table_1' });
     sBus = dispatchAction(sBus, { type: 'TAP_PASS_SLOT', slotIndex: 0 });
-    expect(sBus.flo.currentTask?.actionType).toBe('INTERACT_TABLE');
-    expect(sBus.flo.queue.map((q) => q.actionType)).toEqual(['PICK_UP_COOKED_DISH']);
+    expect(sBus.waitress.currentTask?.actionType).toBe('INTERACT_TABLE');
+    expect(sBus.waitress.queue.map((q) => q.actionType)).toEqual(['PICK_UP_COOKED_DISH']);
 
     // 5. TAP_JUKEBOX when bombed AND cooling down rejects with 'station_disabled' (not 'station_not_ready')
-    let sJukeBomb = makeState('rocket_diner_5');
+    let sJukeBomb = makeState('moonbase_malt_5');
     sJukeBomb.stations.jukebox.cooldownTimer = 5.0;
     applyStationBomb(sJukeBomb, 'jukebox');
     sJukeBomb = dispatchAction(sJukeBomb, { type: 'TAP_JUKEBOX' });
@@ -946,8 +946,8 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
       expect(jukeRej.reason).toBe('station_disabled');
     }
 
-    // 6. Exact-duration Last Call boundary (shiftDurationSec = 74.0s on greasy_spoon_1)
-    let sLastCall = makeState('greasy_spoon_1');
+    // 6. Exact-duration Last Call boundary (shiftDurationSec = 74.0s on hustle_hash_1)
+    let sLastCall = makeState('hustle_hash_1');
     // Keep one seated party so shift stays in 'last_call' instead of immediately finalizing
     sLastCall = stepSimulation(sLastCall, 3.5);
     sLastCall = dispatchAction(sLastCall, {
@@ -964,9 +964,9 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
     expect(sLastCall.status).toBe('last_call');
   });
 
-  it('clears selectedPartyId on rejected tap-to-seat attempts (table_occupied, table_dirty, table_too_small, hennui_needs_menu, missing target) so immediate follow-up TAP_TABLE interacts cleanly', () => {
+  it('clears selectedPartyId on rejected tap-to-seat attempts (table_occupied, table_dirty, table_too_small, mopsy_needs_menu, missing target) so immediate follow-up TAP_TABLE interacts cleanly', () => {
     // 1. table_occupied: TAP_WAITING_PARTY -> SEAT_PARTY rejected clears selection & lets next TAP_TABLE take order
-    let s = makeState('greasy_spoon_1');
+    let s = makeState('hustle_hash_1');
     s = stepSimulation(s, 3.5); // Wave 1 (p1) waiting in line
     const p1Id = s.waitingQueueIds[0];
     expect(p1Id).toBeDefined();
@@ -1027,8 +1027,8 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
 
     // Immediate follow-up TAP_TABLE on occupied table_1 MUST dispatch INTERACT_TABLE and take p1's order
     s = dispatchAction(s, { type: 'TAP_TABLE', tableId: 'table_1' });
-    expect(s.flo.currentTask?.actionType).toBe('INTERACT_TABLE');
-    expect(s.flo.currentTask?.targetId).toBe('table_1');
+    expect(s.waitress.currentTask?.actionType).toBe('INTERACT_TABLE');
+    expect(s.waitress.currentTask?.targetId).toBe('table_1');
     for (let i = 0; i < 120; i++) {
       s = stepSimulation(s, 0.1);
       if (s.parties.find((p) => p.id === p1Id)?.state === 'WAITING_FOR_FOOD') {
@@ -1036,7 +1036,7 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
       }
     }
     expect(s.parties.find((p) => p.id === p1Id)?.state).toBe('WAITING_FOR_FOOD');
-    expect(s.flo.hands.some((h) => h.kind === 'ORDER_TICKET' && h.tableId === 'table_1')).toBe(true);
+    expect(s.waitress.hands.some((h) => h.kind === 'ORDER_TICKET' && h.tableId === 'table_1')).toBe(true);
 
     // 2. table_dirty: rejected SEAT_PARTY clears selection & immediate follow-up TAP_TABLE buses dirty dishes
     s.tables[1].cleanState = 'dirty';
@@ -1068,7 +1068,7 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
 
     // Immediate follow-up TAP_TABLE on dirty table_2 MUST dispatch INTERACT_TABLE and bus dishes cleanly
     s = dispatchAction(s, { type: 'TAP_TABLE', tableId: 'table_2' });
-    const dirtyTask = s.flo.currentTask ?? s.flo.queue[0];
+    const dirtyTask = s.waitress.currentTask ?? s.waitress.queue[0];
     expect(dirtyTask?.actionType).toBe('INTERACT_TABLE');
     expect(dirtyTask?.targetId).toBe('table_2');
     for (let i = 0; i < 120; i++) {
@@ -1078,7 +1078,7 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
       }
     }
     expect(s.tables[1].cleanState).toBe('clean');
-    expect(s.flo.hands.some((h) => h.kind === 'DIRTY_DISHES' && h.tableId === 'table_2')).toBe(true);
+    expect(s.waitress.hands.some((h) => h.kind === 'DIRTY_DISHES' && h.tableId === 'table_2')).toBe(true);
 
     // Missing table target also clears selectedPartyId cleanly
     s = dispatchAction(s, { type: 'SELECT_WAITING_PARTY', partyId: p2Id });
@@ -1086,8 +1086,8 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
     s = dispatchAction(s, { type: 'SEAT_PARTY', partyId: p2Id, tableId: 'table_missing' });
     expect(s.selectedPartyId).toBeNull();
 
-    // 3. table_too_small: 4-top Norbert rejected at 2-top table_1 on deep_sea_1 clears selection
-    let sSmall = makeState('deep_sea_1');
+    // 3. table_too_small: 4-top Odo rejected at 2-top table_1 on lagoon_luau_1 clears selection
+    let sSmall = makeState('lagoon_luau_1');
     for (let i = 0; i < 200; i++) {
       sSmall = stepSimulation(sSmall, 0.1);
       const fourTop = sSmall.parties.find((p) => p.size === 4 && p.state === 'WAITING_IN_LINE');
@@ -1118,55 +1118,55 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
     expect(fourTopAfter.hearts).toBe(smallHeartsBefore);
     expect(fourTopAfter.queueSlot).toBe(smallSlotBefore);
 
-    // 4. hennui_needs_menu: blue-heart Hennui rejected at clean booth on deep_sea_2 clears selection
-    let sHennui = makeState('deep_sea_2');
+    // 4. mopsy_needs_menu: blue-heart Mopsy rejected at clean booth on lagoon_luau_2 clears selection
+    let sMopsy = makeState('lagoon_luau_2');
     for (let i = 0; i < 200; i++) {
-      sHennui = stepSimulation(sHennui, 0.1);
-      const hennui = sHennui.parties.find(
-        (p) => p.archetype === 'hennui' && p.state === 'WAITING_BLUE_HEARTS',
+      sMopsy = stepSimulation(sMopsy, 0.1);
+      const mopsy = sMopsy.parties.find(
+        (p) => p.archetype === 'mopsy' && p.state === 'WAITING_BLUE_HEARTS',
       );
-      if (hennui) break;
+      if (mopsy) break;
     }
-    const hennui = sHennui.parties.find(
-      (p) => p.archetype === 'hennui' && p.state === 'WAITING_BLUE_HEARTS',
+    const mopsy = sMopsy.parties.find(
+      (p) => p.archetype === 'mopsy' && p.state === 'WAITING_BLUE_HEARTS',
     )!;
-    expect(hennui).toBeDefined();
-    const hennuiHeartsBefore = hennui.hearts;
-    const hennuiSlotBefore = hennui.queueSlot;
-    sHennui = consumeEvents(sHennui).state;
+    expect(mopsy).toBeDefined();
+    const mopsyHeartsBefore = mopsy.hearts;
+    const mopsySlotBefore = mopsy.queueSlot;
+    sMopsy = consumeEvents(sMopsy).state;
 
-    sHennui = dispatchAction(sHennui, { type: 'TAP_WAITING_PARTY', partyId: hennui.id });
-    expect(sHennui.selectedPartyId).toBe(hennui.id);
-    sHennui = dispatchAction(sHennui, {
+    sMopsy = dispatchAction(sMopsy, { type: 'TAP_WAITING_PARTY', partyId: mopsy.id });
+    expect(sMopsy.selectedPartyId).toBe(mopsy.id);
+    sMopsy = dispatchAction(sMopsy, {
       type: 'SEAT_PARTY',
-      partyId: hennui.id,
+      partyId: mopsy.id,
       tableId: 'table_1',
     });
 
-    const hennuiConsumed = consumeEvents(sHennui);
-    sHennui = hennuiConsumed.state;
-    const hennuiRej = hennuiConsumed.events.find((e) => e.type === 'ACTION_REJECTED');
-    expect(hennuiRej?.type).toBe('ACTION_REJECTED');
-    if (hennuiRej?.type === 'ACTION_REJECTED') {
-      expect(hennuiRej.reason).toBe('hennui_needs_menu');
-      expect(hennuiRej.targetId).toBe(hennui.id);
+    const mopsyConsumed = consumeEvents(sMopsy);
+    sMopsy = mopsyConsumed.state;
+    const mopsyRej = mopsyConsumed.events.find((e) => e.type === 'ACTION_REJECTED');
+    expect(mopsyRej?.type).toBe('ACTION_REJECTED');
+    if (mopsyRej?.type === 'ACTION_REJECTED') {
+      expect(mopsyRej.reason).toBe('mopsy_needs_menu');
+      expect(mopsyRej.targetId).toBe(mopsy.id);
     }
-    expect(sHennui.selectedPartyId).toBeNull();
-    const hennuiAfter = sHennui.parties.find((p) => p.id === hennui.id)!;
-    expect(hennuiAfter.state).toBe('WAITING_BLUE_HEARTS');
-    expect(hennuiAfter.blueHearts).toBe(true);
-    expect(hennuiAfter.hearts).toBe(hennuiHeartsBefore);
-    expect(hennuiAfter.queueSlot).toBe(hennuiSlotBefore);
+    expect(sMopsy.selectedPartyId).toBeNull();
+    const mopsyAfter = sMopsy.parties.find((p) => p.id === mopsy.id)!;
+    expect(mopsyAfter.state).toBe('WAITING_BLUE_HEARTS');
+    expect(mopsyAfter.blueHearts).toBe(true);
+    expect(mopsyAfter.hearts).toBe(mopsyHeartsBefore);
+    expect(mopsyAfter.queueSlot).toBe(mopsySlotBefore);
   });
 
   it('snaps WAITING_IN_LINE and WAITING_BLUE_HEARTS parties immediately on queue reassignment while preserving smooth ARRIVING walk-in (BUG-3 hitbox race regression)', () => {
     // 1. ARRIVING walk-in animation preserved + WAITING_IN_LINE immediate Slot 0 snap on seating
-    const gsLayout = VENUE_LAYOUTS.greasy_spoon.stations;
+    const gsLayout = VENUE_LAYOUTS.hustle_hash.stations;
     const gsDoor = gsLayout.doorPos;
     const gsSlot0 = gsLayout.queueSlots[0];
     const gsSlot1 = gsLayout.queueSlots[1];
 
-    let s = makeState('greasy_spoon_1', { seed: 1011 });
+    let s = makeState('hustle_hash_1', { seed: 1011 });
     // Spawn Wave 1 (delaySec = 2) -> ARRIVING near entrance door (NOT teleported to Slot 0)
     s = stepSimulation(s, 2.05);
     expect(s.waitingQueueIds).toHaveLength(1);
@@ -1259,10 +1259,10 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
       prevP3Y = p3Tick.pos.y;
     }
 
-    // 2. WAITING_BLUE_HEARTS (Hennui on deep_sea_2) snaps cleanly when Slot 0 is seated,
+    // 2. WAITING_BLUE_HEARTS (Mopsy on lagoon_luau_2) snaps cleanly when Slot 0 is seated,
     //    and BUG-1 rejection selection-clear remains intact right after snap
-    const dsSlots = VENUE_LAYOUTS.deep_sea.stations.queueSlots;
-    let sHen = makeState('deep_sea_2', { seed: 2022 });
+    const dsSlots = VENUE_LAYOUTS.lagoon_luau.stations.queueSlots;
+    let sHen = makeState('lagoon_luau_2', { seed: 2022 });
     for (let i = 0; i < 300; i++) {
       sHen = stepSimulation(sHen, 0.05);
       const q0 = sHen.parties.find((p) => p.id === sHen.waitingQueueIds[0]);
@@ -1272,103 +1272,103 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
       }
     }
     const dsWave1Id = sHen.waitingQueueIds[0];
-    const hennuiId = sHen.waitingQueueIds[1];
-    const hennuiBefore = sHen.parties.find((p) => p.id === hennuiId)!;
-    expect(hennuiBefore.archetype).toBe('hennui');
-    expect(hennuiBefore.state).toBe('WAITING_BLUE_HEARTS');
-    expect(hennuiBefore.pos).toEqual({ x: dsSlots[1].x, y: dsSlots[1].y });
+    const mopsyId = sHen.waitingQueueIds[1];
+    const mopsyBefore = sHen.parties.find((p) => p.id === mopsyId)!;
+    expect(mopsyBefore.archetype).toBe('mopsy');
+    expect(mopsyBefore.state).toBe('WAITING_BLUE_HEARTS');
+    expect(mopsyBefore.pos).toEqual({ x: dsSlots[1].x, y: dsSlots[1].y });
 
     sHen = dispatchAction(sHen, { type: 'SEAT_PARTY', partyId: dsWave1Id, tableId: 'table_1' });
-    const hennuiSnapped = sHen.parties.find((p) => p.id === hennuiId)!;
-    expect(hennuiSnapped.state).toBe('WAITING_BLUE_HEARTS');
-    expect(hennuiSnapped.blueHearts).toBe(true);
-    expect(hennuiSnapped.queueSlot).toBe(0);
-    expect(hennuiSnapped.targetPos).toEqual({ x: dsSlots[0].x, y: dsSlots[0].y });
-    expect(hennuiSnapped.pos).toEqual({ x: dsSlots[0].x, y: dsSlots[0].y });
-    expect(hitTestWorld(sHen, dsSlots[0].x, dsSlots[0].y)?.id).toBe(hennuiId);
+    const mopsySnapped = sHen.parties.find((p) => p.id === mopsyId)!;
+    expect(mopsySnapped.state).toBe('WAITING_BLUE_HEARTS');
+    expect(mopsySnapped.blueHearts).toBe(true);
+    expect(mopsySnapped.queueSlot).toBe(0);
+    expect(mopsySnapped.targetPos).toEqual({ x: dsSlots[0].x, y: dsSlots[0].y });
+    expect(mopsySnapped.pos).toEqual({ x: dsSlots[0].x, y: dsSlots[0].y });
+    expect(hitTestWorld(sHen, dsSlots[0].x, dsSlots[0].y)?.id).toBe(mopsyId);
 
     sHen = stepSimulation(sHen, 0.05);
-    expect(sHen.parties.find((p) => p.id === hennuiId)!.pos).toEqual({
+    expect(sHen.parties.find((p) => p.id === mopsyId)!.pos).toEqual({
       x: dsSlots[0].x,
       y: dsSlots[0].y,
     });
 
-    // BUG-1 verification after snap: rejected seating of uncured Hennui clears selectedPartyId
-    sHen = dispatchAction(sHen, { type: 'TAP_WAITING_PARTY', partyId: hennuiId });
-    expect(sHen.selectedPartyId).toBe(hennuiId);
-    sHen = dispatchAction(sHen, { type: 'SEAT_PARTY', partyId: hennuiId, tableId: 'table_2' });
+    // BUG-1 verification after snap: rejected seating of uncured Mopsy clears selectedPartyId
+    sHen = dispatchAction(sHen, { type: 'TAP_WAITING_PARTY', partyId: mopsyId });
+    expect(sHen.selectedPartyId).toBe(mopsyId);
+    sHen = dispatchAction(sHen, { type: 'SEAT_PARTY', partyId: mopsyId, tableId: 'table_2' });
     expect(sHen.selectedPartyId).toBeNull();
     const henRej = consumeEvents(sHen).events.find((e) => e.type === 'ACTION_REJECTED');
-    expect(henRej?.type === 'ACTION_REJECTED' && henRej.reason).toBe('hennui_needs_menu');
+    expect(henRej?.type === 'ACTION_REJECTED' && henRej.reason).toBe('mopsy_needs_menu');
 
-    // 3. Hugo Furst line-cutting (rocket_diner_1): newcomer cuts in while ARRIVING from door,
-    //    and WAITING_IN_LINE Hugo immediately snaps back to Slot 1 with zero hitbox drift
-    const rdLayout = VENUE_LAYOUTS.rocket_diner.stations;
+    // 3. Gus Gobble line-cutting (moonbase_malt_1): newcomer cuts in while ARRIVING from door,
+    //    and WAITING_IN_LINE Gus immediately snaps back to Slot 1 with zero hitbox drift
+    const rdLayout = VENUE_LAYOUTS.moonbase_malt.stations;
     const rdSlot0 = rdLayout.queueSlots[0];
     const rdSlot1 = rdLayout.queueSlots[1];
-    let sHugo = makeState('rocket_diner_1', { seed: 3033 });
+    let sGus = makeState('moonbase_malt_1', { seed: 3033 });
 
-    // Wait for Wave 1 (t=2, rosie) -> seat her at table_1 so Wave 2 (t=9, hugo) takes Slot 0
+    // Wait for Wave 1 (t=2, poppy) -> seat her at table_1 so Wave 2 (t=9, gus) takes Slot 0
     for (let i = 0; i < 120; i++) {
-      sHugo = stepSimulation(sHugo, 0.05);
-      if (sHugo.parties.some((p) => p.state === 'WAITING_IN_LINE')) break;
+      sGus = stepSimulation(sGus, 0.05);
+      if (sGus.parties.some((p) => p.state === 'WAITING_IN_LINE')) break;
     }
-    sHugo = dispatchAction(sHugo, {
+    sGus = dispatchAction(sGus, {
       type: 'SEAT_PARTY',
-      partyId: sHugo.waitingQueueIds[0],
+      partyId: sGus.waitingQueueIds[0],
       tableId: 'table_1',
     });
 
-    // Advance until Wave 2 (hugo) is WAITING_IN_LINE at Slot 0, just before Wave 3 (t=17, barb)
+    // Advance until Wave 2 (gus) is WAITING_IN_LINE at Slot 0, just before Wave 3 (t=17, tilly)
     for (let i = 0; i < 300; i++) {
-      sHugo = stepSimulation(sHugo, 0.05);
-      const hugo = sHugo.parties.find((p) => p.archetype === 'hugo');
-      if (hugo?.state === 'WAITING_IN_LINE' && sHugo.elapsedSec >= 16.85) break;
+      sGus = stepSimulation(sGus, 0.05);
+      const gus = sGus.parties.find((p) => p.archetype === 'gus');
+      if (gus?.state === 'WAITING_IN_LINE' && sGus.elapsedSec >= 16.85) break;
     }
-    const hugoBefore = sHugo.parties.find((p) => p.archetype === 'hugo')!;
-    expect(hugoBefore.state).toBe('WAITING_IN_LINE');
-    expect(hugoBefore.queueSlot).toBe(0);
-    expect(hugoBefore.pos).toEqual({ x: rdSlot0.x, y: rdSlot0.y });
-    expect(sHugo.waitingQueueIds).toEqual([hugoBefore.id]);
+    const gusBefore = sGus.parties.find((p) => p.archetype === 'gus')!;
+    expect(gusBefore.state).toBe('WAITING_IN_LINE');
+    expect(gusBefore.queueSlot).toBe(0);
+    expect(gusBefore.pos).toEqual({ x: rdSlot0.x, y: rdSlot0.y });
+    expect(sGus.waitingQueueIds).toEqual([gusBefore.id]);
 
-    // Step past t=17.0s so Wave 3 (barb) spawns ARRIVING and cuts ahead of Hugo!
+    // Step past t=17.0s so Wave 3 (tilly) spawns ARRIVING and cuts ahead of Gus!
     for (let i = 0; i < 10; i++) {
-      sHugo = stepSimulation(sHugo, 0.05);
-      if (sHugo.waitingQueueIds.length >= 2) break;
+      sGus = stepSimulation(sGus, 0.05);
+      if (sGus.waitingQueueIds.length >= 2) break;
     }
-    expect(sHugo.waitingQueueIds).toHaveLength(2);
-    const cutterId = sHugo.waitingQueueIds[0];
-    expect(sHugo.waitingQueueIds[1]).toBe(hugoBefore.id);
+    expect(sGus.waitingQueueIds).toHaveLength(2);
+    const cutterId = sGus.waitingQueueIds[0];
+    expect(sGus.waitingQueueIds[1]).toBe(gusBefore.id);
 
-    const cutter = sHugo.parties.find((p) => p.id === cutterId)!;
-    const hugoAfterCut = sHugo.parties.find((p) => p.id === hugoBefore.id)!;
+    const cutter = sGus.parties.find((p) => p.id === cutterId)!;
+    const gusAfterCut = sGus.parties.find((p) => p.id === gusBefore.id)!;
 
     // Newcomer cuts in at Slot 0 but continues walking smoothly from door (NOT teleported)
-    expect(cutter.archetype).toBe('barb');
+    expect(cutter.archetype).toBe('tilly');
     expect(cutter.state).toBe('ARRIVING');
     expect(cutter.queueSlot).toBe(0);
     expect(cutter.targetPos).toEqual({ x: rdSlot0.x, y: rdSlot0.y });
     expect(cutter.pos.y).toBeGreaterThan(rdSlot0.y + 200);
 
-    // Hugo immediately snapped to Slot 1 with rock-steady hitbox
-    expect(hugoAfterCut.state).toBe('WAITING_IN_LINE');
-    expect(hugoAfterCut.queueSlot).toBe(1);
-    expect(hugoAfterCut.targetPos).toEqual({ x: rdSlot1.x, y: rdSlot1.y });
-    expect(hugoAfterCut.pos).toEqual({ x: rdSlot1.x, y: rdSlot1.y });
-    expect(hitTestWorld(sHugo, rdSlot1.x, rdSlot1.y)?.id).toBe(hugoAfterCut.id);
+    // Gus immediately snapped to Slot 1 with rock-steady hitbox
+    expect(gusAfterCut.state).toBe('WAITING_IN_LINE');
+    expect(gusAfterCut.queueSlot).toBe(1);
+    expect(gusAfterCut.targetPos).toEqual({ x: rdSlot1.x, y: rdSlot1.y });
+    expect(gusAfterCut.pos).toEqual({ x: rdSlot1.x, y: rdSlot1.y });
+    expect(hitTestWorld(sGus, rdSlot1.x, rdSlot1.y)?.id).toBe(gusAfterCut.id);
 
-    // Subsequent step preserves Hugo's exact Slot 1 hitbox while cutter walks toward Slot 0
+    // Subsequent step preserves Gus's exact Slot 1 hitbox while cutter walks toward Slot 0
     const cutterYBefore = cutter.pos.y;
-    sHugo = stepSimulation(sHugo, 0.05);
-    expect(sHugo.parties.find((p) => p.id === hugoAfterCut.id)!.pos).toEqual({
+    sGus = stepSimulation(sGus, 0.05);
+    expect(sGus.parties.find((p) => p.id === gusAfterCut.id)!.pos).toEqual({
       x: rdSlot1.x,
       y: rdSlot1.y,
     });
-    expect(hitTestWorld(sHugo, rdSlot1.x, rdSlot1.y)?.id).toBe(hugoAfterCut.id);
-    expect(sHugo.parties.find((p) => p.id === cutterId)!.pos.y).toBeLessThan(cutterYBefore);
+    expect(hitTestWorld(sGus, rdSlot1.x, rdSlot1.y)?.id).toBe(gusAfterCut.id);
+    expect(sGus.parties.find((p) => p.id === cutterId)!.pos.y).toBeLessThan(cutterYBefore);
   });
 
-  it('TAP_WAITING_PARTY counts uncommitted menus so committing Hennui menu never locks out Rosie/Shakes tap-to-seat, while upgraded 2-menu Podium queues two deliveries cleanly', () => {
+  it('TAP_WAITING_PARTY counts uncommitted menus so committing Mopsy menu never locks out Poppy/Fizz tap-to-seat, while upgraded 2-menu Podium queues two deliveries cleanly', () => {
     const injectWaiting = (
       state: GameState,
       archetype: CustomerArchetypeId,
@@ -1417,103 +1417,103 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
       return party;
     };
 
-    const base = makeState('deep_sea_2', { seed: 2022 });
+    const base = makeState('lagoon_luau_2', { seed: 2022 });
     base.nextWaveIndex = base.totalPlannedParties;
     base.nextSpillAtSec = 0;
-    base.flo.pos = { x: 900, y: 500 }; // Far from podium so PICK_UP_MENU stays active
-    const rosie = injectWaiting(base, 'rosie', ['red', 'red']);
-    const hennui = injectWaiting(base, 'hennui', ['blue', 'blue']);
-    const shakes = injectWaiting(base, 'shakes', ['green', 'green']);
+    base.waitress.pos = { x: 900, y: 500 }; // Far from podium so PICK_UP_MENU stays active
+    const poppy = injectWaiting(base, 'poppy', ['red', 'red']);
+    const mopsy = injectWaiting(base, 'mopsy', ['blue', 'blue']);
+    const fizz = injectWaiting(base, 'fizz', ['green', 'green']);
 
-    // Commit 1 menu from Podium -> Hennui
+    // Commit 1 menu from Podium -> Mopsy
     let committed = dispatchAction(base, { type: 'TAP_PODIUM' });
-    committed = dispatchAction(committed, { type: 'TAP_WAITING_PARTY', partyId: hennui.id });
+    committed = dispatchAction(committed, { type: 'TAP_WAITING_PARTY', partyId: mopsy.id });
     committed = consumeEvents(committed).state;
 
-    expect(committed.flo.currentTask?.actionType).toBe('PICK_UP_MENU');
-    expect(committed.flo.queue.map((q) => `${q.actionType}:${q.targetId}`)).toEqual([
-      `DELIVER_MENU:${hennui.id}`,
+    expect(committed.waitress.currentTask?.actionType).toBe('PICK_UP_MENU');
+    expect(committed.waitress.queue.map((q) => `${q.actionType}:${q.targetId}`)).toEqual([
+      `DELIVER_MENU:${mopsy.id}`,
     ]);
 
-    // Branch A: Tapping Rosie MUST select her for tap-to-seat (NOT queue phantom DELIVER_MENU(rosie))
-    let branchRosie = dispatchAction(committed, { type: 'TAP_WAITING_PARTY', partyId: rosie.id });
-    expect(branchRosie.selectedPartyId).toBe(rosie.id);
-    expect(branchRosie.flo.queue.map((q) => `${q.actionType}:${q.targetId}`)).toEqual([
-      `DELIVER_MENU:${hennui.id}`,
+    // Branch A: Tapping Poppy MUST select her for tap-to-seat (NOT queue phantom DELIVER_MENU(poppy))
+    let branchRosie = dispatchAction(committed, { type: 'TAP_WAITING_PARTY', partyId: poppy.id });
+    expect(branchRosie.selectedPartyId).toBe(poppy.id);
+    expect(branchRosie.waitress.queue.map((q) => `${q.actionType}:${q.targetId}`)).toEqual([
+      `DELIVER_MENU:${mopsy.id}`,
     ]);
     branchRosie = dispatchAction(branchRosie, { type: 'TAP_TABLE', tableId: 'table_1' });
-    expect(branchRosie.tables.find((t) => t.id === 'table_1')!.occupiedByPartyId).toBe(rosie.id);
+    expect(branchRosie.tables.find((t) => t.id === 'table_1')!.occupiedByPartyId).toBe(poppy.id);
 
-    // Step forward: Flo still finishes fetching menu and cures Hennui!
+    // Step forward: Pip still finishes fetching menu and cures Mopsy!
     branchRosie = stepSimulation(branchRosie, 6.0);
-    const hennuiCured = branchRosie.parties.find((p) => p.id === hennui.id)!;
-    expect(hennuiCured.blueHearts).toBe(false);
-    expect(hennuiCured.state).toBe('WAITING_IN_LINE');
+    const mopsyCured = branchRosie.parties.find((p) => p.id === mopsy.id)!;
+    expect(mopsyCured.blueHearts).toBe(false);
+    expect(mopsyCured.state).toBe('WAITING_IN_LINE');
 
-    // Branch B: Tapping Shakes while single menu is committed to Hennui MUST select Shakes with ZERO shakes_rejects_menu rejection
+    // Branch B: Tapping Fizz while single menu is committed to Mopsy MUST select Fizz with ZERO fizz_rejects_menu rejection
     const branchShakes = dispatchAction(committed, {
       type: 'TAP_WAITING_PARTY',
-      partyId: shakes.id,
+      partyId: fizz.id,
     });
-    expect(branchShakes.selectedPartyId).toBe(shakes.id);
+    expect(branchShakes.selectedPartyId).toBe(fizz.id);
     expect(consumeEvents(branchShakes).events.some((e) => e.type === 'ACTION_REJECTED')).toBe(
       false,
     );
 
     // Branch C: Upgraded host_podium: 2 with 2 PICK_UP_MENU tasks cleanly queues 2 DELIVER_MENU tasks
-    const sUp = makeState('deep_sea_2', { seed: 2023, upgrades: { host_podium: 2 } });
+    const sUp = makeState('lagoon_luau_2', { seed: 2023, upgrades: { host_podium: 2 } });
     sUp.nextWaveIndex = sUp.totalPlannedParties;
     sUp.nextSpillAtSec = 0;
-    sUp.flo.pos = { x: 900, y: 500 };
-    const uHennui = injectWaiting(sUp, 'hennui', ['blue', 'blue']);
-    const uRosie = injectWaiting(sUp, 'rosie', ['red', 'red']);
-    const uShakes = injectWaiting(sUp, 'shakes', ['green', 'green']);
+    sUp.waitress.pos = { x: 900, y: 500 };
+    const uMopsy = injectWaiting(sUp, 'mopsy', ['blue', 'blue']);
+    const uRosie = injectWaiting(sUp, 'poppy', ['red', 'red']);
+    const uShakes = injectWaiting(sUp, 'fizz', ['green', 'green']);
 
     let sDual = dispatchAction(sUp, { type: 'TAP_PODIUM' });
     sDual = dispatchAction(sDual, { type: 'TAP_PODIUM' });
-    sDual = dispatchAction(sDual, { type: 'TAP_WAITING_PARTY', partyId: uHennui.id });
+    sDual = dispatchAction(sDual, { type: 'TAP_WAITING_PARTY', partyId: uMopsy.id });
     sDual = dispatchAction(sDual, { type: 'TAP_WAITING_PARTY', partyId: uRosie.id });
-    expect(sDual.flo.currentTask?.actionType).toBe('PICK_UP_MENU');
-    expect(sDual.flo.queue.map((q) => `${q.actionType}:${q.targetId}`)).toEqual([
+    expect(sDual.waitress.currentTask?.actionType).toBe('PICK_UP_MENU');
+    expect(sDual.waitress.queue.map((q) => `${q.actionType}:${q.targetId}`)).toEqual([
       'PICK_UP_MENU:podium',
-      `DELIVER_MENU:${uHennui.id}`,
+      `DELIVER_MENU:${uMopsy.id}`,
       `DELIVER_MENU:${uRosie.id}`,
     ]);
-    // Both menus now committed -> 3rd tap on Shakes selects Shakes cleanly without rejection
+    // Both menus now committed -> 3rd tap on Fizz selects Fizz cleanly without rejection
     sDual = consumeEvents(sDual).state;
     sDual = dispatchAction(sDual, { type: 'TAP_WAITING_PARTY', partyId: uShakes.id });
     expect(sDual.selectedPartyId).toBe(uShakes.id);
     expect(consumeEvents(sDual).events.some((e) => e.type === 'ACTION_REJECTED')).toBe(false);
   });
 
-  it('TAP_TABLE on an empty clean booth with no selected party is a silent no-op while Flo is busy and at 8/8 queue cap', () => {
-    let s = makeState('greasy_spoon_1', {
+  it('TAP_TABLE on an empty clean booth with no selected party is a silent no-op while Pip is busy and at 8/8 queue cap', () => {
+    let s = makeState('hustle_hash_1', {
       seed: 96001,
       upgrades: { coffee_machine: 2, host_podium: 2 },
     });
     s.nextWaveIndex = s.totalPlannedParties;
-    s.flo.pos = { x: 1000, y: 650 };
+    s.waitress.pos = { x: 1000, y: 650 };
 
-    // Busy Flo (1 currentTask, 0 queued)
+    // Busy Pip (1 currentTask, 0 queued)
     s = dispatchAction(s, { type: 'TAP_PODIUM' });
     s = consumeEvents(s).state;
-    expect(s.flo.currentTask?.actionType).toBe('PICK_UP_MENU');
-    expect(s.flo.queue).toHaveLength(0);
+    expect(s.waitress.currentTask?.actionType).toBe('PICK_UP_MENU');
+    expect(s.waitress.queue).toHaveLength(0);
 
     s = dispatchAction(s, { type: 'TAP_TABLE', tableId: 'table_1' });
-    expect(s.flo.queue).toHaveLength(0);
+    expect(s.waitress.queue).toHaveLength(0);
     expect(consumeEvents(s).events).toHaveLength(0);
 
-    // Fill queue to exact MAX_FLO_ACTION_QUEUE (8)
-    for (let i = 0; i < MAX_FLO_ACTION_QUEUE; i++) {
+    // Fill queue to exact MAX_WAITRESS_ACTION_QUEUE (8)
+    for (let i = 0; i < MAX_WAITRESS_ACTION_QUEUE; i++) {
       s = dispatchAction(s, { type: i % 2 === 0 ? 'TAP_COFFEE_STATION' : 'TAP_PODIUM' });
     }
     s = consumeEvents(s).state;
-    expect(s.flo.queue).toHaveLength(MAX_FLO_ACTION_QUEUE);
+    expect(s.waitress.queue).toHaveLength(MAX_WAITRESS_ACTION_QUEUE);
 
     // Tapping empty clean booth at 8/8 MUST NOT emit queue_full rejection
     s = dispatchAction(s, { type: 'TAP_TABLE', tableId: 'table_2' });
-    expect(s.flo.queue).toHaveLength(MAX_FLO_ACTION_QUEUE);
+    expect(s.waitress.queue).toHaveLength(MAX_WAITRESS_ACTION_QUEUE);
     expect(consumeEvents(s).events).toHaveLength(0);
   });
 
@@ -1524,7 +1524,7 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
           levelId: protoId,
           seed: 1,
           upgrades: { ...DEFAULT_VENUE_UPGRADES },
-          decor: { ...DEFAULT_VENUE_DECOR.greasy_spoon },
+          decor: { ...DEFAULT_VENUE_DECOR.hustle_hash },
           activeBoosts: [],
           equippedHat: 'none',
         }),
@@ -1532,24 +1532,24 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
     }
 
     const sanitized = createInitialState({
-      levelId: 'greasy_spoon_1',
+      levelId: 'hustle_hash_1',
       seed: 42,
       upgrades: {
         ...DEFAULT_VENUE_UPGRADES,
-        flo_shoes: Number.NaN,
+        waitress_shoes: Number.NaN,
         coffee_machine: -5,
         dish_bin: 1.7,
         stove_grill: 99,
-        snack_counter: 2, // invalid in greasy_spoon -> forced to 0
+        snack_counter: 2, // invalid in hustle_hash -> forced to 0
       },
-      decor: { ...DEFAULT_VENUE_DECOR.greasy_spoon },
+      decor: { ...DEFAULT_VENUE_DECOR.hustle_hash },
       activeBoosts: [],
       equippedHat: 'none',
     });
 
-    expect(sanitized.upgrades.flo_shoes).toBe(0);
-    expect(sanitized.flo.shoeTier).toBe(0);
-    expect(Number.isFinite(sanitized.flo.speed)).toBe(true);
+    expect(sanitized.upgrades.waitress_shoes).toBe(0);
+    expect(sanitized.waitress.shoeTier).toBe(0);
+    expect(Number.isFinite(sanitized.waitress.speed)).toBe(true);
     expect(sanitized.upgrades.coffee_machine).toBe(0);
     expect(sanitized.stations.coffee.tier).toBe(0);
     expect(sanitized.upgrades.dish_bin).toBe(1);
@@ -1561,7 +1561,7 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
   });
 
   it('handles invalid/extreme dtSec, invalid GameAction IDs, double-finalization idempotency, and post-ended no-ops safely', () => {
-    const base = makeState('greasy_spoon_1', { seed: 96009 });
+    const base = makeState('hustle_hash_1', { seed: 96009 });
 
     // 1. Non-positive / non-finite dtSec returns exact same state reference unchanged
     for (const badDt of [0, -1, -0.05, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
@@ -1580,7 +1580,7 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
       { type: 'TAP_PASS_SLOT', slotIndex: 1.5 },
       { type: 'TAP_WAITING_PARTY', partyId: 'ghost_party' },
       { type: 'TAP_SPILL', spillId: 'ghost_spill' },
-      { type: 'TAP_SKIP_ESCAPING', partyId: 'ghost_skip' },
+      { type: 'TAP_JINX_ESCAPING', partyId: 'ghost_jinx' },
       { type: 'TAP_PAPARAZZI', paparazziId: 'ghost_pap' },
       { type: 'TAP_BOSS_ATTACK', attackId: 'ghost_atk' },
       { type: 'TAP_ROCKET_WARNING', rocketId: 'ghost_rocket' },
@@ -1603,7 +1603,7 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
     expect(Number.isFinite(sExtreme.score)).toBe(true);
 
     // 4. Double-finalization idempotency & post-ended no-ops
-    const sFin = makeState('greasy_spoon_1', { seed: 96010 });
+    const sFin = makeState('hustle_hash_1', { seed: 96010 });
     sFin.score = 4500;
     sFin.breakdown.orderPoints = 4500;
     sFin.breakdown.totalScore = 4500;
@@ -1678,101 +1678,101 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
       return party;
     };
 
-    // Case 1: Flo holding [MENU] (0 dirty dishes) with currentTask = DROP_DISH_BIN
-    const baseMenuOnly = makeState('deep_sea_2', { seed: 96020 });
+    // Case 1: Pip holding [MENU] (0 dirty dishes) with currentTask = DROP_DISH_BIN
+    const baseMenuOnly = makeState('lagoon_luau_2', { seed: 96020 });
     baseMenuOnly.nextWaveIndex = baseMenuOnly.totalPlannedParties;
     baseMenuOnly.nextSpillAtSec = 0;
-    baseMenuOnly.flo.pos = { x: 278, y: 330 }; // at Podium, >800px from Dish Bin
-    baseMenuOnly.flo.hands = [{ kind: 'MENU' }];
-    const rosie = injectWaiting(baseMenuOnly, 'rosie', ['blue', 'blue']);
-    const shakes = injectWaiting(baseMenuOnly, 'shakes', ['green', 'green']);
+    baseMenuOnly.waitress.pos = { x: 278, y: 330 }; // at Podium, >800px from Dish Bin
+    baseMenuOnly.waitress.hands = [{ kind: 'MENU' }];
+    const poppy = injectWaiting(baseMenuOnly, 'poppy', ['blue', 'blue']);
+    const fizz = injectWaiting(baseMenuOnly, 'fizz', ['green', 'green']);
 
     const walkingToBin = dispatchAction(baseMenuOnly, { type: 'TAP_DISH_BIN' });
-    expect(walkingToBin.flo.currentTask?.actionType).toBe('DROP_DISH_BIN');
+    expect(walkingToBin.waitress.currentTask?.actionType).toBe('DROP_DISH_BIN');
     expect(countUncommittedMenusAtTail(walkingToBin)).toBe(0);
 
-    // Branch 1a: Tapping Rosie selects Rosie (0 phantom DELIVER_MENU) and TAP_TABLE seats table_1 cleanly
-    let sRosie = dispatchAction(walkingToBin, { type: 'TAP_WAITING_PARTY', partyId: rosie.id });
-    expect(sRosie.selectedPartyId).toBe(rosie.id);
-    expect(sRosie.flo.queue).toEqual([]);
+    // Branch 1a: Tapping Poppy selects Poppy (0 phantom DELIVER_MENU) and TAP_TABLE seats table_1 cleanly
+    let sRosie = dispatchAction(walkingToBin, { type: 'TAP_WAITING_PARTY', partyId: poppy.id });
+    expect(sRosie.selectedPartyId).toBe(poppy.id);
+    expect(sRosie.waitress.queue).toEqual([]);
     sRosie = dispatchAction(sRosie, { type: 'TAP_TABLE', tableId: 'table_1' });
-    expect(sRosie.tables.find((t) => t.id === 'table_1')!.occupiedByPartyId).toBe(rosie.id);
-    expect(sRosie.flo.queue).toEqual([]);
+    expect(sRosie.tables.find((t) => t.id === 'table_1')!.occupiedByPartyId).toBe(poppy.id);
+    expect(sRosie.waitress.queue).toEqual([]);
 
-    // Branch 1b: Tapping Shakes selects Shakes with ZERO shakes_rejects_menu rejection
+    // Branch 1b: Tapping Fizz selects Fizz with ZERO fizz_rejects_menu rejection
     const sShakes = dispatchAction(consumeEvents(walkingToBin).state, {
       type: 'TAP_WAITING_PARTY',
-      partyId: shakes.id,
+      partyId: fizz.id,
     });
-    expect(sShakes.selectedPartyId).toBe(shakes.id);
-    expect(sShakes.flo.queue).toEqual([]);
+    expect(sShakes.selectedPartyId).toBe(fizz.id);
+    expect(sShakes.waitress.queue).toEqual([]);
     expect(
       consumeEvents(sShakes).events.filter(
-        (e) => e.type === 'ACTION_REJECTED' && e.reason === 'shakes_rejects_menu',
+        (e) => e.type === 'ACTION_REJECTED' && e.reason === 'fizz_rejects_menu',
       ),
     ).toHaveLength(0);
 
-    // Case 2 (Control): Flo holding [DIRTY_DISHES, MENU] with currentTask = DROP_DISH_BIN
-    // Dish Bin dumps ONLY DIRTY_DISHES, preserving MENU -> tapping Hennui queues DELIVER_MENU and cures Hennui!
-    const baseDirtyAndMenu = makeState('deep_sea_2', { seed: 96021 });
+    // Case 2 (Control): Pip holding [DIRTY_DISHES, MENU] with currentTask = DROP_DISH_BIN
+    // Dish Bin dumps ONLY DIRTY_DISHES, preserving MENU -> tapping Mopsy queues DELIVER_MENU and cures Mopsy!
+    const baseDirtyAndMenu = makeState('lagoon_luau_2', { seed: 96021 });
     baseDirtyAndMenu.nextWaveIndex = baseDirtyAndMenu.totalPlannedParties;
     baseDirtyAndMenu.nextSpillAtSec = 0;
-    baseDirtyAndMenu.flo.pos = { x: 750, y: 450 };
-    baseDirtyAndMenu.flo.hands = [
+    baseDirtyAndMenu.waitress.pos = { x: 750, y: 450 };
+    baseDirtyAndMenu.waitress.hands = [
       { kind: 'DIRTY_DISHES', tableId: 'table_1', dishCount: 2 },
       { kind: 'MENU' },
     ];
-    const hennui = injectWaiting(baseDirtyAndMenu, 'hennui', ['purple', 'purple']);
+    const mopsy = injectWaiting(baseDirtyAndMenu, 'mopsy', ['purple', 'purple']);
 
     let sControl = dispatchAction(baseDirtyAndMenu, { type: 'TAP_DISH_BIN' });
-    expect(sControl.flo.currentTask?.actionType).toBe('DROP_DISH_BIN');
+    expect(sControl.waitress.currentTask?.actionType).toBe('DROP_DISH_BIN');
     expect(countUncommittedMenusAtTail(sControl)).toBe(1);
 
     // Subcase: queuing a 2nd DROP_DISH_BIN WOULD discard the preserved MENU -> count drops to 0
     const sDoubleBin = dispatchAction(sControl, { type: 'TAP_DISH_BIN' });
     expect(countUncommittedMenusAtTail(sDoubleBin)).toBe(0);
 
-    // With single DROP_DISH_BIN, tapping Hennui queues DELIVER_MENU(hennui) cleanly and cures Hennui!
-    sControl = dispatchAction(sControl, { type: 'TAP_WAITING_PARTY', partyId: hennui.id });
+    // With single DROP_DISH_BIN, tapping Mopsy queues DELIVER_MENU(mopsy) cleanly and cures Mopsy!
+    sControl = dispatchAction(sControl, { type: 'TAP_WAITING_PARTY', partyId: mopsy.id });
     expect(sControl.selectedPartyId).toBeNull();
-    expect(sControl.flo.queue.map((q) => `${q.actionType}:${q.targetId}`)).toEqual([
-      `DELIVER_MENU:${hennui.id}`,
+    expect(sControl.waitress.queue.map((q) => `${q.actionType}:${q.targetId}`)).toEqual([
+      `DELIVER_MENU:${mopsy.id}`,
     ]);
 
     sControl = stepSimulation(sControl, 10.0);
-    const hennuiCured = sControl.parties.find((p) => p.id === hennui.id)!;
-    expect(hennuiCured.blueHearts).toBe(false);
-    expect(hennuiCured.state).toBe('WAITING_IN_LINE');
-    expect(sControl.flo.hands).toEqual([]);
+    const mopsyCured = sControl.parties.find((p) => p.id === mopsy.id)!;
+    expect(mopsyCured.blueHearts).toBe(false);
+    expect(mopsyCured.state).toBe('WAITING_IN_LINE');
+    expect(sControl.waitress.hands).toEqual([]);
     expect(sControl.stations.dishBin.stackedCount).toBe(1);
 
-    // Case 3: Immediate pruning on SEAT_PARTY releases committed menu for same-tick redirection to Hennui
-    const baseRedirect = makeState('deep_sea_2', { seed: 96022 });
+    // Case 3: Immediate pruning on SEAT_PARTY releases committed menu for same-tick redirection to Mopsy
+    const baseRedirect = makeState('lagoon_luau_2', { seed: 96022 });
     baseRedirect.nextWaveIndex = baseRedirect.totalPlannedParties;
     baseRedirect.nextSpillAtSec = 0;
-    baseRedirect.flo.pos = { x: 900, y: 500 };
-    const rRosie = injectWaiting(baseRedirect, 'rosie', ['blue', 'blue']);
-    const rHennui = injectWaiting(baseRedirect, 'hennui', ['purple', 'purple']);
+    baseRedirect.waitress.pos = { x: 900, y: 500 };
+    const rRosie = injectWaiting(baseRedirect, 'poppy', ['blue', 'blue']);
+    const rMopsy = injectWaiting(baseRedirect, 'mopsy', ['purple', 'purple']);
 
     let sRedirect = dispatchAction(baseRedirect, { type: 'TAP_PODIUM' });
     sRedirect = dispatchAction(sRedirect, { type: 'TAP_WAITING_PARTY', partyId: rRosie.id });
-    expect(sRedirect.flo.queue.map((q) => `${q.actionType}:${q.targetId}`)).toEqual([
+    expect(sRedirect.waitress.queue.map((q) => `${q.actionType}:${q.targetId}`)).toEqual([
       `DELIVER_MENU:${rRosie.id}`,
     ]);
     expect(countUncommittedMenusAtTail(sRedirect)).toBe(0);
 
-    // Drag-seat Rosie -> DELIVER_MENU(rosie) pruned immediately on same tick, freeing menu for Hennui!
+    // Drag-seat Poppy -> DELIVER_MENU(poppy) pruned immediately on same tick, freeing menu for Mopsy!
     sRedirect = dispatchAction(sRedirect, {
       type: 'SEAT_PARTY',
       partyId: rRosie.id,
       tableId: 'table_1',
     });
-    expect(sRedirect.flo.queue).toEqual([]);
+    expect(sRedirect.waitress.queue).toEqual([]);
     expect(countUncommittedMenusAtTail(sRedirect)).toBe(1);
 
-    sRedirect = dispatchAction(sRedirect, { type: 'TAP_WAITING_PARTY', partyId: rHennui.id });
-    expect(sRedirect.flo.queue.map((q) => `${q.actionType}:${q.targetId}`)).toEqual([
-      `DELIVER_MENU:${rHennui.id}`,
+    sRedirect = dispatchAction(sRedirect, { type: 'TAP_WAITING_PARTY', partyId: rMopsy.id });
+    expect(sRedirect.waitress.queue.map((q) => `${q.actionType}:${q.targetId}`)).toEqual([
+      `DELIVER_MENU:${rMopsy.id}`,
     ]);
   });
 });

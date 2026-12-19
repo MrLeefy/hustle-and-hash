@@ -10,7 +10,7 @@ import type {
   CustomerArchetypeId,
   CustomerParty,
   FacingDir,
-  FloState,
+  WaitressState,
   HatId,
   KitchenState,
   PaparazziHazard,
@@ -80,10 +80,10 @@ function drawSparkleStar(
 }
 
 // ============================================================================
-// 1. FLO CHARACTER RIG (9 AnimStates, 4 Facings, 4 Shoe Tiers, 7 Hats, 6 Items)
+// 1. WAITRESS CHARACTER RIG (9 AnimStates, 4 Facings, 4 Shoe Tiers, 7 Hats, 6 Items)
 // ============================================================================
 
-function drawFloShoes(
+function drawWaitressShoes(
   ctx: CanvasRenderingContext2D,
   shoeTier: number,
   stride: number,
@@ -201,7 +201,7 @@ function drawFloShoes(
   }
 }
 
-function drawFloHat(
+function drawWaitressHat(
   ctx: CanvasRenderingContext2D,
   hat: HatId,
   timeSec: number,
@@ -210,7 +210,7 @@ function drawFloHat(
   if (hat === 'none') return;
 
   if (hat === 'astro_helmet') {
-    // Bubble glass helmet renders AFTER face so Flo's eyes stay crisp inside!
+    // Bubble glass helmet renders AFTER face so Pip's eyes stay crisp inside!
     if (layer !== 'over_face') return;
     ctx.save();
     try {
@@ -378,7 +378,7 @@ function drawFloHat(
     }
 
     case 'golden_crown': {
-      // 3-peak DinerTown gold crown
+      // 3-peak Hashville gold crown
       ctx.beginPath();
       ctx.moveTo(-11, -57);
       ctx.lineTo(-12.5, -70);
@@ -549,17 +549,17 @@ function drawCarryItem(
   }
 }
 
-function drawFloFreeArm(
+function drawWaitressFreeArm(
   ctx: CanvasRenderingContext2D,
   side: -1 | 1,
-  animState: FloState['animState'],
+  animState: WaitressState['animState'],
   isVaulting: boolean,
   stride: number,
 ): void {
-  // Puffy turquoise waitress sleeve cap
+  // Puffy violet waitress sleeve cap
   ctx.beginPath();
   ctx.arc(side * 10.5, -31.5, 4.2, 0, Math.PI * 2);
-  ctx.fillStyle = side < 0 ? '#4BCAD0' : '#1FA2A8';
+  ctx.fillStyle = side < 0 ? '#A56BC9' : '#7B3FA0';
   ctx.fill();
   ctx.strokeStyle = INK_PRIMARY;
   ctx.lineWidth = 2;
@@ -584,7 +584,7 @@ function drawFloFreeArm(
     handX = side * 16.5;
     handY = -16 + swing;
   } else {
-    // Friendly classic 2014 waitress hip-resting pose ('idle', 'serve', etc.)
+    // Friendly original waitress hip-resting pose ('idle', 'serve', etc.)
     elbowX = side * 17.5;
     elbowY = -24.5;
     handX = side * 12.5;
@@ -613,29 +613,29 @@ function drawFloFreeArm(
   ctx.stroke();
 }
 
-export function drawFlo(
+export function drawWaitress(
   ctx: CanvasRenderingContext2D,
-  flo: FloState,
+  waitress: WaitressState,
   timeSec: number,
 ): void {
-  const fx = safeNum(flo.pos.x);
-  const fy = safeNum(flo.pos.y);
-  const vx = safeNum(flo.vel.x);
-  const vy = safeNum(flo.vel.y);
+  const fx = safeNum(waitress.pos.x);
+  const fy = safeNum(waitress.pos.y);
+  const vx = safeNum(waitress.vel.x);
+  const vy = safeNum(waitress.vel.y);
   const speedMag = Math.hypot(vx, vy);
   const isMoving =
-    speedMag > 12 || flo.animState === 'walk' || flo.animState === 'skate_dash';
-  const isVaulting = flo.isVaulting || flo.animState === 'vault';
-  const vaultP = clamp(flo.vaultProgress, 0, 1);
+    speedMag > 12 || waitress.animState === 'walk' || waitress.animState === 'skate_dash';
+  const isVaulting = waitress.isVaulting || waitress.animState === 'vault';
+  const vaultP = clamp(waitress.vaultProgress, 0, 1);
   const timeMs = timeSec * 1000;
 
-  // Parabolic jump offset for Fast Flo table vaulting
+  // Parabolic jump offset for Fast Pip table vaulting
   const jumpOffsetY = isVaulting ? -4 * vaultP * (1 - vaultP) * 56 : 0;
   const stride = isMoving ? Math.sin(timeSec * 20) : 0;
 
   let bobY = 0;
   let tiltRad = 0;
-  switch (flo.animState) {
+  switch (waitress.animState) {
     case 'idle':
       bobY = Math.sin(timeSec * 3.2) * 1.6;
       break;
@@ -655,7 +655,7 @@ export function drawFlo(
       break;
     case 'serve':
       bobY = 2.5;
-      tiltRad = flo.facing === 'left' ? -0.1 : 0.1;
+      tiltRad = waitress.facing === 'left' ? -0.1 : 0.1;
       break;
     case 'mop_spill':
       tiltRad = Math.sin(timeSec * 14) * 0.14;
@@ -668,7 +668,7 @@ export function drawFlo(
       bobY = -Math.abs(Math.sin(timeSec * 9)) * 13;
       break;
   }
-  if (isVaulting && flo.animState !== 'vault') {
+  if (isVaulting && waitress.animState !== 'vault') {
     tiltRad = (0.5 - vaultP) * 0.35;
   }
 
@@ -682,21 +682,21 @@ export function drawFlo(
     const shadowAlpha = isVaulting ? 0.24 * (1 - 0.4 * Math.sin(vaultP * Math.PI)) : 0.24;
     drawShadowEllipse(ctx, fx, fy + 2, 18 * shadowScale, 7.5 * shadowScale, shadowAlpha);
 
-    // Speed lines / comic skate & vault trails behind Flo
+    // Speed lines / comic skate & vault trails behind Pip
     if (
-      flo.animState === 'skate_dash' ||
-      (flo.shoeTier >= 3 && isMoving) ||
-      (flo.shoeTier >= 2 && speedMag > 20) ||
+      waitress.animState === 'skate_dash' ||
+      (waitress.shoeTier >= 3 && isMoving) ||
+      (waitress.shoeTier >= 2 && speedMag > 20) ||
       isVaulting
     ) {
-      const dirX = speedMag > 5 ? -vx / speedMag : flo.facing === 'left' ? 1 : -1;
+      const dirX = speedMag > 5 ? -vx / speedMag : waitress.facing === 'left' ? 1 : -1;
       const dirY = speedMag > 5 ? -vy / speedMag : 0;
       ctx.save();
       try {
         for (let i = 0; i < 3; i++) {
           const spread = (i - 1) * 11;
-          const len = isVaulting ? 26 : flo.shoeTier >= 3 ? 28 : 16;
-          ctx.strokeStyle = i === 1 ? '#4BCAD0' : '#FFFFFF';
+          const len = isVaulting ? 26 : waitress.shoeTier >= 3 ? 28 : 16;
+          ctx.strokeStyle = i === 1 ? '#A56BC9' : '#FFFFFF';
           ctx.globalAlpha = 0.72;
           ctx.lineWidth = i === 1 ? 2.6 : 1.8;
           ctx.beginPath();
@@ -715,13 +715,13 @@ export function drawFlo(
       ctx.translate(fx, fy + bobY + jumpOffsetY);
       ctx.rotate(tiltRad);
 
-      const faceFlipX = flo.facing === 'left' ? -1 : 1;
-      const facingUp = flo.facing === 'up';
+      const faceFlipX = waitress.facing === 'left' ? -1 : 1;
+      const facingUp = waitress.facing === 'up';
 
       // Shoes & legs
-      drawFloShoes(ctx, flo.shoeTier, stride, isMoving, isVaulting, timeSec);
+      drawWaitressShoes(ctx, waitress.shoeTier, stride, isMoving, isVaulting, timeSec);
 
-      // Ponytail drawn behind head when facing down/left/right
+      // Side tail drawn behind head when facing down/left/right
       const ponySwing = isMoving ? -stride * 0.18 : Math.sin(timeSec * 3.2) * 0.06;
       if (!facingUp) {
         ctx.save();
@@ -734,21 +734,21 @@ export function drawFlo(
           ctx.bezierCurveTo(-14, -4, -18, 12, -8, 19);
           ctx.bezierCurveTo(-2, 13, -3, 6, 2, 4);
           ctx.closePath();
-          ctx.fillStyle = '#9C4221';
+          ctx.fillStyle = '#2B2F77';
           ctx.fill();
           ctx.strokeStyle = INK_PRIMARY;
           ctx.lineWidth = 2.4;
           ctx.stroke();
-          // Auburn cel highlight crescent
+          // Indigo cel highlight crescent
           ctx.beginPath();
           ctx.arc(-7, 5, 4.5, Math.PI * 0.8, Math.PI * 1.6);
-          ctx.strokeStyle = '#C8643B';
+          ctx.strokeStyle = '#5B6CE0';
           ctx.lineWidth = 2.2;
           ctx.stroke();
-          // Teal hair scrunchie
+          // Violet hair scrunchie
           ctx.beginPath();
           ctx.arc(-1, 1.5, 3.2, 0, Math.PI * 2);
-          ctx.fillStyle = '#1FA2A8';
+          ctx.fillStyle = '#7B3FA0';
           ctx.fill();
           ctx.strokeStyle = INK_PRIMARY;
           ctx.lineWidth = 1.6;
@@ -758,17 +758,17 @@ export function drawFlo(
         }
       }
 
-  // Turquoise waitress dress (A-line flared skirt + fitted bodice)
+  // Violet waitress dress (A-line flared skirt + fitted bodice)
   ctx.beginPath();
   ctx.moveTo(-10, -35);
   ctx.lineTo(10, -35);
   ctx.lineTo(15.5, -10);
   ctx.quadraticCurveTo(0, -6.5, -15.5, -10);
   ctx.closePath();
-  ctx.fillStyle = '#1FA2A8';
+  ctx.fillStyle = '#7B3FA0';
   ctx.fill();
   // Dress top-left highlight + right shadow
-  ctx.fillStyle = '#4BCAD0';
+  ctx.fillStyle = '#A56BC9';
   ctx.beginPath();
   ctx.moveTo(-9, -34);
   ctx.lineTo(-2, -34);
@@ -776,7 +776,7 @@ export function drawFlo(
   ctx.lineTo(-13, -11);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = '#14757A';
+  ctx.fillStyle = '#4F2370';
   ctx.beginPath();
   ctx.moveTo(5, -34);
   ctx.lineTo(9.5, -34);
@@ -795,8 +795,8 @@ export function drawFlo(
   ctx.lineWidth = 2.6;
   ctx.stroke();
 
-  // Crisp white Peter-Pan collar
-  ctx.fillStyle = '#FFFFFF';
+  // Coral neck bow (original look, no Peter-Pan collar)
+  ctx.fillStyle = '#FF7A59';
   ctx.strokeStyle = INK_PRIMARY;
   ctx.lineWidth = 1.7;
   ctx.beginPath();
@@ -809,7 +809,7 @@ export function drawFlo(
 
   // Ruffled white waist apron (front pocket or rear bow if facingUp)
   if (facingUp) {
-    ctx.fillStyle = '#FFFFFF';
+    ctx.fillStyle = '#FFD35A';
     ctx.strokeStyle = INK_PRIMARY;
     ctx.lineWidth = 1.8;
     ctx.fillRect(-10, -25, 20, 4);
@@ -829,29 +829,29 @@ export function drawFlo(
     ctx.quadraticCurveTo(6, -10, 0, -12.5);
     ctx.quadraticCurveTo(-6, -10, -12, -12.5);
     ctx.closePath();
-    ctx.fillStyle = '#FFFFFF';
+    ctx.fillStyle = '#FFD35A';
     ctx.fill();
     ctx.strokeStyle = INK_PRIMARY;
     ctx.lineWidth = 2;
     ctx.stroke();
     // Apron pocket
     drawInkedRoundedRect(ctx, -4.5, -21, 9, 5.5, 1.5, {
-      fill: '#E3ECEF',
+      fill: '#F0A92E',
       lineWidth: 1.3,
     });
   }
 
-  // Arms (animated per FloAnimState, including natural arms whenever empty-handed / free-sided)
+  // Arms (animated per WaitressAnimState, including natural arms whenever empty-handed / free-sided)
   const isArmOverride =
-    flo.animState === 'celebrate' ||
-    flo.animState === 'mop_spill' ||
-    flo.animState === 'scribble' ||
-    flo.animState === 'soothe';
+    waitress.animState === 'celebrate' ||
+    waitress.animState === 'mop_spill' ||
+    waitress.animState === 'scribble' ||
+    waitress.animState === 'soothe';
 
   ctx.strokeStyle = INK_PRIMARY;
   ctx.lineWidth = 2.2;
   ctx.fillStyle = '#FAD0B4';
-  if (flo.animState === 'celebrate') {
+  if (waitress.animState === 'celebrate') {
     // Both arms raised high in V-pose
     for (const side of [-1, 1]) {
       ctx.beginPath();
@@ -866,7 +866,7 @@ export function drawFlo(
     }
     drawSparkleStar(ctx, -20, -56, 5.5, '#FFE066');
     drawSparkleStar(ctx, 21, -54, 4.8, '#FFE066');
-  } else if (flo.animState === 'mop_spill') {
+  } else if (waitress.animState === 'mop_spill') {
     const mopSweep = Math.sin(timeSec * 14) * 14;
     // Wooden mop handle + shaggy cream/cyan mop head
     ctx.strokeStyle = INK_PRIMARY;
@@ -906,11 +906,11 @@ export function drawFlo(
       ctx.arc(mopSweep + (i - 1) * 7, -6 - bPhase * 22, 2.8 + (i % 2), 0, Math.PI * 2);
       ctx.fillStyle = 'rgba(180, 244, 255, 0.72)';
       ctx.fill();
-      ctx.strokeStyle = '#4BCAD0';
+      ctx.strokeStyle = '#A56BC9';
       ctx.lineWidth = 1.1;
       ctx.stroke();
     }
-  } else if (flo.animState === 'scribble') {
+  } else if (waitress.animState === 'scribble') {
     // Mini notepad in left hand + rapid writing pencil in right hand
     drawInkedRoundedRect(ctx, -20, -34, 11, 13, 2, {
       fill: '#FFFDF7',
@@ -932,9 +932,9 @@ export function drawFlo(
     ctx.moveTo(-18, -26);
     ctx.lineTo(-13 + penOsc * 0.4, -26);
     ctx.stroke();
-  } else if (flo.animState === 'soothe') {
-    if (flo.hands.length < 1) {
-      drawFloFreeArm(ctx, -1, 'idle', false, 0);
+  } else if (waitress.animState === 'soothe') {
+    if (waitress.hands.length < 1) {
+      drawWaitressFreeArm(ctx, -1, 'idle', false, 0);
     }
     const waveAngle = Math.sin(timeSec * 10) * 0.45;
     ctx.save();
@@ -960,12 +960,12 @@ export function drawFlo(
     ctx.arc(24, -44, 6, -Math.PI * 0.65, Math.PI * 0.15);
     ctx.stroke();
   } else if (!isArmOverride) {
-    // Draw authentic inked cel-shaded waitress arm on every unoccupied side (left slot 0, right slot 1)
-    if (flo.hands.length < 1) {
-      drawFloFreeArm(ctx, -1, flo.animState, isVaulting, stride);
+    // Draw original inked cel-shaded waitress arm on every unoccupied side (left slot 0, right slot 1)
+    if (waitress.hands.length < 1) {
+      drawWaitressFreeArm(ctx, -1, waitress.animState, isVaulting, stride);
     }
-    if (flo.hands.length < 2) {
-      drawFloFreeArm(ctx, 1, flo.animState, isVaulting, stride);
+    if (waitress.hands.length < 2) {
+      drawWaitressFreeArm(ctx, 1, waitress.animState, isVaulting, stride);
     }
   }
 
@@ -983,8 +983,8 @@ export function drawFlo(
     ctx.lineWidth = 2.6;
     ctx.stroke();
 
-    // Auburn hair crown & classic 2014 side-swept bangs (clean branch: zero double-ring on facingUp!)
-    ctx.fillStyle = '#9C4221';
+    // Indigo hair crown & original side-swept bangs (clean branch: zero double-ring on facingUp!)
+    ctx.fillStyle = '#2B2F77';
     ctx.strokeStyle = INK_PRIMARY;
     ctx.lineWidth = 2.3;
     if (facingUp) {
@@ -1005,9 +1005,25 @@ export function drawFlo(
     // Hair cel highlight arc
     ctx.beginPath();
     ctx.arc(-2, -55, 8.5, Math.PI * 1.15, Math.PI * 1.75);
-    ctx.strokeStyle = '#C8643B';
+    ctx.strokeStyle = '#5B6CE0';
     ctx.lineWidth = 2.3;
     ctx.stroke();
+
+    // Twin space-buns (original hairstyle) with coral scrunchies
+    for (const bunX of [-10.5, 10.5]) {
+      ctx.beginPath();
+      ctx.arc(bunX, -60.5, 5.4, 0, Math.PI * 2);
+      ctx.fillStyle = '#2B2F77';
+      ctx.fill();
+      ctx.strokeStyle = INK_PRIMARY;
+      ctx.lineWidth = 2.1;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(bunX, -57, 2.2, 0, Math.PI * 2);
+      ctx.fillStyle = '#FF7A59';
+      ctx.fill();
+      ctx.stroke();
+    }
 
     if (facingUp) {
       // Rear ponytail bobbing cleanly in back
@@ -1016,23 +1032,23 @@ export function drawFlo(
         ctx.translate(0, -46);
         ctx.rotate(ponySwing);
         traceEllipsePath(ctx, 0, 8, 6.5, 9.5);
-        ctx.fillStyle = '#9C4221';
+        ctx.fillStyle = '#2B2F77';
         ctx.fill();
         ctx.strokeStyle = INK_PRIMARY;
         ctx.lineWidth = 2.2;
         ctx.stroke();
         ctx.beginPath();
         ctx.arc(0, -1, 3.6, 0, Math.PI * 2);
-        ctx.fillStyle = '#1FA2A8';
+        ctx.fillStyle = '#7B3FA0';
         ctx.fill();
         ctx.stroke();
       } finally {
         ctx.restore();
       }
     } else {
-      // Expressive 2014 eyes (blink every 4.2s)
+      // Expressive  eyes (blink every 4.2s)
       const eyeBlink = posMod1(timeSec / 4.2) > 4.08 / 4.2;
-      const eyeOffsetX = flo.facing === 'down' ? 0 : 2.2;
+      const eyeOffsetX = waitress.facing === 'down' ? 0 : 2.2;
       for (const ex of [-4.5 + eyeOffsetX, 4.5 + eyeOffsetX]) {
         if (eyeBlink) {
           ctx.strokeStyle = INK_DEEP;
@@ -1062,7 +1078,7 @@ export function drawFlo(
       ctx.strokeStyle = INK_PRIMARY;
       ctx.lineWidth = 1.8;
       ctx.beginPath();
-      if (flo.animState === 'celebrate') {
+      if (waitress.animState === 'celebrate') {
         ctx.arc(eyeOffsetX * 0.6, -42.5, 4.2, 0.1, Math.PI - 0.1);
         ctx.fillStyle = '#E63946';
         ctx.fill();
@@ -1074,15 +1090,15 @@ export function drawFlo(
     }
 
     // Hat behind-face layer (diner_visor, red_bandanna, coffee_beanie, sailor_cap, golden_crown)
-    drawFloHat(ctx, flo.equippedHat, timeSec, 'behind_face');
+    drawWaitressHat(ctx, waitress.equippedHat, timeSec, 'behind_face');
     // Hat over-face layer (astro_helmet translucent dome)
-    drawFloHat(ctx, flo.equippedHat, timeSec, 'over_face');
+    drawWaitressHat(ctx, waitress.equippedHat, timeSec, 'over_face');
   } finally {
     ctx.restore(); // end faceFlipX
   }
 
   // Carried Items in 2-hand or 4-hand layout (unflipped so #N labels read cleanly!)
-  const useFourHands = flo.maxHands === 4 || flo.hands.length > 2;
+  const useFourHands = waitress.maxHands === 4 || waitress.hands.length > 2;
   const handAnchors: Vec2[] = useFourHands
     ? [
         { x: -25, y: -24 },
@@ -1095,14 +1111,14 @@ export function drawFlo(
         { x: 23, y: -29 },
       ];
 
-  for (let i = 0; i < Math.min(flo.hands.length, handAnchors.length); i++) {
+  for (let i = 0; i < Math.min(waitress.hands.length, handAnchors.length); i++) {
     const anchor = handAnchors[i];
-    // Turquoise sleeve cap on carried-item lower sides
+    // Violet sleeve cap on carried-item lower sides
     if (i < 2) {
       const capSide = anchor.x < 0 ? -1 : 1;
       ctx.beginPath();
       ctx.arc(capSide * 10.5, -31.5, 4.2, 0, Math.PI * 2);
-      ctx.fillStyle = capSide < 0 ? '#4BCAD0' : '#1FA2A8';
+      ctx.fillStyle = capSide < 0 ? '#A56BC9' : '#7B3FA0';
       ctx.fill();
       ctx.strokeStyle = INK_PRIMARY;
       ctx.lineWidth = 2;
@@ -1124,39 +1140,39 @@ export function drawFlo(
       ctx.lineWidth = 1.4;
       ctx.stroke();
     }
-    drawCarryItem(ctx, flo.hands[i], anchor.x, anchor.y, timeMs);
+    drawCarryItem(ctx, waitress.hands[i], anchor.x, anchor.y, timeMs);
   }
 
     } finally {
       ctx.restore(); // end body transform
     }
   } finally {
-    ctx.restore(); // end outer drawFlo
+    ctx.restore(); // end outer drawWaitress
   }
 }
 
 // ============================================================================
-// 2. COOKIE RIG & ORDER SLINGSHOT PROJECTILES
+// 2. CHEF RIG & ORDER SLINGSHOT PROJECTILES
 // ============================================================================
 
 /**
- * Shared authentic 2014 Cookie upper-body character rig (coat, buttons,
+ * Shared original Chef Bram upper-body character rig (coat, buttons,
  * neckerchief, head, separate side hair tufts, eyes + catchlights, rosy cheeks,
- * curled mustache, warm smile, and 2-pass zero-seam 3-lobe pleated white toque).
- * Used identically by in-kitchen drawCookie() and Title Screen storefront Cookie!
+ * curled mustache, warm smile, and 2-pass zero-seam slouchy green beret).
+ * Used identically by in-kitchen drawChef() and Title Screen storefront Chef Bram!
  */
-export function drawCookieUpperBody(
+export function drawChefUpperBody(
   ctx: CanvasRenderingContext2D,
   neckerchiefColor: string,
 ): void {
-  // White double-breasted chef coat torso
+  // Slate-blue double-breasted chef coat torso
   drawInkedRoundedRect(ctx, -20, 7, 40, 36, 9, {
-    fill: '#FFFFFF',
-    shadow: '#DCE6EA',
+    fill: '#3E4A5E',
+    shadow: '#2A3342',
     lineWidth: 2.5,
   });
   // Double-breasted buttons
-  ctx.fillStyle = INK_PRIMARY;
+  ctx.fillStyle = '#FFB703';
   for (const [bx, by] of [
     [-5, 18],
     [5, 18],
@@ -1189,7 +1205,7 @@ export function drawCookieUpperBody(
   ctx.stroke();
 
   // Brown side hair tufts (separate beginPath per tuft -> zero horizontal ink slash!)
-  ctx.fillStyle = '#6B3F24';
+  ctx.fillStyle = '#C2410C';
   ctx.strokeStyle = INK_PRIMARY;
   ctx.lineWidth = 1.7;
   for (const hx of [-13.2, 13.2]) {
@@ -1217,7 +1233,7 @@ export function drawCookieUpperBody(
   ctx.fill();
 
   // Cheerful curled brown mustache + warm smile
-  ctx.fillStyle = '#6B3F24';
+  ctx.fillStyle = '#C2410C';
   ctx.strokeStyle = INK_PRIMARY;
   ctx.lineWidth = 1.6;
   ctx.beginPath();
@@ -1236,82 +1252,74 @@ export function drawCookieUpperBody(
   ctx.lineWidth = 1.6;
   ctx.stroke();
 
-  // Tall pleated white chef toque (2-pass outer silhouette ink + pure white interior: zero crossing slashes!)
-  const toqueLobes: ReadonlyArray<[number, number, number]> = [
-    [-8.5, -24, 7.2],
-    [8.5, -24, 7.2],
-    [0, -27.5, 8.0],
-  ];
+  // Original slouchy forest-green beret chef hat with gold band + stalk (no beret)
   ctx.strokeStyle = INK_PRIMARY;
-  ctx.lineWidth = 4.4;
-  for (const [lx, ly, lr] of toqueLobes) {
-    ctx.beginPath();
-    ctx.arc(lx, ly, lr, 0, Math.PI * 2);
-    ctx.stroke();
-  }
+  ctx.lineWidth = 2.4;
+  // Stalk
   ctx.beginPath();
-  ctx.moveTo(-12.5, -14.5);
-  ctx.lineTo(-12.5, -23);
-  ctx.lineTo(12.5, -23);
-  ctx.lineTo(12.5, -14.5);
-  ctx.closePath();
+  ctx.moveTo(1, -26);
+  ctx.quadraticCurveTo(3, -31, 7, -31.5);
   ctx.stroke();
-
-  ctx.fillStyle = '#FFFFFF';
-  for (const [lx, ly, lr] of toqueLobes) {
-    ctx.beginPath();
-    ctx.arc(lx, ly, lr, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.fillRect(-12.5, -23, 25, 8.5);
-
-  // Subtle cel shadow along right toque lobe
-  ctx.fillStyle = '#DCE6EA';
   ctx.beginPath();
-  ctx.arc(9.2, -23.5, 4.8, -Math.PI * 0.35, Math.PI * 0.55);
+  ctx.arc(7.5, -31.5, 2.4, 0, Math.PI * 2);
+  ctx.fillStyle = '#FFB703';
   ctx.fill();
-
-  // Hatband & 3 delicate vertical pleat lines
-  drawInkedRoundedRect(ctx, -13, -18, 26, 5.2, 2, {
-    fill: '#FFFDF7',
-    shadow: '#DCE6EA',
+  ctx.stroke();
+  // Beret dome, tilted to one side
+  ctx.beginPath();
+  ctx.moveTo(-15, -13);
+  ctx.bezierCurveTo(-19, -26, -6, -31, 6, -28);
+  ctx.bezierCurveTo(19, -26, 22, -17, 15, -13);
+  ctx.closePath();
+  ctx.fillStyle = '#2F7D5B';
+  ctx.fill();
+  ctx.stroke();
+  // Beret cel highlight
+  ctx.beginPath();
+  ctx.moveTo(-10, -20);
+  ctx.quadraticCurveTo(-6, -26, 1, -26.5);
+  ctx.strokeStyle = '#58B68A';
+  ctx.lineWidth = 2.2;
+  ctx.stroke();
+  // Gold hatband with tiny spoon-and-whisk motif dots
+  drawInkedRoundedRect(ctx, -15, -15, 30, 4.6, 2, {
+    fill: '#FFB703',
+    shadow: '#D98E00',
     lineWidth: 1.8,
   });
-  ctx.strokeStyle = '#B8C7CE';
-  ctx.lineWidth = 1.3;
-  for (const px of [-4.8, 0, 4.8]) {
+  ctx.fillStyle = INK_PRIMARY;
+  for (const px of [-7, 0, 7]) {
     ctx.beginPath();
-    ctx.moveTo(px, -27);
-    ctx.lineTo(px, -19);
-    ctx.stroke();
+    ctx.arc(px, -12.7, 0.9, 0, Math.PI * 2);
+    ctx.fill();
   }
 }
 
-export function drawCookie(
+export function drawChef(
   ctx: CanvasRenderingContext2D,
   kitchen: KitchenState,
   venueId: VenueId,
   timeSec: number,
 ): void {
-  const cx = clamp(safeNum(kitchen.cookiePos.x, 640), 415, 865);
-  const cy = safeNum(kitchen.cookiePos.y, 122);
+  const cx = clamp(safeNum(kitchen.chefPos.x, 640), 415, 865);
+  const cy = safeNum(kitchen.chefPos.y, 122);
   const neckerchiefColor =
-    venueId === 'deep_sea'
+    venueId === 'lagoon_luau'
       ? '#1FA2A8'
-      : venueId === 'rocket_diner'
+      : venueId === 'moonbase_malt'
         ? '#9B4DCA'
         : '#E63946';
 
   ctx.save();
   try {
-    // Clip strictly inside open Kitchen Pass window (y: 101..158) so Cookie NEVER overlaps marquee sign (y: 68..98)!
+    // Clip strictly inside open Kitchen Pass window (y: 101..158) so Chef Bram NEVER overlaps marquee sign (y: 68..98)!
     ctx.beginPath();
     ctx.rect(392, 101, 496, 57);
     ctx.clip();
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
 
-    // Mounted Order Slingshot Y-bracket visible beside Cookie whenever slingshotActive
+    // Mounted Order Slingshot Y-bracket visible beside Chef Bram whenever slingshotActive
     if (kitchen.slingshotActive) {
       const bx = clamp(cx + 38, 430, 860);
       const by = cy + 16;
@@ -1328,7 +1336,7 @@ export function drawCookie(
       ctx.lineWidth = 2.6;
       ctx.stroke();
       // Red elastic band
-      const pull = kitchen.cookieAnimState === 'slingshot' ? 9 : 2;
+      const pull = kitchen.chefAnimState === 'slingshot' ? 9 : 2;
       ctx.strokeStyle = '#E63946';
       ctx.lineWidth = 2.4;
       ctx.beginPath();
@@ -1339,26 +1347,26 @@ export function drawCookie(
 
     let bobY = Math.sin(timeSec * 2.8) * 1.2;
     let leanX = 0;
-    if (kitchen.cookieAnimState === 'cooking') {
+    if (kitchen.chefAnimState === 'cooking') {
       bobY = Math.sin(timeSec * 14) * 1.8;
-    } else if (kitchen.cookieAnimState === 'plating') {
+    } else if (kitchen.chefAnimState === 'plating') {
       bobY = 1.8;
-    } else if (kitchen.cookieAnimState === 'slingshot') {
+    } else if (kitchen.chefAnimState === 'slingshot') {
       leanX = -3.5;
       bobY = -1.2;
-    } else if (kitchen.cookieAnimState === 'celebrate') {
-      // Bounded celebrate bounce keeps top of pleated toque cleanly at y >= 105 (well below marquee y <= 98!)
+    } else if (kitchen.chefAnimState === 'celebrate') {
+      // Bounded celebrate bounce keeps top of beret cleanly at y >= 105 (well below marquee y <= 98!)
       bobY = -Math.abs(Math.sin(timeSec * 10)) * 3.5;
     }
 
-    const cookieScale = 0.72;
+    const chefScale = 0.72;
     ctx.translate(cx + leanX, cy + 13.5 + bobY);
-    ctx.scale(cookieScale, cookieScale);
+    ctx.scale(chefScale, chefScale);
 
-    drawCookieUpperBody(ctx, neckerchiefColor);
+    drawChefUpperBody(ctx, neckerchiefColor);
 
-    // State-specific Cookie action props (positioned visibly above grill deck!)
-    if (kitchen.cookieAnimState === 'cooking') {
+    // State-specific Chef Bram action props (positioned visibly above grill deck!)
+    if (kitchen.chefAnimState === 'cooking') {
       const flip = Math.sin(timeSec * 16);
       // Cast-iron skillet flipping a sizzling patty
       ctx.save();
@@ -1388,14 +1396,14 @@ export function drawCookie(
       ctx.strokeStyle = INK_PRIMARY;
       ctx.lineWidth = 1.4;
       ctx.stroke();
-    } else if (kitchen.cookieAnimState === 'plating') {
+    } else if (kitchen.chefAnimState === 'plating') {
       traceEllipsePath(ctx, 22, 10, 11, 5);
       ctx.fillStyle = '#FFFDF7';
       ctx.fill();
       ctx.strokeStyle = INK_PRIMARY;
       ctx.lineWidth = 1.8;
       ctx.stroke();
-    } else if (kitchen.cookieAnimState === 'celebrate') {
+    } else if (kitchen.chefAnimState === 'celebrate') {
       // Raised gleaming spatula + star glints (stays strictly inside y >= 105!)
       ctx.strokeStyle = INK_PRIMARY;
       ctx.lineWidth = 3.2;
@@ -1494,21 +1502,21 @@ interface ArchetypeStyle {
 }
 
 const ARCHETYPE_STYLES: Readonly<Record<CustomerArchetypeId, ArchetypeStyle>> = {
-  rosie: { skin: '#FAD0B4', hair: '#7A462B', broadness: 1.0, heightScale: 1.0 },
-  barb: { skin: '#F5C9AC', hair: '#45283C', broadness: 0.96, heightScale: 1.02 },
-  bernie: { skin: '#F4C6A6', hair: '#6B4226', broadness: 1.02, heightScale: 0.98 },
-  shakes: { skin: '#F8D4B8', hair: '#8D5524', broadness: 0.9, heightScale: 1.0 },
-  skip: { skin: '#F0BC99', hair: '#2E221E', broadness: 0.96, heightScale: 1.03 },
-  norbert: { skin: '#EFC0A0', hair: '#C8CED4', broadness: 1.04, heightScale: 0.9 },
-  kingston: { skin: '#D49A72', hair: '#262328', broadness: 0.94, heightScale: 0.94 },
-  hennui: { skin: '#EFE7EE', hair: '#2D2936', hairAccent: '#7D78A8', broadness: 0.94, heightScale: 0.97 },
-  maddie: { skin: '#FAD2B8', hair: '#D48C3B', broadness: 0.96, heightScale: 1.03 },
-  hugo: { skin: '#F2C3A3', hair: '#8F6A52', hairAccent: '#D1D5DB', broadness: 1.02, heightScale: 1.02 },
-  klaus: { skin: '#F6CCA9', hair: '#A6784E', broadness: 1.15, heightScale: 1.02 },
-  agora: { skin: '#FAD7C0', hair: '#6E473B', broadness: 0.88, heightScale: 0.92 },
-  vip_gordon: { skin: '#F4C0A2', hair: '#8B6D5C', broadness: 1.18, heightScale: 1.04 },
-  vip_lina: { skin: '#FAD6BE', hair: '#F5D27B', broadness: 0.96, heightScale: 1.05 },
-  vip_van_ryder: { skin: '#EBC2A8', hair: '#1E1B24', hairAccent: '#E63946', broadness: 1.05, heightScale: 1.08 },
+  poppy: { skin: '#FAD0B4', hair: '#7A462B', broadness: 1.0, heightScale: 1.0 },
+  tilly: { skin: '#F5C9AC', hair: '#45283C', broadness: 0.96, heightScale: 1.02 },
+  bruno: { skin: '#F4C6A6', hair: '#6B4226', broadness: 1.02, heightScale: 0.98 },
+  fizz: { skin: '#F8D4B8', hair: '#8D5524', broadness: 0.9, heightScale: 1.0 },
+  jinx: { skin: '#F0BC99', hair: '#2E221E', broadness: 0.96, heightScale: 1.03 },
+  odo: { skin: '#EFC0A0', hair: '#C8CED4', broadness: 1.04, heightScale: 0.9 },
+  marlowe: { skin: '#D49A72', hair: '#262328', broadness: 0.94, heightScale: 0.94 },
+  mopsy: { skin: '#EFE7EE', hair: '#2D2936', hairAccent: '#7D78A8', broadness: 0.94, heightScale: 0.97 },
+  dahlia: { skin: '#FAD2B8', hair: '#D48C3B', broadness: 0.96, heightScale: 1.03 },
+  gus: { skin: '#F2C3A3', hair: '#8F6A52', hairAccent: '#D1D5DB', broadness: 1.02, heightScale: 1.02 },
+  otto: { skin: '#F6CCA9', hair: '#A6784E', broadness: 1.15, heightScale: 1.02 },
+  nook: { skin: '#FAD7C0', hair: '#6E473B', broadness: 0.88, heightScale: 0.92 },
+  vip_marguerite: { skin: '#F4C0A2', hair: '#8B6D5C', broadness: 1.18, heightScale: 1.04 },
+  vip_lola: { skin: '#FAD6BE', hair: '#F5D27B', broadness: 0.96, heightScale: 1.05 },
+  vip_baron_crumb: { skin: '#EBC2A8', hair: '#1E1B24', hairAccent: '#E63946', broadness: 1.05, heightScale: 1.08 },
 };
 
 function drawCustomerMember(
@@ -1523,25 +1531,25 @@ function drawCustomerMember(
   timeSec: number,
   opts: PartyRenderOptions,
 ): void {
-  const style = ARCHETYPE_STYLES[party.archetype] ?? ARCHETYPE_STYLES.rosie;
+  const style = ARCHETYPE_STYLES[party.archetype] ?? ARCHETYPE_STYLES.poppy;
   const token = SEAT_COLOR_TOKENS[seatColor];
   const { isFlashing, hasFlamingEyes } = resolvePartyMoodFlags(party);
-  const flashOn = isFlashing && Math.sin(timeSec * Math.PI * 6) > 0; // Authentic 3Hz flash!
+  const flashOn = isFlashing && Math.sin(timeSec * Math.PI * 6) > 0; // original 3Hz flash!
 
   // Archetype-specific motion offsets
   let jitterX = 0;
   let jitterY = 0;
   let leanRad = 0;
 
-  if (party.archetype === 'shakes') {
-    // Authentic 14Hz continuous caffeine jitter
+  if (party.archetype === 'fizz') {
+    // original 14Hz continuous caffeine jitter
     jitterX += Math.sin(timeSec * 88) * 1.8;
     jitterY += Math.cos(timeSec * 107) * 0.9;
   }
   if (isFlashing) {
     jitterX += Math.sin(timeSec * 55) * 1.1;
   }
-  if (party.state === 'SKIP_ESCAPING') {
+  if (party.state === 'JINX_ESCAPING') {
     leanRad = facing === 'left' ? -0.28 : 0.28;
     jitterY -= Math.abs(Math.sin(timeSec * 22)) * 4.5;
   } else if (
@@ -1549,7 +1557,7 @@ function drawCustomerMember(
     party.state === 'WALKING_TO_TABLE' ||
     party.state === 'PAID_LEAVING' ||
     party.state === 'WALKOUT_ANGRY' ||
-    party.state === 'WALKOUT_SKIP'
+    party.state === 'WALKOUT_JINX'
   ) {
     jitterY -= Math.abs(Math.sin(timeSec * 13)) * 2.5;
   } else {
@@ -1571,7 +1579,7 @@ function drawCustomerMember(
   // VIP Aura behind figure
   if (party.isVip) {
     const auraColor =
-      party.archetype === 'vip_van_ryder'
+      party.archetype === 'vip_baron_crumb'
         ? 'rgba(155, 77, 202, 0.30)'
         : 'rgba(255, 209, 102, 0.34)';
     traceEllipsePath(ctx, 0, -28 * hs, 20, 26);
@@ -1585,7 +1593,7 @@ function drawCustomerMember(
 
     // Legs / stride
     const stride =
-      party.state === 'SKIP_ESCAPING'
+      party.state === 'JINX_ESCAPING'
         ? Math.sin(timeSec * 26) * 5
         : party.state === 'WALKING_TO_TABLE' ||
             party.state === 'ARRIVING' ||
@@ -1605,7 +1613,7 @@ function drawCustomerMember(
   const torsoTop = -31 * hs;
   const torsoH = isSeated ? 22 * hs : 21 * hs;
   const hunch =
-    party.archetype === 'klaus' && party.tableSizePenaltyActive ? 2.5 : 0;
+    party.archetype === 'otto' && party.tableSizePenaltyActive ? 2.5 : 0;
 
   drawInkedRoundedRect(ctx, -bw, torsoTop + hunch, bw * 2, torsoH, 6, {
     fill: token.fill,
@@ -1615,7 +1623,7 @@ function drawCustomerMember(
   });
 
   // Archetype-specific outfit details on torso
-  if (party.archetype === 'bernie') {
+  if (party.archetype === 'bruno') {
     // Ribbed turtleneck lines
     ctx.strokeStyle = token.shadow;
     ctx.lineWidth = 1.4;
@@ -1625,11 +1633,11 @@ function drawCustomerMember(
       ctx.lineTo(rx, torsoTop + torsoH - 3);
       ctx.stroke();
     }
-  } else if (party.archetype === 'skip') {
+  } else if (party.archetype === 'jinx') {
     // Sporty cream racing stripe on track jacket
     ctx.fillStyle = '#FFFDF7';
     ctx.fillRect(-2.5, torsoTop + 2, 5, torsoH - 4);
-  } else if (party.archetype === 'kingston') {
+  } else if (party.archetype === 'marlowe') {
     // Hoodie cream drawstrings
     ctx.strokeStyle = '#FFFDF7';
     ctx.lineWidth = 1.7;
@@ -1639,7 +1647,7 @@ function drawCustomerMember(
     ctx.moveTo(3.5, torsoTop + 3);
     ctx.lineTo(4.5, torsoTop + 12);
     ctx.stroke();
-  } else if (party.archetype === 'hugo') {
+  } else if (party.archetype === 'gus') {
     // Crisp white dress shirt V + oversized dapper bowtie
     ctx.fillStyle = '#FFFFFF';
     ctx.beginPath();
@@ -1662,7 +1670,7 @@ function drawCustomerMember(
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-  } else if (party.archetype === 'maddie') {
+  } else if (party.archetype === 'dahlia') {
     // Pearl necklace
     ctx.fillStyle = '#FFFDF7';
     for (const px of [-5, -2.5, 0, 2.5, 5]) {
@@ -1670,7 +1678,7 @@ function drawCustomerMember(
       ctx.arc(px, torsoTop + 4 + Math.abs(px) * 0.25, 1.5, 0, Math.PI * 2);
       ctx.fill();
     }
-  } else if (party.archetype === 'agora') {
+  } else if (party.archetype === 'nook') {
     // Oversized striped knit scarf wrapped high around chin
     const scarfLift = party.tableSizePenaltyActive ? -4 : -1.5;
     drawInkedRoundedRect(ctx, -bw - 1, torsoTop + scarfLift, bw * 2 + 2, 8, 3.5, {
@@ -1681,7 +1689,7 @@ function drawCustomerMember(
     ctx.fillStyle = '#FFFDF7';
     ctx.fillRect(-5, torsoTop + scarfLift + 1.5, 3, 5);
     ctx.fillRect(3, torsoTop + scarfLift + 1.5, 3, 5);
-  } else if (party.archetype === 'vip_gordon') {
+  } else if (party.archetype === 'vip_marguerite') {
     // Gold trim vest + silk chef ascot bib
     ctx.fillStyle = '#FFFDF7';
     ctx.strokeStyle = '#FFB703';
@@ -1694,7 +1702,7 @@ function drawCustomerMember(
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-  } else if (party.archetype === 'vip_lina') {
+  } else if (party.archetype === 'vip_lola') {
     // Fluffy glamour feather boa
     ctx.fillStyle = '#FFE5EC';
     ctx.strokeStyle = INK_PRIMARY;
@@ -1705,7 +1713,7 @@ function drawCustomerMember(
       ctx.fill();
       ctx.stroke();
     }
-  } else if (party.archetype === 'vip_van_ryder') {
+  } else if (party.archetype === 'vip_baron_crumb') {
     // Studded leather lapel + gold lightning bolt
     ctx.strokeStyle = '#FFD166';
     ctx.lineWidth = 2.2;
@@ -1718,13 +1726,13 @@ function drawCustomerMember(
   }
 
   // Signature Side Props
-  if (party.archetype === 'barb' && !isSeated) {
+  if (party.archetype === 'tilly' && !isSeated) {
     // Leather briefcase
     drawInkedRoundedRect(ctx, bw - 2, -16, 10, 9, 2, {
       fill: '#6B3F24',
       lineWidth: 1.6,
     });
-  } else if (party.archetype === 'norbert') {
+  } else if (party.archetype === 'odo') {
     // Curved wooden walking cane
     ctx.strokeStyle = INK_PRIMARY;
     ctx.lineWidth = 4.2;
@@ -1740,7 +1748,7 @@ function drawCustomerMember(
     ctx.strokeStyle = '#8B5A2B';
     ctx.lineWidth = 2.2;
     ctx.stroke();
-  } else if (party.archetype === 'bernie' && party.state === 'READING_MENU') {
+  } else if (party.archetype === 'bruno' && party.state === 'READING_MENU') {
     // Open paperback book with animated turning page
     drawInkedRoundedRect(ctx, -11, -24, 22, 11, 2, {
       fill: '#FFFDF7',
@@ -1760,8 +1768,8 @@ function drawCustomerMember(
   try {
     ctx.scale(flipX, 1);
 
-    // Back hair silhouettes for voluminous styles (Rosie, Maddie, Lina, Hennui)
-    if (party.archetype === 'maddie' || party.archetype === 'vip_lina') {
+    // Back hair silhouettes for voluminous styles (Poppy, Dahlia, Lola, Mopsy)
+    if (party.archetype === 'dahlia' || party.archetype === 'vip_lola') {
       ctx.fillStyle = style.hair;
       ctx.strokeStyle = INK_PRIMARY;
       ctx.lineWidth = 2.2;
@@ -1771,7 +1779,7 @@ function drawCustomerMember(
         ctx.fill();
         ctx.stroke();
       }
-    } else if (party.archetype === 'rosie' || party.archetype === 'agora') {
+    } else if (party.archetype === 'poppy' || party.archetype === 'nook') {
       ctx.fillStyle = style.hair;
       ctx.strokeStyle = INK_PRIMARY;
       ctx.lineWidth = 2;
@@ -1799,7 +1807,7 @@ function drawCustomerMember(
 
   // Archetype Hair & Headgear
   switch (party.archetype) {
-    case 'rosie': {
+    case 'poppy': {
       ctx.beginPath();
       ctx.arc(0, headY - 2, 12, Math.PI * 0.95, Math.PI * 2.05);
       ctx.closePath();
@@ -1816,7 +1824,7 @@ function drawCustomerMember(
       break;
     }
 
-    case 'barb': {
+    case 'tilly': {
       ctx.beginPath();
       ctx.arc(0, headY - 2, 12.2, Math.PI * 0.85, Math.PI * 2.15);
       ctx.closePath();
@@ -1834,7 +1842,7 @@ function drawCustomerMember(
       break;
     }
 
-    case 'shakes': {
+    case 'fizz': {
       // Baseball cap in seat color
       ctx.beginPath();
       ctx.arc(0, headY - 4, 12, Math.PI, 0);
@@ -1851,7 +1859,7 @@ function drawCustomerMember(
       break;
     }
 
-    case 'skip': {
+    case 'jinx': {
       // Slick swept-back pompadour
       ctx.beginPath();
       ctx.moveTo(-12, headY - 3);
@@ -1866,7 +1874,7 @@ function drawCustomerMember(
       break;
     }
 
-    case 'norbert': {
+    case 'odo': {
       // Dark reddish-brown fedora + matching hatband
       drawInkedRoundedRect(ctx, -15, headY - 9, 30, 3.8, 1.8, {
         fill: '#5C2C22',
@@ -1888,7 +1896,7 @@ function drawCustomerMember(
       break;
     }
 
-    case 'kingston': {
+    case 'marlowe': {
       // Spiky charcoal hair
       ctx.beginPath();
       ctx.moveTo(-11, headY - 4);
@@ -1919,7 +1927,7 @@ function drawCustomerMember(
       break;
     }
 
-    case 'hennui': {
+    case 'mopsy': {
       // Dark slouch cap over charcoal-to-lavender ombré hair
       ctx.fillStyle = style.hairAccent ?? '#7D78A8';
       for (const bx of [-8, 8]) {
@@ -1938,7 +1946,7 @@ function drawCustomerMember(
       break;
     }
 
-    case 'vip_lina': {
+    case 'vip_lola': {
       // Wide-brim chic movie-star disguise hat
       traceEllipsePath(ctx, 0, headY - 8.5, 18.5, 4.5);
       ctx.fillStyle = token.fill;
@@ -1955,7 +1963,7 @@ function drawCustomerMember(
       break;
     }
 
-    case 'vip_van_ryder': {
+    case 'vip_baron_crumb': {
       // Tall spiky obsidian & crimson-tipped rockstar hair
       ctx.beginPath();
       ctx.moveTo(-11, headY - 4);
@@ -1983,7 +1991,7 @@ function drawCustomerMember(
     }
 
     default: {
-      // Bernie, Maddie, Hugo, Klaus, Agora, VIP Gordon neat rounded crown hair
+      // Bruno, Dahlia, Gus, Otto, Nook, VIP Marguerite neat rounded crown hair
       ctx.beginPath();
       ctx.arc(0, headY - 3, 12, Math.PI * 0.92, Math.PI * 2.08);
       ctx.closePath();
@@ -1992,7 +2000,7 @@ function drawCustomerMember(
       ctx.strokeStyle = INK_PRIMARY;
       ctx.lineWidth = 2;
       ctx.stroke();
-      if (party.archetype === 'hugo') {
+      if (party.archetype === 'gus') {
         // Curled dapper mustache
         ctx.strokeStyle = '#6B4226';
         ctx.lineWidth = 2.2;
@@ -2012,7 +2020,7 @@ function drawCustomerMember(
   const exR = 4.6;
 
   if (hasFlamingEyes) {
-    // Authentic 2014 FLAMING EYES (multi-layer flickering flames from both sockets!)
+    // original FLAMING EYES (multi-layer flickering flames from both sockets!)
     for (let idx = 0; idx < 2; idx++) {
       const ex = idx === 0 ? exL : exR;
       const flicker = Math.sin(timeSec * 26 + idx * 1.7) * 3;
@@ -2057,13 +2065,13 @@ function drawCustomerMember(
       }
     }
   } else if (
-    party.archetype === 'skip' ||
-    party.archetype === 'vip_lina' ||
-    party.archetype === 'vip_van_ryder'
+    party.archetype === 'jinx' ||
+    party.archetype === 'vip_lola' ||
+    party.archetype === 'vip_baron_crumb'
   ) {
     // Signature dark sunglasses / angular rockstar shades
     const shadeFill =
-      party.archetype === 'vip_van_ryder' ? '#3B1E54' : '#1E1B24';
+      party.archetype === 'vip_baron_crumb' ? '#3B1E54' : '#1E1B24';
     drawInkedRoundedRect(ctx, -8.5, eyeY - 3, 7.2, 5.2, 1.5, {
       fill: shadeFill,
       lineWidth: 1.6,
@@ -2090,7 +2098,7 @@ function drawCustomerMember(
   } else {
     // Expressive eyes
     for (const ex of [exL, exR]) {
-      if (party.archetype === 'shakes' || party.archetype === 'klaus') {
+      if (party.archetype === 'fizz' || party.archetype === 'otto') {
         // Wide caffeinated / anxious white sclera + pinpoint pupils
         ctx.beginPath();
         ctx.arc(ex, eyeY, 3.1, 0, Math.PI * 2);
@@ -2112,7 +2120,7 @@ function drawCustomerMember(
         ctx.fillStyle = '#FFFFFF';
         ctx.fill();
       }
-      if (party.archetype === 'hennui') {
+      if (party.archetype === 'mopsy') {
         // Droopy melancholic eyelids
         ctx.fillStyle = style.skin;
         ctx.fillRect(ex - 2.6, eyeY - 3, 5.2, 2.4);
@@ -2125,8 +2133,8 @@ function drawCustomerMember(
       }
     }
 
-    // Glasses frames for Barb (cat-eye) & Bernie (thick round black-rimmed)
-    if (party.archetype === 'bernie') {
+    // Glasses frames for Tilly (cat-eye) & Bruno (thick round black-rimmed)
+    if (party.archetype === 'bruno') {
       ctx.strokeStyle = INK_DEEP;
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -2135,7 +2143,7 @@ function drawCustomerMember(
       ctx.beginPath();
       ctx.arc(exR, eyeY, 3.8, 0, Math.PI * 2);
       ctx.stroke();
-    } else if (party.archetype === 'barb') {
+    } else if (party.archetype === 'tilly') {
       ctx.strokeStyle = '#45283C';
       ctx.lineWidth = 1.8;
       ctx.beginPath();
@@ -2231,7 +2239,7 @@ function drawCustomerMember(
   // VIP Floating Gold Crown / Halo emblem above head
   if (party.isVip) {
     const crownBob = Math.sin(timeSec * 5) * 2;
-    if (party.archetype === 'vip_gordon') {
+    if (party.archetype === 'vip_marguerite') {
       ctx.beginPath();
       ctx.moveTo(-7, headY - 15 + crownBob);
       ctx.lineTo(-8, headY - 23 + crownBob);
@@ -2251,8 +2259,8 @@ function drawCustomerMember(
     }
   }
 
-  // Special Archetype Tells (Kingston anti-jukebox, Hennui gloom, Hugo chat, Ecstatic/Transform sparkles)
-  if (party.archetype === 'kingston' && party.jukeboxAnnoyedTimer > 0) {
+  // Special Archetype Tells (Marlowe anti-jukebox, Mopsy gloom, Gus chat, Ecstatic/Transform sparkles)
+  if (party.archetype === 'marlowe' && party.jukeboxAnnoyedTimer > 0) {
     ctx.strokeStyle = '#9B4DCA';
     ctx.lineWidth = 2.2;
     for (const side of [-1, 1]) {
@@ -2264,7 +2272,7 @@ function drawCustomerMember(
       ctx.stroke();
     }
   }
-  if (party.archetype === 'hennui' && party.blueHearts) {
+  if (party.archetype === 'mopsy' && party.blueHearts) {
     ctx.save();
     try {
       ctx.globalAlpha = 0.72;
@@ -2278,7 +2286,7 @@ function drawCustomerMember(
       ctx.restore();
     }
   }
-  if (party.archetype === 'hugo' && party.chatTimer > 0) {
+  if (party.archetype === 'gus' && party.chatTimer > 0) {
     drawInkedRoundedRect(ctx, 10, headY - 14, 18, 11, 5, {
       fill: '#FFFDF7',
       lineWidth: 1.5,
@@ -2391,8 +2399,8 @@ export function drawStandingParty(
   const py = safeNum(party.pos.y);
   const feetY = py + STANDING_FEET_ANCHOR_OFFSET_Y;
 
-  // Skip escape dust puffs behind feet
-  if (party.state === 'SKIP_ESCAPING') {
+  // Jinx escape dust puffs behind feet
+  if (party.state === 'JINX_ESCAPING') {
     ctx.save();
     try {
       for (let i = 0; i < 3; i++) {

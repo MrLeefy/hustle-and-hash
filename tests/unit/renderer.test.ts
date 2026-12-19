@@ -13,9 +13,9 @@ import {
   CanvasRenderer,
   computeViewport,
   drawCelShape,
-  drawCookie,
+  drawChef,
   drawDishIllustration,
-  drawFlo,
+  drawWaitress,
   drawHeartMeters,
   drawPowerOutageVignette,
   drawSpeechBubbles,
@@ -31,11 +31,11 @@ import {
 } from '../../src/renderer';
 import type {
   CarryItem,
-  CookieAnimState,
+  ChefAnimState,
   CustomerParty,
   DecorId,
   FacingDir,
-  FloAnimState,
+  WaitressAnimState,
   GameEvent,
   GameState,
   HatId,
@@ -441,7 +441,7 @@ const DEFAULT_OVERLAY: RendererOverlayState = {
 function createPartyFixture(overrides: Partial<CustomerParty> = {}): CustomerParty {
   return {
     id: 'party_1',
-    archetype: 'rosie',
+    archetype: 'poppy',
     isVip: false,
     size: 2,
     seatColors: ['red', 'blue'],
@@ -478,10 +478,10 @@ function createPartyFixture(overrides: Partial<CustomerParty> = {}): CustomerPar
   };
 }
 
-function createFixtureGameState(venueId: VenueId = 'greasy_spoon'): GameState {
+function createFixtureGameState(venueId: VenueId = 'hustle_hash'): GameState {
   const layout = VENUE_LAYOUTS[venueId];
   const st = layout.stations;
-  const snackUnlocked = venueId !== 'greasy_spoon';
+  const snackUnlocked = venueId !== 'hustle_hash';
 
   return {
     levelId: `${venueId}_1`,
@@ -528,8 +528,8 @@ function createFixtureGameState(venueId: VenueId = 'greasy_spoon'): GameState {
       failed: false,
     },
     selectedPartyId: null,
-    flo: {
-      pos: { ...st.floStartPos },
+    waitress: {
+      pos: { ...st.waitressStartPos },
       vel: { x: 120, y: 0 },
       facing: 'right',
       speed: 240,
@@ -608,10 +608,10 @@ function createFixtureGameState(venueId: VenueId = 'greasy_spoon'): GameState {
       maxStoveSlots: 2,
       maxPassSlots: 4,
       cookSpeedMultiplier: 1,
-      cookiePos: { ...st.cookieHomePos },
-      cookieTargetX: st.cookieHomePos.x,
-      cookieAnimState: 'idle',
-      cookieAnimTimer: 0,
+      chefPos: { ...st.chefHomePos },
+      chefTargetX: st.chefHomePos.x,
+      chefAnimState: 'idle',
+      chefAnimTimer: 0,
       slingshotActive: false,
       slingshotProjectiles: [],
     },
@@ -655,7 +655,7 @@ function createFixtureGameState(venueId: VenueId = 'greasy_spoon'): GameState {
         unlocked: snackUnlocked,
         tier: 0,
         snackDishId: snackUnlocked
-          ? venueId === 'deep_sea'
+          ? venueId === 'lagoon_luau'
             ? 'ds_key_lime_tart'
             : 'rd_starlight_parfait'
           : null,
@@ -706,16 +706,16 @@ function createFixtureGameState(venueId: VenueId = 'greasy_spoon'): GameState {
   };
 }
 
-describe('CanvasRenderer & 2014 Art Modules — Exhaustive Mock-Canvas2D Verification', () => {
+describe('CanvasRenderer &  Art Modules — Exhaustive Mock-Canvas2D Verification', () => {
   const vp = computeViewport(1280, 720, 2);
 
   it('renders all 3 venues x all 9 DecorIds x all 10 UpgradeIds (0..maxTier) + all 3 helper bots cleanly', () => {
     const renderer = new CanvasRenderer();
-    const venues: VenueId[] = ['greasy_spoon', 'deep_sea', 'rocket_diner'];
+    const venues: VenueId[] = ['hustle_hash', 'lagoon_luau', 'moonbase_malt'];
     const helperByVenue: Record<VenueId, HelperKind> = {
-      greasy_spoon: 'moppo',
-      deep_sea: 'swabbo',
-      rocket_diner: 'divert_o',
+      hustle_hash: 'moppo',
+      lagoon_luau: 'swabbo',
+      moonbase_malt: 'divert_o',
     };
     const helperStates: Array<'docked' | 'moving_to_target' | 'working' | 'returning'> = [
       'docked',
@@ -725,12 +725,12 @@ describe('CanvasRenderer & 2014 Art Modules — Exhaustive Mock-Canvas2D Verific
     ];
 
     // Verify all 3 venues produce distinct out-of-the-box palettes on default decor
-    const p1 = resolveVenuePalette('greasy_spoon', DEFAULT_VENUE_DECOR.greasy_spoon);
-    const p2 = resolveVenuePalette('deep_sea', DEFAULT_VENUE_DECOR.deep_sea);
-    const p3 = resolveVenuePalette('rocket_diner', DEFAULT_VENUE_DECOR.rocket_diner);
-    expect(p1.signTitle).toBe('THE GREASY SPOON');
-    expect(p2.signTitle).toBe('DEEP SEA DINER');
-    expect(p3.signTitle).toBe('ROCKET DINER');
+    const p1 = resolveVenuePalette('hustle_hash', DEFAULT_VENUE_DECOR.hustle_hash);
+    const p2 = resolveVenuePalette('lagoon_luau', DEFAULT_VENUE_DECOR.lagoon_luau);
+    const p3 = resolveVenuePalette('moonbase_malt', DEFAULT_VENUE_DECOR.moonbase_malt);
+    expect(p1.signTitle).toBe('HUSTLE & HASH DINER');
+    expect(p2.signTitle).toBe('LAGOON LUAU LOUNGE');
+    expect(p3.signTitle).toBe('MOONBASE MALT SHOP');
     expect(new Set([p1.floor.tileB, p2.floor.tileB, p3.floor.tileB]).size).toBe(3);
 
     // Exercise every venue & every decor option
@@ -771,7 +771,7 @@ describe('CanvasRenderer & 2014 Art Modules — Exhaustive Mock-Canvas2D Verific
           state.stations.snack.maxSnacks = Math.min(3, tier + 1);
           state.stations.snack.readySnacks = tier;
           state.kitchen.maxPassSlots = Math.min(6, 4 + state.upgrades.pass_heat_lamp);
-          state.flo.shoeTier = state.upgrades.flo_shoes;
+          state.waitress.shoeTier = state.upgrades.waitress_shoes;
           state.stations.helper = {
             kind: helperByVenue[venueId],
             owned: state.upgrades.venue_helper > 0,
@@ -809,9 +809,9 @@ describe('CanvasRenderer & 2014 Art Modules — Exhaustive Mock-Canvas2D Verific
     }
   });
 
-  it('exercises Flo exhaustive rig: 9 animStates, 4 facings, 4 shoeTiers, 7 hats, 6 CarryItems in 2 & 4 hands, and vaulting', () => {
+  it('exercises Pip exhaustive rig: 9 animStates, 4 facings, 4 shoeTiers, 7 hats, 6 CarryItems in 2 & 4 hands, and vaulting', () => {
     const renderer = new CanvasRenderer();
-    const animStates: FloAnimState[] = [
+    const animStates: WaitressAnimState[] = [
       'idle',
       'walk',
       'skate_dash',
@@ -835,14 +835,14 @@ describe('CanvasRenderer & 2014 Art Modules — Exhaustive Mock-Canvas2D Verific
 
     let timeMs = 500;
     for (let i = 0; i < animStates.length; i++) {
-      const state = createFixtureGameState('greasy_spoon');
-      state.flo.animState = animStates[i];
-      state.flo.facing = facings[i % facings.length];
-      state.flo.shoeTier = i % 4;
-      state.flo.equippedHat = hats[i % hats.length];
-      state.flo.maxHands = i % 2 === 0 ? 4 : 2;
-      state.flo.hands =
-        state.flo.maxHands === 4
+      const state = createFixtureGameState('hustle_hash');
+      state.waitress.animState = animStates[i];
+      state.waitress.facing = facings[i % facings.length];
+      state.waitress.shoeTier = i % 4;
+      state.waitress.equippedHat = hats[i % hats.length];
+      state.waitress.maxHands = i % 2 === 0 ? 4 : 2;
+      state.waitress.hands =
+        state.waitress.maxHands === 4
           ? [
               carryItems[i % carryItems.length],
               carryItems[(i + 1) % carryItems.length],
@@ -850,8 +850,8 @@ describe('CanvasRenderer & 2014 Art Modules — Exhaustive Mock-Canvas2D Verific
               carryItems[(i + 3) % carryItems.length],
             ]
           : [carryItems[i % carryItems.length], carryItems[(i + 1) % carryItems.length]];
-      state.flo.isVaulting = animStates[i] === 'vault';
-      state.flo.vaultProgress = 0.5;
+      state.waitress.isVaulting = animStates[i] === 'vault';
+      state.waitress.vaultProgress = 0.5;
 
       const mock = createMockCanvasContext();
       renderer.render(mock.ctx, state, vp, DEFAULT_OVERLAY, timeMs);
@@ -862,10 +862,10 @@ describe('CanvasRenderer & 2014 Art Modules — Exhaustive Mock-Canvas2D Verific
     // Explicitly verify all 7 hats and vaultProgress 0, 0.5, 1.0
     for (const hat of hats) {
       for (const vpProg of [0, 0.5, 1]) {
-        const state = createFixtureGameState('rocket_diner');
-        state.flo.equippedHat = hat;
-        state.flo.isVaulting = true;
-        state.flo.vaultProgress = vpProg;
+        const state = createFixtureGameState('moonbase_malt');
+        state.waitress.equippedHat = hat;
+        state.waitress.isVaulting = true;
+        state.waitress.vaultProgress = vpProg;
         const mock = createMockCanvasContext();
         renderer.render(mock.ctx, state, vp, DEFAULT_OVERLAY, timeMs);
         timeMs += 16;
@@ -874,9 +874,9 @@ describe('CanvasRenderer & 2014 Art Modules — Exhaustive Mock-Canvas2D Verific
     }
   });
 
-  it('exercises Cookie & Kitchen: all 5 CookieAnimStates, cooking/holding_ready stoves, 6 pass slots, order wheel & slingshot', () => {
+  it('exercises Chef Bram & Kitchen: all 5 ChefAnimStates, cooking/holding_ready stoves, 6 pass slots, order wheel & slingshot', () => {
     const renderer = new CanvasRenderer();
-    const cookieStates: CookieAnimState[] = [
+    const chefStates: ChefAnimState[] = [
       'idle',
       'cooking',
       'plating',
@@ -885,9 +885,9 @@ describe('CanvasRenderer & 2014 Art Modules — Exhaustive Mock-Canvas2D Verific
     ];
 
     let timeMs = 100;
-    for (let i = 0; i < cookieStates.length; i++) {
-      const state = createFixtureGameState('deep_sea');
-      state.kitchen.cookieAnimState = cookieStates[i];
+    for (let i = 0; i < chefStates.length; i++) {
+      const state = createFixtureGameState('lagoon_luau');
+      state.kitchen.chefAnimState = chefStates[i];
       state.kitchen.orderWheelSpinTimer = 0.4;
       state.kitchen.orderWheel = [
         { id: 't1', tableId: 'table_1', tableNumber: 1, partyId: 'p1', dishId: 'ds_clam_chowder', placedAtSec: 1 },
@@ -914,7 +914,7 @@ describe('CanvasRenderer & 2014 Art Modules — Exhaustive Mock-Canvas2D Verific
           dishId: 'ds_buttered_lobster',
           fromPos: { x: 640, y: 150 },
           toPos: { x: 418, y: 360 },
-          progress: i / (cookieStates.length - 1),
+          progress: i / (chefStates.length - 1),
         },
       ];
 
@@ -937,10 +937,10 @@ describe('CanvasRenderer & 2014 Art Modules — Exhaustive Mock-Canvas2D Verific
       'WAITING_FOR_FOOD',
       'EATING',
       'READY_FOR_CHECK',
-      'SKIP_ESCAPING',
+      'JINX_ESCAPING',
       'PAID_LEAVING',
       'WALKOUT_ANGRY',
-      'WALKOUT_SKIP',
+      'WALKOUT_JINX',
     ];
     const moodTiers: MoodTier[] = [
       'ecstatic',
@@ -957,7 +957,7 @@ describe('CanvasRenderer & 2014 Art Modules — Exhaustive Mock-Canvas2D Verific
     expect(allArchetypes).toHaveLength(15);
     for (let i = 0; i < allArchetypes.length; i++) {
       const arch = allArchetypes[i];
-      const state = createFixtureGameState('rocket_diner');
+      const state = createFixtureGameState('moonbase_malt');
       const pState = partyStates[i % partyStates.length];
       const mood = moodTiers[i % moodTiers.length];
       const isSeatedState =
@@ -985,13 +985,13 @@ describe('CanvasRenderer & 2014 Art Modules — Exhaustive Mock-Canvas2D Verific
         moodTier: mood,
         state: pState,
         assignedTableId: isSeatedState ? table.id : null,
-        blueHearts: arch.id === 'hennui' || pState === 'WAITING_BLUE_HEARTS',
+        blueHearts: arch.id === 'mopsy' || pState === 'WAITING_BLUE_HEARTS',
         isFlashing: mood === 'critical' || mood === 'flaming',
         hasFlamingEyes: mood === 'flaming',
-        jukeboxAnnoyedTimer: arch.id === 'kingston' ? 2.5 : 0,
-        chatTimer: arch.id === 'hugo' ? 1.2 : 0,
-        tableSizePenaltyActive: arch.id === 'klaus' || arch.id === 'agora',
-        transformedFrom: arch.id === 'bernie' ? 'rosie' : null,
+        jukeboxAnnoyedTimer: arch.id === 'marlowe' ? 2.5 : 0,
+        chatTimer: arch.id === 'gus' ? 1.2 : 0,
+        tableSizePenaltyActive: arch.id === 'otto' || arch.id === 'nook',
+        transformedFrom: arch.id === 'bruno' ? 'poppy' : null,
         snackRequested: true,
         snackRequestedDishId: 'rd_moon_donut',
         snackServed: pState === 'EATING',
@@ -1016,7 +1016,7 @@ describe('CanvasRenderer & 2014 Art Modules — Exhaustive Mock-Canvas2D Verific
 
   it('renders hazards, VIP attacks, disabled stations, wrecked tables, drag previews, 8-item queue & doubleTapBus', () => {
     const renderer = new CanvasRenderer();
-    const state = createFixtureGameState('rocket_diner');
+    const state = createFixtureGameState('moonbase_malt');
 
     state.tables[0].cleanState = 'dirty';
     state.tables[0].dirtyDishCount = 3;
@@ -1064,14 +1064,14 @@ describe('CanvasRenderer & 2014 Art Modules — Exhaustive Mock-Canvas2D Verific
     });
     state.hazards.disabledStations = { coffee: 6, podium: 4, jukebox: 5, snack: 3 };
 
-    state.flo.currentTask = {
+    state.waitress.currentTask = {
       id: 'cur_0',
       actionType: 'TAKE_ORDER',
       targetId: 'table_1',
       targetPos: { ...state.tables[0].servicePos },
     };
-    state.flo.waypoints = [{ x: 550, y: 460 }];
-    state.flo.queue = Array.from({ length: 8 }, (_, idx) => ({
+    state.waitress.waypoints = [{ x: 550, y: 460 }];
+    state.waitress.queue = Array.from({ length: 8 }, (_, idx) => ({
       id: `q_${idx}`,
       actionType: idx === 0 ? 'PICK_UP_CHECK' : 'TAKE_ORDER',
       targetId: state.tables[idx % state.tables.length].id,
@@ -1125,13 +1125,13 @@ describe('CanvasRenderer & 2014 Art Modules — Exhaustive Mock-Canvas2D Verific
 
   it('applies Shift 14 Monochrome Power-Outage via single-pass saturation composite with zero ctx.filter writes and safe host guards', () => {
     const renderer = new CanvasRenderer();
-    const state = createFixtureGameState('rocket_diner');
+    const state = createFixtureGameState('moonbase_malt');
     state.hazards.powerOutageActive = true;
     state.tables[0].tableColors = ['red', 'red'];
     state.parties.push(
       createPartyFixture({
         id: 'p_outage_wait',
-        archetype: 'rosie',
+        archetype: 'poppy',
         seatColors: ['red', 'red'],
         state: 'WAITING_IN_LINE',
         queueSlot: 0,
@@ -1204,11 +1204,11 @@ describe('CanvasRenderer & 2014 Art Modules — Exhaustive Mock-Canvas2D Verific
 
   it('handles ALL 34 GameEvent variants and enforces hard pool caps under 1,200-event burst stress', () => {
     const renderer = new CanvasRenderer();
-    const state = createFixtureGameState('rocket_diner');
+    const state = createFixtureGameState('moonbase_malt');
     const p = { x: 640, y: 400 };
 
     const all34Events: GameEvent[] = [
-      { type: 'PARTY_ARRIVED', partyId: 'p1', archetype: 'rosie', pos: p },
+      { type: 'PARTY_ARRIVED', partyId: 'p1', archetype: 'poppy', pos: p },
       { type: 'PARTY_SEATED', partyId: 'p1', tableId: 'table_1', pos: p, matchedSeats: 2, colorStreak: 3, colorBonus: 600, color: 'red' },
       { type: 'ORDER_TAKEN', partyId: 'p1', tableId: 'table_1', dishId: 'rd_astro_burger', pos: p, points: 40, chainStreak: 2 },
       { type: 'TICKETS_DROPPED', count: 2, pos: { x: 340, y: 168 } },
@@ -1217,16 +1217,16 @@ describe('CanvasRenderer & 2014 Art Modules — Exhaustive Mock-Canvas2D Verific
       { type: 'SLINGSHOT_LAUNCH', dishId: 'rd_astro_burger', tableId: 'table_1', fromPos: { x: 640, y: 150 }, toPos: p },
       { type: 'DISH_SERVED', partyId: 'p1', tableId: 'table_1', dishId: 'rd_astro_burger', pos: p, points: 100, chainStreak: 2 },
       { type: 'SNACK_OR_COFFEE_ORDER_SERVED', partyId: 'p1', tableId: 'table_1', kind: 'snack', pos: p, points: 200, chainStreak: 2 },
-      { type: 'PARTY_FINISHED_EATING', partyId: 'p1', tableId: 'table_1', pos: p, nextState: 'SKIP_ESCAPING' },
+      { type: 'PARTY_FINISHED_EATING', partyId: 'p1', tableId: 'table_1', pos: p, nextState: 'JINX_ESCAPING' },
       { type: 'CHECK_COLLECTED', partyId: 'p1', tableId: 'table_1', pos: p, points: 150, tipCoins: 16, chainStreak: 3 },
       { type: 'DISHES_CLEARED', tableId: 'table_1', pos: p, points: 60, chainStreak: 2 },
       { type: 'DISHES_BINNED', count: 2, pos: { x: 1145, y: 450 } },
       { type: 'SOOTHE_COFFEE', partyId: 'p1', tableId: 'table_1', pos: p, heartsRestored: 1 },
-      { type: 'SOOTHE_MENU', partyId: 'p2', pos: { x: 95, y: 260 }, curedHennui: true, heartsRestored: 2 },
+      { type: 'SOOTHE_MENU', partyId: 'p2', pos: { x: 95, y: 260 }, curedMopsy: true, heartsRestored: 2 },
       { type: 'JUKEBOX_PLAYED', pos: { x: 185, y: 195 }, calmedPartyIds: ['p1'], annoyedPartyIds: ['p_k'] },
       { type: 'PARTY_CRITICAL', partyId: 'p1', pos: p, flamingEyes: true },
-      { type: 'PARTY_WALKOUT', partyId: 'p1', archetype: 'barb', reason: 'angry', pos: p, penalty: -300, walkoutCount: 1 },
-      { type: 'SKIP_CAUGHT', partyId: 'p_skip', pos: p, points: 150, tipCoins: 12 },
+      { type: 'PARTY_WALKOUT', partyId: 'p1', archetype: 'tilly', reason: 'angry', pos: p, penalty: -300, walkoutCount: 1 },
+      { type: 'JINX_CAUGHT', partyId: 'p_jinx', pos: p, points: 150, tipCoins: 12 },
       { type: 'SPILL_SPAWNED', spillId: 'sp1', pos: p },
       { type: 'SPILL_CLEANED', spillId: 'sp1', pos: p, byHelper: false, points: 50 },
       { type: 'ROCKET_WARNING', rocketId: 'rw1', tableId: 'table_1', pos: p },
@@ -1282,7 +1282,7 @@ describe('CanvasRenderer & 2014 Art Modules — Exhaustive Mock-Canvas2D Verific
 
   it('is resilient to edge-case timestamps, degenerate viewports, booth color cross-fades & storefront backdrop', () => {
     const renderer = new CanvasRenderer();
-    const state = createFixtureGameState('greasy_spoon');
+    const state = createFixtureGameState('hustle_hash');
 
     // Degenerate viewport returns cleanly with zero draws and balanced save/restore
     const badMock = createMockCanvasContext();
@@ -1311,7 +1311,7 @@ describe('CanvasRenderer & 2014 Art Modules — Exhaustive Mock-Canvas2D Verific
     const storeMock = createMockCanvasContext();
     renderStorefrontBackdrop(storeMock.ctx, 1280, 720, 1500);
     assertCleanFrame(storeMock, 60);
-    expect(storeMock.fillTexts).toContain('THE GREASY SPOON');
+    expect(storeMock.fillTexts).toContain('HUSTLE & HASH DINER');
 
     // Storefront backdrop zero-dimension guard
     const zeroMock = createMockCanvasContext();
@@ -1320,26 +1320,26 @@ describe('CanvasRenderer & 2014 Art Modules — Exhaustive Mock-Canvas2D Verific
     expect(zeroMock.saveDepth).toBe(0);
   });
 
-  it('keeps Cookie strictly below the marquee sign (y >= 100) across all 5 CookieAnimStates including peak celebrate', () => {
-    const cookieStates: CookieAnimState[] = [
+  it('keeps Chef Bram strictly below the marquee sign (y >= 100) across all 5 ChefAnimStates including peak celebrate', () => {
+    const chefStates: ChefAnimState[] = [
       'idle',
       'cooking',
       'plating',
       'slingshot',
       'celebrate',
     ];
-    for (const animState of cookieStates) {
-      const state = createFixtureGameState('greasy_spoon');
-      state.kitchen.cookieAnimState = animState;
+    for (const animState of chefStates) {
+      const state = createFixtureGameState('hustle_hash');
+      state.kitchen.chefAnimState = animState;
       state.kitchen.slingshotActive = true;
       const mock = createMockCanvasContext();
       // Peak celebrate bounce happens at sin(timeSec * 10) = 1 -> timeSec = Math.PI / 20
-      drawCookie(mock.ctx, state.kitchen, state.venueId, Math.PI / 20);
+      drawChef(mock.ctx, state.kitchen, state.venueId, Math.PI / 20);
       assertCleanFrame(mock, 15);
       // Clip rect starts strictly at y >= 101 (marquee sign occupies y: 68..98)
       expect(mock.clipRects.length).toBeGreaterThan(0);
       expect(mock.clipRects[0].y).toBeGreaterThanOrEqual(101);
-      // Every arc top emitted by Cookie stays strictly below marquee sign (y >= 100)
+      // Every arc top emitted by Chef Bram stays strictly below marquee sign (y >= 100)
       for (const topY of mock.arcWorldYs) {
         expect(topY).toBeGreaterThanOrEqual(100);
       }
@@ -1347,10 +1347,10 @@ describe('CanvasRenderer & 2014 Art Modules — Exhaustive Mock-Canvas2D Verific
   });
 
   it('positions waiting-line hearts & bubbles strictly clear of customer faces and Podium, and draws half-heart for living <0.25 hearts', () => {
-    const state = createFixtureGameState('greasy_spoon');
-    const hennui = createPartyFixture({
-      id: 'wait_hennui',
-      archetype: 'hennui',
+    const state = createFixtureGameState('hustle_hash');
+    const mopsy = createPartyFixture({
+      id: 'wait_mopsy',
+      archetype: 'mopsy',
       size: 1,
       hearts: 0.1, // living flaming-eyes customer in (0, 0.25) range!
       maxHearts: 3,
@@ -1360,9 +1360,9 @@ describe('CanvasRenderer & 2014 Art Modules — Exhaustive Mock-Canvas2D Verific
       pos: { x: 95, y: 260 },
       stateTimer: 2,
     });
-    const shakes = createPartyFixture({
-      id: 'wait_shakes',
-      archetype: 'shakes',
+    const fizz = createPartyFixture({
+      id: 'wait_fizz',
+      archetype: 'fizz',
       size: 1,
       hearts: 0.12,
       maxHearts: 3,
@@ -1374,11 +1374,11 @@ describe('CanvasRenderer & 2014 Art Modules — Exhaustive Mock-Canvas2D Verific
       pos: { x: 95, y: 342 },
       stateTimer: 2,
     });
-    state.parties.push(hennui, shakes);
+    state.parties.push(mopsy, fizz);
 
     // 1. Standing party centered around party.pos.y (260): highest arc stays below heart pill bottom (260 - 35.5 = 224.5)
     const partyMock = createMockCanvasContext();
-    drawStandingParty(partyMock.ctx, shakes, 1.0, { showColorBadges: false });
+    drawStandingParty(partyMock.ctx, fizz, 1.0, { showColorBadges: false });
     assertCleanFrame(partyMock, 10);
     const minCustomerTopY = Math.min(...partyMock.arcWorldYs);
     expect(minCustomerTopY).toBeGreaterThanOrEqual(342 - 35); // strictly below heart pill bottom (342 - 35.5)
@@ -1396,8 +1396,8 @@ describe('CanvasRenderer & 2014 Art Modules — Exhaustive Mock-Canvas2D Verific
     expect(aliveHeartMock.clipRects[1].y).toBeGreaterThan(260 + 20);
 
     // 0-heart customer draws NO filled pink/blue hearts
-    hennui.hearts = 0;
-    shakes.hearts = 0;
+    mopsy.hearts = 0;
+    fizz.hearts = 0;
     const deadHeartMock = createMockCanvasContext();
     drawHeartMeters(deadHeartMock.ctx, state, 1.0);
     expect(deadHeartMock.fillHistory).not.toContain('#FF4D6D');
@@ -1414,7 +1414,7 @@ describe('CanvasRenderer & 2014 Art Modules — Exhaustive Mock-Canvas2D Verific
     expect(menuText!.x).toBeLessThan(175); // clear of Podium (x >= 185)
   });
 
-  it('preserves opts.fill in drawCelShape and renders arms on empty-handed & 1-handed Flo', () => {
+  it('preserves opts.fill in drawCelShape and renders arms on empty-handed & 1-handed Pip', () => {
     const celMock = createMockCanvasContext();
     drawCelShape(
       celMock.ctx,
@@ -1432,22 +1432,22 @@ describe('CanvasRenderer & 2014 Art Modules — Exhaustive Mock-Canvas2D Verific
     // Shadow -> Highlight -> Primary Fill (final fill must be opts.fill so ~80-85% body preserves fill!)
     expect(celMock.fillHistory).toEqual(['#14757A', '#4BCAD0', '#1FA2A8']);
 
-    // Empty-handed Flo across idle/walk/skate_dash/vault/serve draws peach arms (#FAD0B4) & sleeve caps
-    const state = createFixtureGameState('greasy_spoon');
-    state.flo.hands = [];
-    for (const animState of ['idle', 'walk', 'skate_dash', 'vault', 'serve'] as FloAnimState[]) {
-      state.flo.animState = animState;
-      state.flo.isVaulting = animState === 'vault';
-      const floMock = createMockCanvasContext();
-      drawFlo(floMock.ctx, state.flo, 0.4);
-      assertCleanFrame(floMock, 20);
-      expect(floMock.strokeHistory.filter((s) => s === '#FAD0B4').length).toBeGreaterThanOrEqual(2);
+    // Empty-handed Pip across idle/walk/skate_dash/vault/serve draws peach arms (#FAD0B4) & sleeve caps
+    const state = createFixtureGameState('hustle_hash');
+    state.waitress.hands = [];
+    for (const animState of ['idle', 'walk', 'skate_dash', 'vault', 'serve'] as WaitressAnimState[]) {
+      state.waitress.animState = animState;
+      state.waitress.isVaulting = animState === 'vault';
+      const waitressMock = createMockCanvasContext();
+      drawWaitress(waitressMock.ctx, state.waitress, 0.4);
+      assertCleanFrame(waitressMock, 20);
+      expect(waitressMock.strokeHistory.filter((s) => s === '#FAD0B4').length).toBeGreaterThanOrEqual(2);
     }
   });
 
   it('survives hostile filter & composite getters/setters, unwinds saveDepth & state on mid-frame/composite throws, uses neutral vignette stops, and never mutates GameState', () => {
     const renderer = new CanvasRenderer();
-    const state = createFixtureGameState('rocket_diner');
+    const state = createFixtureGameState('moonbase_malt');
     state.hazards.powerOutageActive = true;
     const beforeSnapshot = JSON.stringify(state);
     const backing = getBackingStoreSize(vp);
@@ -1544,11 +1544,11 @@ describe('CanvasRenderer & 2014 Art Modules — Exhaustive Mock-Canvas2D Verific
 
   it('produces zero globalAlpha violations on negative timeMs and survives empty seatOffsets, NaN dishCount & non-finite entity coords', () => {
     const renderer = new CanvasRenderer();
-    const state = createFixtureGameState('rocket_diner');
+    const state = createFixtureGameState('moonbase_malt');
 
-    // Populate all animated phase sites (stinking spill, active jukebox, flaming customer, escaping Skip, mop Flo)
-    state.flo.animState = 'mop_spill';
-    state.flo.hands = [{ kind: 'DIRTY_DISHES', tableId: 'table_1', dishCount: Number.NaN }];
+    // Populate all animated phase sites (stinking spill, active jukebox, flaming customer, escaping Jinx, mop Pip)
+    state.waitress.animState = 'mop_spill';
+    state.waitress.hands = [{ kind: 'DIRTY_DISHES', tableId: 'table_1', dishCount: Number.NaN }];
     state.stations.jukebox.playingTimer = 4;
     state.hazards.spills.push({
       id: 'stink_1',
@@ -1562,7 +1562,7 @@ describe('CanvasRenderer & 2014 Art Modules — Exhaustive Mock-Canvas2D Verific
     state.parties.push(
       createPartyFixture({
         id: 'flaming_p',
-        archetype: 'klaus',
+        archetype: 'otto',
         state: 'WAITING_IN_LINE',
         hearts: 0.2,
         moodTier: 'flaming',
@@ -1570,14 +1570,14 @@ describe('CanvasRenderer & 2014 Art Modules — Exhaustive Mock-Canvas2D Verific
         pos: { x: Number.NaN, y: Number.POSITIVE_INFINITY },
       }),
       createPartyFixture({
-        id: 'skip_p',
-        archetype: 'skip',
-        state: 'SKIP_ESCAPING',
+        id: 'jinx_p',
+        archetype: 'jinx',
+        state: 'JINX_ESCAPING',
         pos: { x: 300, y: 480 },
       }),
       createPartyFixture({
         id: 'seated_empty_offsets',
-        archetype: 'rosie',
+        archetype: 'poppy',
         state: 'EATING',
         assignedTableId: 'table_1',
         snackRequested: true,

@@ -1,4 +1,4 @@
-// Procedural Web Audio API synthesizer for all 18 retro 2014 Diner Dash SFX cues.
+// Procedural Web Audio API synthesizer for all 18 retro  Hustle & Hash SFX cues.
 // Strictly zero external audio files; every temporary node disconnects via onended.
 
 import type { PlaySfxOptions, SoundEffectId } from '../types/audio';
@@ -443,7 +443,7 @@ function scheduleNoiseBurst(
 }
 
 /**
- * Synthesizes one of the 18 canonical Diner Dash retro SFX cues directly into destination.
+ * Synthesizes one of the 18 canonical Hustle & Hash retro SFX cues directly into destination.
  */
 export function synthesizeSfx(
   ctx: AudioContext,

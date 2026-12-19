@@ -11,17 +11,17 @@ export interface TutorialToastItem {
 }
 
 const SPECIAL_ARCHETYPES: ReadonlySet<CustomerArchetypeId> = new Set<CustomerArchetypeId>([
-  'shakes',
-  'skip',
-  'kingston',
-  'hennui',
-  'maddie',
-  'hugo',
-  'klaus',
-  'agora',
-  'vip_gordon',
-  'vip_lina',
-  'vip_van_ryder',
+  'fizz',
+  'jinx',
+  'marlowe',
+  'mopsy',
+  'dahlia',
+  'gus',
+  'otto',
+  'nook',
+  'vip_marguerite',
+  'vip_lola',
+  'vip_baron_crumb',
 ]);
 
 /**
@@ -91,14 +91,14 @@ export function extractTutorialToastsFromEvents(
         pushIfNew({
           key: 'mech_spill',
           title: 'SlippyDishes™ Spill!',
-          body: 'Tap floor spills or walk Flo over them before they start stinking!',
+          body: 'Tap floor spills or walk Pip over them before they start stinking!',
         });
         break;
       case 'ROCKET_WARNING':
         pushIfNew({
           key: 'mech_rocket',
           title: 'Rocket Exhaust Blast!',
-          body: 'Tap the flashing warning above booths to send Flo to shield their plates!',
+          body: 'Tap the flashing warning above booths to send Pip to shield their plates!',
           highlightTargetId: ev.tableId,
         });
         break;
@@ -106,14 +106,14 @@ export function extractTutorialToastsFromEvents(
         pushIfNew({
           key: 'mech_paparazzi',
           title: 'Paparazzi Swarm!',
-          body: "Tap Paparazzi twice right away — instant taps won't break Flo's queue or chain!",
+          body: "Tap Paparazzi twice right away — instant taps won't break Pip's queue or chain!",
           highlightTargetId: ev.tableId,
         });
         break;
       case 'BOSS_ATTACK_SPAWNED':
         pushIfNew({
           key: 'mech_boss_attack',
-          title: 'Van Ryder Boss Attack!',
+          title: 'Baron Von Crumb Boss Attack!',
           body: 'Tap flying boss orbs out of the air immediately before they wreck stations or hearts!',
         });
         break;

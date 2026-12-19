@@ -1,0 +1,84 @@
+/* Hustle & Hash service worker — generated into dist/sw.js at build time.
+ * - Precaches the app shell, icons and hashed JS/CSS assets (works fully offline).
+ * - Cache-first for static assets, network-first (cached index.html fallback) for navigations.
+ * - Never intercepts /api/ routes or cross-origin requests (cloud saves, OAuth sign-in).
+ */
+const CACHE_VERSION = '__SW_VERSION__';
+const CACHE_NAME = 'hustle-hash-' + CACHE_VERSION;
+const PRECACHE_PATHS = __SW_PRECACHE__;
+
+const SCOPE_URL = new URL(self.registration.scope);
+const toUrl = (path) => new URL(path, SCOPE_URL).toString();
+const INDEX_URL = toUrl('index.html');
+// Hosts may send `Vary: Origin` (CORS); module-script requests then never match precached entries.
+const MATCH_OPTIONS = { ignoreVary: true };
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches
+      .open(CACHE_NAME)
+      .then((cache) =>
+        cache.addAll(PRECACHE_PATHS.map((p) => new Request(toUrl(p), { cache: 'reload' }))),
+      )
+      .then(() => self.skipWaiting()),
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((k) => k.startsWith('hustle-hash-') && k !== CACHE_NAME)
+            .map((k) => caches.delete(k)),
+        ),
+      )
+      .then(() => self.clients.claim()),
+  );
+});
+
+function shouldBypass(request, url) {
+  if (request.method !== 'GET') return true;
+  if (url.origin !== self.location.origin) return true; // cross-origin (Clerk, fonts, analytics...)
+  const scopePath = SCOPE_URL.pathname;
+  const rel = url.pathname.startsWith(scopePath) ? url.pathname.slice(scopePath.length) : url.pathname.replace(/^\//, '');
+  if (rel === 'api' || rel.startsWith('api/')) return true; // Vercel Functions (/api/save ...)
+  if (rel === 'sw.js') return true;
+  return false;
+}
+
+self.addEventListener('fetch', (event) => {
+  const request = event.request;
+  const url = new URL(request.url);
+  if (shouldBypass(request, url)) return;
+
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(INDEX_URL, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(INDEX_URL, MATCH_OPTIONS).then((cached) => cached || Response.error())),
+    );
+    return;
+  }
+
+  event.respondWith(
+    caches.match(request, MATCH_OPTIONS).then((cached) => {
+      if (cached) return cached;
+      return fetch(request).then((response) => {
+        if (response && response.ok && response.type === 'basic') {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+        }
+        return response;
+      });
+    }),
+  );
+});

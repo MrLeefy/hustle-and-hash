@@ -83,7 +83,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     assertZeroExternalAudioRequests(telemetry);
   });
 
-  test('T1-03 DinerTown Venue Map exposes all 3 venues, 15 shifts, Endless & navigation', async ({ page }) => {
+  test('T1-03 Hashville Venue Map exposes all 3 venues, 15 shifts, Endless & navigation', async ({ page }) => {
     const telemetry = attachTelemetry(page);
     await seedProfile(page, ALL_VENUES_PATCH, { seed: 1003 });
 
@@ -94,7 +94,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     await expect(page.getByTestId('btn-open-shop')).toBeVisible();
     await expect(page.getByTestId('btn-open-hats')).toBeVisible();
 
-    for (const venueId of ['greasy_spoon', 'deep_sea', 'rocket_diner'] as const) {
+    for (const venueId of ['hustle_hash', 'lagoon_luau', 'moonbase_malt'] as const) {
       await selectVenue(page, venueId);
       for (const levelId of VENUE_LEVEL_IDS[venueId]) {
         await expect(page.getByTestId(`level-card-${levelId}`)).toBeVisible();
@@ -113,7 +113,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     const telemetry = attachTelemetry(page);
     await openGame(page, { seed: 1004, clearStorage: true });
 
-    await openLevelBriefing(page, 'greasy_spoon_1');
+    await openLevelBriefing(page, 'hustle_hash_1');
     await expect(page.getByTestId('modal-pre-shift')).toBeVisible();
 
     const goalText = (await page.getByTestId('pre-shift-goal').textContent()) ?? '';
@@ -140,7 +140,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     test.setTimeout(45_000);
     const telemetry = attachTelemetry(page);
     await openGame(page, { seed: 1005, clearStorage: true });
-    await launchLevel(page, 'greasy_spoon_1');
+    await launchLevel(page, 'hustle_hash_1');
 
     // Verify all gameplay HUD controls
     for (const id of [
@@ -217,7 +217,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
   test('T1-06 Tap-to-Seat places waiting party at clean booth & paints booth color', async ({ page }) => {
     const telemetry = attachTelemetry(page);
     await openGame(page, { seed: 1006, clearStorage: true });
-    await launchLevel(page, 'greasy_spoon_1');
+    await launchLevel(page, 'hustle_hash_1');
 
     const arrived = await waitForSnapshot(
       page,
@@ -261,7 +261,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
   test('T1-07 Drag-and-Drop seats waiting party cleanly onto open booth', async ({ page }) => {
     const telemetry = attachTelemetry(page);
     await openGame(page, { seed: 1007, clearStorage: true });
-    await launchLevel(page, 'greasy_spoon_1');
+    await launchLevel(page, 'hustle_hash_1');
 
     const arrived = await waitForSnapshot(
       page,
@@ -294,7 +294,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     test.setTimeout(45_000);
     const telemetry = attachTelemetry(page);
     await openGame(page, { seed: 1008, clearStorage: true });
-    await launchLevel(page, 'greasy_spoon_1', { speed15x: true });
+    await launchLevel(page, 'hustle_hash_1', { speed15x: true });
 
     // Seat Wave 1 at table_1
     const arrived = await waitForSnapshot(
@@ -314,14 +314,14 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     await clickTable(page, 'table_1');
     const holdingTicket = await waitForSnapshot(
       page,
-      (s) => s.flo.hands.some((h) => h.kind === 'ORDER_TICKET' && h.tableId === 'table_1'),
+      (s) => s.waitress.hands.some((h) => h.kind === 'ORDER_TICKET' && h.tableId === 'table_1'),
       8_000,
       80,
-      'ORDER_TICKET in Flo hand',
+      'ORDER_TICKET in Pip hand',
     );
-    expect(holdingTicket.flo.hands.some((h) => h.kind === 'ORDER_TICKET')).toBe(true);
+    expect(holdingTicket.waitress.hands.some((h) => h.kind === 'ORDER_TICKET')).toBe(true);
 
-    // Drop on Order Wheel -> verify Cookie cooks on stove
+    // Drop on Order Wheel -> verify Chef Bram cooks on stove
     await clickStation(page, 'order_wheel');
     await waitForSnapshot(
       page,
@@ -330,17 +330,17 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
         s.kitchen.passSlots.some((slot) => slot.tableId === 'table_1' && slot.dishId !== null),
       10_000,
       80,
-      'Cookie cooking table_1 dish',
+      'Chef Bram cooking table_1 dish',
     );
 
     // Pick up plated dish from Kitchen Pass & deliver directly to table_1
     await clickPassSlotForTable(page, 'table_1', 15_000);
     await waitForSnapshot(
       page,
-      (s) => s.flo.hands.some((h) => h.kind === 'COOKED_DISH' && h.tableId === 'table_1'),
+      (s) => s.waitress.hands.some((h) => h.kind === 'COOKED_DISH' && h.tableId === 'table_1'),
       8_000,
       80,
-      'Flo carrying COOKED_DISH for table_1',
+      'Pip carrying COOKED_DISH for table_1',
     );
     await clickTable(page, 'table_1');
 
@@ -378,7 +378,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
       page,
       (s) =>
         s.tables.some((t) => t.id === 'table_1' && t.cleanState === 'clean') &&
-        s.flo.hands.some((h) => h.kind === 'DIRTY_DISHES'),
+        s.waitress.hands.some((h) => h.kind === 'DIRTY_DISHES'),
       8_000,
       100,
       'dirty dishes picked up',
@@ -386,7 +386,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     await clickStation(page, 'dish_bin');
     const afterBus = await waitForSnapshot(
       page,
-      (s) => s.flo.hands.length === 0,
+      (s) => s.waitress.hands.length === 0,
       8_000,
       100,
       'dirty dishes deposited in dish_bin',
@@ -401,7 +401,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     test.setTimeout(45_000);
     const telemetry = attachTelemetry(page);
     await openGame(page, { seed: 1009, clearStorage: true });
-    await launchLevel(page, 'greasy_spoon_1');
+    await launchLevel(page, 'hustle_hash_1');
 
     // Wait for Wave 1 in line & ready stock so podium, coffee_station & jukebox are all unconditionally valid
     await waitForSnapshot(
@@ -431,12 +431,12 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
 
     const queuedSnap = await waitForSnapshot(
       page,
-      (s) => s.flo.queueLength >= 2,
+      (s) => s.waitress.queueLength >= 2,
       4_000,
       50,
-      'Flo queueLength >= 2',
+      'Pip queueLength >= 2',
     );
-    expect(queuedSnap.flo.queueLength).toBeGreaterThanOrEqual(2);
+    expect(queuedSnap.waitress.queueLength).toBeGreaterThanOrEqual(2);
     const queueBadges = (await getBounds(page)).filter((b) => b.kind === 'queue_badge');
     expect(queueBadges.length).toBeGreaterThanOrEqual(1);
 
@@ -444,19 +444,19 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     await ensureSpeed15x(page);
     await waitForSnapshot(
       page,
-      (s) => s.flo.queueLength === 0 && s.flo.currentTask === null,
+      (s) => s.waitress.queueLength === 0 && s.waitress.currentTask === null,
       14_000,
       100,
-      'Flo queue drained',
+      'Pip queue drained',
     );
-    if ((await getSnapshot(page)).flo.hands.length > 0) {
+    if ((await getSnapshot(page)).waitress.hands.length > 0) {
       await clickStation(page, 'dish_bin');
       await waitForSnapshot(
         page,
-        (s) => s.flo.hands.length === 0,
+        (s) => s.waitress.hands.length === 0,
         8_000,
         100,
-        'Flo hands emptied at dish_bin',
+        'Pip hands emptied at dish_bin',
       );
     }
 
@@ -480,12 +480,12 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
       page,
       (s) =>
         s.tables.some((t) => t.id === 'table_1' && t.cleanState === 'clean') &&
-        s.flo.hands.some((h) => h.kind === 'DIRTY_DISHES'),
+        s.waitress.hands.some((h) => h.kind === 'DIRTY_DISHES'),
       6_000,
       100,
       'double-tap Check+Bus clears table into hands',
     );
-    expect(postDoubleTap.flo.hands.some((h) => h.kind === 'DIRTY_DISHES')).toBe(true);
+    expect(postDoubleTap.waitress.hands.some((h) => h.kind === 'DIRTY_DISHES')).toBe(true);
 
     assertZeroRuntimeErrors(telemetry);
     assertZeroExternalAudioRequests(telemetry);
@@ -495,8 +495,8 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     test.setTimeout(60_000);
     const telemetry = attachTelemetry(page);
     await seedProfile(page, ALL_VENUES_PATCH, { seed: 1010 });
-    // rocket_diner_3 starts with Wave 1 Barb at t=2s (0.095/s decay) and serve_snacks objective (won't end on 1 walkout)
-    await launchLevel(page, 'rocket_diner_3', { speed15x: true });
+    // moonbase_malt_3 starts with Wave 1 Tilly at t=2s (0.095/s decay) and serve_snacks objective (won't end on 1 walkout)
+    await launchLevel(page, 'moonbase_malt_3', { speed15x: true });
 
     const walkoutHud = page.getByTestId('hud-walkouts');
     await expect(walkoutHud).toBeVisible();
@@ -508,35 +508,35 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
 
     const arrived = await waitForSnapshot(
       page,
-      (s) => s.waitingParties.some((p) => p.archetype === 'barb' && isReadyInLine(p)),
+      (s) => s.waitingParties.some((p) => p.archetype === 'tilly' && isReadyInLine(p)),
       10_000,
       100,
-      'Wave 1 Barb waiting in line',
+      'Wave 1 Tilly waiting in line',
     );
-    const barb = arrived.waitingParties.find((p) => p.archetype === 'barb' && isReadyInLine(p))!;
-    expect(barb.hearts).toBeGreaterThan(1.0);
-    expect(barb.isFlashing).toBe(false);
-    expect(barb.hasFlamingEyes).toBe(false);
+    const tilly = arrived.waitingParties.find((p) => p.archetype === 'tilly' && isReadyInLine(p))!;
+    expect(tilly.hearts).toBeGreaterThan(1.0);
+    expect(tilly.isFlashing).toBe(false);
+    expect(tilly.hasFlamingEyes).toBe(false);
 
     // Wait for <= 1.0 heart flashing warning
     const flashingSnap = await waitForSnapshot(
       page,
-      (s) => s.waitingParties.some((p) => p.id === barb.id && p.isFlashing && p.hearts <= 1.0),
+      (s) => s.waitingParties.some((p) => p.id === tilly.id && p.isFlashing && p.hearts <= 1.0),
       25_000,
       150,
-      'Barb 1-heart flashing',
+      'Tilly 1-heart flashing',
     );
-    expect(flashingSnap.waitingParties.find((p) => p.id === barb.id)?.isFlashing).toBe(true);
+    expect(flashingSnap.waitingParties.find((p) => p.id === tilly.id)?.isFlashing).toBe(true);
 
     // Wait for <= 0.35 heart flaming eyes warning
     const flamingSnap = await waitForSnapshot(
       page,
-      (s) => s.waitingParties.some((p) => p.id === barb.id && p.hasFlamingEyes && p.hearts <= 0.35),
+      (s) => s.waitingParties.some((p) => p.id === tilly.id && p.hasFlamingEyes && p.hearts <= 0.35),
       15_000,
       100,
-      'Barb flaming eyes <= 0.35',
+      'Tilly flaming eyes <= 0.35',
     );
-    expect(flamingSnap.waitingParties.find((p) => p.id === barb.id)?.hasFlamingEyes).toBe(true);
+    expect(flamingSnap.waitingParties.find((p) => p.id === tilly.id)?.hasFlamingEyes).toBe(true);
 
     // Wait for walkout
     const walkedOut = await waitForSnapshot(
@@ -544,7 +544,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
       (s) => s.walkouts >= 1,
       12_000,
       120,
-      'Barb walkout recorded',
+      'Tilly walkout recorded',
     );
     expect(walkedOut.walkouts).toBeGreaterThanOrEqual(1);
     await expect(walkoutHud).toBeVisible();
@@ -567,7 +567,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     test.setTimeout(60_000);
     const telemetry = attachTelemetry(page);
     await openGame(page, { seed: 1011, clearStorage: true });
-    await launchLevel(page, 'greasy_spoon_1', { speed15x: true });
+    await launchLevel(page, 'hustle_hash_1', { speed15x: true });
 
     // Wave 1 (t=2s, 2 red) -> seat at table_1, serve & bus clean so table_1 stays painted red
     const w1 = await waitForSnapshot(
@@ -624,13 +624,13 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     assertZeroExternalAudioRequests(telemetry);
   });
 
-  test('T1-12 Official 2014 Action Chain escalation (x2+) & HUD combo badge', async ({ page }) => {
+  test('T1-12 original Action Chain escalation (x2+) & HUD combo badge', async ({ page }) => {
     test.setTimeout(45_000);
     const telemetry = attachTelemetry(page);
     await seedProfile(page, ALL_VENUES_PATCH, { seed: 1012 });
-    await launchLevel(page, 'greasy_spoon_2', { speed15x: true });
+    await launchLevel(page, 'hustle_hash_2', { speed15x: true });
 
-    // Seat Wave 1 (Rosie t=2s) at table_1 & Wave 2 (Barb t=10s) at table_2
+    // Seat Wave 1 (Poppy t=2s) at table_1 & Wave 2 (Tilly t=10s) at table_2
     const w1 = await waitForSnapshot(
       page,
       (s) => s.waitingParties.some((p) => isSeatReadyInLine(p)),
@@ -688,9 +688,9 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     test.setTimeout(45_000);
     const telemetry = attachTelemetry(page);
     await seedProfile(page, ALL_VENUES_PATCH, { seed: 1013 });
-    await launchLevel(page, 'greasy_spoon_2', { speed15x: true });
+    await launchLevel(page, 'hustle_hash_2', { speed15x: true });
 
-    // Seat Wave 1 Rosie at table_1 and Wave 2 Barb (t=10s, fast 0.085/s decay) at table_2
+    // Seat Wave 1 Poppy at table_1 and Wave 2 Tilly (t=10s, fast 0.085/s decay) at table_2
     const w1 = await waitForSnapshot(
       page,
       (s) => s.waitingParties.some((p) => isSeatReadyInLine(p)),
@@ -700,15 +700,15 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
 
     const w2 = await waitForSnapshot(
       page,
-      (s) => s.waitingParties.some((p) => p.archetype === 'barb' && isSeatReadyInLine(p)),
+      (s) => s.waitingParties.some((p) => p.archetype === 'tilly' && isSeatReadyInLine(p)),
       15_000,
       120,
-      'Wave 2 Barb waiting in line',
+      'Wave 2 Tilly waiting in line',
     );
-    const barb = w2.waitingParties.find((p) => p.archetype === 'barb' && isSeatReadyInLine(p))!;
-    await tapSeatParty(page, barb.id, 'table_2');
+    const tilly = w2.waitingParties.find((p) => p.archetype === 'tilly' && isSeatReadyInLine(p))!;
+    await tapSeatParty(page, tilly.id, 'table_2');
 
-    // Take Barb's order & drop ticket on Order Wheel (leave cooked plate on pass — zero burn!)
+    // Take Tilly's order & drop ticket on Order Wheel (leave cooked plate on pass — zero burn!)
     // so table_2 is unambiguously in WAITING_FOR_FOOD (zero TAKE_ORDER vs soothing coffee conflict)
     await waitForSnapshot(
       page,
@@ -716,11 +716,11 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
       12_000,
     );
     await clickTable(page, 'table_2');
-    await waitForSnapshot(page, (s) => s.flo.hands.some((h) => h.kind === 'ORDER_TICKET'), 8_000);
+    await waitForSnapshot(page, (s) => s.waitress.hands.some((h) => h.kind === 'ORDER_TICKET'), 8_000);
     await clickStation(page, 'order_wheel');
-    await waitForSnapshot(page, (s) => s.flo.hands.length === 0, 8_000);
+    await waitForSnapshot(page, (s) => s.waitress.hands.length === 0, 8_000);
 
-    // Wait until Barb's hearts decay below 2.15 (guaranteed headroom for +1.0 heart <= 3.0 cap!)
+    // Wait until Tilly's hearts decay below 2.15 (guaranteed headroom for +1.0 heart <= 3.0 cap!)
     const beforeSnap = await waitForSnapshot(
       page,
       (s) =>
@@ -732,7 +732,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
         ),
       18_000,
       150,
-      'Barb WAITING_FOR_FOOD with hearts < 2.15',
+      'Tilly WAITING_FOR_FOOD with hearts < 2.15',
     );
     const cupsBefore = beforeSnap.stations.coffeeReadyCups;
     expect(cupsBefore).toBeGreaterThanOrEqual(1);
@@ -740,10 +740,10 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     await clickStation(page, 'coffee_station');
     const carryingCoffee = await waitForSnapshot(
       page,
-      (s) => s.flo.hands.some((h) => h.kind === 'COFFEE_CUP'),
+      (s) => s.waitress.hands.some((h) => h.kind === 'COFFEE_CUP'),
       8_000,
       100,
-      'Flo picked up COFFEE_CUP',
+      'Pip picked up COFFEE_CUP',
     );
     expect(carryingCoffee.stations.coffeeReadyCups).toBeLessThan(cupsBefore);
 
@@ -753,10 +753,10 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     await clickTable(page, 'table_2');
     const afterSoothe = await waitForSnapshot(
       page,
-      (s) => !s.flo.hands.some((h) => h.kind === 'COFFEE_CUP'),
+      (s) => !s.waitress.hands.some((h) => h.kind === 'COFFEE_CUP'),
       8_000,
       100,
-      'Flo delivered soothing coffee',
+      'Pip delivered soothing coffee',
     );
     const heartsAfter = afterSoothe.tables.find((t) => t.id === 'table_2')!.partyHearts!;
     expect(heartsAfter).toBeGreaterThan(heartsBefore + 0.5);
@@ -778,9 +778,9 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     test.setTimeout(45_000);
     const telemetry = attachTelemetry(page);
     await seedProfile(page, ALL_VENUES_PATCH, { seed: 1014 });
-    await launchLevel(page, 'greasy_spoon_2', { speed15x: true });
+    await launchLevel(page, 'hustle_hash_2', { speed15x: true });
 
-    // Seat Wave 1 Rosie so Wave 2 Barb (t=10s, fast 0.095/s decay) waits cleanly in line
+    // Seat Wave 1 Poppy so Wave 2 Tilly (t=10s, fast 0.095/s decay) waits cleanly in line
     const w1 = await waitForSnapshot(
       page,
       (s) => s.waitingParties.some((p) => isSeatReadyInLine(p)),
@@ -790,39 +790,39 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
 
     const beforeSnap = await waitForSnapshot(
       page,
-      (s) => s.waitingParties.some((p) => p.archetype === 'barb' && isSeatReadyInLine(p) && p.hearts < 2.45),
+      (s) => s.waitingParties.some((p) => p.archetype === 'tilly' && isSeatReadyInLine(p) && p.hearts < 2.45),
       20_000,
       150,
-      'waiting Barb hearts < 2.45',
+      'waiting Tilly hearts < 2.45',
     );
-    const barb = beforeSnap.waitingParties.find((p) => p.archetype === 'barb' && isSeatReadyInLine(p))!;
+    const tilly = beforeSnap.waitingParties.find((p) => p.archetype === 'tilly' && isSeatReadyInLine(p))!;
     const menusBefore = beforeSnap.stations.podiumReadyMenus;
     expect(menusBefore).toBeGreaterThanOrEqual(1);
 
     await clickStation(page, 'podium');
     const holdingMenu = await waitForSnapshot(
       page,
-      (s) => s.flo.hands.some((h) => h.kind === 'MENU'),
+      (s) => s.waitress.hands.some((h) => h.kind === 'MENU'),
       8_000,
       100,
-      'Flo picked up MENU from podium',
+      'Pip picked up MENU from podium',
     );
     expect(holdingMenu.stations.podiumReadyMenus).toBeLessThan(menusBefore);
 
-    const barbBound = await waitForEntityBound(page, 'waiting_party', barb.id, 5_000);
+    const tillyBound = await waitForEntityBound(page, 'waiting_party', tilly.id, 5_000);
     const snapRightBefore = await getSnapshot(page);
-    const barbHeartsPre = snapRightBefore.waitingParties.find((p) => p.id === barb.id)!.hearts;
-    await clickBound(page, barbBound);
+    const tillyHeartsPre = snapRightBefore.waitingParties.find((p) => p.id === tilly.id)!.hearts;
+    await clickBound(page, tillyBound);
 
     const afterMenu = await waitForSnapshot(
       page,
-      (s) => !s.flo.hands.some((h) => h.kind === 'MENU'),
+      (s) => !s.waitress.hands.some((h) => h.kind === 'MENU'),
       8_000,
       100,
-      'Flo delivered MENU to waiting Barb',
+      'Pip delivered MENU to waiting Tilly',
     );
-    const barbHeartsPost = afterMenu.waitingParties.find((p) => p.id === barb.id)!.hearts;
-    expect(barbHeartsPost).toBeGreaterThan(barbHeartsPre + 0.5);
+    const tillyHeartsPost = afterMenu.waitingParties.find((p) => p.id === tilly.id)!.hearts;
+    expect(tillyHeartsPost).toBeGreaterThan(tillyHeartsPre + 0.5);
 
     // Podium restocks automatically
     await waitForSnapshot(
@@ -841,17 +841,17 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     test.setTimeout(45_000);
     const telemetry = attachTelemetry(page);
     await seedProfile(page, ALL_VENUES_PATCH, { seed: 1015 });
-    await launchLevel(page, 'greasy_spoon_2', { speed15x: true });
+    await launchLevel(page, 'hustle_hash_2', { speed15x: true });
 
     const beforeSnap = await waitForSnapshot(
       page,
-      (s) => s.waitingParties.some((p) => p.archetype === 'barb' && isSeatReadyInLine(p) && p.hearts < 2.4),
+      (s) => s.waitingParties.some((p) => p.archetype === 'tilly' && isSeatReadyInLine(p) && p.hearts < 2.4),
       20_000,
       150,
-      'Wave 2 Barb waiting with < 2.4 hearts',
+      'Wave 2 Tilly waiting with < 2.4 hearts',
     );
-    const barb = beforeSnap.waitingParties.find((p) => p.archetype === 'barb' && isSeatReadyInLine(p))!;
-    const heartsBefore = barb.hearts;
+    const tilly = beforeSnap.waitingParties.find((p) => p.archetype === 'tilly' && isSeatReadyInLine(p))!;
+    const heartsBefore = tilly.hearts;
 
     await clickStation(page, 'jukebox');
     const afterJukebox = await waitForSnapshot(
@@ -862,9 +862,9 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
       'Jukebox activated & entered cooldown',
     );
 
-    const barbAfter = afterJukebox.waitingParties.find((p) => p.id === barb.id)!;
+    const tillyAfter = afterJukebox.waitingParties.find((p) => p.id === tilly.id)!;
     expect(afterJukebox.stations.jukeboxCooldown).toBeGreaterThan(0);
-    expect(barbAfter.hearts).toBeGreaterThan(heartsBefore + 0.45);
+    expect(tillyAfter.hearts).toBeGreaterThan(heartsBefore + 0.45);
 
     assertZeroRuntimeErrors(telemetry);
     assertZeroExternalAudioRequests(telemetry);
@@ -874,7 +874,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     test.setTimeout(45_000);
     const telemetry = attachTelemetry(page);
     await seedProfile(page, ALL_VENUES_PATCH, { seed: 1016 });
-    await launchLevel(page, 'deep_sea_1', { speed15x: true });
+    await launchLevel(page, 'lagoon_luau_1', { speed15x: true });
 
     const initSnap = await getSnapshot(page);
     expect(initSnap.stations.snackUnlocked).toBe(true);
@@ -898,17 +898,17 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     await clickStation(page, 'snack_station');
     await waitForSnapshot(
       page,
-      (s) => s.flo.hands.some((h) => h.kind === 'SNACK_PLATE'),
+      (s) => s.waitress.hands.some((h) => h.kind === 'SNACK_PLATE'),
       8_000,
       100,
-      'Flo picked up SNACK_PLATE',
+      'Pip picked up SNACK_PLATE',
     );
 
     await clickTable(page, 'table_1');
     const afterSnack = await waitForSnapshot(
       page,
       (s) =>
-        !s.flo.hands.some((h) => h.kind === 'SNACK_PLATE') &&
+        !s.waitress.hands.some((h) => h.kind === 'SNACK_PLATE') &&
         s.tables.some((t) => t.id === 'table_1' && t.snackRequestedDishId === null),
       8_000,
       100,
@@ -923,13 +923,13 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     assertZeroExternalAudioRequests(telemetry);
   });
 
-  test('T1-17 Shakes McGee skips menu reading & completes 2-cup coffee-only loop', async ({ page }) => {
+  test('T1-17 Fizz Malone skips menu reading & completes 2-cup coffee-only loop', async ({ page }) => {
     test.setTimeout(60_000);
     const telemetry = attachTelemetry(page);
     await seedProfile(page, ALL_VENUES_PATCH, { seed: 1017 });
-    await launchLevel(page, 'greasy_spoon_3', { speed15x: true });
+    await launchLevel(page, 'hustle_hash_3', { speed15x: true });
 
-    // Seat Wave 1 Rosie out of the way, wait for Wave 2 Shakes (t=9s)
+    // Seat Wave 1 Poppy out of the way, wait for Wave 2 Fizz (t=9s)
     const w1 = await waitForSnapshot(
       page,
       (s) => s.waitingParties.some((p) => isSeatReadyInLine(p)),
@@ -937,54 +937,54 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     );
     await tapSeatParty(page, w1.waitingParties.find((p) => isSeatReadyInLine(p))!.id, 'table_1');
 
-    const shakesSnap = await waitForSnapshot(
+    const fizzSnap = await waitForSnapshot(
       page,
-      (s) => s.waitingParties.some((p) => p.archetype === 'shakes' && isSeatReadyInLine(p)),
+      (s) => s.waitingParties.some((p) => p.archetype === 'fizz' && isSeatReadyInLine(p)),
       15_000,
       120,
-      'Shakes McGee waiting in line',
+      'Fizz Malone waiting in line',
     );
-    const shakes = shakesSnap.waitingParties.find(
-      (p) => p.archetype === 'shakes' && isSeatReadyInLine(p),
+    const fizz = fizzSnap.waitingParties.find(
+      (p) => p.archetype === 'fizz' && isSeatReadyInLine(p),
     )!;
-    expect(shakes.coursesRemaining).toBe(2);
+    expect(fizz.coursesRemaining).toBe(2);
 
-    await tapSeatParty(page, shakes.id, 'table_2');
-    // Shakes skips READING_MENU and jumps directly to READY_TO_ORDER
+    await tapSeatParty(page, fizz.id, 'table_2');
+    // Fizz skips READING_MENU and jumps directly to READY_TO_ORDER
     await waitForSnapshot(
       page,
       (s) => s.tables.some((t) => t.id === 'table_2' && t.partyState === 'READY_TO_ORDER'),
       8_000,
       80,
-      'Shakes immediately READY_TO_ORDER',
+      'Fizz immediately READY_TO_ORDER',
     );
 
     // Serve Coffee #1 (no Order Wheel / stove!)
     await waitForSnapshot(page, (s) => s.stations.coffeeReadyCups >= 1, 10_000);
     await clickStation(page, 'coffee_station');
-    await waitForSnapshot(page, (s) => s.flo.hands.some((h) => h.kind === 'COFFEE_CUP'), 8_000);
+    await waitForSnapshot(page, (s) => s.waitress.hands.some((h) => h.kind === 'COFFEE_CUP'), 8_000);
     await clickTable(page, 'table_2');
 
-    // Wait for Shakes to drink Coffee #1 (EATING) and request Coffee #2 (READY_TO_ORDER again)
+    // Wait for Fizz to drink Coffee #1 (EATING) and request Coffee #2 (READY_TO_ORDER again)
     await waitForSnapshot(
       page,
       (s) => s.tables.some((t) => t.id === 'table_2' && t.partyState === 'EATING'),
       8_000,
       80,
-      'Shakes drinking Coffee #1',
+      'Fizz drinking Coffee #1',
     );
     await waitForSnapshot(
       page,
       (s) => s.tables.some((t) => t.id === 'table_2' && t.partyState === 'READY_TO_ORDER'),
       10_000,
       100,
-      'Shakes ready for Coffee #2',
+      'Fizz ready for Coffee #2',
     );
 
     // Serve Coffee #2
     await waitForSnapshot(page, (s) => s.stations.coffeeReadyCups >= 1, 10_000);
     await clickStation(page, 'coffee_station');
-    await waitForSnapshot(page, (s) => s.flo.hands.some((h) => h.kind === 'COFFEE_CUP'), 8_000);
+    await waitForSnapshot(page, (s) => s.waitress.hands.some((h) => h.kind === 'COFFEE_CUP'), 8_000);
     await clickTable(page, 'table_2');
 
     const readyCheck = await waitForSnapshot(
@@ -992,10 +992,10 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
       (s) => s.tables.some((t) => t.id === 'table_2' && t.partyState === 'READY_FOR_CHECK'),
       12_000,
       100,
-      'Shakes READY_FOR_CHECK after 2 coffees',
+      'Fizz READY_FOR_CHECK after 2 coffees',
     );
 
-    // Confirm Cookie's stove was never used for Shakes
+    // Confirm Chef Bram's stove was never used for Fizz
     expect(readyCheck.kitchen.stoveSlots.every((slot) => slot.tableId !== 'table_2')).toBe(true);
     expect(readyCheck.objectiveProgress.type).toBe('serve_coffees');
     expect(readyCheck.objectiveProgress.current).toBeGreaterThanOrEqual(2);
@@ -1004,13 +1004,13 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     assertZeroExternalAudioRequests(telemetry);
   });
 
-  test('T1-18 Skip dine-and-dash sprint & instant non-disruptive tap-to-catch', async ({ page }) => {
+  test('T1-18 Jinx dine-and-dash sprint & instant non-disruptive tap-to-catch', async ({ page }) => {
     test.setTimeout(60_000);
     const telemetry = attachTelemetry(page);
     await seedProfile(page, ALL_VENUES_PATCH, { seed: 1018 });
-    await launchLevel(page, 'greasy_spoon_4', { speed15x: true });
+    await launchLevel(page, 'hustle_hash_4', { speed15x: true });
 
-    // Seat Wave 1 Rosie at table_1, wait for Wave 2 Skip (t=9s) and seat at table_2
+    // Seat Wave 1 Poppy at table_1, wait for Wave 2 Jinx (t=9s) and seat at table_2
     const w1 = await waitForSnapshot(
       page,
       (s) => s.waitingParties.some((p) => isSeatReadyInLine(p)),
@@ -1018,61 +1018,61 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     );
     await tapSeatParty(page, w1.waitingParties.find((p) => isSeatReadyInLine(p))!.id, 'table_1');
 
-    const skipArrival = await waitForSnapshot(
+    const jinxArrival = await waitForSnapshot(
       page,
-      (s) => s.waitingParties.some((p) => p.archetype === 'skip' && isSeatReadyInLine(p)),
+      (s) => s.waitingParties.some((p) => p.archetype === 'jinx' && isSeatReadyInLine(p)),
       15_000,
       120,
-      'Skip waiting in line',
+      'Jinx waiting in line',
     );
-    const skip = skipArrival.waitingParties.find(
-      (p) => p.archetype === 'skip' && isSeatReadyInLine(p),
+    const jinx = jinxArrival.waitingParties.find(
+      (p) => p.archetype === 'jinx' && isSeatReadyInLine(p),
     )!;
-    await tapSeatParty(page, skip.id, 'table_2');
+    await tapSeatParty(page, jinx.id, 'table_2');
 
-    // Serve Skip his main dish
+    // Serve Jinx his main dish
     await waitForSnapshot(
       page,
       (s) => s.tables.some((t) => t.id === 'table_2' && t.partyState === 'READY_TO_ORDER'),
       12_000,
     );
     await clickTable(page, 'table_2');
-    await waitForSnapshot(page, (s) => s.flo.hands.some((h) => h.kind === 'ORDER_TICKET'), 8_000);
+    await waitForSnapshot(page, (s) => s.waitress.hands.some((h) => h.kind === 'ORDER_TICKET'), 8_000);
     await clickStation(page, 'order_wheel');
     await clickPassSlotForTable(page, 'table_2', 18_000);
-    await waitForSnapshot(page, (s) => s.flo.hands.some((h) => h.kind === 'COOKED_DISH'), 8_000);
+    await waitForSnapshot(page, (s) => s.waitress.hands.some((h) => h.kind === 'COOKED_DISH'), 8_000);
     await clickTable(page, 'table_2');
 
-    // Wait for Skip to finish eating and dash (SKIP_ESCAPING)
+    // Wait for Jinx to finish eating and dash (JINX_ESCAPING)
     await waitForSnapshot(
       page,
-      (s) => s.escapingParties.some((p) => p.id === skip.id),
+      (s) => s.escapingParties.some((p) => p.id === jinx.id),
       18_000,
       80,
-      'Skip entering SKIP_ESCAPING',
+      'Jinx entering JINX_ESCAPING',
     );
 
-    // Queue a guaranteed-valid distant station task right before catching Skip to prove non-disruptive tap
+    // Queue a guaranteed-valid distant station task right before catching Jinx to prove non-disruptive tap
     const queued = await queueGuaranteedFarTask(page);
     expect(queued.queuedTaskId).not.toBeNull();
     const scoreBeforeCatch = queued.preSnap.score;
 
-    const skipBound = await waitForEntityBound(
+    const jinxBound = await waitForEntityBound(
       page,
-      'skip_escaping',
-      skip.id,
+      'jinx_escaping',
+      jinx.id,
       4_000,
       60,
-      'skip_escaping bound',
+      'jinx_escaping bound',
     );
-    await clickBound(page, skipBound);
+    await clickBound(page, jinxBound);
 
     const afterCatch = await waitForSnapshot(
       page,
-      (s) => !s.escapingParties.some((p) => p.id === skip.id) && s.partiesServed >= 1,
+      (s) => !s.escapingParties.some((p) => p.id === jinx.id) && s.partiesServed >= 1,
       6_000,
       80,
-      'Skip caught cleanly',
+      'Jinx caught cleanly',
     );
 
     expect(afterCatch.score).toBeGreaterThan(scoreBeforeCatch);
@@ -1084,13 +1084,13 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     assertZeroExternalAudioRequests(telemetry);
   });
 
-  test('T1-19 Hennui blue-heart arrival cured by Podium Menu then seated cleanly', async ({ page }) => {
+  test('T1-19 Mopsy blue-heart arrival cured by Podium Menu then seated cleanly', async ({ page }) => {
     test.setTimeout(45_000);
     const telemetry = attachTelemetry(page);
     await seedProfile(page, ALL_VENUES_PATCH, { seed: 1019 });
-    await launchLevel(page, 'deep_sea_2', { speed15x: true });
+    await launchLevel(page, 'lagoon_luau_2', { speed15x: true });
 
-    // Seat Wave 1 Rosie at table_1
+    // Seat Wave 1 Poppy at table_1
     const w1 = await waitForSnapshot(
       page,
       (s) => s.waitingParties.some((p) => isSeatReadyInLine(p)),
@@ -1098,131 +1098,131 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     );
     await tapSeatParty(page, w1.waitingParties.find((p) => isSeatReadyInLine(p))!.id, 'table_1');
 
-    // Wait for Wave 2 Hennui (t=9s) settled in line with blue hearts
-    const hennuiSnap = await waitForSnapshot(
+    // Wait for Wave 2 Mopsy (t=9s) settled in line with blue hearts
+    const mopsySnap = await waitForSnapshot(
       page,
-      (s) => s.waitingParties.some((p) => p.archetype === 'hennui' && isReadyInLine(p)),
+      (s) => s.waitingParties.some((p) => p.archetype === 'mopsy' && isReadyInLine(p)),
       15_000,
       120,
-      'Hennui settled in waiting line',
+      'Mopsy settled in waiting line',
     );
-    const hennui = hennuiSnap.waitingParties.find(
-      (p) => p.archetype === 'hennui' && isReadyInLine(p),
+    const mopsy = mopsySnap.waitingParties.find(
+      (p) => p.archetype === 'mopsy' && isReadyInLine(p),
     )!;
-    expect(hennui.blueHearts).toBe(true);
-    expect(hennui.state).toBe('WAITING_BLUE_HEARTS');
+    expect(mopsy.blueHearts).toBe(true);
+    expect(mopsy.state).toBe('WAITING_BLUE_HEARTS');
 
-    // Deliver Menu from Podium to cure Hennui
+    // Deliver Menu from Podium to cure Mopsy
     await clickStation(page, 'podium');
-    await waitForSnapshot(page, (s) => s.flo.hands.some((h) => h.kind === 'MENU'), 8_000);
+    await waitForSnapshot(page, (s) => s.waitress.hands.some((h) => h.kind === 'MENU'), 8_000);
 
-    const hennuiBound = await waitForEntityBound(page, 'waiting_party', hennui.id, 5_000);
-    await clickBound(page, hennuiBound);
+    const mopsyBound = await waitForEntityBound(page, 'waiting_party', mopsy.id, 5_000);
+    await clickBound(page, mopsyBound);
 
     const curedSnap = await waitForSnapshot(
       page,
-      (s) => s.waitingParties.some((p) => p.id === hennui.id && !p.blueHearts && p.state === 'WAITING_IN_LINE'),
+      (s) => s.waitingParties.some((p) => p.id === mopsy.id && !p.blueHearts && p.state === 'WAITING_IN_LINE'),
       10_000,
       100,
-      'Hennui cured to red hearts',
+      'Mopsy cured to red hearts',
     );
-    const curedHennui = curedSnap.waitingParties.find((p) => p.id === hennui.id)!;
-    expect(curedHennui.blueHearts).toBe(false);
-    expect(curedHennui.hearts).toBeGreaterThanOrEqual(1.7);
+    const curedMopsy = curedSnap.waitingParties.find((p) => p.id === mopsy.id)!;
+    expect(curedMopsy.blueHearts).toBe(false);
+    expect(curedMopsy.hearts).toBeGreaterThanOrEqual(1.7);
 
-    // Seat cured Hennui cleanly at table_2
-    await tapSeatParty(page, hennui.id, 'table_2');
+    // Seat cured Mopsy cleanly at table_2
+    await tapSeatParty(page, mopsy.id, 'table_2');
     const seatedSnap = await waitForSnapshot(
       page,
-      (s) => s.tables.some((t) => t.id === 'table_2' && t.occupiedByPartyId === hennui.id),
+      (s) => s.tables.some((t) => t.id === 'table_2' && t.occupiedByPartyId === mopsy.id),
       6_000,
       100,
-      'Hennui seated at table_2',
+      'Mopsy seated at table_2',
     );
-    expect(seatedSnap.tables.find((t) => t.id === 'table_2')?.partyArchetype).toBe('hennui');
+    expect(seatedSnap.tables.find((t) => t.id === 'table_2')?.partyArchetype).toBe('mopsy');
 
     assertZeroRuntimeErrors(telemetry);
     assertZeroExternalAudioRequests(telemetry);
   });
 
-  test('T1-20 VIP Gordon (Shift 5 Boss) spawns & orders 2 cooked courses back-to-back', async ({ page }) => {
+  test('T1-20 VIP Marguerite (Shift 5 Boss) spawns & orders 2 cooked courses back-to-back', async ({ page }) => {
     test.setTimeout(75_000);
     const telemetry = attachTelemetry(page);
     await seedProfile(page, ALL_VENUES_PATCH, { seed: 1020 });
-    await launchLevel(page, 'greasy_spoon_5', { speed15x: true });
+    await launchLevel(page, 'hustle_hash_5', { speed15x: true });
 
     const initial = await getSnapshot(page);
     expect(initial.objectiveProgress.type).toBe('satisfy_vip');
 
-    // Play early waves cleanly until VIP Gordon arrives & settles in line (t=27s)
+    // Play early waves cleanly until VIP Marguerite arrives & settles in line (t=27s)
     const arrivalRes = await playShiftUntil(
       page,
       (s) =>
-        s.waitingParties.some((p) => p.archetype === 'vip_gordon' && isSeatReadyInLine(p)) ||
-        s.tables.some((t) => t.partyArchetype === 'vip_gordon'),
+        s.waitingParties.some((p) => p.archetype === 'vip_marguerite' && isSeatReadyInLine(p)) ||
+        s.tables.some((t) => t.partyArchetype === 'vip_marguerite'),
       40_000,
-      { skipPartyArchetypes: ['vip_gordon'] },
+      { jinxPartyArchetypes: ['vip_marguerite'] },
     );
 
-    const gordonWaiting = arrivalRes.snapshot.waitingParties.find(
-      (p) => p.archetype === 'vip_gordon' && isSeatReadyInLine(p),
+    const margueriteWaiting = arrivalRes.snapshot.waitingParties.find(
+      (p) => p.archetype === 'vip_marguerite' && isSeatReadyInLine(p),
     );
-    expect(gordonWaiting).toBeDefined();
-    expect(gordonWaiting!.isVip).toBe(true);
-    expect(gordonWaiting!.coursesRemaining).toBe(2);
+    expect(margueriteWaiting).toBeDefined();
+    expect(margueriteWaiting!.isVip).toBe(true);
+    expect(margueriteWaiting!.coursesRemaining).toBe(2);
 
-    // Wait for any clean open booth and seat VIP Gordon
+    // Wait for any clean open booth and seat VIP Marguerite
     const openSnap = await playShiftUntil(
       page,
       (s) => s.tables.some((t) => t.cleanState === 'clean' && t.occupiedByPartyId === null && t.capacity >= 2),
       15_000,
       { allowSeating: false },
     );
-    const gordonTable = openSnap.snapshot.tables.find(
+    const margueriteTable = openSnap.snapshot.tables.find(
       (t) => t.cleanState === 'clean' && t.occupiedByPartyId === null && t.capacity >= 2,
     )!;
-    await tapSeatParty(page, gordonWaiting!.id, gordonTable.id);
+    await tapSeatParty(page, margueriteWaiting!.id, margueriteTable.id);
 
-    // Serve Course 1 to VIP Gordon while stopping before Course 2 order is taken
+    // Serve Course 1 to VIP Marguerite while stopping before Course 2 order is taken
     await playShiftUntil(
       page,
-      (s) => s.tables.some((t) => t.id === gordonTable.id && t.partyState === 'EATING'),
+      (s) => s.tables.some((t) => t.id === margueriteTable.id && t.partyState === 'EATING'),
       25_000,
       { allowSeating: false },
     );
 
-    // After eating Course 1, Gordon MUST re-enter READY_TO_ORDER (Course 2), NOT READY_FOR_CHECK!
+    // After eating Course 1, Marguerite MUST re-enter READY_TO_ORDER (Course 2), NOT READY_FOR_CHECK!
     const course2Snap = await waitForSnapshot(
       page,
       (s) =>
         s.tables.some(
           (t) =>
-            t.id === gordonTable.id &&
-            t.partyArchetype === 'vip_gordon' &&
+            t.id === margueriteTable.id &&
+            t.partyArchetype === 'vip_marguerite' &&
             t.partyState !== 'EATING',
         ),
       15_000,
       100,
-      'VIP Gordon transitions after Course 1',
+      'VIP Marguerite transitions after Course 1',
     );
 
-    const gordonAfterC1 = course2Snap.tables.find((t) => t.id === gordonTable.id)!;
-    expect(['READING_MENU', 'READY_TO_ORDER']).toContain(gordonAfterC1.partyState);
-    expect(gordonAfterC1.partyState).not.toBe('READY_FOR_CHECK');
+    const margueriteAfterC1 = course2Snap.tables.find((t) => t.id === margueriteTable.id)!;
+    expect(['READING_MENU', 'READY_TO_ORDER']).toContain(margueriteAfterC1.partyState);
+    expect(margueriteAfterC1.partyState).not.toBe('READY_FOR_CHECK');
 
     assertZeroRuntimeErrors(telemetry);
     assertZeroExternalAudioRequests(telemetry);
   });
 
-  test('T1-21 VIP Lina Sayer (Shift 10 Boss) Paparazzi swarm shooed via 2 non-disruptive taps', async ({ page }) => {
+  test('T1-21 VIP Lola Starling (Shift 10 Boss) Paparazzi swarm shooed via 2 non-disruptive taps', async ({ page }) => {
     test.setTimeout(75_000);
     const telemetry = attachTelemetry(page);
     await seedProfile(page, ALL_VENUES_PATCH, { seed: 1021 });
-    await launchLevel(page, 'deep_sea_5', { speed15x: true });
+    await launchLevel(page, 'lagoon_luau_5', { speed15x: true });
 
     expect((await getSnapshot(page)).objectiveProgress.type).toBe('satisfy_vip');
 
-    // Play cleanly until VIP Lina arrives (t=24s) & is seated, then wait for Paparazzi (disable auto-interrupts!)
+    // Play cleanly until VIP Lola arrives (t=24s) & is seated, then wait for Paparazzi (disable auto-interrupts!)
     const papRes = await playShiftUntil(
       page,
       (s) => s.hazards.paparazziCount >= 1 && s.hazards.paparazzi.length >= 1,
@@ -1233,7 +1233,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     const pap = papRes.snapshot.hazards.paparazzi[0];
     expect(pap.tapsRemaining).toBeGreaterThanOrEqual(1);
 
-    // Queue a guaranteed-valid distant Flo task beforehand to prove tapping Paparazzi does NOT disrupt Flo's queue
+    // Queue a guaranteed-valid distant Pip task beforehand to prove tapping Paparazzi does NOT disrupt Pip's queue
     const queued = await queueGuaranteedFarTask(page);
     expect(queued.queuedTaskId).not.toBeNull();
     const scoreBefore = queued.preSnap.score;
@@ -1267,14 +1267,14 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     assertZeroExternalAudioRequests(telemetry);
   });
 
-  test('T1-22 SlippyDishes spill spawns & Flo mops it cleanly (+50 pts)', async ({ page }) => {
+  test('T1-22 SlippyDishes spill spawns & Pip mops it cleanly (+50 pts)', async ({ page }) => {
     test.setTimeout(45_000);
     const telemetry = attachTelemetry(page);
     await seedProfile(page, ALL_VENUES_PATCH, { seed: 1022 });
-    // greasy_spoon_4: spillIntervalSec=20 (~13.3s real-time at 1.5x); all 6 spill anchors >= 103.9px from floStartPos
-    await launchLevel(page, 'greasy_spoon_4', { speed15x: true });
+    // hustle_hash_4: spillIntervalSec=20 (~13.3s real-time at 1.5x); all 6 spill anchors >= 103.9px from waitressStartPos
+    await launchLevel(page, 'hustle_hash_4', { speed15x: true });
 
-    // Seat Wave 1 Rosie (hand-free; Flo stays idle at floStartPos far from all spill anchors)
+    // Seat Wave 1 Poppy (hand-free; Pip stays idle at waitressStartPos far from all spill anchors)
     const w1 = await waitForSnapshot(
       page,
       (s) => s.waitingParties.some((p) => isSeatReadyInLine(p)),
@@ -1308,21 +1308,21 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     assertZeroExternalAudioRequests(telemetry);
   });
 
-  test('T1-23 Rocket Diner exhaust blast warning appears & Flo shields booth', async ({ page }) => {
+  test('T1-23 Moonbase Malt Shop exhaust blast warning appears & Pip shields booth', async ({ page }) => {
     test.setTimeout(60_000);
     const telemetry = attachTelemetry(page);
     await seedProfile(page, ALL_VENUES_PATCH, { seed: 1023 });
-    await launchLevel(page, 'rocket_diner_1', { speed15x: true });
+    await launchLevel(page, 'moonbase_malt_1', { speed15x: true });
 
-    // Keep Flo's queue uncontested (maxQueuedFloTasks=1, no soothe/spills/snacks/bussing)
-    // so Flo reaches rocket_warning well inside the 4.5s sim window
+    // Keep Pip's queue uncontested (maxQueuedWaitressTasks=1, no soothe/spills/snacks/bussing)
+    // so Pip reaches rocket_warning well inside the 4.5s sim window
     const rocketRes = await playShiftUntil(
       page,
       (s) => s.hazards.rocketWarningCount >= 1 && s.hazards.rocketWarnings.length >= 1,
       35_000,
       {
         enableInterrupts: false,
-        maxQueuedFloTasks: 1,
+        maxQueuedWaitressTasks: 1,
         maxSeatedTotal: 2,
         enableSoothe: false,
         enableSpills: false,
@@ -1351,7 +1351,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
       (s) => s.objectiveProgress.current > prevObjective,
       12_000,
       100,
-      'Flo shields Rocket Diner exhaust blast & increments objective',
+      'Pip shields Moonbase Malt Shop exhaust blast & increments objective',
     );
 
     expect(afterShield.objectiveProgress.type).toBe('shield_rockets');
@@ -1366,12 +1366,12 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     const telemetry = attachTelemetry(page);
     await seedProfile(page, RICH_SHOP_PATCH, { seed: 1024 });
 
-    await openUpgradeShop(page, 'greasy_spoon');
+    await openUpgradeShop(page, 'hustle_hash');
     expect(await readTestIdInt(page, 'shop-coin-bank')).toBe(1200);
 
-    // Purchase flo_shoes T1 (110 coins)
-    await expect(page.getByTestId('upgrade-card-flo_shoes')).toBeVisible();
-    await page.getByTestId('btn-buy-upgrade-flo_shoes').click();
+    // Purchase waitress_shoes T1 (110 coins)
+    await expect(page.getByTestId('upgrade-card-waitress_shoes')).toBeVisible();
+    await page.getByTestId('btn-buy-upgrade-waitress_shoes').click();
     await expect.poll(() => readTestIdInt(page, 'shop-coin-bank')).toBe(1090);
 
     // Purchase & select floor_cherry_check decor (160 coins)
@@ -1380,16 +1380,16 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
 
     const saved = await readPersistedSave(page);
     expect(saved?.coins).toBe(930);
-    expect(saved?.upgradesByVenue.greasy_spoon.flo_shoes).toBe(1);
-    expect(saved?.decorByVenue.greasy_spoon.floor).toBe('floor_cherry_check');
+    expect(saved?.upgradesByVenue.hustle_hash.waitress_shoes).toBe(1);
+    expect(saved?.decorByVenue.hustle_hash.floor).toBe('floor_cherry_check');
 
     await page.getByTestId('btn-close-shop').click();
     await expect(page.getByTestId('modal-upgrade-shop')).toBeHidden();
 
-    await launchLevel(page, 'greasy_spoon_1');
+    await launchLevel(page, 'hustle_hash_1');
     const liveSnap = await getSnapshot(page);
-    expect(liveSnap.flo.shoeTier).toBe(1);
-    expect(liveSnap.flo.speed).toBe(285);
+    expect(liveSnap.waitress.shoeTier).toBe(1);
+    expect(liveSnap.waitress.speed).toBe(285);
 
     assertZeroRuntimeErrors(telemetry);
     assertZeroExternalAudioRequests(telemetry);
@@ -1406,14 +1406,14 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     await page.getByTestId('btn-close-hats').click();
     await expect(page.getByTestId('modal-hat-wardrobe')).toBeHidden();
 
-    // Launch greasy_spoon_1 with carry_four (90c) + order_slingshot (110c) -> total 320c spent (1200 -> 880)
-    await launchLevel(page, 'greasy_spoon_1', {
+    // Launch hustle_hash_1 with carry_four (90c) + order_slingshot (110c) -> total 320c spent (1200 -> 880)
+    await launchLevel(page, 'hustle_hash_1', {
       boosts: ['carry_four', 'order_slingshot'],
     });
 
     const liveSnap = await getSnapshot(page);
-    expect(liveSnap.flo.equippedHat).toBe('diner_visor');
-    expect(liveSnap.flo.maxHands).toBe(4);
+    expect(liveSnap.waitress.equippedHat).toBe('diner_visor');
+    expect(liveSnap.waitress.maxHands).toBe(4);
     expect(liveSnap.kitchen.slingshotActive).toBe(true);
 
     const saved = await readPersistedSave(page);
@@ -1428,10 +1428,10 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     const telemetry = attachTelemetry(page);
     await openGame(page, { seed: 1026, clearStorage: true });
 
-    await startEndlessFromTitle(page, { venueId: 'greasy_spoon', speed15x: true });
+    await startEndlessFromTitle(page, { venueId: 'hustle_hash', speed15x: true });
     const startSnap = await getSnapshot(page);
     expect(startSnap.mode).toBe('endless');
-    expect(startSnap.levelId).toBe('endless_greasy_spoon');
+    expect(startSnap.levelId).toBe('endless_hustle_hash');
     expect(startSnap.endlessWave).toBeGreaterThanOrEqual(1);
     expect(startSnap.maxWalkouts).toBe(5);
     expect(startSnap.objectiveProgress.type).toBe('survive_waves');
@@ -1479,7 +1479,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     expect(await readButtonVisualState(page.getByTestId('btn-toggle-bgm'))).toEqual(bgmMutedState);
 
     // Verify HUD mute buttons reflect synced state in gameplay
-    await launchLevel(page, 'greasy_spoon_1');
+    await launchLevel(page, 'hustle_hash_1');
     await expect(page.getByTestId('btn-hud-mute-sfx')).toBeVisible();
     await expect(page.getByTestId('btn-hud-mute-bgm')).toBeVisible();
 
@@ -1501,7 +1501,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     await assertZeroOverflow(page);
 
     const captureSeededRun = async () => {
-      await launchLevel(page, 'greasy_spoon_1', { speed15x: true });
+      await launchLevel(page, 'hustle_hash_1', { speed15x: true });
       await assertZeroOverflow(page);
       await assertCanvasHiDpiRatio(page);
 
@@ -1522,13 +1522,13 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
       const ordered = await waitForSnapshot(
         page,
         (s) =>
-          s.flo.hands.some((h) => h.kind === 'ORDER_TICKET' && h.tableId === 'table_1') ||
+          s.waitress.hands.some((h) => h.kind === 'ORDER_TICKET' && h.tableId === 'table_1') ||
           s.tables.some((t) => t.id === 'table_1' && t.partyOrderedDishId !== null),
         8_000,
         80,
         'RNG-picked ordered dish captured',
       );
-      const ticket = ordered.flo.hands.find(
+      const ticket = ordered.waitress.hands.find(
         (h) => h.kind === 'ORDER_TICKET' && h.tableId === 'table_1',
       );
       const orderedDishId =
@@ -1556,36 +1556,36 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     assertZeroExternalAudioRequests(telemetry);
   });
 
-  test('T1-29 VIP Van Ryder (Shift 15 Boss) spawns & Boss Attack canceled cleanly without disrupting Flo queue', async ({ page }) => {
+  test('T1-29 VIP Baron Von Crumb (Shift 15 Boss) spawns & Boss Attack canceled cleanly without disrupting Pip queue', async ({ page }) => {
     test.setTimeout(90_000);
     const telemetry = attachTelemetry(page);
     await seedProfile(page, ALL_VENUES_PATCH, { seed: 1029 });
-    await launchLevel(page, 'rocket_diner_5', { speed15x: true });
+    await launchLevel(page, 'moonbase_malt_5', { speed15x: true });
 
     const initSnap = await getSnapshot(page);
     expect(initSnap.objectiveProgress.type).toBe('satisfy_vip');
 
-    // Play early waves cleanly until VIP Van Ryder is seated or triggers a Boss Attack
+    // Play early waves cleanly until VIP Baron Von Crumb is seated or triggers a Boss Attack
     let attackSnap = (
       await playShiftUntil(
         page,
         (s) =>
           (s.hazards.bossAttackCount >= 1 && s.hazards.bossAttacks.length >= 1) ||
-          s.tables.some((t) => t.partyArchetype === 'vip_van_ryder'),
+          s.tables.some((t) => t.partyArchetype === 'vip_baron_crumb'),
         40_000,
         { enableInterrupts: false },
       )
     ).snapshot;
 
-    // Keep Van Ryder seated (skip serving his booth first so he cannot depart before firing a Boss Attack)
+    // Keep Baron Von Crumb seated (jinx serving his booth first so he cannot depart before firing a Boss Attack)
     if (attackSnap.hazards.bossAttacks.length === 0) {
-      const vanTableId = attackSnap.tables.find((t) => t.partyArchetype === 'vip_van_ryder')?.id;
-      const skipIds = vanTableId ? [vanTableId] : [];
+      const vanTableId = attackSnap.tables.find((t) => t.partyArchetype === 'vip_baron_crumb')?.id;
+      const jinxIds = vanTableId ? [vanTableId] : [];
       const waited = await playShiftUntil(
         page,
         (s) => s.hazards.bossAttackCount >= 1 && s.hazards.bossAttacks.length >= 1,
         15_000,
-        { enableInterrupts: false, skipTableIds: skipIds },
+        { enableInterrupts: false, jinxTableIds: jinxIds },
       ).catch(() => null);
       if (waited) {
         attackSnap = waited.snapshot;
@@ -1606,7 +1606,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     expect(attack).toBeDefined();
     expect(['broken_heart', 'station_bomb', 'character_transform']).toContain(attack.kind);
 
-    // Queue a guaranteed-valid distant Flo task beforehand to prove tapping boss_attack does NOT disrupt Flo's queue
+    // Queue a guaranteed-valid distant Pip task beforehand to prove tapping boss_attack does NOT disrupt Pip's queue
     const queued = await queueGuaranteedFarTask(page);
     expect(queued.queuedTaskId).not.toBeNull();
     const scoreBefore = queued.preSnap.score;

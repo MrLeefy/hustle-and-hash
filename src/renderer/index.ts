@@ -1,4 +1,4 @@
-// M3 2014 Classic Inked Canvas 2D Art & Hit-Test Renderer — Barrel Exports (Acyclic DAG)
+// M3  Classic Inked Canvas 2D Art & Hit-Test Renderer — Barrel Exports (Acyclic DAG)
 
 export {
   clientRectToWorld,
@@ -50,10 +50,10 @@ export type {
 } from './palette';
 
 export {
-  drawCookie,
-  drawCookieUpperBody,
+  drawChef,
+  drawChefUpperBody,
   drawDragPartyGhost,
-  drawFlo,
+  drawWaitress,
   drawPaparazzi,
   drawSeatedPartyMembers,
   drawSlingshotProjectiles,

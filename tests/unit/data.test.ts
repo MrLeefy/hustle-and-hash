@@ -16,7 +16,7 @@ import {
   CUSTOMER_LIST,
   DECORS,
   DECOR_LIST,
-  DEFAULT_FLO_HANDS,
+  DEFAULT_WAITRESS_HANDS,
   DEFAULT_MAX_HEARTS,
   DEFAULT_OWNED_DECOR,
   DEFAULT_VENUE_DECOR,
@@ -29,7 +29,7 @@ import {
   FIXED_STEP_MAX_DT,
   FLAMING_EYES_HEART_THRESHOLD,
   FLASH_HEART_THRESHOLD,
-  FLO_MOP_DURATION_SEC,
+  WAITRESS_MOP_DURATION_SEC,
   getCustomerArchetype,
   getDishById,
   getEndlessById,
@@ -44,16 +44,16 @@ import {
   HAZARD_INTERRUPT_BONUS_POINTS,
   HEART_TIP_POINTS_PER_HEART,
   HUD_SAFE_TOP_Y,
-  HUGO_CHAT_DURATION_SEC,
+  GUS_CHAT_DURATION_SEC,
   INK_DEEP,
   INK_PRIMARY,
-  KINGSTON_JUKEBOX_HEART_PENALTY,
+  MARLOWE_JUKEBOX_HEART_PENALTY,
   LEVELS,
   MAIN_DISHES_BY_VENUE,
   MAX_ACTION_CHAIN,
   MAX_COLOR_STREAK,
   MAX_DPR,
-  MAX_FLO_ACTION_QUEUE,
+  MAX_WAITRESS_ACTION_QUEUE,
   MAX_QUEUE_SLOTS,
   MAX_WALKOUTS,
   MIN_AISLE_CLEARANCE,
@@ -64,8 +64,8 @@ import {
   SCORE_PER_COIN,
   SEAT_COLOR_TOKENS,
   SEAT_COLORS,
-  SKIP_ESCAPE_DURATION_SEC,
-  SKIP_ESCAPE_PENALTY,
+  JINX_ESCAPE_DURATION_SEC,
+  JINX_ESCAPE_PENALTY,
   SNACK_DISHES_BY_VENUE,
   SPILL_ANCHORS_BY_VENUE,
   SPILL_HITBOX_RADIUS,
@@ -94,7 +94,7 @@ import type {
   DebugSnapshot,
   DebugTableSummary,
   DecorSlot,
-  DinerDashDebugHandle,
+  HustleDebugHandle,
   GameEvent,
   LevelConfig,
   SeatColor,
@@ -142,7 +142,7 @@ type AssertExact<T, Expected> = [T] extends [Expected]
   : never;
 
 const _ASSERT_DEBUG_HANDLE_KEYS: AssertExact<
-  keyof DinerDashDebugHandle,
+  keyof HustleDebugHandle,
   'getSnapshot' | 'getInteractiveBounds'
 > = true;
 const _ASSERT_TABLE_SNACK_FIELD: AssertExact<
@@ -230,7 +230,7 @@ function estimateShiftScoreBounds(level: LevelConfig): {
     const courses = cfg.defaultCourses;
 
     if (cfg.coffeeOnly) {
-      // Shakes: 2 coffee deliveries + check + bus
+      // Fizz: 2 coffee deliveries + check + bus
       const actionPts =
         BASE_ACTION_POINTS.DELIVER_DRINK_OR_DESSERT * courses +
         BASE_ACTION_POINTS.PICK_UP_CHECK +
@@ -289,7 +289,7 @@ function estimateShiftScoreBounds(level: LevelConfig): {
 }
 
 /**
- * Realistic capacity-aware & Klaus/Agora preference-respecting greedy booth-seating
+ * Realistic capacity-aware & Otto/Nook preference-respecting greedy booth-seating
  * simulation using actual venue tables. Counts +1 whenever a seated party has matchedSeats >= 1
  * (matching ColorChainState.totalColorMatches and LevelObjectiveConfig 'color_matches').
  */
@@ -429,11 +429,11 @@ describe('1. Constants & Colorblind Accessibility', () => {
     expect(INK_DEEP).toMatch(HEX_COLOR_RE);
   });
 
-  it('locks authentic 2014 core gameplay, heart, spill, and hazard constants', () => {
+  it('locks original core gameplay, heart, spill, and hazard constants', () => {
     expect(MAX_WALKOUTS).toBe(5);
     expect(MAX_QUEUE_SLOTS).toBe(5);
-    expect(MAX_FLO_ACTION_QUEUE).toBe(8);
-    expect(DEFAULT_FLO_HANDS).toBe(2);
+    expect(MAX_WAITRESS_ACTION_QUEUE).toBe(8);
+    expect(DEFAULT_WAITRESS_HANDS).toBe(2);
     expect(CARRY_FOUR_HANDS).toBe(4);
     expect(DEFAULT_MAX_HEARTS).toBe(3.0);
     expect(FLASH_HEART_THRESHOLD).toBe(1.0);
@@ -441,14 +441,14 @@ describe('1. Constants & Colorblind Accessibility', () => {
     expect(SPILL_STINK_DELAY_SEC).toBe(6.0);
     expect(SPILL_STINK_DRAIN_PER_SEC).toBe(0.04);
     expect(SPILL_HITBOX_RADIUS * 2).toBeGreaterThanOrEqual(MIN_HITBOX_SIZE);
-    expect(FLO_MOP_DURATION_SEC).toBe(0.6);
-    expect(SKIP_ESCAPE_DURATION_SEC).toBe(4.0);
-    expect(HUGO_CHAT_DURATION_SEC).toBe(1.5);
-    expect(KINGSTON_JUKEBOX_HEART_PENALTY).toBe(0.5);
+    expect(WAITRESS_MOP_DURATION_SEC).toBe(0.6);
+    expect(JINX_ESCAPE_DURATION_SEC).toBe(4.0);
+    expect(GUS_CHAT_DURATION_SEC).toBe(1.5);
+    expect(MARLOWE_JUKEBOX_HEART_PENALTY).toBe(0.5);
     expect(BOSS_STATION_BOMB_COOLDOWNS).toBe(2);
   });
 
-  it('locks 2014 action chain, scoring, penalty, and coin conversion rules', () => {
+  it('locks  action chain, scoring, penalty, and coin conversion rules', () => {
     expect(MAX_ACTION_CHAIN).toBe(5);
     expect(MAX_COLOR_STREAK).toBe(5);
     expect(CHAINABLE_ACTIONS).toHaveLength(5);
@@ -469,7 +469,7 @@ describe('1. Constants & Colorblind Accessibility', () => {
     expect(COLOR_MATCH_BASE_POINTS).toBe(100);
     expect(WALKOUT_LINE_PENALTY).toBe(-200);
     expect(WALKOUT_SEATED_PENALTY).toBe(-300);
-    expect(SKIP_ESCAPE_PENALTY).toBe(-150);
+    expect(JINX_ESCAPE_PENALTY).toBe(-150);
     expect(HAZARD_INTERRUPT_BONUS_POINTS).toBe(50);
     expect(SCORE_PER_COIN).toBe(20);
     expect(STAR_2_BONUS_COINS).toBe(50);
@@ -485,7 +485,7 @@ describe('2. Customer Roster & Anti-Counter-Service Guardrail', () => {
   it('defines exactly 12 Tier-1 table-service customers and 3 Venue Boss VIPs', () => {
     expect(CUSTOMER_LIST).toHaveLength(15);
     expect(REGULAR_CUSTOMER_IDS).toHaveLength(12);
-    expect(VIP_CUSTOMER_IDS).toEqual(['vip_gordon', 'vip_lina', 'vip_van_ryder']);
+    expect(VIP_CUSTOMER_IDS).toEqual(['vip_marguerite', 'vip_lola', 'vip_baron_crumb']);
 
     const ids = new Set(CUSTOMER_LIST.map((c) => c.id));
     expect(ids.size).toBe(15);
@@ -509,11 +509,11 @@ describe('2. Customer Roster & Anti-Counter-Service Guardrail', () => {
       typeFiles.map((f) => [f, readFileSync(resolve(process.cwd(), 'src/types', f), 'utf8')]),
     );
     expect(sources['entities.ts']).not.toMatch(/\bflynn\b|\bariel\b/i);
-    expect(sources['game.ts']).not.toMatch(/\b(forceWin|addScore|teleportFlo|skipCook|setScore)\b/);
+    expect(sources['game.ts']).not.toMatch(/\b(forceWin|addScore|teleportWaitress|jinxCook|setScore)\b/);
 
-    // Strictly read-only DinerDashDebugHandle: declares ONLY getSnapshot and getInteractiveBounds
+    // Strictly read-only HustleDebugHandle: declares ONLY getSnapshot and getInteractiveBounds
     const debugHandleMatch = sources['game.ts'].match(
-      /export interface DinerDashDebugHandle\s*\{([\s\S]*?)\}/,
+      /export interface HustleDebugHandle\s*\{([\s\S]*?)\}/,
     );
     expect(debugHandleMatch).not.toBeNull();
     const handleBody = debugHandleMatch![1].replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
@@ -523,7 +523,7 @@ describe('2. Customer Roster & Anti-Counter-Service Guardrail', () => {
       .filter((entry) => entry.length > 0)
       .map((entry) => {
         const nameMatch = entry.match(/^([A-Za-z_$][A-Za-z0-9_$]*)\s*(\(|:)/);
-        expect(nameMatch, `Unexpected member in DinerDashDebugHandle: ${entry}`).not.toBeNull();
+        expect(nameMatch, `Unexpected member in HustleDebugHandle: ${entry}`).not.toBeNull();
         return nameMatch![1];
       });
     expect(handleMembers).toEqual(['getSnapshot', 'getInteractiveBounds']);
@@ -604,38 +604,38 @@ describe('2. Customer Roster & Anti-Counter-Service Guardrail', () => {
     }
   });
 
-  it('encodes authentic 2014 signature behaviors for every special archetype & VIP', () => {
-    expect(CUSTOMER_ARCHETYPES.shakes.coffeeOnly).toBe(true);
-    expect(CUSTOMER_ARCHETYPES.shakes.rejectsMenus).toBe(true);
-    expect(CUSTOMER_ARCHETYPES.shakes.readDurationSec).toBe(0);
-    expect(CUSTOMER_ARCHETYPES.shakes.defaultCourses).toBe(2);
-    expect(CUSTOMER_ARCHETYPES.shakes.menuSootheBonus).toBe(0);
+  it('encodes original signature behaviors for every special archetype & VIP', () => {
+    expect(CUSTOMER_ARCHETYPES.fizz.coffeeOnly).toBe(true);
+    expect(CUSTOMER_ARCHETYPES.fizz.rejectsMenus).toBe(true);
+    expect(CUSTOMER_ARCHETYPES.fizz.readDurationSec).toBe(0);
+    expect(CUSTOMER_ARCHETYPES.fizz.defaultCourses).toBe(2);
+    expect(CUSTOMER_ARCHETYPES.fizz.menuSootheBonus).toBe(0);
 
-    expect(CUSTOMER_ARCHETYPES.skip.escapesAfterEating).toBe(true);
-    expect(CUSTOMER_ARCHETYPES.kingston.dislikesJukebox).toBe(true);
-    expect(CUSTOMER_ARCHETYPES.hennui.startsBlueHearts).toBe(true);
-    expect(CUSTOMER_ARCHETYPES.hennui.menuSootheBonus).toBeGreaterThanOrEqual(2.0);
+    expect(CUSTOMER_ARCHETYPES.jinx.escapesAfterEating).toBe(true);
+    expect(CUSTOMER_ARCHETYPES.marlowe.dislikesJukebox).toBe(true);
+    expect(CUSTOMER_ARCHETYPES.mopsy.startsBlueHearts).toBe(true);
+    expect(CUSTOMER_ARCHETYPES.mopsy.menuSootheBonus).toBeGreaterThanOrEqual(2.0);
 
-    expect(CUSTOMER_ARCHETYPES.maddie.initialHearts).toBe(1.5);
-    expect(CUSTOMER_ARCHETYPES.maddie.menuSootheBonus).toBeGreaterThan(1.0);
-    expect(CUSTOMER_ARCHETYPES.maddie.coffeeSootheBonus).toBeGreaterThan(1.0);
-    expect(CUSTOMER_ARCHETYPES.maddie.fullHeartTipBonus).toBeGreaterThan(0);
+    expect(CUSTOMER_ARCHETYPES.dahlia.initialHearts).toBe(1.5);
+    expect(CUSTOMER_ARCHETYPES.dahlia.menuSootheBonus).toBeGreaterThan(1.0);
+    expect(CUSTOMER_ARCHETYPES.dahlia.coffeeSootheBonus).toBeGreaterThan(1.0);
+    expect(CUSTOMER_ARCHETYPES.dahlia.fullHeartTipBonus).toBeGreaterThan(0);
 
-    expect(CUSTOMER_ARCHETYPES.hugo.letsQueueCut).toBe(true);
-    expect(CUSTOMER_ARCHETYPES.hugo.chatDelaySec).toBe(1.5);
+    expect(CUSTOMER_ARCHETYPES.gus.letsQueueCut).toBe(true);
+    expect(CUSTOMER_ARCHETYPES.gus.chatDelaySec).toBe(1.5);
 
-    expect(CUSTOMER_ARCHETYPES.klaus.preferredTableSizes).toEqual([4, 6]);
-    expect(CUSTOMER_ARCHETYPES.klaus.dislikedTableSizes).toEqual([2]);
-    expect(CUSTOMER_ARCHETYPES.agora.preferredTableSizes).toEqual([2, 4]);
-    expect(CUSTOMER_ARCHETYPES.agora.dislikedTableSizes).toEqual([6]);
+    expect(CUSTOMER_ARCHETYPES.otto.preferredTableSizes).toEqual([4, 6]);
+    expect(CUSTOMER_ARCHETYPES.otto.dislikedTableSizes).toEqual([2]);
+    expect(CUSTOMER_ARCHETYPES.nook.preferredTableSizes).toEqual([2, 4]);
+    expect(CUSTOMER_ARCHETYPES.nook.dislikedTableSizes).toEqual([6]);
 
-    expect(CUSTOMER_ARCHETYPES.vip_gordon.isVip).toBe(true);
-    expect(CUSTOMER_ARCHETYPES.vip_gordon.defaultCourses).toBe(2);
-    expect(CUSTOMER_ARCHETYPES.vip_lina.isVip).toBe(true);
-    expect(CUSTOMER_ARCHETYPES.vip_lina.spawnsPaparazzi).toBe(true);
-    expect(CUSTOMER_ARCHETYPES.vip_van_ryder.isVip).toBe(true);
-    expect(CUSTOMER_ARCHETYPES.vip_van_ryder.triggersBossAttacks).toBe(true);
-    expect(CUSTOMER_ARCHETYPES.vip_van_ryder.wrecksTableOnCritical).toBe(true);
+    expect(CUSTOMER_ARCHETYPES.vip_marguerite.isVip).toBe(true);
+    expect(CUSTOMER_ARCHETYPES.vip_marguerite.defaultCourses).toBe(2);
+    expect(CUSTOMER_ARCHETYPES.vip_lola.isVip).toBe(true);
+    expect(CUSTOMER_ARCHETYPES.vip_lola.spawnsPaparazzi).toBe(true);
+    expect(CUSTOMER_ARCHETYPES.vip_baron_crumb.isVip).toBe(true);
+    expect(CUSTOMER_ARCHETYPES.vip_baron_crumb.triggersBossAttacks).toBe(true);
+    expect(CUSTOMER_ARCHETYPES.vip_baron_crumb.wrecksTableOnCritical).toBe(true);
   });
 });
 
@@ -651,12 +651,12 @@ describe('3. Recipes & Venue Menus', () => {
 
     expect(mains).toHaveLength(12);
     expect(snacks).toHaveLength(4);
-    expect(MAIN_DISHES_BY_VENUE.greasy_spoon).toHaveLength(4);
-    expect(MAIN_DISHES_BY_VENUE.deep_sea).toHaveLength(4);
-    expect(MAIN_DISHES_BY_VENUE.rocket_diner).toHaveLength(4);
-    expect(SNACK_DISHES_BY_VENUE.greasy_spoon).toHaveLength(0);
-    expect(SNACK_DISHES_BY_VENUE.deep_sea).toHaveLength(2);
-    expect(SNACK_DISHES_BY_VENUE.rocket_diner).toHaveLength(2);
+    expect(MAIN_DISHES_BY_VENUE.hustle_hash).toHaveLength(4);
+    expect(MAIN_DISHES_BY_VENUE.lagoon_luau).toHaveLength(4);
+    expect(MAIN_DISHES_BY_VENUE.moonbase_malt).toHaveLength(4);
+    expect(SNACK_DISHES_BY_VENUE.hustle_hash).toHaveLength(0);
+    expect(SNACK_DISHES_BY_VENUE.lagoon_luau).toHaveLength(2);
+    expect(SNACK_DISHES_BY_VENUE.moonbase_malt).toHaveLength(2);
 
     const visualKeys = new Set<string>();
     for (const dish of allDishes) {
@@ -710,12 +710,12 @@ describe('3. Recipes & Venue Menus', () => {
 
 describe('4. Floor Geometry, Hitboxes & >= 110px Aisle Proofs', () => {
   const venueTableCounts: Record<VenueId, number> = {
-    greasy_spoon: 4,
-    deep_sea: 5,
-    rocket_diner: 6,
+    hustle_hash: 4,
+    lagoon_luau: 5,
+    moonbase_malt: 6,
   };
 
-  for (const venueId of ['greasy_spoon', 'deep_sea', 'rocket_diner'] as const) {
+  for (const venueId of ['hustle_hash', 'lagoon_luau', 'moonbase_malt'] as const) {
     it(`proves zero overlap, HUD clearance, >=56px hitboxes, and >=110px aisles for ${venueId}`, () => {
       const layout = getVenueLayout(venueId);
       expect(layout).toBe(VENUE_LAYOUTS[venueId]);
@@ -902,9 +902,9 @@ describe('4. Floor Geometry, Hitboxes & >= 110px Aisle Proofs', () => {
         ).toBe(false);
       }
 
-      // 7. floStartPos and every table, station, & queue menu-delivery servicePos lie strictly inside walkableBounds and unobstructed
+      // 7. waitressStartPos and every table, station, & queue menu-delivery servicePos lie strictly inside walkableBounds and unobstructed
       const servicePoints = [
-        { name: 'floStartPos', pt: s.floStartPos },
+        { name: 'waitressStartPos', pt: s.waitressStartPos },
         { name: 'orderWheelServicePos', pt: s.orderWheelServicePos },
         ...s.passSlotPositions.map((pt, idx) => ({
           name: `passService_${idx}`,
@@ -970,16 +970,16 @@ describe('4. Floor Geometry, Hitboxes & >= 110px Aisle Proofs', () => {
 });
 
 // ============================================================================
-// Suite 5: Upgrades, Decor, Boosts & Flo Hats
+// Suite 5: Upgrades, Decor, Boosts & Pip Hats
 // ============================================================================
 
-describe('5. Upgrades, Decor, Boosts & Flo Hats', () => {
+describe('5. Upgrades, Decor, Boosts & Pip Hats', () => {
   it('defines all 10 upgrades with exact maxTiers, strictly increasing costs, and venue scoping', () => {
     const expectedMaxTiers: Record<UpgradeId, number> = {
       coffee_machine: 3,
       stove_grill: 3,
       pass_heat_lamp: 2,
-      flo_shoes: 3,
+      waitress_shoes: 3,
       host_podium: 2,
       jukebox: 3,
       plush_booths: 3,
@@ -1005,11 +1005,11 @@ describe('5. Upgrades, Decor, Boosts & Flo Hats', () => {
       }
     }
 
-    expect(UPGRADES.snack_counter.availableVenues).not.toContain('greasy_spoon');
-    expect(UPGRADES.snack_counter.availableVenues).toEqual(['deep_sea', 'rocket_diner']);
-    expect(getUpgradeDisplayName('venue_helper', 'greasy_spoon')).toBe('Moppo');
-    expect(getUpgradeDisplayName('venue_helper', 'deep_sea')).toBe('Swabbo');
-    expect(getUpgradeDisplayName('venue_helper', 'rocket_diner')).toBe('Divert-O');
+    expect(UPGRADES.snack_counter.availableVenues).not.toContain('hustle_hash');
+    expect(UPGRADES.snack_counter.availableVenues).toEqual(['lagoon_luau', 'moonbase_malt']);
+    expect(getUpgradeDisplayName('venue_helper', 'hustle_hash')).toBe('Moppo');
+    expect(getUpgradeDisplayName('venue_helper', 'lagoon_luau')).toBe('Swabbo');
+    expect(getUpgradeDisplayName('venue_helper', 'moonbase_malt')).toBe('Divert-O');
 
     // Single source of truth for Tier-0 coffee brew time and strictly decreasing tier brewSec
     const coffeeTiers = UPGRADES.coffee_machine.tiers;
@@ -1043,7 +1043,7 @@ describe('5. Upgrades, Decor, Boosts & Flo Hats', () => {
     for (const id of DEFAULT_OWNED_DECOR) {
       expect(DECORS[id].costCoins).toBe(0);
     }
-    for (const venueId of ['greasy_spoon', 'deep_sea', 'rocket_diner'] as const) {
+    for (const venueId of ['hustle_hash', 'lagoon_luau', 'moonbase_malt'] as const) {
       const sel = DEFAULT_VENUE_DECOR[venueId];
       for (const slot of slots) {
         const decor = DECORS[sel[slot]];
@@ -1053,9 +1053,9 @@ describe('5. Upgrades, Decor, Boosts & Flo Hats', () => {
     }
   });
 
-  it('defines 4 coin-purchased boosts and 7 collectible Flo hats with valid perks', () => {
+  it('defines 4 coin-purchased boosts and 7 collectible Pip hats with valid perks', () => {
     const expectedBoosts: BoostId[] = [
-      'fast_flo',
+      'fast_waitress',
       'carry_four',
       'order_slingshot',
       'patient_people',
@@ -1065,10 +1065,10 @@ describe('5. Upgrades, Decor, Boosts & Flo Hats', () => {
       expect(BOOSTS[id].costCoins).toBeGreaterThan(0);
       expect(BOOST_EFFECTS[id]).toBeDefined();
     }
-    expect(BOOST_EFFECTS.fast_flo.canVaultTables).toBe(true);
+    expect(BOOST_EFFECTS.fast_waitress.canVaultTables).toBe(true);
     expect(BOOST_EFFECTS.carry_four.maxHands).toBe(4);
     expect(BOOST_EFFECTS.order_slingshot.slingshotActive).toBe(true);
-    expect(BOOST_EFFECTS.patient_people.skipHugoChat).toBe(true);
+    expect(BOOST_EFFECTS.patient_people.jinxGusChat).toBe(true);
 
     expect(HAT_LIST).toHaveLength(7);
     expect(HATS.none.costCoins).toBe(0);
@@ -1095,9 +1095,9 @@ describe('5. Upgrades, Decor, Boosts & Flo Hats', () => {
 describe('6. 15 Campaign Shifts & 3 Endless Configs', () => {
   it('defines 15 sequential shifts (5 per venue) with VIP bosses on 5/10/15 and Power Outage on 14', () => {
     expect(LEVELS).toHaveLength(15);
-    expect(getLevelsForVenue('greasy_spoon')).toHaveLength(5);
-    expect(getLevelsForVenue('deep_sea')).toHaveLength(5);
-    expect(getLevelsForVenue('rocket_diner')).toHaveLength(5);
+    expect(getLevelsForVenue('hustle_hash')).toHaveLength(5);
+    expect(getLevelsForVenue('lagoon_luau')).toHaveLength(5);
+    expect(getLevelsForVenue('moonbase_malt')).toHaveLength(5);
 
     const seenIds = new Set<string>();
     for (let idx = 0; idx < LEVELS.length; idx++) {
@@ -1114,10 +1114,10 @@ describe('6. 15 Campaign Shifts & 3 Endless Configs', () => {
       expect(lvl.isPowerOutageShift).toBe(lvl.globalShiftIndex === 14);
     }
 
-    expect(getLevelById('greasy_spoon_5')?.objective.vipArchetype).toBe('vip_gordon');
-    expect(getLevelById('deep_sea_5')?.objective.vipArchetype).toBe('vip_lina');
-    expect(getLevelById('rocket_diner_5')?.objective.vipArchetype).toBe('vip_van_ryder');
-    expect(getLevelById('rocket_diner_4')?.isPowerOutageShift).toBe(true);
+    expect(getLevelById('hustle_hash_5')?.objective.vipArchetype).toBe('vip_marguerite');
+    expect(getLevelById('lagoon_luau_5')?.objective.vipArchetype).toBe('vip_lola');
+    expect(getLevelById('moonbase_malt_5')?.objective.vipArchetype).toBe('vip_baron_crumb');
+    expect(getLevelById('moonbase_malt_4')?.isPowerOutageShift).toBe(true);
   });
 
   it('verifies monotonic reachable star thresholds, valid waves, objectives, and 100% roster coverage', () => {
@@ -1139,7 +1139,7 @@ describe('6. 15 Campaign Shifts & 3 Endless Configs', () => {
       ).toBeLessThanOrEqual(theoreticalMax * 0.8);
 
       // Comic intro non-empty
-      expect(['flo', 'cookie']).toContain(lvl.comicIntro.speaker);
+      expect(['waitress', 'chef']).toContain(lvl.comicIntro.speaker);
       expect(lvl.comicIntro.headline.trim().length).toBeGreaterThan(0);
       expect(lvl.comicIntro.line.trim().length).toBeGreaterThan(10);
 
@@ -1175,7 +1175,7 @@ describe('6. 15 Campaign Shifts & 3 Endless Configs', () => {
 
         if (w.requestsSnack) {
           snackWaves += 1;
-          expect(lvl.venueId).not.toBe('greasy_spoon');
+          expect(lvl.venueId).not.toBe('hustle_hash');
           expect(lvl.enableSnackOrders).toBe(true);
           expect(arch.coffeeOnly).toBe(false);
           expect(arch.isVip).toBe(false);
@@ -1198,7 +1198,7 @@ describe('6. 15 Campaign Shifts & 3 Endless Configs', () => {
             `${lvl.id} target (${lvl.objective.target}) <= waves - tableCount (${allBoothsPigeonholeMax})`,
           ).toBeLessThanOrEqual(allBoothsPigeonholeMax);
 
-          // 2. Realistic capacity-aware & Klaus/Agora preference-respecting greedy seating simulation
+          // 2. Realistic capacity-aware & Otto/Nook preference-respecting greedy seating simulation
           const simulatedNaturalMatches = simulateNaturalColorMatches(lvl);
           expect(
             simulatedNaturalMatches,
@@ -1211,10 +1211,10 @@ describe('6. 15 Campaign Shifts & 3 Endless Configs', () => {
         }
         case 'serve_coffees': {
           expect(lvl.objective.target).toBeGreaterThan(0);
-          const shakesCoffeeRounds = lvl.waves
-            .filter((w) => w.archetype === 'shakes')
+          const fizzCoffeeRounds = lvl.waves
+            .filter((w) => w.archetype === 'fizz')
             .reduce((sum, w) => sum + CUSTOMER_ARCHETYPES[w.archetype].defaultCourses, 0);
-          expect(shakesCoffeeRounds, `${lvl.id} Shakes coffee rounds`).toBeGreaterThanOrEqual(
+          expect(fizzCoffeeRounds, `${lvl.id} Fizz coffee rounds`).toBeGreaterThanOrEqual(
             lvl.objective.target,
           );
           break;
@@ -1265,7 +1265,7 @@ describe('6. 15 Campaign Shifts & 3 Endless Configs', () => {
   });
 
   it('defines valid Endless Shift configurations for all 3 venues', () => {
-    const venueIds: VenueId[] = ['greasy_spoon', 'deep_sea', 'rocket_diner'];
+    const venueIds: VenueId[] = ['hustle_hash', 'lagoon_luau', 'moonbase_malt'];
     for (const venueId of venueIds) {
       const cfg = ENDLESS_LEVELS[venueId];
       expect(cfg).toBeDefined();
@@ -1349,20 +1349,20 @@ describe('8. Tier 5 Adversarial Prototype-Key Lookups & Upgrade Tier Bounds', ()
   });
 
   it('sanitizes NaN, undefined, Infinity, negative, out-of-range, and float tiers in getUpgradeTierEffect', () => {
-    const maxShoeTier = UPGRADES.flo_shoes.maxTier;
-    expect(getUpgradeTierEffect('flo_shoes', Number.NaN)).toEqual(UPGRADES.flo_shoes.tiers[0]);
-    expect(getUpgradeTierEffect('flo_shoes', undefined as unknown as number)).toEqual(
-      UPGRADES.flo_shoes.tiers[0],
+    const maxShoeTier = UPGRADES.waitress_shoes.maxTier;
+    expect(getUpgradeTierEffect('waitress_shoes', Number.NaN)).toEqual(UPGRADES.waitress_shoes.tiers[0]);
+    expect(getUpgradeTierEffect('waitress_shoes', undefined as unknown as number)).toEqual(
+      UPGRADES.waitress_shoes.tiers[0],
     );
-    expect(getUpgradeTierEffect('flo_shoes', Number.NEGATIVE_INFINITY)).toEqual(
-      UPGRADES.flo_shoes.tiers[0],
+    expect(getUpgradeTierEffect('waitress_shoes', Number.NEGATIVE_INFINITY)).toEqual(
+      UPGRADES.waitress_shoes.tiers[0],
     );
-    expect(getUpgradeTierEffect('flo_shoes', Number.POSITIVE_INFINITY)).toEqual(
-      UPGRADES.flo_shoes.tiers[maxShoeTier],
+    expect(getUpgradeTierEffect('waitress_shoes', Number.POSITIVE_INFINITY)).toEqual(
+      UPGRADES.waitress_shoes.tiers[maxShoeTier],
     );
-    expect(getUpgradeTierEffect('flo_shoes', -3)).toEqual(UPGRADES.flo_shoes.tiers[0]);
-    expect(getUpgradeTierEffect('flo_shoes', 99)).toEqual(UPGRADES.flo_shoes.tiers[maxShoeTier]);
-    expect(getUpgradeTierEffect('flo_shoes', 1.7)).toEqual(UPGRADES.flo_shoes.tiers[1]);
+    expect(getUpgradeTierEffect('waitress_shoes', -3)).toEqual(UPGRADES.waitress_shoes.tiers[0]);
+    expect(getUpgradeTierEffect('waitress_shoes', 99)).toEqual(UPGRADES.waitress_shoes.tiers[maxShoeTier]);
+    expect(getUpgradeTierEffect('waitress_shoes', 1.7)).toEqual(UPGRADES.waitress_shoes.tiers[1]);
   });
 });
 

@@ -650,12 +650,12 @@ export function ingestGameEvents(
       }
 
       case 'PARTY_FINISHED_EATING': {
-        if (ev.nextState === 'SKIP_ESCAPING') {
+        if (ev.nextState === 'JINX_ESCAPING') {
           spawnShockwave(pool, ev.pos.x, ev.pos.y, '#E63946', {
             endRadius: 68,
             lineWidth: 4.5,
           });
-          spawnPopup(pool, 'CATCH SKIP!', ev.pos.x, ev.pos.y - 34, '#FFFDF7', {
+          spawnPopup(pool, 'CATCH JINX!', ev.pos.x, ev.pos.y - 34, '#FFFDF7', {
             bgColor: '#E63946',
             scale: 1.08,
             life: 1.1,
@@ -744,7 +744,7 @@ export function ingestGameEvents(
       }
 
       case 'SOOTHE_MENU': {
-        if (ev.curedHennui) {
+        if (ev.curedMopsy) {
           spawnParticleBurst(pool, ev.pos.x, ev.pos.y - 20, 8, 'heart', [
             '#FF4D6D',
             '#60A5FA',
@@ -819,7 +819,7 @@ export function ingestGameEvents(
           lineWidth: 4,
         });
         const label =
-          ev.reason === 'skip_escaped'
+          ev.reason === 'jinx_escaped'
             ? `ESCAPED! -$${Math.abs(ev.penalty)}`
             : `WALKOUT! -$${Math.abs(ev.penalty)}`;
         spawnPopup(pool, label, ev.pos.x, ev.pos.y - 36, '#FFFDF7', {
@@ -830,7 +830,7 @@ export function ingestGameEvents(
         break;
       }
 
-      case 'SKIP_CAUGHT': {
+      case 'JINX_CAUGHT': {
         spawnShockwave(pool, ev.pos.x, ev.pos.y, '#2EB85C', {
           endRadius: 68,
           lineWidth: 4.5,
@@ -1215,7 +1215,7 @@ export function drawActionQueueOverlay(
   state: GameState,
   timeSec: number,
 ): void {
-  const { currentTask, queue, waypoints, pos: floPos } = state.flo;
+  const { currentTask, queue, waypoints, pos: waitressPos } = state.waitress;
   if (!currentTask && queue.length === 0) return;
 
   ctx.save();
@@ -1228,8 +1228,8 @@ export function drawActionQueueOverlay(
         ? resolveQueueBadgePositions(queue, getStaticAvoidCenters(state))
         : [];
 
-    // Build marching-ants polyline: floPos -> waypoints -> currentTask -> queue[0..n-1]
-    const pathPoints: Vec2[] = [{ x: safeNum(floPos.x), y: safeNum(floPos.y) }];
+    // Build marching-ants polyline: waitressPos -> waypoints -> currentTask -> queue[0..n-1]
+    const pathPoints: Vec2[] = [{ x: safeNum(waitressPos.x), y: safeNum(waitressPos.y) }];
     for (const wp of waypoints) {
       pathPoints.push({ x: safeNum(wp.x), y: safeNum(wp.y) });
     }
@@ -1276,7 +1276,7 @@ export function drawActionQueueOverlay(
       setLineDashSafe(ctx, []);
     }
 
-    // Distinct pulsing active-destination ring for state.flo.currentTask (non-cancelable!)
+    // Distinct pulsing active-destination ring for state.waitress.currentTask (non-cancelable!)
     if (currentTask) {
       const cx = safeNum(currentTask.targetPos.x);
       const cy = safeNum(currentTask.targetPos.y);
@@ -1381,9 +1381,9 @@ function formatRejectReason(reason?: ActionRejectReason): string {
       return 'Occupied!';
     case 'table_wrecked':
       return 'Wrecked!';
-    case 'hennui_needs_menu':
+    case 'mopsy_needs_menu':
       return 'Needs Menu!';
-    case 'shakes_rejects_menu':
+    case 'fizz_rejects_menu':
       return 'No Menu!';
     case 'hands_full':
       return 'Hands Full!';
@@ -1763,7 +1763,7 @@ export function drawHeartMeters(
           ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
           ctx.fill();
         } else if (fill >= 0.25 || (i === 0 && heartsSafe > 0)) {
-          // Clipped razor-sharp authentic HALF-HEART (including living 0 < hearts < 0.25 flaming-eyes range!)
+          // Clipped razor-sharp original HALF-HEART (including living 0 < hearts < 0.25 flaming-eyes range!)
           ctx.save();
           try {
             ctx.beginPath();
@@ -1899,12 +1899,12 @@ export function drawSpeechBubbles(
         case 'WAITING_IN_LINE': {
           // Positioned cleanly to the right beside shoulder/torso (y = py - 10, x = px + 50..52):
           // strictly below overhead heart pill ([py - 54.5 .. py - 35.5]) and clear of Podium (x >= 185)!
-          if (party.archetype === 'shakes') {
+          if (party.archetype === 'fizz') {
             const pos = deconflictAnchor(px + 50, py - 10 + bob);
             drawBubbleShell(ctx, pos.x, pos.y, 34, 28, { stroke: '#FFB703' });
             drawCoffeeMug(ctx, pos.x, pos.y, 0.78, { steam: true, timeMs });
           } else if (
-            party.archetype === 'kingston' &&
+            party.archetype === 'marlowe' &&
             party.jukeboxAnnoyedTimer > 0
           ) {
             const pos = deconflictAnchor(px + 50, py - 10);
@@ -1923,8 +1923,8 @@ export function drawSpeechBubbles(
             ctx.moveTo(pos.x - 9, pos.y - 8);
             ctx.lineTo(pos.x + 9, pos.y + 8);
             ctx.stroke();
-          } else if (party.archetype === 'klaus' || party.archetype === 'agora') {
-            const tag = party.archetype === 'klaus' ? '4/6' : '2/4';
+          } else if (party.archetype === 'otto' || party.archetype === 'nook') {
+            const tag = party.archetype === 'otto' ? '4/6' : '2/4';
             const tagCx = clamp(px + 48, 42, WORLD_WIDTH - 42);
             const tagCy = Math.max(HUD_SAFE_TOP_Y + 12, py - 10);
             drawInkedRoundedRect(ctx, tagCx - 13, tagCy - 7.5, 26, 15, 5, {
@@ -1941,7 +1941,7 @@ export function drawSpeechBubbles(
         }
 
         case 'WAITING_BLUE_HEARTS': {
-          // Hennui Blue-Heart Menu Prompt — right beside shoulder/torso (x: 120..174 < 185, y: py-24..py+4 < py-35.5)
+          // Mopsy Blue-Heart Menu Prompt — right beside shoulder/torso (x: 120..174 < 185, y: py-24..py+4 < py-35.5)
           const pos = deconflictAnchor(px + 52, py - 10 + bob);
           ctx.save();
           try {
@@ -2000,7 +2000,7 @@ export function drawSpeechBubbles(
           try {
             ctx.translate(pos.x, pos.y);
             ctx.scale(pop, pop);
-            if (party.archetype === 'shakes') {
+            if (party.archetype === 'fizz') {
               drawBubbleShell(ctx, 0, 0, 38, 34, { stroke: '#FFB703' });
               drawCoffeeMug(ctx, 0, 0, 0.88, { steam: true, timeMs });
             } else {
@@ -2028,7 +2028,7 @@ export function drawSpeechBubbles(
             ctx.translate(pos.x, pos.y);
             ctx.scale(pop, pop);
             drawBubbleShell(ctx, 0, 0, 44, 34);
-            if (party.archetype === 'shakes') {
+            if (party.archetype === 'fizz') {
               drawCoffeeMug(ctx, 0, 0, 0.85, { steam: true, timeMs });
             } else {
               drawDishIllustration(
@@ -2092,7 +2092,7 @@ export function drawSpeechBubbles(
           break;
         }
 
-        case 'SKIP_ESCAPING': {
+        case 'JINX_ESCAPING': {
           const pos = deconflictAnchor(px, py - 52);
           const flash = Math.sin(timeSec * 18) > 0;
           drawBubbleShell(ctx, pos.x, pos.y, 68, 28, {
@@ -2121,7 +2121,7 @@ export function drawSpeechBubbles(
           break;
         }
 
-        case 'WALKOUT_SKIP': {
+        case 'WALKOUT_JINX': {
           const pos = deconflictAnchor(px, py - 48);
           drawBubbleShell(ctx, pos.x, pos.y, 62, 24, {
             fill: '#2B1D17',
@@ -2376,14 +2376,14 @@ export function drawEffectsPool(
 
 export function drawPowerOutageVignette(
   ctx: CanvasRenderingContext2D,
-  floPos: Vec2,
+  waitressPos: Vec2,
 ): void {
-  const fx = clamp(safeNum(floPos.x, WORLD_WIDTH / 2), 0, WORLD_WIDTH);
-  const fy = clamp(safeNum(floPos.y, WORLD_HEIGHT / 2), 0, WORLD_HEIGHT);
+  const fx = clamp(safeNum(waitressPos.x, WORLD_WIDTH / 2), 0, WORLD_WIDTH);
+  const fy = clamp(safeNum(waitressPos.y, WORLD_HEIGHT / 2), 0, WORLD_HEIGHT);
 
   ctx.save();
   try {
-    // Moody outer dim vignette centered subtly on Flo's emergency lantern halo
+    // Moody outer dim vignette centered subtly on Pip's emergency lantern halo
     const grad = ctx.createRadialGradient(
       fx,
       fy - 18,

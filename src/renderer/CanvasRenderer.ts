@@ -9,7 +9,7 @@ import type {
   ViewportTransform,
 } from '../types';
 import {
-  drawFlo,
+  drawWaitress,
   drawPaparazzi,
   drawSlingshotProjectiles,
   drawStandingParty,
@@ -129,7 +129,7 @@ function applyPowerOutageMonochromePass(
 }
 
 /**
- * Authentic October 2014 Mobile Diner Dash inked cel-shaded Canvas 2D renderer.
+ * Original Hustle & Hash inked cel-shaded Canvas 2D renderer.
  * Implements frozen GameCanvasRenderer with zero GameState mutations and
  * strictly capped pooled VFX.
  */
@@ -266,7 +266,7 @@ export class CanvasRenderer implements GameCanvasRenderer {
         ctx.rect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
         ctx.clip();
 
-        // Pass 1 & 2: Architecture, Kitchen Pass, Stove Burners, Cookie, Pass Counter & Back Stations
+        // Pass 1 & 2: Architecture, Kitchen Pass, Stove Burners, Chef Bram, Pass Counter & Back Stations
         drawDinerBackLayer(
           ctx,
           state,
@@ -361,14 +361,14 @@ export class CanvasRenderer implements GameCanvasRenderer {
           });
         }
 
-        // Flo (leaps cleanly OVER booths when Fast Flo table-vaulting!)
+        // Pip (leaps cleanly OVER booths when Fast Pip table-vaulting!)
         drawList.push({
           sortY:
-            state.flo.isVaulting || state.flo.animState === 'vault'
+            state.waitress.isVaulting || state.waitress.animState === 'vault'
               ? 9999
-              : state.flo.pos.y + 20,
+              : state.waitress.pos.y + 20,
           subOrder: 40,
-          draw: () => drawFlo(ctx, state.flo, timeSec),
+          draw: () => drawWaitress(ctx, state.waitress, timeSec),
         });
 
         // Paparazzi photographers
@@ -411,7 +411,7 @@ export class CanvasRenderer implements GameCanvasRenderer {
 
         // Pass 8a: Atmospheric Shift 14 power-outage lantern vignette (pre-desaturation)
         if (powerOutage) {
-          drawPowerOutageVignette(ctx, state.flo.pos);
+          drawPowerOutageVignette(ctx, state.waitress.pos);
         }
       } finally {
         ctx.restore();

@@ -33,7 +33,7 @@ export type KeyMappingResult = GameAction | 'TOGGLE_MUTE' | null;
 
 /**
  * Targets that fire immediately on pointerdown (all targets except draggable waiting parties).
- * Firing fast targets (boss_attack, paparazzi, skip_escaping, rocket_warning, queue_badge) on
+ * Firing fast targets (boss_attack, paparazzi, jinx_escaping, rocket_warning, queue_badge) on
  * pointerdown prevents moving entities from escaping before pointerup.
  */
 export function isImmediateHitKind(kind: InteractiveBoundKind): boolean {
@@ -145,8 +145,8 @@ export function resolvePartyDropAction(
  * Exhaustively maps all 15 `HitTarget` kinds (plus `null` empty-floor clicks) to exact `GameAction`s.
  * Enforces:
  * - Tap-to-seat (`SEAT_PARTY`) when `state.selectedPartyId !== null` and a booth is tapped.
- * - Authentic 2014 double-tap Check+Bus (`<= 320ms`) on `READY_FOR_CHECK` tables.
- * - Instant non-disruptive interrupts (`boss_attack`, `paparazzi`, `skip_escaping`).
+ * - original double-tap Check+Bus (`<= 320ms`) on `READY_FOR_CHECK` tables.
+ * - Instant non-disruptive interrupts (`boss_attack`, `paparazzi`, `jinx_escaping`).
  * - Exact 0-based `queue_badge` cancel index.
  */
 export function mapHitTargetToAction(
@@ -178,9 +178,9 @@ export function mapHitTargetToAction(
         nextTableTap: null,
       };
 
-    case 'skip_escaping':
+    case 'jinx_escaping':
       return {
-        action: { type: 'TAP_SKIP_ESCAPING', partyId: hit.id },
+        action: { type: 'TAP_JINX_ESCAPING', partyId: hit.id },
         nextTableTap: null,
       };
 
@@ -326,8 +326,8 @@ export function mapRightClickToAction(
   if (hit?.kind === 'queue_badge' && typeof hit.slotIndex === 'number' && hit.slotIndex >= 0) {
     return { type: 'CANCEL_QUEUE_INDEX', index: hit.slotIndex };
   }
-  if (state.flo.queue.length > 0) {
-    return { type: 'CANCEL_QUEUE_INDEX', index: state.flo.queue.length - 1 };
+  if (state.waitress.queue.length > 0) {
+    return { type: 'CANCEL_QUEUE_INDEX', index: state.waitress.queue.length - 1 };
   }
   if (state.selectedPartyId !== null) {
     return { type: 'SELECT_WAITING_PARTY', partyId: null };

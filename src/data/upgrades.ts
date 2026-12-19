@@ -14,14 +14,14 @@ import type {
 } from '../types';
 import {
   BASE_COFFEE_BREW_SEC,
-  BASE_FLO_SPEED,
+  BASE_WAITRESS_SPEED,
   CARRY_FOUR_HANDS,
-  FAST_FLO_SPEED_MULT,
+  FAST_WAITRESS_SPEED_MULT,
   JUKEBOX_SOOTHE_HEART_RELIEF,
   PATIENT_PEOPLE_DECAY_MULT,
 } from './constants';
 
-const ALL_VENUES: VenueId[] = ['greasy_spoon', 'deep_sea', 'rocket_diner'];
+const ALL_VENUES: VenueId[] = ['hustle_hash', 'lagoon_luau', 'moonbase_malt'];
 
 // ============================================================================
 // 10 Per-Venue Coin Upgrades (Zero Paywalls / Zero Stamina)
@@ -67,8 +67,8 @@ export const UPGRADES: Readonly<Record<UpgradeId, UpgradeConfig>> = {
   },
   stove_grill: {
     id: 'stove_grill',
-    name: "Cookie's Grill & Stove",
-    description: 'Expands active burners and boosts Cookie’s cooking speed behind the kitchen pass.',
+    name: "Chef Bram's Grill & Stove",
+    description: 'Expands active burners and boosts Chef Bram’s cooking speed behind the kitchen pass.',
     availableVenues: [...ALL_VENUES],
     maxTier: 3,
     tiers: [
@@ -105,7 +105,7 @@ export const UPGRADES: Readonly<Record<UpgradeId, UpgradeConfig>> = {
   pass_heat_lamp: {
     id: 'pass_heat_lamp',
     name: 'Pass Heat Lamp',
-    description: 'Adds extra warming slots on the Kitchen Pass so Cookie never hits backpressure.',
+    description: 'Adds extra warming slots on the Kitchen Pass so Chef Bram never hits backpressure.',
     availableVenues: [...ALL_VENUES],
     maxTier: 2,
     tiers: [
@@ -132,10 +132,10 @@ export const UPGRADES: Readonly<Record<UpgradeId, UpgradeConfig>> = {
       },
     ],
   },
-  flo_shoes: {
-    id: 'flo_shoes',
-    name: "Flo's Footwear",
-    description: 'Upgrades Flo’s classic sneakers all the way to retro diner roller skates.',
+  waitress_shoes: {
+    id: 'waitress_shoes',
+    name: "Pip's Footwear",
+    description: 'Upgrades Pip’s classic sneakers all the way to retro diner roller skates.',
     availableVenues: [...ALL_VENUES],
     maxTier: 3,
     tiers: [
@@ -144,35 +144,35 @@ export const UPGRADES: Readonly<Record<UpgradeId, UpgradeConfig>> = {
         costCoins: 0,
         title: 'Red Sneakers',
         summary: '240 px/s walking speed',
-        statDelta: { floSpeed: BASE_FLO_SPEED },
+        statDelta: { waitressSpeed: BASE_WAITRESS_SPEED },
       },
       {
         tier: 1,
         costCoins: 110,
         title: 'Striped Trainers',
         summary: '285 px/s walking speed',
-        statDelta: { floSpeed: 285 },
+        statDelta: { waitressSpeed: 285 },
       },
       {
         tier: 2,
         costCoins: 250,
         title: 'Turbo Flats',
         summary: '330 px/s walking speed',
-        statDelta: { floSpeed: 330 },
+        statDelta: { waitressSpeed: 330 },
       },
       {
         tier: 3,
         costCoins: 440,
         title: 'Retro Roller Skates',
         summary: '380 px/s skate speed + trails',
-        statDelta: { floSpeed: 380 },
+        statDelta: { waitressSpeed: 380 },
       },
     ],
   },
   host_podium: {
     id: 'host_podium',
     name: 'Host Podium & Menus',
-    description: 'Stocks extra menus faster to soothe waiting guests and cure Hennui’s blue hearts.',
+    description: 'Stocks extra menus faster to soothe waiting guests and cure Mopsy’s blue hearts.',
     availableVenues: [...ALL_VENUES],
     maxTier: 2,
     tiers: [
@@ -307,7 +307,7 @@ export const UPGRADES: Readonly<Record<UpgradeId, UpgradeConfig>> = {
     id: 'snack_counter',
     name: 'Snack & Dessert Counter',
     description: 'Increases ready pastry capacity and restock speed for Venue 2+ side orders.',
-    availableVenues: ['deep_sea', 'rocket_diner'],
+    availableVenues: ['lagoon_luau', 'moonbase_malt'],
     maxTier: 2,
     tiers: [
       {
@@ -337,9 +337,9 @@ export const UPGRADES: Readonly<Record<UpgradeId, UpgradeConfig>> = {
     id: 'venue_helper',
     name: 'Venue Helper',
     venueNames: {
-      greasy_spoon: 'Moppo',
-      deep_sea: 'Swabbo',
-      rocket_diner: 'Divert-O',
+      hustle_hash: 'Moppo',
+      lagoon_luau: 'Swabbo',
+      moonbase_malt: 'Divert-O',
     },
     description: 'Hires the venue’s dedicated helper bot to automatically mop spills or shield rocket blasts.',
     availableVenues: [...ALL_VENUES],
@@ -349,7 +349,7 @@ export const UPGRADES: Readonly<Record<UpgradeId, UpgradeConfig>> = {
         tier: 0,
         costCoins: 0,
         title: 'Not Hired',
-        summary: 'Flo handles venue hazards manually',
+        summary: 'Pip handles venue hazards manually',
         statDelta: { active: 0 },
       },
       {
@@ -369,7 +369,7 @@ export const DEFAULT_VENUE_UPGRADES: Readonly<VenueUpgrades> = {
   coffee_machine: 0,
   stove_grill: 0,
   pass_heat_lamp: 0,
-  flo_shoes: 0,
+  waitress_shoes: 0,
   host_podium: 0,
   jukebox: 0,
   plush_booths: 0,
@@ -423,7 +423,7 @@ export const DECORS: Readonly<Record<DecorId, DecorConfig>> = {
     id: 'sign_classic_neon',
     slot: 'signage',
     name: 'Classic Teal & Cherry Neon',
-    description: 'Signature DinerTown turquoise and cherry neon marquee.',
+    description: 'Signature Hashville turquoise and cherry neon marquee.',
     costCoins: 0,
     previewColors: ['#1FA2A8', '#E63946'],
   },
@@ -478,17 +478,17 @@ export const DEFAULT_OWNED_DECOR: readonly DecorId[] = [
 ] as const;
 
 export const DEFAULT_VENUE_DECOR: Readonly<Record<VenueId, VenueDecorSelection>> = {
-  greasy_spoon: {
+  hustle_hash: {
     floor: 'floor_classic_mint',
     signage: 'sign_classic_neon',
     counter: 'counter_chrome',
   },
-  deep_sea: {
+  lagoon_luau: {
     floor: 'floor_classic_mint',
     signage: 'sign_classic_neon',
     counter: 'counter_chrome',
   },
-  rocket_diner: {
+  moonbase_malt: {
     floor: 'floor_classic_mint',
     signage: 'sign_classic_neon',
     counter: 'counter_chrome',
@@ -500,28 +500,28 @@ export const DEFAULT_VENUE_DECOR: Readonly<Record<VenueId, VenueDecorSelection>>
 // ============================================================================
 
 export interface BoostEffectModifiers {
-  readonly floSpeedMult?: number;
+  readonly waitressSpeedMult?: number;
   readonly canVaultTables?: boolean;
   readonly maxHands?: 4;
   readonly slingshotActive?: boolean;
   readonly patienceDecayMult?: number;
-  readonly skipHugoChat?: boolean;
+  readonly jinxGusChat?: boolean;
 }
 
 export const BOOSTS: Readonly<Record<BoostId, BoostConfig>> = {
-  fast_flo: {
-    id: 'fast_flo',
-    name: 'Fast Flo',
-    shortLabel: 'Fast Flo',
-    description: 'Boosts Flo’s speed by 45% and lets her vault straight over booths to her target.',
+  fast_waitress: {
+    id: 'fast_waitress',
+    name: 'Fast Pip',
+    shortLabel: 'Fast Pip',
+    description: 'Boosts Pip’s speed by 45% and lets her vault straight over booths to her target.',
     costCoins: 75,
-    iconKey: 'boost_fast_flo',
+    iconKey: 'boost_fast_waitress',
   },
   carry_four: {
     id: 'carry_four',
-    name: 'Carry Four Flo',
+    name: 'Carry Four Pip',
     shortLabel: '4 Hands',
-    description: 'Doubles Flo’s tray capacity from 2 hands to 4 hands for massive multi-table chains.',
+    description: 'Doubles Pip’s tray capacity from 2 hands to 4 hands for massive multi-table chains.',
     costCoins: 90,
     iconKey: 'boost_carry_four',
   },
@@ -529,7 +529,7 @@ export const BOOSTS: Readonly<Record<BoostId, BoostConfig>> = {
     id: 'order_slingshot',
     name: 'Order Slingshot',
     shortLabel: 'Slingshot',
-    description: 'Cookie launches finished hot plates straight from the kitchen pass onto the table!',
+    description: 'Chef Bram launches finished hot plates straight from the kitchen pass onto the table!',
     costCoins: 110,
     iconKey: 'boost_slingshot',
   },
@@ -537,7 +537,7 @@ export const BOOSTS: Readonly<Record<BoostId, BoostConfig>> = {
     id: 'patient_people',
     name: 'Patient People',
     shortLabel: 'Patient+',
-    description: 'Slows customer patience decay by 35% and skips Hugo Furst’s table-chat delay.',
+    description: 'Slows customer patience decay by 35% and skips Gus Gobble’s table-chat delay.',
     costCoins: 80,
     iconKey: 'boost_patient',
   },
@@ -546,22 +546,22 @@ export const BOOSTS: Readonly<Record<BoostId, BoostConfig>> = {
 export const BOOST_LIST: readonly BoostConfig[] = Object.values(BOOSTS);
 
 export const BOOST_EFFECTS: Readonly<Record<BoostId, BoostEffectModifiers>> = {
-  fast_flo: { floSpeedMult: FAST_FLO_SPEED_MULT, canVaultTables: true },
+  fast_waitress: { waitressSpeedMult: FAST_WAITRESS_SPEED_MULT, canVaultTables: true },
   carry_four: { maxHands: CARRY_FOUR_HANDS },
   order_slingshot: { slingshotActive: true },
-  patient_people: { patienceDecayMult: PATIENT_PEOPLE_DECAY_MULT, skipHugoChat: true },
+  patient_people: { patienceDecayMult: PATIENT_PEOPLE_DECAY_MULT, jinxGusChat: true },
 } as const;
 
 // ============================================================================
-// 7 Cross-Venue Collectible Flo Hats
+// 7 Cross-Venue Collectible Pip Hats
 // ============================================================================
 
 export const HATS: Readonly<Record<HatId, HatConfig>> = {
   none: {
     id: 'none',
-    name: 'Classic Ponytail',
-    description: 'Flo’s iconic 2014 DinerTown look with no extra headgear.',
-    perkLabel: 'Classic Flo look',
+    name: 'Twin Buns',
+    description: 'Pip’s signature Hashville look with no extra headgear.',
+    perkLabel: 'Signature Pip look',
     costCoins: 0,
     requiredStars: 0,
     perk: {},
@@ -570,7 +570,7 @@ export const HATS: Readonly<Record<HatId, HatConfig>> = {
   diner_visor: {
     id: 'diner_visor',
     name: 'Classic Diner Visor',
-    description: 'Teal-and-cream striped soda jerk visor worn across DinerTown.',
+    description: 'Teal-and-cream striped soda jerk visor worn across Hashville.',
     perkLabel: '+8% Tips on all checks',
     costCoins: 120,
     requiredStars: 0,
@@ -581,7 +581,7 @@ export const HATS: Readonly<Record<HatId, HatConfig>> = {
     id: 'red_bandanna',
     name: 'Retro Red Bandanna',
     description: 'Polka-dot 1950s headscarf tied for brisk lunch-rush sprints.',
-    perkLabel: '+8% Flo walking speed',
+    perkLabel: '+8% Pip walking speed',
     costCoins: 160,
     requiredStars: 3,
     perk: { speedBonusPct: 8 },
@@ -590,7 +590,7 @@ export const HATS: Readonly<Record<HatId, HatConfig>> = {
   coffee_beanie: {
     id: 'coffee_beanie',
     name: 'Barista Coffee Beanie',
-    description: 'Cozy knit cap celebrating DinerTown’s finest morning brews.',
+    description: 'Cozy knit cap celebrating Hashville’s finest morning brews.',
     perkLabel: '+12% Color Match bonus',
     costCoins: 200,
     requiredStars: 6,
@@ -599,7 +599,7 @@ export const HATS: Readonly<Record<HatId, HatConfig>> = {
   },
   sailor_cap: {
     id: 'sailor_cap',
-    name: 'Deep Sea Sailor Cap',
+    name: 'Lagoon Luau Sailor Cap',
     description: 'Crisp white pier cap that keeps the whole dining floor relaxed.',
     perkLabel: '-10% Customer patience decay',
     costCoins: 260,
@@ -610,8 +610,8 @@ export const HATS: Readonly<Record<HatId, HatConfig>> = {
   astro_helmet: {
     id: 'astro_helmet',
     name: 'Rocket Astro Helmet',
-    description: 'Bubble-visor space dome that inspires Cookie to cook at warp speed.',
-    perkLabel: '+12% Cookie cooking speed',
+    description: 'Bubble-visor space dome that inspires Chef Bram to cook at warp speed.',
+    perkLabel: '+12% Chef Bram cooking speed',
     costCoins: 340,
     requiredStars: 18,
     perk: { cookSpeedBonusPct: 12 },
@@ -619,8 +619,8 @@ export const HATS: Readonly<Record<HatId, HatConfig>> = {
   },
   golden_crown: {
     id: 'golden_crown',
-    name: 'DinerTown Golden Crown',
-    description: 'Awarded to legendary restaurateurs who outshined Mr. Big himself.',
+    name: 'Hashville Golden Crown',
+    description: 'Awarded to legendary restaurateurs who outshined Lord Blackout himself.',
     perkLabel: '+12% Tips, +6% Speed, -8% Decay',
     costCoins: 550,
     requiredStars: 25,

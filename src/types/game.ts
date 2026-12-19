@@ -10,8 +10,8 @@ import type {
   CustomerArchetypeId,
   CustomerParty,
   FacingDir,
-  FloAnimState,
-  FloState,
+  WaitressAnimState,
+  WaitressState,
   HatId,
   HazardState,
   HelperBotState,
@@ -118,7 +118,7 @@ export type GameAction =
   | { type: 'TAP_DISH_BIN' }
   | { type: 'TAP_WAITING_PARTY'; partyId: string }
   | { type: 'TAP_SPILL'; spillId: string }
-  | { type: 'TAP_SKIP_ESCAPING'; partyId: string }
+  | { type: 'TAP_JINX_ESCAPING'; partyId: string }
   | { type: 'TAP_PAPARAZZI'; paparazziId: string }
   | { type: 'TAP_BOSS_ATTACK'; attackId: string }
   | { type: 'TAP_ROCKET_WARNING'; rocketId: string }
@@ -132,8 +132,8 @@ export type ActionRejectReason =
   | 'table_occupied'
   | 'table_dirty'
   | 'table_wrecked'
-  | 'hennui_needs_menu'
-  | 'shakes_rejects_menu'
+  | 'mopsy_needs_menu'
+  | 'fizz_rejects_menu'
   | 'hands_full'
   | 'station_not_ready'
   | 'station_disabled'
@@ -145,7 +145,7 @@ export type ActionRejectReason =
 /**
  * Discriminated union of all simulation events emitted during dispatch/step.
  * Consumed by BOTH AudioController.handleGameEvents (all 18 SFX) and
- * GameCanvasRenderer.pushEvents (popups, flying coins, particles, shakes).
+ * GameCanvasRenderer.pushEvents (popups, flying coins, particles, fizz).
  */
 export type GameEvent =
   | { type: 'PARTY_ARRIVED'; partyId: string; archetype: CustomerArchetypeId; pos: Vec2 }
@@ -202,7 +202,7 @@ export type GameEvent =
       partyId: string;
       tableId: string;
       pos: Vec2;
-      nextState: 'READY_FOR_CHECK' | 'READY_TO_ORDER' | 'SKIP_ESCAPING';
+      nextState: 'READY_FOR_CHECK' | 'READY_TO_ORDER' | 'JINX_ESCAPING';
     }
   | {
       type: 'CHECK_COLLECTED';
@@ -220,7 +220,7 @@ export type GameEvent =
       type: 'SOOTHE_MENU';
       partyId: string;
       pos: Vec2;
-      curedHennui: boolean;
+      curedMopsy: boolean;
       heartsRestored: number;
     }
   | {
@@ -234,12 +234,12 @@ export type GameEvent =
       type: 'PARTY_WALKOUT';
       partyId: string;
       archetype: CustomerArchetypeId;
-      reason: 'angry' | 'skip_escaped';
+      reason: 'angry' | 'jinx_escaped';
       pos: Vec2;
       penalty: number;
       walkoutCount: number;
     }
-  | { type: 'SKIP_CAUGHT'; partyId: string; pos: Vec2; points: number; tipCoins: number }
+  | { type: 'JINX_CAUGHT'; partyId: string; pos: Vec2; points: number; tipCoins: number }
   | { type: 'SPILL_SPAWNED'; spillId: string; pos: Vec2 }
   | { type: 'SPILL_CLEANED'; spillId: string; pos: Vec2; byHelper: boolean; points: number }
   | { type: 'ROCKET_WARNING'; rocketId: string; tableId: string; pos: Vec2 }
@@ -344,7 +344,7 @@ export interface GameState {
   nextRocketAtSec: number;
   objective: ObjectiveState;
   selectedPartyId: string | null;
-  flo: FloState;
+  waitress: WaitressState;
   tables: TableState[];
   parties: CustomerParty[];
   /** Ordered party IDs currently waiting in the 5-slot entrance queue. */
@@ -379,7 +379,7 @@ export type InteractiveBoundKind =
   | 'snack_station'
   | 'dish_bin'
   | 'spill'
-  | 'skip_escaping'
+  | 'jinx_escaping'
   | 'paparazzi'
   | 'boss_attack'
   | 'rocket_warning'
@@ -517,7 +517,7 @@ export interface DebugSnapshot {
   isRushHour: boolean;
   powerOutageActive: boolean;
   selectedPartyId: string | null;
-  flo: Readonly<{
+  waitress: Readonly<{
     pos: Readonly<Vec2>;
     facing: FacingDir;
     speed: number;
@@ -526,7 +526,7 @@ export interface DebugSnapshot {
     queueLength: number;
     queue: readonly Readonly<QueuedAction>[];
     currentTask: Readonly<QueuedAction> | null;
-    animState: FloAnimState;
+    animState: WaitressAnimState;
     isVaulting: boolean;
     shoeTier: number;
     equippedHat: HatId;
@@ -568,16 +568,16 @@ export interface DebugSnapshot {
 }
 
 /**
- * Mounted on window.__DINER_DASH_DEBUG__ only while gameplay is active.
+ * Mounted on window.__HUSTLE_DEBUG__ only while gameplay is active.
  * STRICTLY READ-ONLY: exposes snapshot inspection and hit bounds only.
  */
-export interface DinerDashDebugHandle {
+export interface HustleDebugHandle {
   getSnapshot(): Readonly<DebugSnapshot>;
   getInteractiveBounds(): readonly InteractiveBound[];
 }
 
 declare global {
   interface Window {
-    __DINER_DASH_DEBUG__?: DinerDashDebugHandle;
+    __HUSTLE_DEBUG__?: HustleDebugHandle;
   }
 }

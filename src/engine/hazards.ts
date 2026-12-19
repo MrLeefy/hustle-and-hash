@@ -23,8 +23,8 @@ import {
   BOSS_STATION_BOMB_COOLDOWNS,
   CUSTOMER_ARCHETYPES,
   ENDLESS_LEVELS,
-  FLO_INTERACT_RADIUS,
-  FLO_MOP_DURATION_SEC,
+  WAITRESS_INTERACT_RADIUS,
+  WAITRESS_MOP_DURATION_SEC,
   HAZARD_INTERRUPT_BONUS_POINTS,
   HELPER_MOP_DURATION_SEC,
   HELPER_MOVE_SPEED,
@@ -40,7 +40,7 @@ import {
   SPILL_STINK_DELAY_SEC,
   SPILL_STINK_DRAIN_PER_SEC,
   SPILL_STINK_RADIUS_PX,
-  VAN_RYDER_WRECK_DURATION_SEC,
+  BARON_CRUMB_WRECK_DURATION_SEC,
   VENUES,
   VENUE_LAYOUTS,
   WORLD_HEIGHT,
@@ -63,8 +63,8 @@ export interface HazardStepHooks {
   ) => boolean;
   /** Shared kitchen/hand cleanup when a table's active order is cancelled (walkout or unshielded rocket hit). */
   cancelTableFoodInFlight: (state: GameState, tableId: string) => void;
-  /** Shared Flo queue pruner removing queued tasks matching a predicate. */
-  pruneFloQueueTarget: (state: GameState, predicate: (task: QueuedAction) => boolean) => void;
+  /** Shared Pip queue pruner removing queued tasks matching a predicate. */
+  pruneWaitressQueueTarget: (state: GameState, predicate: (task: QueuedAction) => boolean) => void;
 }
 
 const MAX_CONCURRENT_SPILLS = 3;
@@ -84,11 +84,11 @@ const BOMBABLE_STATIONS: readonly BombableStationId[] = [
   'snack',
 ] as const;
 
-/** FSM-safe transform pool (never coffeeOnly Shakes or blue-hearts Hennui). */
+/** FSM-safe transform pool (never coffeeOnly Fizz or blue-hearts Mopsy). */
 const TRANSFORM_ARCHETYPE_POOL: readonly CustomerArchetypeId[] = [
-  'barb',
-  'maddie',
-  'skip',
+  'tilly',
+  'dahlia',
+  'jinx',
 ] as const;
 
 function clamp(val: number, lo: number, hi: number): number {
@@ -115,8 +115,8 @@ function isBossAttackTargetTrackable(
   if (
     target.state === 'PAID_LEAVING' ||
     target.state === 'WALKOUT_ANGRY' ||
-    target.state === 'WALKOUT_SKIP' ||
-    target.state === 'SKIP_ESCAPING'
+    target.state === 'WALKOUT_JINX' ||
+    target.state === 'JINX_ESCAPING'
   ) {
     return false;
   }
@@ -230,7 +230,7 @@ export function stepDisabledStations(state: GameState, dt: number): void {
 }
 
 // ============================================================================
-// Subsystem A: SlippyDishes Spills + Flo Auto-Clean + Moppo / Swabbo
+// Subsystem A: SlippyDishes Spills + Pip Auto-Clean + Moppo / Swabbo
 // ============================================================================
 
 function findNearestTableWithin(
@@ -409,7 +409,7 @@ export function cleanSpill(
   state: GameState,
   spillId: string,
   byHelper: boolean,
-  pruneFloQueueTarget?: HazardStepHooks['pruneFloQueueTarget'],
+  pruneWaitressQueueTarget?: HazardStepHooks['pruneWaitressQueueTarget'],
 ): boolean {
   const idx = state.hazards.spills.findIndex((s) => s.id === spillId);
   if (idx < 0) {
@@ -428,14 +428,14 @@ export function cleanSpill(
     points,
   });
 
-  if (pruneFloQueueTarget) {
-    pruneFloQueueTarget(
+  if (pruneWaitressQueueTarget) {
+    pruneWaitressQueueTarget(
       state,
       (task) => task.actionType === 'CLEAN_SPILL' && task.targetId === spill.id,
     );
   }
 
-  // Immediate helper race reconciliation if Flo beat Moppo/Swabbo to the spill
+  // Immediate helper race reconciliation if Pip beat Moppo/Swabbo to the spill
   const helper = state.stations.helper;
   if (
     !byHelper &&
@@ -451,45 +451,45 @@ export function cleanSpill(
 }
 
 /**
- * Flo auto-spill clean on contact during walk movement.
- * Removes spill atomically, sets mop_spill + 0.6s taskTimer, leaves Flo's currentTask
+ * Pip auto-spill clean on contact during walk movement.
+ * Removes spill atomically, sets mop_spill + 0.6s taskTimer, leaves Pip's currentTask
  * (unless targeting this exact spill), waypoints, queue, and actionChain completely intact.
  */
-export function tryAutoCleanSpillAtFlo(
+export function tryAutoCleanSpillAtWaitress(
   state: GameState,
-  pruneFloQueueTarget: HazardStepHooks['pruneFloQueueTarget'],
+  pruneWaitressQueueTarget: HazardStepHooks['pruneWaitressQueueTarget'],
 ): SpillHazard | null {
-  const flo = state.flo;
-  if (flo.isVaulting || flo.taskTimer > 0) {
+  const waitress = state.waitress;
+  if (waitress.isVaulting || waitress.taskTimer > 0) {
     return null;
   }
 
   const spill = state.hazards.spills.find(
-    (s) => Math.hypot(flo.pos.x - s.pos.x, flo.pos.y - s.pos.y) <= FLO_INTERACT_RADIUS,
+    (s) => Math.hypot(waitress.pos.x - s.pos.x, waitress.pos.y - s.pos.y) <= WAITRESS_INTERACT_RADIUS,
   );
   if (!spill) {
     return null;
   }
 
-  const cleaned = cleanSpill(state, spill.id, false, pruneFloQueueTarget);
+  const cleaned = cleanSpill(state, spill.id, false, pruneWaitressQueueTarget);
   if (!cleaned) {
     return null;
   }
 
-  flo.animState = 'mop_spill';
-  flo.taskTimer = FLO_MOP_DURATION_SEC;
-  flo.vel = { x: 0, y: 0 };
+  waitress.animState = 'mop_spill';
+  waitress.taskTimer = WAITRESS_MOP_DURATION_SEC;
+  waitress.vel = { x: 0, y: 0 };
 
-  if (flo.currentTask?.actionType === 'CLEAN_SPILL' && flo.currentTask.targetId === spill.id) {
-    flo.currentTask = null;
-    flo.waypoints = [];
+  if (waitress.currentTask?.actionType === 'CLEAN_SPILL' && waitress.currentTask.targetId === spill.id) {
+    waitress.currentTask = null;
+    waitress.waypoints = [];
   }
 
   return spill;
 }
 
 // ============================================================================
-// Subsystem B: Rocket Diner Exhaust Blasts + Divert-O
+// Subsystem B: Moonbase Malt Shop Exhaust Blasts + Divert-O
 // ============================================================================
 
 function findRocketEligibleTables(state: GameState): {
@@ -569,17 +569,17 @@ export function spawnRocketWarning(
   return warning;
 }
 
-function getFloTargetedRocketIds(state: GameState): Set<string> {
-  const floTargeted = new Set<string>();
-  if (state.flo.currentTask?.actionType === 'SHIELD_ROCKET') {
-    floTargeted.add(state.flo.currentTask.targetId);
+function getWaitressTargetedRocketIds(state: GameState): Set<string> {
+  const waitressTargeted = new Set<string>();
+  if (state.waitress.currentTask?.actionType === 'SHIELD_ROCKET') {
+    waitressTargeted.add(state.waitress.currentTask.targetId);
   }
-  for (const q of state.flo.queue) {
+  for (const q of state.waitress.queue) {
     if (q.actionType === 'SHIELD_ROCKET') {
-      floTargeted.add(q.targetId);
+      waitressTargeted.add(q.targetId);
     }
   }
-  return floTargeted;
+  return waitressTargeted;
 }
 
 function selectNextWarningForDivertO(state: GameState): RocketWarningHazard | null {
@@ -588,9 +588,9 @@ function selectNextWarningForDivertO(state: GameState): RocketWarningHazard | nu
     return null;
   }
 
-  const floTargeted = getFloTargetedRocketIds(state);
-  const nonFlo = unshielded.filter((w) => !floTargeted.has(w.id));
-  const pool = nonFlo.length > 0 ? nonFlo : unshielded;
+  const waitressTargeted = getWaitressTargetedRocketIds(state);
+  const nonWaitress = unshielded.filter((w) => !waitressTargeted.has(w.id));
+  const pool = nonWaitress.length > 0 ? nonWaitress : unshielded;
   pool.sort((a, b) => a.timeRemaining - b.timeRemaining);
   return pool[0] ?? null;
 }
@@ -599,7 +599,7 @@ export function shieldRocketWarning(
   state: GameState,
   rocketId: string,
   byHelper: boolean,
-  pruneFloQueueTarget?: HazardStepHooks['pruneFloQueueTarget'],
+  pruneWaitressQueueTarget?: HazardStepHooks['pruneWaitressQueueTarget'],
 ): boolean {
   const warning = state.hazards.rocketWarnings.find((w) => w.id === rocketId);
   if (!warning || warning.shieldedBy !== 'none') {
@@ -607,15 +607,15 @@ export function shieldRocketWarning(
   }
 
   const table = state.tables.find((t) => t.id === warning.tableId);
-  warning.shieldedBy = byHelper ? 'divert_o' : 'flo';
+  warning.shieldedBy = byHelper ? 'divert_o' : 'waitress';
   if (table) {
     table.rocketShielded = true;
   }
 
   if (!byHelper) {
-    state.flo.animState = 'soothe';
-    state.flo.taskTimer = ROCKET_SHIELD_DURATION_SEC;
-    state.flo.vel = { x: 0, y: 0 };
+    state.waitress.animState = 'soothe';
+    state.waitress.taskTimer = ROCKET_SHIELD_DURATION_SEC;
+    state.waitress.vel = { x: 0, y: 0 };
   }
 
   const points = awardHazardBonus(state, HAZARD_INTERRUPT_BONUS_POINTS);
@@ -630,14 +630,14 @@ export function shieldRocketWarning(
     points,
   });
 
-  if (pruneFloQueueTarget) {
-    pruneFloQueueTarget(
+  if (pruneWaitressQueueTarget) {
+    pruneWaitressQueueTarget(
       state,
       (task) => task.actionType === 'SHIELD_ROCKET' && task.targetId === warning.id,
     );
   }
 
-  // If Flo beat Divert-O to this warning, immediately retarget Divert-O
+  // If Pip beat Divert-O to this warning, immediately retarget Divert-O
   const helper = state.stations.helper;
   if (
     !byHelper &&
@@ -666,7 +666,7 @@ export function shieldRocketWarning(
 }
 
 // ============================================================================
-// Subsystem C: VIP Lina Sayer Paparazzi Swarm
+// Subsystem C: VIP Lola Starling Paparazzi Swarm
 // ============================================================================
 
 export function spawnPaparazziForVip(
@@ -712,7 +712,7 @@ export function spawnPaparazziForVip(
 }
 
 /**
- * Non-disruptive instant interrupt: shoos Paparazzi without touching Flo's queue or actionChain.
+ * Non-disruptive instant interrupt: shoos Paparazzi without touching Pip's queue or actionChain.
  */
 export function handleTapPaparazzi(state: GameState, paparazziId: string): boolean {
   const idx = state.hazards.paparazzi.findIndex((p) => p.id === paparazziId);
@@ -744,7 +744,7 @@ export function handleTapPaparazzi(state: GameState, paparazziId: string): boole
 }
 
 // ============================================================================
-// Subsystem D: VIP Van Ryder Boss Attacks & Table Wrecking
+// Subsystem D: VIP Baron Von Crumb Boss Attacks & Table Wrecking
 // ============================================================================
 
 export function spawnVipBossAttack(
@@ -863,7 +863,7 @@ export function spawnVipBossAttack(
 }
 
 /**
- * Non-disruptive instant interrupt: cancels airborne Boss Attack without touching Flo's queue or actionChain.
+ * Non-disruptive instant interrupt: cancels airborne Boss Attack without touching Pip's queue or actionChain.
  */
 export function handleTapBossAttack(state: GameState, attackId: string): boolean {
   const idx = state.hazards.bossAttacks.findIndex((a) => a.id === attackId);
@@ -882,20 +882,20 @@ export function handleTapBossAttack(state: GameState, attackId: string): boolean
   return true;
 }
 
-export function triggerVanRyderTableWreck(
+export function triggerBaronCrumbTableWreck(
   state: GameState,
   party: CustomerParty,
   table: TableState,
 ): boolean {
   const wasWrecked = table.wreckedTimer > 0;
-  table.wreckedTimer = VAN_RYDER_WRECK_DURATION_SEC;
+  table.wreckedTimer = BARON_CRUMB_WRECK_DURATION_SEC;
   if (!wasWrecked) {
     state.pendingEvents.push({
       type: 'TABLE_WRECKED',
       tableId: table.id,
       partyId: party.id,
       pos: { x: table.pos.x, y: table.pos.y },
-      durationSec: VAN_RYDER_WRECK_DURATION_SEC,
+      durationSec: BARON_CRUMB_WRECK_DURATION_SEC,
     });
     return true;
   }
@@ -921,7 +921,7 @@ function resolveBossAttackImpact(
       target &&
       target.state !== 'PAID_LEAVING' &&
       target.state !== 'WALKOUT_ANGRY' &&
-      target.state !== 'WALKOUT_SKIP'
+      target.state !== 'WALKOUT_JINX'
     ) {
       hooks.applyPartyHeartDelta(state, target, -BOSS_BROKEN_HEART_PENALTY);
     }
@@ -937,8 +937,8 @@ function resolveBossAttackImpact(
       !target.isVip &&
       target.state !== 'PAID_LEAVING' &&
       target.state !== 'WALKOUT_ANGRY' &&
-      target.state !== 'WALKOUT_SKIP' &&
-      target.state !== 'SKIP_ESCAPING'
+      target.state !== 'WALKOUT_JINX' &&
+      target.state !== 'JINX_ESCAPING'
     ) {
       const choices = TRANSFORM_ARCHETYPE_POOL.filter((id) => id !== target.archetype);
       const pick = pickOne(state.rngState, choices.length > 0 ? choices : TRANSFORM_ARCHETYPE_POOL);
@@ -1032,7 +1032,7 @@ function stepHelperBot(state: GameState, dt: number, hooks: HazardStepHooks): vo
       const nextWork = helper.workTimer - dt;
       helper.workTimer = nextWork <= TIMER_EPS ? 0 : nextWork;
       if (helper.workTimer <= 0) {
-        cleanSpill(state, target.id, true, hooks.pruneFloQueueTarget);
+        cleanSpill(state, target.id, true, hooks.pruneWaitressQueueTarget);
         retargetSpillHelper(state, helper);
       }
       return;
@@ -1056,7 +1056,7 @@ function stepHelperBot(state: GameState, dt: number, hooks: HazardStepHooks): vo
     return;
   }
 
-  // Divert-O (Rocket Diner shield bot)
+  // Divert-O (Moonbase Malt Shop shield bot)
   if (helper.state === 'docked') {
     const nextWarn = selectNextWarningForDivertO(state);
     if (nextWarn) {
@@ -1081,12 +1081,12 @@ function stepHelperBot(state: GameState, dt: number, hooks: HazardStepHooks): vo
       return;
     }
 
-    // Dynamic peel-off: if Flo now targets Divert-O's current blast and another unshielded
-    // non-Flo blast exists, immediately redirect Divert-O to the 2nd blast!
-    const floTargeted = getFloTargetedRocketIds(state);
-    if (floTargeted.has(warning.id)) {
+    // Dynamic peel-off: if Pip now targets Divert-O's current blast and another unshielded
+    // non-Pip blast exists, immediately redirect Divert-O to the 2nd blast!
+    const waitressTargeted = getWaitressTargetedRocketIds(state);
+    if (waitressTargeted.has(warning.id)) {
       const alternate = selectNextWarningForDivertO(state);
-      if (alternate && alternate.id !== warning.id && !floTargeted.has(alternate.id)) {
+      if (alternate && alternate.id !== warning.id && !waitressTargeted.has(alternate.id)) {
         helper.targetHazardId = alternate.id;
         warning = alternate;
       }
@@ -1097,7 +1097,7 @@ function stepHelperBot(state: GameState, dt: number, hooks: HazardStepHooks): vo
     const rem = movePointToward(helper.pos, dest, helper.speed * dt);
     if (rem <= DIVERT_O_DEFLECTOR_RADIUS_PX) {
       // Immediately activate deflector shield upon entering 56px beam radius
-      shieldRocketWarning(state, warning.id, true, hooks.pruneFloQueueTarget);
+      shieldRocketWarning(state, warning.id, true, hooks.pruneWaitressQueueTarget);
       helper.state = 'working';
       helper.workTimer = helper.workDuration;
     }
@@ -1230,7 +1230,7 @@ export function stepHazards(
     }
   }
 
-  // 4. Periodic Rocket Diner exhaust blast spawning (active shifts only)
+  // 4. Periodic Moonbase Malt Shop exhaust blast spawning (active shifts only)
   if (
     state.status === 'active' &&
     cfg.enableRocketBlasts &&
@@ -1285,7 +1285,7 @@ export function stepHazards(
     if (table) {
       table.rocketShielded = false;
     }
-    hooks.pruneFloQueueTarget(
+    hooks.pruneWaitressQueueTarget(
       state,
       (task) => task.actionType === 'SHIELD_ROCKET' && task.targetId === warning.id,
     );
@@ -1341,7 +1341,7 @@ export function stepHazards(
     }
   }
 
-  // 6. VIP Lina Paparazzi spawning & ticking (defensive snapshot against mid-loop walkout wipe)
+  // 6. VIP Lola Paparazzi spawning & ticking (defensive snapshot against mid-loop walkout wipe)
   for (const party of state.parties) {
     if (
       !CUSTOMER_ARCHETYPES[party.archetype].spawnsPaparazzi ||
@@ -1374,9 +1374,9 @@ export function stepHazards(
     if (idx === -1) {
       continue;
     }
-    const lina = state.parties.find((p) => p.id === papa.targetPartyId);
+    const lola = state.parties.find((p) => p.id === papa.targetPartyId);
     const table = state.tables.find((t) => t.id === papa.targetTableId);
-    if (!lina || !table || lina.assignedTableId !== table.id || !isActivelySeated(lina)) {
+    if (!lola || !table || lola.assignedTableId !== table.id || !isActivelySeated(lola)) {
       state.hazards.paparazzi.splice(idx, 1);
       continue;
     }
@@ -1390,7 +1390,7 @@ export function stepHazards(
 
     papa.flashTimer -= dt;
     if (papa.flashTimer <= TIMER_EPS) {
-      hooks.applyPartyHeartDelta(state, lina, -PAPARAZZI_HEART_PENALTY);
+      hooks.applyPartyHeartDelta(state, lola, -PAPARAZZI_HEART_PENALTY);
       papa.flashTimer = PAPARAZZI_APPROACH_DURATION_SEC;
       if (state.status !== 'active' && state.status !== 'last_call') {
         return;
@@ -1398,7 +1398,7 @@ export function stepHazards(
     }
   }
 
-  // 7. VIP Van Ryder Boss Attacks flight & impact (defensive snapshot against mid-loop mutation)
+  // 7. VIP Baron Von Crumb Boss Attacks flight & impact (defensive snapshot against mid-loop mutation)
   for (const attack of [...state.hazards.bossAttacks]) {
     if (state.status !== 'active' && state.status !== 'last_call') {
       return;

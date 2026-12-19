@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { getAudioController } from '../audio';
 import { DECORS, ENDLESS_LEVELS, getEndlessById, getLevelById } from '../data';
 import { persistence } from '../storage';
@@ -29,6 +29,14 @@ import {
 import { HatWardrobeModal } from './screens/HatWardrobeModal';
 import { PreShiftModal } from './screens/PreShiftModal';
 import { TitleScreen } from './screens/TitleScreen';
+import { InstallGate } from './components/InstallGate';
+import {
+  isStandaloneDisplay,
+  readInstallGateDismissed,
+  shouldShowInstallGate,
+  writeInstallGateDismissed,
+} from '../pwa/installGate';
+import { getInstallSnapshot, promptInstall, subscribeInstall } from '../pwa/installManager';
 import { UpgradeShopModal } from './screens/UpgradeShopModal';
 import { VenueMapScreen } from './screens/VenueMapScreen';
 
@@ -44,7 +52,15 @@ function getVenueIdForLevelId(levelId: string): VenueId {
   if (career) return career.venueId;
   const endless = getEndlessById(levelId);
   if (endless) return endless.venueId;
-  return 'greasy_spoon';
+  return 'hustle_hash';
+}
+
+function safeSessionStorage(): Storage | null {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
 }
 
 export function App() {
@@ -65,13 +81,28 @@ export function App() {
   }
 
   const [screen, setScreen] = useState<AppScreen>('title');
-  const [selectedVenueId, setSelectedVenueId] = useState<VenueId>('greasy_spoon');
+  const [selectedVenueId, setSelectedVenueId] = useState<VenueId>('hustle_hash');
   const [showHowToPlay, setShowHowToPlay] = useState<boolean>(false);
   const [preShiftLevelId, setPreShiftLevelId] = useState<string | null>(null);
   const [selectedBoosts, setSelectedBoosts] = useState<BoostId[]>([]);
   const [shopVenueId, setShopVenueId] = useState<VenueId | null>(null);
   const [showHats, setShowHats] = useState<boolean>(false);
   const [activeShift, setActiveShift] = useState<ActiveShiftSession | null>(null);
+
+  // PWA: first-launch install gate (skipped for ?nopwa, navigator.webdriver, standalone and session dismissal).
+  const installState = useSyncExternalStore(subscribeInstall, getInstallSnapshot, getInstallSnapshot);
+  const [showInstallGate, setShowInstallGate] = useState<boolean>(() =>
+    shouldShowInstallGate({
+      standalone: isStandaloneDisplay(window),
+      webdriver: navigator.webdriver === true,
+      search: window.location.search,
+      dismissed: readInstallGateDismissed(safeSessionStorage()),
+    }),
+  );
+  const handleInstallGateContinue = useCallback((reason: 'dismissed' | 'installed') => {
+    if (reason === 'dismissed') writeInstallGateDismissed(safeSessionStorage());
+    setShowInstallGate(false);
+  }, []);
 
   const shiftCounterRef = useRef<number>(0);
   const shiftRecorderRef = useRef<ShiftRecorder>(createShiftRecorder());
@@ -187,7 +218,7 @@ export function App() {
     saveRef.current = fresh;
     setSave(fresh);
     preShiftLaunchLatchRef.current.release();
-    setSelectedVenueId('greasy_spoon');
+    setSelectedVenueId('hustle_hash');
     setSelectedBoosts([]);
     setPreShiftLevelId(null);
     setShopVenueId(null);
@@ -361,6 +392,8 @@ export function App() {
 
   return (
     <>
+      {showInstallGate && <InstallGate onContinue={handleInstallGateContinue} />}
+
       {screen === 'title' && (
         <TitleScreen
           save={save}
@@ -371,7 +404,7 @@ export function App() {
           onStartEndless={() => {
             const targetVenue = isVenueUnlocked(save, selectedVenueId)
               ? selectedVenueId
-              : 'greasy_spoon';
+              : 'hustle_hash';
             openPreShift(ENDLESS_LEVELS[targetVenue].id);
           }}
           onOpenHowToPlay={() => {
@@ -380,6 +413,13 @@ export function App() {
           }}
           onToggleSfx={handleToggleSfx}
           onToggleBgm={handleToggleBgm}
+          onInstallApp={
+            installState.canPrompt && !installState.installed
+              ? () => {
+                  void promptInstall();
+                }
+              : undefined
+          }
         />
       )}
 

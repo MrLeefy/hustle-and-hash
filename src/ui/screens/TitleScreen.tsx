@@ -11,6 +11,8 @@ export interface TitleScreenProps {
   onOpenHowToPlay: () => void;
   onToggleSfx: () => void;
   onToggleBgm: () => void;
+  /** Present only when the browser can show a native install prompt and the app is not installed. */
+  onInstallApp?: () => void;
 }
 
 export function TitleScreen({
@@ -20,6 +22,7 @@ export function TitleScreen({
   onOpenHowToPlay,
   onToggleSfx,
   onToggleBgm,
+  onInstallApp,
 }: TitleScreenProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -88,6 +91,16 @@ export function TitleScreen({
           )}
 
           <div className="title-audio-group">
+            {onInstallApp && (
+              <button
+                type="button"
+                className="btn-enamel btn-sm btn-pill btn-cherry"
+                data-testid="btn-install-title"
+                onClick={onInstallApp}
+              >
+                ⬇ Install
+              </button>
+            )}
             <button
               type="button"
               className={`btn-enamel btn-sm btn-pill ${sfxMuted ? 'btn-chrome' : 'btn-teal'}`}
@@ -113,10 +126,10 @@ export function TitleScreen({
 
         <div className="title-hero">
           <div className="title-marquee">
-            <span className="title-marquee-kicker">2014 Classic Mobile Edition</span>
-            <h1 className="title-logo">DINER DASH</h1>
+            <span className="title-marquee-kicker">Original Table-Service Game</span>
+            <h1 className="title-logo">HUSTLE &amp; HASH</h1>
             <p className="title-tagline">
-              Seat Guests · Cookie Cooks · Deliver Hot Plates Straight to Booths!
+              Seat Guests · Chef Bram Cooks · Deliver Hot Plates Straight to Booths!
             </p>
           </div>
 
@@ -152,7 +165,7 @@ export function TitleScreen({
         </div>
 
         <div className="title-footer-note">
-          The Greasy Spoon · Deep Sea Diner · Rocket Diner · 100% Skill-Earned Coins &amp; Unlimited Play
+          Hustle &amp; Hash Diner · Lagoon Luau Lounge · Moonbase Malt Shop · 100% Skill-Earned Coins &amp; Unlimited Play
         </div>
       </div>
     </main>

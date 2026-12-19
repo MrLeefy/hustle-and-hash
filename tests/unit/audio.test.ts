@@ -1029,7 +1029,7 @@ describe('6. Exhaustive handleGameEvents coverage (34 GameEvent variants -> 18 S
     const pos = { x: 640, y: 360 };
 
     const allEvents: GameEvent[] = [
-      { type: 'PARTY_ARRIVED', partyId: 'p1', archetype: 'rosie', pos },
+      { type: 'PARTY_ARRIVED', partyId: 'p1', archetype: 'poppy', pos },
       {
         type: 'PARTY_SEATED',
         partyId: 'p1',
@@ -1109,7 +1109,7 @@ describe('6. Exhaustive handleGameEvents coverage (34 GameEvent variants -> 18 S
         partyId: 'p5',
         tableId: 't4',
         pos,
-        nextState: 'SKIP_ESCAPING',
+        nextState: 'JINX_ESCAPING',
       },
       {
         type: 'CHECK_COLLECTED',
@@ -1123,19 +1123,19 @@ describe('6. Exhaustive handleGameEvents coverage (34 GameEvent variants -> 18 S
       { type: 'DISHES_CLEARED', tableId: 't1', pos, points: 60, chainStreak: 2 },
       { type: 'DISHES_BINNED', count: 2, pos },
       { type: 'SOOTHE_COFFEE', partyId: 'p1', tableId: 't1', pos, heartsRestored: 1 },
-      { type: 'SOOTHE_MENU', partyId: 'p6', pos, curedHennui: true, heartsRestored: 2 },
+      { type: 'SOOTHE_MENU', partyId: 'p6', pos, curedMopsy: true, heartsRestored: 2 },
       { type: 'JUKEBOX_PLAYED', pos, calmedPartyIds: ['p1'], annoyedPartyIds: ['p7'] },
       { type: 'PARTY_CRITICAL', partyId: 'p2', pos, flamingEyes: true },
       {
         type: 'PARTY_WALKOUT',
         partyId: 'p2',
-        archetype: 'barb',
+        archetype: 'tilly',
         reason: 'angry',
         pos,
         penalty: 300,
         walkoutCount: 1,
       },
-      { type: 'SKIP_CAUGHT', partyId: 'p5', pos, points: 100, tipCoins: 8 },
+      { type: 'JINX_CAUGHT', partyId: 'p5', pos, points: 100, tipCoins: 8 },
       { type: 'SPILL_SPAWNED', spillId: 'sp1', pos },
       { type: 'SPILL_CLEANED', spillId: 'sp1', pos, byHelper: false, points: 50 },
       { type: 'ROCKET_WARNING', rocketId: 'rk1', tableId: 't1', pos },
@@ -1228,7 +1228,7 @@ describe('7. 1950s Swing BGM lookahead scheduler, 118->132 BPM rush & zero suspe
       .sort((a, b) => a - b);
     expect(rushBassStarts.length).toBeGreaterThanOrEqual(5);
 
-    // Skip the very first transition interval between 118->132 and check pure rush intervals
+    // Jinx the very first transition interval between 118->132 and check pure rush intervals
     const rushIntervals: number[] = [];
     for (let i = 2; i < rushBassStarts.length; i += 1) {
       rushIntervals.push(rushBassStarts[i] - rushBassStarts[i - 1]);
@@ -1313,7 +1313,7 @@ describe('7. 1950s Swing BGM lookahead scheduler, 118->132 BPM rush & zero suspe
     expect(playingSnareFilters.length).toBeGreaterThan(0);
   });
 
-  it('maintains the authentic 62% / 38% off-beat swing ratio on ride cymbal onsets', () => {
+  it('maintains the original 62% / 38% off-beat swing ratio on ride cymbal onsets', () => {
     vi.useFakeTimers();
     installGlobalMockAudioContext();
 

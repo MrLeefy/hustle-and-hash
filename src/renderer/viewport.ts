@@ -3,10 +3,10 @@ import type { CanvasRectLike, Rect, Vec2, ViewportTransform } from '../types';
 
 /**
  * Pure, zero-DOM-global viewport projection between the canonical 1280x720
- * logical Diner Dash arena and CSS viewport / HiDPI backing-store pixels.
+ * logical Hustle & Hash arena and CSS viewport / HiDPI backing-store pixels.
  *
  * Single projection source of truth shared by CanvasRenderer, hitTest,
- * M5 Pointer Events, and window.__DINER_DASH_DEBUG__.getInteractiveBounds().
+ * M5 Pointer Events, and window.__HUSTLE_DEBUG__.getInteractiveBounds().
  */
 
 const MIN_VALID_CSS_DIM = 1e-2;

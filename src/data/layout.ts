@@ -17,7 +17,7 @@ export const DINING_FLOOR_BOUNDS: Readonly<Rect> = {
 } as const;
 
 /**
- * Walkable floor rectangle for Flo navigation:
+ * Walkable floor rectangle for Pip navigation:
  * - Left edge x=135 stays strictly right of queueSlots (x2=129) and opens a 50px corridor before podium (x1=185).
  * - Top edge y=228 stays strictly below back-wall stations and jukebox (y2=227) with zero perimeter overlap.
  * - Right edge x2=1105 stays strictly left of dishBin (x1=1111) and off-floor helperDock (x1=1113).
@@ -87,7 +87,7 @@ function createSharedStations(): StationLayoutConfig {
       { x: 850, y: 174 },
     ],
     passServiceY: 232,
-    cookieHomePos: { x: 640, y: 122 },
+    chefHomePos: { x: 640, y: 122 },
     coffeePos: { x: 920, y: 172 },
     coffeeServicePos: { x: 920, y: 234 },
     snackPos: { x: 1020, y: 172 },
@@ -110,7 +110,7 @@ function createSharedStations(): StationLayoutConfig {
     ],
     // Centered in the 56px gap between queueSlots (x2=129) and podium (x1=185), strictly inside WALKABLE_FLOOR_BOUNDS.
     queueServiceX: 157,
-    floStartPos: { x: 640, y: 464 },
+    waitressStartPos: { x: 640, y: 464 },
   };
 }
 
@@ -122,8 +122,8 @@ function createSharedStations(): StationLayoutConfig {
  * - All interactive hitboxes >= 56x56 and top >= 68
  */
 export const VENUE_LAYOUTS: Readonly<Record<VenueId, VenueLayoutConfig>> = {
-  greasy_spoon: {
-    venueId: 'greasy_spoon',
+  hustle_hash: {
+    venueId: 'hustle_hash',
     worldWidth: WORLD_WIDTH,
     worldHeight: WORLD_HEIGHT,
     hudSafeTopY: HUD_SAFE_TOP_Y,
@@ -172,8 +172,8 @@ export const VENUE_LAYOUTS: Readonly<Record<VenueId, VenueLayoutConfig>> = {
       },
     ],
   },
-  deep_sea: {
-    venueId: 'deep_sea',
+  lagoon_luau: {
+    venueId: 'lagoon_luau',
     worldWidth: WORLD_WIDTH,
     worldHeight: WORLD_HEIGHT,
     hudSafeTopY: HUD_SAFE_TOP_Y,
@@ -232,8 +232,8 @@ export const VENUE_LAYOUTS: Readonly<Record<VenueId, VenueLayoutConfig>> = {
       },
     ],
   },
-  rocket_diner: {
-    venueId: 'rocket_diner',
+  moonbase_malt: {
+    venueId: 'moonbase_malt',
     worldWidth: WORLD_WIDTH,
     worldHeight: WORLD_HEIGHT,
     hudSafeTopY: HUD_SAFE_TOP_Y,
@@ -305,7 +305,7 @@ export const VENUE_LAYOUTS: Readonly<Record<VenueId, VenueLayoutConfig>> = {
 } as const;
 
 export const SPILL_ANCHORS_BY_VENUE: Readonly<Record<VenueId, readonly Vec2[]>> = {
-  greasy_spoon: [
+  hustle_hash: [
     { x: 485, y: 462 },
     { x: 835, y: 462 },
     { x: 660, y: 360 },
@@ -313,7 +313,7 @@ export const SPILL_ANCHORS_BY_VENUE: Readonly<Record<VenueId, readonly Vec2[]>> 
     { x: 660, y: 262 },
     { x: 340, y: 462 },
   ],
-  deep_sea: [
+  lagoon_luau: [
     { x: 418, y: 462 },
     { x: 660, y: 462 },
     { x: 906, y: 462 },
@@ -321,7 +321,7 @@ export const SPILL_ANCHORS_BY_VENUE: Readonly<Record<VenueId, readonly Vec2[]>> 
     { x: 779, y: 360 },
     { x: 660, y: 568 },
   ],
-  rocket_diner: [
+  moonbase_malt: [
     { x: 418, y: 462 },
     { x: 664, y: 462 },
     { x: 910, y: 462 },

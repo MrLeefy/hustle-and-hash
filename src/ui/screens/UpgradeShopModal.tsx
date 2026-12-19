@@ -25,12 +25,12 @@ export function UpgradeShopModal({
   onSelectDecor,
   onClose,
 }: UpgradeShopModalProps) {
-  const safeInitial = isVenueUnlocked(save, initialVenueId) ? initialVenueId : 'greasy_spoon';
+  const safeInitial = isVenueUnlocked(save, initialVenueId) ? initialVenueId : 'hustle_hash';
   const [shopVenueId, setShopVenueId] = useState<VenueId>(safeInitial);
 
   useEffect(() => {
     if (!isVenueUnlocked(save, shopVenueId)) {
-      setShopVenueId('greasy_spoon');
+      setShopVenueId('hustle_hash');
     }
   }, [save, shopVenueId]);
 

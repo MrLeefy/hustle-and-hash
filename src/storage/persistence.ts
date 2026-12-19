@@ -1,4 +1,4 @@
-// Versioned localStorage persistence and pure immutable progression transitions for Diner Dash (2014 Mobile Edition).
+// Versioned localStorage persistence and pure immutable progression transitions for Hustle & Hash.
 
 import type { BoostId, HatId, VenueId } from '../types/entities';
 import type { ShiftResult } from '../types/game';
@@ -34,7 +34,7 @@ import {
   VENUE_LIST,
 } from '../data';
 
-export const SAVE_STORAGE_KEY = 'diner_dash_2014_save_v1';
+export const SAVE_STORAGE_KEY = 'hustle_hash_save_v1';
 export const SAVE_SCHEMA_VERSION = 1;
 export const DEFAULT_SFX_VOLUME = 0.85;
 export const DEFAULT_BGM_VOLUME = 0.55;
@@ -213,7 +213,7 @@ function cloneSaveData(data: SaveData): SaveData {
         }
       : {
           levelId: lvl.id,
-          unlocked: lvl.id === 'greasy_spoon_1',
+          unlocked: lvl.id === 'hustle_hash_1',
           completed: false,
           bestStars: 0,
           bestScore: 0,
@@ -291,7 +291,7 @@ function reconcileProgression(
     const existing = inputLevels[lvl.id];
     levels[lvl.id] = {
       levelId: lvl.id,
-      unlocked: existing ? existing.unlocked : lvl.id === 'greasy_spoon_1',
+      unlocked: existing ? existing.unlocked : lvl.id === 'hustle_hash_1',
       completed: existing ? existing.completed : false,
       bestStars: existing ? existing.bestStars : 0,
       bestScore: existing ? existing.bestScore : 0,
@@ -373,7 +373,7 @@ export function createDefaultSaveData(nowIso?: string): SaveData {
   for (const lvl of LEVELS) {
     levels[lvl.id] = {
       levelId: lvl.id,
-      unlocked: lvl.id === 'greasy_spoon_1',
+      unlocked: lvl.id === 'hustle_hash_1',
       completed: false,
       bestStars: 0,
       bestScore: 0,
@@ -427,7 +427,7 @@ export function createDefaultSaveData(nowIso?: string): SaveData {
 /**
  * Strictly validates, sanitizes, clamps, and reconciles untrusted parsed JSON into a clean SaveData.
  * Immune to prototype pollution, wrong schema versions, NaN/Infinity/negative numbers,
- * unknown IDs, cross-slot decor tampering, and venue-invalid upgrades (e.g., greasy_spoon.snack_counter).
+ * unknown IDs, cross-slot decor tampering, and venue-invalid upgrades (e.g., hustle_hash.snack_counter).
  */
 export function sanitizeSaveData(raw: unknown, now: () => string = defaultNowIso): SaveData {
   if (!isPlainObject(raw) || raw.schemaVersion !== SAVE_SCHEMA_VERSION) {
@@ -462,7 +462,7 @@ export function sanitizeSaveData(raw: unknown, now: () => string = defaultNowIso
   }
 
   // 2. Unlocked venues + monotonic progression reconciliation
-  const initialVenueSet = new Set<VenueId>(['greasy_spoon']);
+  const initialVenueSet = new Set<VenueId>(['hustle_hash']);
   if (Array.isArray(raw.unlockedVenues)) {
     for (const item of raw.unlockedVenues) {
       if (typeof item === 'string' && Object.hasOwn(VENUES, item)) {
@@ -472,7 +472,7 @@ export function sanitizeSaveData(raw: unknown, now: () => string = defaultNowIso
   }
   const reconciled = reconcileProgression(sanitizedLevels, initialVenueSet);
 
-  // 3. Per-venue upgrades (enforcing maxTier AND availableVenues, clamping greasy_spoon.snack_counter to 0)
+  // 3. Per-venue upgrades (enforcing maxTier AND availableVenues, clamping hustle_hash.snack_counter to 0)
   const rawUpgradesByVenue = isPlainObject(raw.upgradesByVenue) ? raw.upgradesByVenue : null;
   const upgradesByVenue = {} as Record<VenueId, VenueUpgrades>;
   for (const venue of VENUE_LIST) {
@@ -676,7 +676,7 @@ function recordShiftResultInternal(
 
   next.coins = safeAddInt(next.coins, coinsDelta);
 
-  const initialVenueSet = new Set<VenueId>(['greasy_spoon']);
+  const initialVenueSet = new Set<VenueId>(['hustle_hash']);
   if (Array.isArray(next.unlockedVenues)) {
     for (const v of next.unlockedVenues) {
       if (typeof v === 'string' && Object.hasOwn(VENUES, v)) {

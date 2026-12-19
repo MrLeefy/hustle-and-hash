@@ -29,7 +29,7 @@ import type {
 function createPartyFixture(overrides: Partial<CustomerParty> = {}): CustomerParty {
   return {
     id: 'party_1',
-    archetype: 'rosie',
+    archetype: 'poppy',
     isVip: false,
     size: 2,
     seatColors: ['red', 'red'],
@@ -66,10 +66,10 @@ function createPartyFixture(overrides: Partial<CustomerParty> = {}): CustomerPar
   };
 }
 
-function createFixtureState(venueId: VenueId = 'rocket_diner'): GameState {
+function createFixtureState(venueId: VenueId = 'moonbase_malt'): GameState {
   const layout = VENUE_LAYOUTS[venueId];
   const st = layout.stations;
-  const snackUnlocked = venueId !== 'greasy_spoon';
+  const snackUnlocked = venueId !== 'hustle_hash';
 
   return {
     levelId: `${venueId}_1`,
@@ -116,8 +116,8 @@ function createFixtureState(venueId: VenueId = 'rocket_diner'): GameState {
       failed: false,
     },
     selectedPartyId: null,
-    flo: {
-      pos: { ...st.floStartPos },
+    waitress: {
+      pos: { ...st.waitressStartPos },
       vel: { x: 0, y: 0 },
       facing: 'down',
       speed: 240,
@@ -196,10 +196,10 @@ function createFixtureState(venueId: VenueId = 'rocket_diner'): GameState {
       maxStoveSlots: 2,
       maxPassSlots: 4,
       cookSpeedMultiplier: 1,
-      cookiePos: { ...st.cookieHomePos },
-      cookieTargetX: st.cookieHomePos.x,
-      cookieAnimState: 'idle',
-      cookieAnimTimer: 0,
+      chefPos: { ...st.chefHomePos },
+      chefTargetX: st.chefHomePos.x,
+      chefAnimState: 'idle',
+      chefAnimTimer: 0,
       slingshotActive: false,
       slingshotProjectiles: [],
     },
@@ -292,7 +292,7 @@ function createFixtureState(venueId: VenueId = 'rocket_diner'): GameState {
 
 describe('hitTest.ts — All 15 InteractiveBoundKinds, Priorities & SSOT Symmetry', () => {
   it('covers all 15 distinct InteractiveBoundKind targets with exact center hit-test symmetry', () => {
-    const state = createFixtureState('rocket_diner');
+    const state = createFixtureState('moonbase_malt');
     state.parties.push(
       createPartyFixture({
         id: 'waiting_1',
@@ -301,15 +301,15 @@ describe('hitTest.ts — All 15 InteractiveBoundKinds, Priorities & SSOT Symmetr
         pos: { x: 95, y: 260 },
       }),
       createPartyFixture({
-        id: 'skip_run_1',
-        archetype: 'skip',
-        state: 'SKIP_ESCAPING',
+        id: 'jinx_run_1',
+        archetype: 'jinx',
+        state: 'JINX_ESCAPING',
         queueSlot: null,
         pos: { x: 300, y: 520 },
         escapeProgress: 0.4,
       }),
     );
-    state.flo.queue.push({
+    state.waitress.queue.push({
       id: 'q1',
       actionType: 'TAKE_ORDER',
       targetId: 'table_1',
@@ -359,7 +359,7 @@ describe('hitTest.ts — All 15 InteractiveBoundKinds, Priorities & SSOT Symmetr
     const expectedKinds: InteractiveBoundKind[] = [
       'boss_attack',
       'paparazzi',
-      'skip_escaping',
+      'jinx_escaping',
       'rocket_warning',
       'queue_badge',
       'spill',
@@ -389,7 +389,7 @@ describe('hitTest.ts — All 15 InteractiveBoundKinds, Priorities & SSOT Symmetr
   });
 
   it('enforces >= 56x56 virtual hitboxes and HUD safe zone y >= 68 across all 3 venues and extreme hazard coordinates', () => {
-    const venues: VenueId[] = ['greasy_spoon', 'deep_sea', 'rocket_diner'];
+    const venues: VenueId[] = ['hustle_hash', 'lagoon_luau', 'moonbase_malt'];
     for (const venueId of venues) {
       const state = createFixtureState(venueId);
       state.hazards.bossAttacks.push({
@@ -426,7 +426,7 @@ describe('hitTest.ts — All 15 InteractiveBoundKinds, Priorities & SSOT Symmetr
   });
 
   it('enforces exact overlap priority order and same-kind tie-breakers', () => {
-    const state = createFixtureState('greasy_spoon');
+    const state = createFixtureState('hustle_hash');
     const pt = { ...state.tables[0].pos }; // (485, 360)
 
     state.hazards.bossAttacks.push({
@@ -450,9 +450,9 @@ describe('hitTest.ts — All 15 InteractiveBoundKinds, Priorities & SSOT Symmetr
     });
     state.parties.push(
       createPartyFixture({
-        id: 'skip_top',
-        archetype: 'skip',
-        state: 'SKIP_ESCAPING',
+        id: 'jinx_top',
+        archetype: 'jinx',
+        state: 'JINX_ESCAPING',
         pos: { ...pt },
         escapeProgress: 0.6,
       }),
@@ -465,7 +465,7 @@ describe('hitTest.ts — All 15 InteractiveBoundKinds, Priorities & SSOT Symmetr
       totalDuration: 4.5,
       shieldedBy: 'none',
     });
-    state.flo.queue.push({
+    state.waitress.queue.push({
       id: 'q_top',
       actionType: 'CLEAN_SPILL',
       targetId: 'spill_top',
@@ -488,7 +488,7 @@ describe('hitTest.ts — All 15 InteractiveBoundKinds, Priorities & SSOT Symmetr
     expect(hitTestWorld(state, pt.x, pt.y)?.kind).toBe('paparazzi');
 
     state.hazards.paparazzi = [];
-    expect(hitTestWorld(state, pt.x, pt.y)?.kind).toBe('skip_escaping');
+    expect(hitTestWorld(state, pt.x, pt.y)?.kind).toBe('jinx_escaping');
 
     state.parties = [];
     expect(hitTestWorld(state, pt.x, pt.y)?.kind).toBe('rocket_warning');
@@ -496,7 +496,7 @@ describe('hitTest.ts — All 15 InteractiveBoundKinds, Priorities & SSOT Symmetr
     state.hazards.rocketWarnings = [];
     expect(hitTestWorld(state, pt.x, pt.y)?.kind).toBe('queue_badge');
 
-    state.flo.queue = [];
+    state.waitress.queue = [];
     expect(hitTestWorld(state, pt.x, pt.y)?.kind).toBe('spill');
 
     state.hazards.spills = [];
@@ -575,19 +575,19 @@ describe('hitTest.ts — All 15 InteractiveBoundKinds, Priorities & SSOT Symmetr
     state.hazards.spills = [];
 
     // Two overlapping queue badges: highest index wins on overlap midpoint, while both fanned centers stay individually clickable!
-    state.flo.queue.push(
+    state.waitress.queue.push(
       { id: 'q0', actionType: 'TAKE_ORDER', targetId: 'table_1', targetPos: { x: 600, y: 460 } },
       { id: 'q1', actionType: 'DELIVER_FOOD', targetId: 'table_1', targetPos: { x: 600, y: 460 } },
     );
-    const pos0 = getQueueBadgeWorldPos(state.flo.queue, 0);
-    const pos1 = getQueueBadgeWorldPos(state.flo.queue, 1);
+    const pos0 = getQueueBadgeWorldPos(state.waitress.queue, 0);
+    const pos1 = getQueueBadgeWorldPos(state.waitress.queue, 1);
     expect(hitTestWorld(state, pos0.x, pos0.y)?.slotIndex).toBe(0);
     expect(hitTestWorld(state, pos1.x, pos1.y)?.slotIndex).toBe(1);
     expect(hitTestWorld(state, (pos0.x + pos1.x) / 2, pos0.y)?.slotIndex).toBe(1);
   });
 
   it('respects conditional visibility, passSlot caps, shielded rockets, waiting party predicates & queue badge non-occlusion', () => {
-    const gs = createFixtureState('greasy_spoon');
+    const gs = createFixtureState('hustle_hash');
     const gsKinds = new Set(getWorldInteractiveEntries(gs).map((e) => e.kind));
     expect(gsKinds.has('snack_station')).toBe(false);
     expect(gsKinds.has('jukebox')).toBe(true);
@@ -616,7 +616,7 @@ describe('hitTest.ts — All 15 InteractiveBoundKinds, Priorities & SSOT Symmetr
       pos: { ...gs.tables[0].pos },
       timeRemaining: 1.5,
       totalDuration: 4.5,
-      shieldedBy: 'flo',
+      shieldedBy: 'waitress',
     });
     expect(
       hitTestWorld(gs, gs.tables[0].pos.x, gs.tables[0].pos.y)?.kind,
@@ -636,7 +636,7 @@ describe('hitTest.ts — All 15 InteractiveBoundKinds, Priorities & SSOT Symmetr
     expect(waitingIds).toEqual(['p_wait', 'p_blue']);
 
     // Queue badge placed at table_1.servicePos does NOT occlude table_1 center
-    gs.flo.queue.push({
+    gs.waitress.queue.push({
       id: 'q_t1',
       actionType: 'TAKE_ORDER',
       targetId: 'table_1',
@@ -645,12 +645,12 @@ describe('hitTest.ts — All 15 InteractiveBoundKinds, Priorities & SSOT Symmetr
     expect(
       hitTestWorld(gs, gs.tables[0].pos.x, gs.tables[0].pos.y)?.kind,
     ).toBe('table');
-    const bPos = getQueueBadgeWorldPos(gs.flo.queue, 0);
+    const bPos = getQueueBadgeWorldPos(gs.waitress.queue, 0);
     expect(hitTestWorld(gs, bPos.x, bPos.y)?.kind).toBe('queue_badge');
   });
 
   it('maintains SSOT symmetry across desktop, mobile landscape, mobile portrait, ultrawide & offset canvasRect and rejects letterbox/NaN points', () => {
-    const state = createFixtureState('deep_sea');
+    const state = createFixtureState('lagoon_luau');
     const viewports: Array<{ vp: ReturnType<typeof computeViewport>; rect: CanvasRectLike }> = [
       { vp: computeViewport(1280, 720, 1), rect: { left: 0, top: 0, width: 1280, height: 720 } },
       { vp: computeViewport(844, 390, 3), rect: { left: 16, top: 8, width: 844, height: 390 } },
@@ -681,18 +681,18 @@ describe('hitTest.ts — All 15 InteractiveBoundKinds, Priorities & SSOT Symmetr
   it('prevents badge-behind-badge and static station/table center occlusion across ALL 8-action duplicate, mixed, near-duplicate, and edge queues', () => {
     const assertQueueClean = (state: GameState, label: string): void => {
       const avoid = getStaticAvoidCenters(state);
-      const badgePositions = resolveQueueBadgePositions(state.flo.queue, avoid);
-      expect(badgePositions, label).toHaveLength(state.flo.queue.length);
+      const badgePositions = resolveQueueBadgePositions(state.waitress.queue, avoid);
+      expect(badgePositions, label).toHaveLength(state.waitress.queue.length);
 
       // Every badge center must resolve strictly to its exact queue_badge_i
-      for (let i = 0; i < state.flo.queue.length; i++) {
+      for (let i = 0; i < state.waitress.queue.length; i++) {
         const bp = badgePositions[i];
         expect(bp.x, `${label} badge ${i} x min`).toBeGreaterThanOrEqual(MIN_HITBOX_SIZE / 2);
         expect(bp.x, `${label} badge ${i} x max`).toBeLessThanOrEqual(WORLD_WIDTH - MIN_HITBOX_SIZE / 2);
         expect(bp.y, `${label} badge ${i} y min`).toBeGreaterThanOrEqual(HUD_SAFE_TOP_Y + MIN_HITBOX_SIZE / 2);
         expect(bp.y, `${label} badge ${i} y max`).toBeLessThanOrEqual(WORLD_HEIGHT - MIN_HITBOX_SIZE / 2);
 
-        const single = getQueueBadgeWorldPos(state.flo.queue, i, avoid);
+        const single = getQueueBadgeWorldPos(state.waitress.queue, i, avoid);
         expect(single).toEqual(bp);
 
         const hit = hitTestWorld(state, bp.x, bp.y);
@@ -725,8 +725,8 @@ describe('hitTest.ts — All 15 InteractiveBoundKinds, Priorities & SSOT Symmetr
 
     // 1. 8 queued actions on queue_slot_1 (157, 342) — must NEVER occlude podium or waiting parties!
     {
-      const state = createFixtureState('greasy_spoon');
-      const slots = VENUE_LAYOUTS.greasy_spoon.stations.queueSlots;
+      const state = createFixtureState('hustle_hash');
+      const slots = VENUE_LAYOUTS.hustle_hash.stations.queueSlots;
       slots.forEach((pos, idx) => {
         state.parties.push(
           createPartyFixture({
@@ -737,7 +737,7 @@ describe('hitTest.ts — All 15 InteractiveBoundKinds, Priorities & SSOT Symmetr
           }),
         );
       });
-      state.flo.queue = Array.from({ length: 8 }, (_, idx) => ({
+      state.waitress.queue = Array.from({ length: 8 }, (_, idx) => ({
         id: `q_slot1_${idx}`,
         actionType: 'DELIVER_MENU',
         targetId: 'wait_1',
@@ -747,9 +747,9 @@ describe('hitTest.ts — All 15 InteractiveBoundKinds, Priorities & SSOT Symmetr
     }
 
     // 2. 8 queued DROP_DISH_BIN actions across all 3 venues — must NEVER occlude dish_bin!
-    for (const venueId of ['greasy_spoon', 'deep_sea', 'rocket_diner'] as VenueId[]) {
+    for (const venueId of ['hustle_hash', 'lagoon_luau', 'moonbase_malt'] as VenueId[]) {
       const state = createFixtureState(venueId);
-      state.flo.queue = Array.from({ length: 8 }, (_, idx) => ({
+      state.waitress.queue = Array.from({ length: 8 }, (_, idx) => ({
         id: `q_bin_${idx}`,
         actionType: 'DROP_DISH_BIN',
         targetId: 'dish_bin',
@@ -758,11 +758,11 @@ describe('hitTest.ts — All 15 InteractiveBoundKinds, Priorities & SSOT Symmetr
       assertQueueClean(state, `${venueId} dish_bin x8`);
     }
 
-    // 3. 8 queued actions on Rocket Diner table_3 — must NEVER occlude dish_bin or tables!
+    // 3. 8 queued actions on Moonbase Malt Shop table_3 — must NEVER occlude dish_bin or tables!
     {
-      const state = createFixtureState('rocket_diner');
+      const state = createFixtureState('moonbase_malt');
       const t3 = state.tables.find((t) => t.id === 'table_3')!;
-      state.flo.queue = Array.from({ length: 8 }, (_, idx) => ({
+      state.waitress.queue = Array.from({ length: 8 }, (_, idx) => ({
         id: `q_r3_${idx}`,
         actionType: 'TAKE_ORDER',
         targetId: t3.id,
@@ -837,9 +837,9 @@ describe('hitTest.ts — All 15 InteractiveBoundKinds, Priorities & SSOT Symmetr
       },
     ];
     for (const sc of mixedScenarios) {
-      const state = createFixtureState('rocket_diner');
+      const state = createFixtureState('moonbase_malt');
       state.kitchen.maxPassSlots = 6;
-      state.flo.queue = sc.points.map((pt, idx) => ({
+      state.waitress.queue = sc.points.map((pt, idx) => ({
         id: `q_mix_${idx}`,
         actionType: 'TAKE_ORDER',
         targetId: 'table_1',
@@ -849,7 +849,7 @@ describe('hitTest.ts — All 15 InteractiveBoundKinds, Priorities & SSOT Symmetr
     }
 
     // 5. Queue badge placed at EVERY station & table servicePos across all 3 venues never occludes its parent
-    for (const venueId of ['greasy_spoon', 'deep_sea', 'rocket_diner'] as VenueId[]) {
+    for (const venueId of ['hustle_hash', 'lagoon_luau', 'moonbase_malt'] as VenueId[]) {
       const state = createFixtureState(venueId);
       const st = VENUE_LAYOUTS[venueId].stations;
       const serviceTargets = [
@@ -866,7 +866,7 @@ describe('hitTest.ts — All 15 InteractiveBoundKinds, Priorities & SSOT Symmetr
         ...state.tables.map((t) => t.servicePos),
       ];
       for (const targetPos of serviceTargets) {
-        state.flo.queue = [
+        state.waitress.queue = [
           { id: 'q_s0', actionType: 'TAKE_ORDER', targetId: 'table_1', targetPos },
           { id: 'q_s1', actionType: 'TAKE_ORDER', targetId: 'table_1', targetPos },
         ];
@@ -876,7 +876,7 @@ describe('hitTest.ts — All 15 InteractiveBoundKinds, Priorities & SSOT Symmetr
   });
 
   it('caps oversized spill hitboxes inside arena bounds, handles NaN tie-breakers safely, and deduplicates passSlots', () => {
-    const state = createFixtureState('rocket_diner');
+    const state = createFixtureState('moonbase_malt');
 
     // Oversized spill radius = 1000 must clamp strictly inside [0..1280] x [68..720]
     state.hazards.spills.push({
@@ -956,13 +956,13 @@ describe('hitTest.ts — All 15 InteractiveBoundKinds, Priorities & SSOT Symmetr
     expect(slot0Entries).toHaveLength(1);
   });
 
-  it('widens fast-moving skip_escaping (112x112) and boss_attack (108x108) hitboxes for +/-50px off-center taps without HUD intrusion or adjacent occlusion', () => {
-    const state = createFixtureState('rocket_diner');
+  it('widens fast-moving jinx_escaping (112x112) and boss_attack (108x108) hitboxes for +/-50px off-center taps without HUD intrusion or adjacent occlusion', () => {
+    const state = createFixtureState('moonbase_malt');
     state.parties.push(
       createPartyFixture({
-        id: 'skip_fast',
-        archetype: 'skip',
-        state: 'SKIP_ESCAPING',
+        id: 'jinx_fast',
+        archetype: 'jinx',
+        state: 'JINX_ESCAPING',
         queueSlot: null,
         pos: { x: 300, y: 520 },
         escapeProgress: 0.45,
@@ -981,10 +981,10 @@ describe('hitTest.ts — All 15 InteractiveBoundKinds, Priorities & SSOT Symmetr
     });
 
     const entries = getWorldInteractiveEntries(state);
-    const skipEntry = entries.find((e) => e.id === 'skip_fast')!;
+    const jinxEntry = entries.find((e) => e.id === 'jinx_fast')!;
     const bossEntry = entries.find((e) => e.id === 'boss_fast')!;
-    expect(skipEntry.rect.width).toBe(112);
-    expect(skipEntry.rect.height).toBe(112);
+    expect(jinxEntry.rect.width).toBe(112);
+    expect(jinxEntry.rect.height).toBe(112);
     expect(bossEntry.rect.width).toBe(108);
     expect(bossEntry.rect.height).toBe(108);
 
@@ -992,9 +992,9 @@ describe('hitTest.ts — All 15 InteractiveBoundKinds, Priorities & SSOT Symmetr
     const mobileVp = computeViewport(844, 390, 2);
     const mobileRect: CanvasRectLike = { left: 0, top: 0, width: 844, height: 390 };
     const mobileBounds = getInteractiveBounds(state, mobileRect, mobileVp);
-    const skipMobile = mobileBounds.find((b) => b.id === 'skip_fast')!;
+    const jinxMobile = mobileBounds.find((b) => b.id === 'jinx_fast')!;
     const bossMobile = mobileBounds.find((b) => b.id === 'boss_fast')!;
-    expect(skipMobile.width).toBeGreaterThanOrEqual(58);
+    expect(jinxMobile.width).toBeGreaterThanOrEqual(58);
     expect(bossMobile.width).toBeGreaterThanOrEqual(56);
 
     // +/-50px off-center taps resolve cleanly to both moving targets
@@ -1007,9 +1007,9 @@ describe('hitTest.ts — All 15 InteractiveBoundKinds, Priorities & SSOT Symmetr
       [-50, 50],
     ];
     for (const [dx, dy] of offsets) {
-      const skipHit = hitTestWorld(state, 300 + dx, 520 + dy);
-      expect(skipHit?.kind).toBe('skip_escaping');
-      expect(skipHit?.id).toBe('skip_fast');
+      const jinxHit = hitTestWorld(state, 300 + dx, 520 + dy);
+      expect(jinxHit?.kind).toBe('jinx_escaping');
+      expect(jinxHit?.id).toBe('jinx_fast');
 
       const bossHit = hitTestWorld(state, 660 + dx, 280 + dy);
       expect(bossHit?.kind).toBe('boss_attack');
@@ -1031,7 +1031,7 @@ describe('hitTest.ts — All 15 InteractiveBoundKinds, Priorities & SSOT Symmetr
     state.parties[0].pos = { x: 300, y: 80 };
     const clampedEntries = getWorldInteractiveEntries(state);
     const clampedBoss = clampedEntries.find((e) => e.id === 'boss_fast')!;
-    const clampedSkip = clampedEntries.find((e) => e.id === 'skip_fast')!;
+    const clampedSkip = clampedEntries.find((e) => e.id === 'jinx_fast')!;
     expect(clampedBoss.rect.y).toBe(HUD_SAFE_TOP_Y);
     expect(clampedBoss.rect.height).toBe(108);
     expect(clampedSkip.rect.y).toBe(HUD_SAFE_TOP_Y);

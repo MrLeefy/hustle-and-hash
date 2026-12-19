@@ -40,7 +40,7 @@ export function PreShiftModal({
 }: PreShiftModalProps) {
   const careerLevel = getLevelById(levelId);
   const endlessCfg = getEndlessById(levelId);
-  const venueId: VenueId = careerLevel?.venueId ?? endlessCfg?.venueId ?? 'greasy_spoon';
+  const venueId: VenueId = careerLevel?.venueId ?? endlessCfg?.venueId ?? 'hustle_hash';
   const venue = VENUES[venueId];
 
   const featuredArchetypes: CustomerArchetypeId[] = useMemo(() => {
@@ -52,15 +52,15 @@ export function PreShiftModal({
       }
       return Array.from(unique);
     }
-    return ['rosie', 'barb', 'bernie'];
+    return ['poppy', 'tilly', 'bruno'];
   }, [careerLevel, endlessCfg]);
 
   const [inspectedArchetype, setInspectedArchetype] = useState<CustomerArchetypeId>(
-    featuredArchetypes[0] ?? 'rosie',
+    featuredArchetypes[0] ?? 'poppy',
   );
 
   useEffect(() => {
-    setInspectedArchetype(featuredArchetypes[0] ?? 'rosie');
+    setInspectedArchetype(featuredArchetypes[0] ?? 'poppy');
   }, [featuredArchetypes]);
 
   // If the player opened Upgrade Shop and spent coins, prune unaffordable boosts cleanly (silently)
@@ -91,14 +91,14 @@ export function PreShiftModal({
   const comicIntro = careerLevel
     ? careerLevel.comicIntro
     : {
-        speaker: 'flo' as const,
+        speaker: 'waitress' as const,
         headline: `${venue.name} — Endless Rush!`,
         line: `Endless waves of guests are lining up at ${venue.name}! Keep hearts high, chain combos, and stay under 5 walkouts!`,
       };
 
   const projectedBoostCost = computeBoostsCost(selectedBoosts);
   const equippedHat = HATS[save.equippedHat];
-  const inspectedInfo = CUSTOMER_ARCHETYPES[inspectedArchetype] ?? CUSTOMER_ARCHETYPES.rosie;
+  const inspectedInfo = CUSTOMER_ARCHETYPES[inspectedArchetype] ?? CUSTOMER_ARCHETYPES.poppy;
   const shopAffordable = canAffordAnyVenueUpgrade(save, venueId);
 
   const handleToggleBoost = (boostId: BoostId) => {
@@ -134,7 +134,7 @@ export function PreShiftModal({
         <div className="modal-body">
           <div className="comic-intro-card">
             <div className="comic-avatar" aria-hidden="true">
-              {comicIntro.speaker === 'cookie' ? (
+              {comicIntro.speaker === 'chef' ? (
                 <svg viewBox="0 0 48 48" width="42" height="42">
                   <circle cx="24" cy="29" r="13" fill="#FAD0B4" stroke="#2B1D17" strokeWidth="2.5" />
                   <path
@@ -160,7 +160,7 @@ export function PreShiftModal({
             </div>
             <div className="comic-speech">
               <h3>
-                {comicIntro.speaker === 'cookie' ? 'Cookie' : 'Flo'}: {comicIntro.headline}
+                {comicIntro.speaker === 'chef' ? 'Chef Bram' : 'Pip'}: {comicIntro.headline}
               </h3>
               <p>{comicIntro.line}</p>
             </div>

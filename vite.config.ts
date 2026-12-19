@@ -1,8 +1,44 @@
-import { defineConfig } from 'vite';
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { buildServiceWorkerSource } from './src/pwa/swSource';
+
+/** Static public files that are always part of the offline app shell. */
+const SHELL_FILES = [
+  './',
+  'index.html',
+  'manifest.webmanifest',
+  'favicon.svg',
+  'icons/icon-192.png',
+  'icons/icon-512.png',
+  'icons/icon-maskable-512.png',
+  'icons/apple-touch-icon.png',
+];
+
+/** Emits dist/sw.js with a build-hash cache version and the hashed asset precache list. */
+function serviceWorkerPlugin(): Plugin {
+  return {
+    name: 'hustle-hash-service-worker',
+    apply: 'build',
+    generateBundle(_options, bundle) {
+      const assetFiles = Object.keys(bundle).filter((name) => /\.(js|css)$/.test(name));
+      const hash = createHash('sha256');
+      for (const name of assetFiles.sort()) hash.update(name);
+      for (const name of ['index.html', 'manifest.webmanifest']) hash.update(name);
+      const version = hash.digest('hex').slice(0, 12);
+      const template = readFileSync(new URL('./src/pwa/sw.template.js', import.meta.url), 'utf8');
+      this.emitFile({
+        type: 'asset',
+        fileName: 'sw.js',
+        source: buildServiceWorkerSource(template, [...SHELL_FILES, ...assetFiles], version),
+      });
+    },
+  };
+}
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), serviceWorkerPlugin()],
   base: '/',
   server: {
     host: '127.0.0.1',

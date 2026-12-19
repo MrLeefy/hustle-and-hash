@@ -99,7 +99,7 @@ export function HatWardrobeModal({
       >
         <div className="modal-header">
           <h2 id="hats-heading" className="modal-title">
-            Flo&apos;s Collectible Hat Wardrobe
+            Pip&apos;s Collectible Hat Wardrobe
           </h2>
           <div style={{ display: 'flex', gap: 8 }}>
             <div className="bank-pill bank-pill-stars">★ {save.totalStars}/45</div>

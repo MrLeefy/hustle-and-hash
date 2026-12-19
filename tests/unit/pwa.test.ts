@@ -1,0 +1,146 @@
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import {
+  INSTALL_GATE_DISMISS_KEY,
+  detectInstallPlatform,
+  readInstallGateDismissed,
+  shouldRegisterServiceWorker,
+  shouldShowInstallGate,
+  writeInstallGateDismissed,
+} from '../../src/pwa/installGate';
+import { buildServiceWorkerSource } from '../../src/pwa/swSource';
+
+const base = { standalone: false, webdriver: false, search: '', dismissed: false };
+
+describe('PWA install gate rules', () => {
+  it('shows for a regular first visit', () => {
+    expect(shouldShowInstallGate(base)).toBe(true);
+  });
+
+  it('is skipped for automation (navigator.webdriver) and ?nopwa', () => {
+    expect(shouldShowInstallGate({ ...base, webdriver: true })).toBe(false);
+    expect(shouldShowInstallGate({ ...base, search: '?nopwa' })).toBe(false);
+    expect(shouldShowInstallGate({ ...base, search: '?seed=3&nopwa=1' })).toBe(false);
+  });
+
+  it('?forcepwa overrides the webdriver and nopwa bypasses', () => {
+    expect(shouldShowInstallGate({ ...base, webdriver: true, search: '?forcepwa' })).toBe(true);
+    expect(shouldShowInstallGate({ ...base, search: '?forcepwa&nopwa' })).toBe(true);
+  });
+
+  it('never shows when already installed (standalone) or dismissed this session', () => {
+    expect(shouldShowInstallGate({ ...base, standalone: true })).toBe(false);
+    expect(shouldShowInstallGate({ ...base, standalone: true, search: '?forcepwa' })).toBe(false);
+    expect(shouldShowInstallGate({ ...base, dismissed: true })).toBe(false);
+    expect(shouldShowInstallGate({ ...base, dismissed: true, search: '?forcepwa' })).toBe(false);
+  });
+
+  it('gates service worker registration the same way', () => {
+    expect(shouldRegisterServiceWorker('', false)).toBe(true);
+    expect(shouldRegisterServiceWorker('', true)).toBe(false);
+    expect(shouldRegisterServiceWorker('?nopwa', false)).toBe(false);
+    expect(shouldRegisterServiceWorker('?forcepwa', true)).toBe(true);
+  });
+
+  it('detects the install platform', () => {
+    const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Safari/604.1';
+    const ipadOs = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15';
+    const chrome = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36';
+    const firefox = 'Mozilla/5.0 (X11; Linux x86_64; rv:120.0) Gecko/20100101 Firefox/120.0';
+    expect(detectInstallPlatform(iphone)).toBe('ios');
+    expect(detectInstallPlatform(ipadOs, 5)).toBe('ios');
+    expect(detectInstallPlatform(ipadOs, 0)).toBe('other');
+    expect(detectInstallPlatform(chrome)).toBe('chromium');
+    expect(detectInstallPlatform(firefox)).toBe('other');
+    expect(detectInstallPlatform(firefox, 0, true)).toBe('chromium');
+  });
+
+  it('persists dismissal via sessionStorage-like storage and survives blocked storage', () => {
+    const data = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => data.get(k) ?? null,
+      setItem: (k: string, v: string) => void data.set(k, v),
+    };
+    expect(readInstallGateDismissed(storage)).toBe(false);
+    writeInstallGateDismissed(storage);
+    expect(data.get(INSTALL_GATE_DISMISS_KEY)).toBe('1');
+    expect(readInstallGateDismissed(storage)).toBe(true);
+    const throwing = {
+      getItem: () => {
+        throw new Error('blocked');
+      },
+      setItem: () => {
+        throw new Error('blocked');
+      },
+    };
+    expect(readInstallGateDismissed(throwing)).toBe(false);
+    expect(() => writeInstallGateDismissed(throwing)).not.toThrow();
+    expect(readInstallGateDismissed(null)).toBe(false);
+  });
+});
+
+describe('PWA manifest & service worker build', () => {
+  const manifest = JSON.parse(readFileSync('public/manifest.webmanifest', 'utf8'));
+
+  it('has a valid root-scoped installable manifest', () => {
+    expect(manifest.name).toBe('Hustle & Hash');
+    expect(manifest.short_name).toBe('Hustle&Hash');
+    expect(manifest.start_url).toBe('/');
+    expect(manifest.scope).toBe('/');
+    expect(manifest.display).toBe('standalone');
+    expect(manifest.display_override).toEqual(['fullscreen', 'standalone']);
+    expect(manifest.orientation).toBe('landscape');
+    expect(manifest.background_color).toMatch(/^#[0-9a-fA-F]{6}$/);
+    expect(manifest.theme_color).toMatch(/^#[0-9a-fA-F]{6}$/);
+  });
+
+  it('ships 192, 512 and maskable 512 PNG icons that exist on disk', () => {
+    const icons = manifest.icons as Array<{ src: string; sizes: string; type: string; purpose: string }>;
+    const key = (i: { sizes: string; purpose: string }) => `${i.sizes}:${i.purpose}`;
+    expect(icons.map(key)).toEqual(
+      expect.arrayContaining(['192x192:any', '512x512:any', '512x512:maskable']),
+    );
+    for (const icon of icons) {
+      expect(icon.type).toBe('image/png');
+      const file = `public${icon.src}`;
+      expect(existsSync(file), file).toBe(true);
+      const png = readFileSync(file);
+      expect(png.subarray(1, 4).toString('ascii')).toBe('PNG');
+      const [w, h] = icon.sizes.split('x').map(Number);
+      expect(png.readUInt32BE(16)).toBe(w);
+      expect(png.readUInt32BE(20)).toBe(h);
+    }
+    expect(statSync('public/icons/apple-touch-icon.png').size).toBeGreaterThan(1000);
+  });
+
+  it('index.html links the manifest and PWA meta tags with root paths', () => {
+    const html = readFileSync('index.html', 'utf8');
+    expect(html).toContain('rel="manifest" href="/manifest.webmanifest"');
+    expect(html).toContain('rel="apple-touch-icon"');
+    expect(html).toContain('name="apple-mobile-web-app-capable"');
+    expect(html).toContain('name="mobile-web-app-capable"');
+    expect(html).toContain('name="theme-color"');
+    expect(html).toContain('viewport-fit=cover');
+  });
+
+  it('injects version + deduped sorted precache list into the service worker template', () => {
+    const template = readFileSync('src/pwa/sw.template.js', 'utf8');
+    const out = buildServiceWorkerSource(template, ['b.js', 'a.css', 'b.js', 'index.html'], 'abc123');
+    expect(out).not.toContain('__SW_VERSION__');
+    expect(out).not.toContain('__SW_PRECACHE__');
+    expect(out).toContain("const CACHE_VERSION = 'abc123';");
+    expect(out).toContain('"a.css",\n  "b.js",\n  "index.html"');
+    expect(out.match(/"b\.js"/g)).toHaveLength(1);
+  });
+
+  it('service worker bypasses /api/ and cross-origin, skips waiting, claims and prunes old caches', () => {
+    const template = readFileSync('src/pwa/sw.template.js', 'utf8');
+    expect(template).toContain("url.origin !== self.location.origin");
+    expect(template).toMatch(/rel === 'api' \|\| rel\.startsWith\('api\/'\)/);
+    expect(template).toContain("request.method !== 'GET'");
+    expect(template).toContain('self.skipWaiting()');
+    expect(template).toContain('self.clients.claim()');
+    expect(template).toContain("caches.delete(k)");
+    expect(template).toContain("request.mode === 'navigate'");
+  });
+});

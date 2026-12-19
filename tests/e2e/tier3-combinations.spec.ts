@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import {
   ALL_VENUES_PATCH,
-  BASE_FLO_SPEED,
+  BASE_WAITRESS_SPEED,
   assertCanvasNonBlank,
   assertZeroExternalAudioRequests,
   assertZeroRuntimeErrors,
@@ -36,7 +36,7 @@ test.describe('Tier 3 — Cross-Feature Pairwise Combinations (@tier3)', () => {
     test.setTimeout(75_000);
     const telemetry = attachTelemetry(page);
     await openGame(page, { seed: 30101, clearStorage: true });
-    await launchLevel(page, 'greasy_spoon_1', { speed15x: true });
+    await launchLevel(page, 'hustle_hash_1', { speed15x: true });
 
     // 1. Seat Wave 1 (t=2s, 2R) at table_1, serve completely & bus clean so table_1 stays painted red (streak=1)
     const w1 = await waitForSnapshot(
@@ -127,7 +127,7 @@ test.describe('Tier 3 — Cross-Feature Pairwise Combinations (@tier3)', () => {
     test.setTimeout(75_000);
     const telemetry = attachTelemetry(page);
     await openGame(page, { seed: 30102, clearStorage: true });
-    await launchLevel(page, 'greasy_spoon_1', { speed15x: true });
+    await launchLevel(page, 'hustle_hash_1', { speed15x: true });
 
     // 1. Seat Wave 1 at table_1, take order (TAKE_ORDER x1), drop on wheel, wait for Plate 1 on pass (leave on pass!)
     const w1 = await waitForSnapshot(
@@ -142,7 +142,7 @@ test.describe('Tier 3 — Cross-Feature Pairwise Combinations (@tier3)', () => {
       12_000,
     );
     await clickTable(page, 'table_1');
-    await waitForSnapshot(page, (s) => s.flo.hands.some((h) => h.kind === 'ORDER_TICKET'), 8_000);
+    await waitForSnapshot(page, (s) => s.waitress.hands.some((h) => h.kind === 'ORDER_TICKET'), 8_000);
     await clickStation(page, 'order_wheel');
     await waitForSnapshot(
       page,
@@ -172,7 +172,7 @@ test.describe('Tier 3 — Cross-Feature Pairwise Combinations (@tier3)', () => {
       (s) =>
         s.tables.some((t) => t.id === 'table_2' && t.partyState === 'READY_TO_ORDER') &&
         s.tables.some((t) => t.id === 'table_3' && t.partyState === 'READY_TO_ORDER') &&
-        s.flo.hands.length === 0,
+        s.waitress.hands.length === 0,
       15_000,
       120,
       'table_2 & table_3 READY_TO_ORDER',
@@ -183,7 +183,7 @@ test.describe('Tier 3 — Cross-Feature Pairwise Combinations (@tier3)', () => {
     const holdingTicket = await waitForSnapshot(
       page,
       (s) =>
-        s.flo.hands.some((h) => h.kind === 'ORDER_TICKET' && h.tableId === 'table_2') &&
+        s.waitress.hands.some((h) => h.kind === 'ORDER_TICKET' && h.tableId === 'table_2') &&
         s.combo === 2 &&
         s.comboAction === 'TAKE_ORDER',
       8_000,
@@ -197,8 +197,8 @@ test.describe('Tier 3 — Cross-Feature Pairwise Combinations (@tier3)', () => {
     const afterAutoDrop = await waitForSnapshot(
       page,
       (s) =>
-        !s.flo.hands.some((h) => h.kind === 'ORDER_TICKET' && h.tableId === 'table_2') &&
-        s.flo.hands.some((h) => h.kind === 'COOKED_DISH' && h.tableId === 'table_1'),
+        !s.waitress.hands.some((h) => h.kind === 'ORDER_TICKET' && h.tableId === 'table_2') &&
+        s.waitress.hands.some((h) => h.kind === 'COOKED_DISH' && h.tableId === 'table_1'),
       8_000,
       100,
       'auto-drop order ticket & pick up Plate 1',
@@ -232,9 +232,9 @@ test.describe('Tier 3 — Cross-Feature Pairwise Combinations (@tier3)', () => {
     test.setTimeout(90_000);
     const telemetry = attachTelemetry(page);
     await seedProfile(page, { ...ALL_VENUES_PATCH }, { seed: 30103 });
-    await launchLevel(page, 'greasy_spoon_4', { speed15x: true });
+    await launchLevel(page, 'hustle_hash_4', { speed15x: true });
 
-    // Seat Wave 1 (Rosie) at table_1 and Wave 2 (Skip) at table_2
+    // Seat Wave 1 (Poppy) at table_1 and Wave 2 (Jinx) at table_2
     const w1 = await waitForSnapshot(
       page,
       (s) => s.waitingParties.some((p) => isSeatReadyInLine(p)),
@@ -244,11 +244,11 @@ test.describe('Tier 3 — Cross-Feature Pairwise Combinations (@tier3)', () => {
 
     const w2 = await waitForSnapshot(
       page,
-      (s) => s.waitingParties.some((p) => p.archetype === 'skip' && isSeatReadyInLine(p)),
+      (s) => s.waitingParties.some((p) => p.archetype === 'jinx' && isSeatReadyInLine(p)),
       15_000,
     );
-    const skip = w2.waitingParties.find((p) => p.archetype === 'skip' && isSeatReadyInLine(p))!;
-    await tapSeatParty(page, skip.id, 'table_2');
+    const jinx = w2.waitingParties.find((p) => p.archetype === 'jinx' && isSeatReadyInLine(p))!;
+    await tapSeatParty(page, jinx.id, 'table_2');
 
     // Take both orders and drop on Order Wheel
     await waitForSnapshot(
@@ -259,45 +259,45 @@ test.describe('Tier 3 — Cross-Feature Pairwise Combinations (@tier3)', () => {
       15_000,
     );
     await clickTable(page, 'table_1');
-    await waitForSnapshot(page, (s) => s.flo.hands.some((h) => h.kind === 'ORDER_TICKET' && h.tableId === 'table_1'), 8_000);
+    await waitForSnapshot(page, (s) => s.waitress.hands.some((h) => h.kind === 'ORDER_TICKET' && h.tableId === 'table_1'), 8_000);
     await clickTable(page, 'table_2');
-    await waitForSnapshot(page, (s) => s.flo.hands.length === 2, 8_000);
+    await waitForSnapshot(page, (s) => s.waitress.hands.length === 2, 8_000);
     await clickStation(page, 'order_wheel');
-    await waitForSnapshot(page, (s) => s.flo.hands.length === 0, 8_000);
+    await waitForSnapshot(page, (s) => s.waitress.hands.length === 0, 8_000);
 
-    // Seat Wave 3 (t=17s Barb, 4-top) at table_3 & take her order (leaving her plate on pass — zero burn!)
-    // so Barb stays healthy in WAITING_FOR_FOOD (zero walkout risk & zero TAKE_ORDER vs soothing coffee conflict!)
+    // Seat Wave 3 (t=17s Tilly, 4-top) at table_3 & take her order (leaving her plate on pass — zero burn!)
+    // so Tilly stays healthy in WAITING_FOR_FOOD (zero walkout risk & zero TAKE_ORDER vs soothing coffee conflict!)
     const w3Snap = await waitForSnapshot(
       page,
-      (s) => s.waitingParties.some((p) => p.archetype === 'barb' && isSeatReadyInLine(p)),
+      (s) => s.waitingParties.some((p) => p.archetype === 'tilly' && isSeatReadyInLine(p)),
       18_000,
     );
-    const barb = w3Snap.waitingParties.find((p) => p.archetype === 'barb' && isSeatReadyInLine(p))!;
-    await tapSeatParty(page, barb.id, 'table_3');
+    const tilly = w3Snap.waitingParties.find((p) => p.archetype === 'tilly' && isSeatReadyInLine(p))!;
+    await tapSeatParty(page, tilly.id, 'table_3');
 
     // Deliver table_1 and table_2 meals
     await clickPassSlotForTable(page, 'table_1', 15_000);
-    await waitForSnapshot(page, (s) => s.flo.hands.some((h) => h.kind === 'COOKED_DISH' && h.tableId === 'table_1'), 8_000);
+    await waitForSnapshot(page, (s) => s.waitress.hands.some((h) => h.kind === 'COOKED_DISH' && h.tableId === 'table_1'), 8_000);
     await clickTable(page, 'table_1');
-    await waitForSnapshot(page, (s) => !s.flo.hands.some((h) => h.kind === 'COOKED_DISH' && h.tableId === 'table_1'), 8_000);
+    await waitForSnapshot(page, (s) => !s.waitress.hands.some((h) => h.kind === 'COOKED_DISH' && h.tableId === 'table_1'), 8_000);
 
     await clickPassSlotForTable(page, 'table_2', 15_000);
-    await waitForSnapshot(page, (s) => s.flo.hands.some((h) => h.kind === 'COOKED_DISH' && h.tableId === 'table_2'), 8_000);
+    await waitForSnapshot(page, (s) => s.waitress.hands.some((h) => h.kind === 'COOKED_DISH' && h.tableId === 'table_2'), 8_000);
     await clickTable(page, 'table_2');
-    await waitForSnapshot(page, (s) => !s.flo.hands.some((h) => h.kind === 'COOKED_DISH' && h.tableId === 'table_2'), 8_000);
+    await waitForSnapshot(page, (s) => !s.waitress.hands.some((h) => h.kind === 'COOKED_DISH' && h.tableId === 'table_2'), 8_000);
 
-    // Take Barb's order & drop ticket on wheel BEFORE Step 1 so table_3 is unambiguously WAITING_FOR_FOOD
+    // Take Tilly's order & drop ticket on wheel BEFORE Step 1 so table_3 is unambiguously WAITING_FOR_FOOD
     await waitForSnapshot(
       page,
       (s) => s.tables.some((t) => t.id === 'table_3' && t.partyState === 'READY_TO_ORDER'),
       10_000,
     );
     await clickTable(page, 'table_3');
-    await waitForSnapshot(page, (s) => s.flo.hands.some((h) => h.kind === 'ORDER_TICKET' && h.tableId === 'table_3'), 8_000);
+    await waitForSnapshot(page, (s) => s.waitress.hands.some((h) => h.kind === 'ORDER_TICKET' && h.tableId === 'table_3'), 8_000);
     await clickStation(page, 'order_wheel');
-    await waitForSnapshot(page, (s) => s.flo.hands.length === 0, 8_000);
+    await waitForSnapshot(page, (s) => s.waitress.hands.length === 0, 8_000);
 
-    // Collect table_1 check & catch escaping Skip on table_2 using one-shot click flags
+    // Collect table_1 check & catch escaping Jinx on table_2 using one-shot click flags
     // (NEVER double-taps table_1/table_2 so both booths remain dirty & empty!)
     let clickedT1Check = false;
     let clickedT2Check = false;
@@ -310,7 +310,7 @@ test.describe('Tier 3 — Cross-Feature Pairwise Combinations (@tier3)', () => {
       if (t1Dirty && t2Dirty) break;
 
       if (s.escapingParties.length > 0 && Date.now() - lastSkipTapMs > 300) {
-        const b = findBound(await getBounds(page), 'skip_escaping', s.escapingParties[0].id);
+        const b = findBound(await getBounds(page), 'jinx_escaping', s.escapingParties[0].id);
         if (b) {
           lastSkipTapMs = Date.now();
           await clickBound(page, b);
@@ -327,7 +327,7 @@ test.describe('Tier 3 — Cross-Feature Pairwise Combinations (@tier3)', () => {
       await page.waitForTimeout(150);
     }
 
-    // Wait for both tables dirty, a waiting party in line, and seated Barb in WAITING_FOR_FOOD with hearts < 2.35
+    // Wait for both tables dirty, a waiting party in line, and seated Tilly in WAITING_FOR_FOOD with hearts < 2.35
     await waitForSnapshot(
       page,
       (s) =>
@@ -342,7 +342,7 @@ test.describe('Tier 3 — Cross-Feature Pairwise Combinations (@tier3)', () => {
         ),
       25_000,
       150,
-      'two dirty tables + waiting guest + seated Barb < 2.35 hearts',
+      'two dirty tables + waiting guest + seated Tilly < 2.35 hearts',
     );
 
     // Step 1: Clear table_1 dirty dishes -> CLEAR_DISHES x1
@@ -356,7 +356,7 @@ test.describe('Tier 3 — Cross-Feature Pairwise Combinations (@tier3)', () => {
 
     // Step 2: Drop at Dish Bin (non-breaking)
     await clickStation(page, 'dish_bin');
-    const afterBin = await waitForSnapshot(page, (s) => s.flo.hands.length === 0, 8_000);
+    const afterBin = await waitForSnapshot(page, (s) => s.waitress.hands.length === 0, 8_000);
     expect(afterBin.comboAction).toBe('CLEAR_DISHES');
     expect(afterBin.combo).toBe(1);
 
@@ -377,18 +377,18 @@ test.describe('Tier 3 — Cross-Feature Pairwise Combinations (@tier3)', () => {
     expect(afterSeat.comboAction).toBe('CLEAR_DISHES');
     expect(afterSeat.combo).toBe(1);
 
-    // Step 4: Serve soothing Coffee to seated Barb on table_3 (DELIVER_SOOTHING_COFFEE is non-breaking!)
+    // Step 4: Serve soothing Coffee to seated Tilly on table_3 (DELIVER_SOOTHING_COFFEE is non-breaking!)
     await waitForSnapshot(page, (s) => s.stations.coffeeReadyCups >= 1, 8_000);
     await clickStation(page, 'coffee_station');
-    await waitForSnapshot(page, (s) => s.flo.hands.some((h) => h.kind === 'COFFEE_CUP'), 8_000);
-    const barbPreCoffee = (await getSnapshot(page)).tables.find((t) => t.id === 'table_3')!.partyHearts!;
+    await waitForSnapshot(page, (s) => s.waitress.hands.some((h) => h.kind === 'COFFEE_CUP'), 8_000);
+    const tillyPreCoffee = (await getSnapshot(page)).tables.find((t) => t.id === 'table_3')!.partyHearts!;
     await clickTable(page, 'table_3');
     const afterCoffee = await waitForSnapshot(
       page,
-      (s) => !s.flo.hands.some((h) => h.kind === 'COFFEE_CUP'),
+      (s) => !s.waitress.hands.some((h) => h.kind === 'COFFEE_CUP'),
       8_000,
     );
-    expect(afterCoffee.tables.find((t) => t.id === 'table_3')!.partyHearts!).toBeGreaterThan(barbPreCoffee + 0.35);
+    expect(afterCoffee.tables.find((t) => t.id === 'table_3')!.partyHearts!).toBeGreaterThan(tillyPreCoffee + 0.35);
     expect(afterCoffee.comboAction).toBe('CLEAR_DISHES');
     expect(afterCoffee.combo).toBe(1);
 
@@ -437,21 +437,21 @@ test.describe('Tier 3 — Cross-Feature Pairwise Combinations (@tier3)', () => {
     await seedProfile(page, { coins: 400 }, { seed: 30104 });
 
     // Baseline check at Tier 0
-    await launchLevel(page, 'greasy_spoon_1');
+    await launchLevel(page, 'hustle_hash_1');
     const baseline = await getSnapshot(page);
-    expect(baseline.flo.shoeTier).toBe(0);
-    expect(baseline.flo.speed).toBe(BASE_FLO_SPEED);
+    expect(baseline.waitress.shoeTier).toBe(0);
+    expect(baseline.waitress.speed).toBe(BASE_WAITRESS_SPEED);
     expect(baseline.stations.coffeeMaxCups).toBe(1);
 
     await page.getByTestId('btn-pause').click();
     await page.getByTestId('btn-quit-to-map').click();
     await expect(page.getByTestId('screen-venue-map')).toBeVisible();
 
-    // Purchase flo_shoes T1 (110c) & coffee_machine T1 (120c) -> 400 - 230 = 170c
-    await openUpgradeShop(page, 'greasy_spoon');
+    // Purchase waitress_shoes T1 (110c) & coffee_machine T1 (120c) -> 400 - 230 = 170c
+    await openUpgradeShop(page, 'hustle_hash');
     expect(await readTestIdInt(page, 'shop-coin-bank')).toBe(400);
 
-    await page.getByTestId('btn-buy-upgrade-flo_shoes').click();
+    await page.getByTestId('btn-buy-upgrade-waitress_shoes').click();
     await expect.poll(() => readTestIdInt(page, 'shop-coin-bank')).toBe(290);
 
     await page.getByTestId('btn-buy-upgrade-coffee_machine').click();
@@ -466,10 +466,10 @@ test.describe('Tier 3 — Cross-Feature Pairwise Combinations (@tier3)', () => {
     expect(await readTestIdInt(page, 'map-coin-bank')).toBe(170);
 
     // Relaunch Shift 1 -> verify upgraded stats apply live in-shift
-    await launchLevel(page, 'greasy_spoon_1');
+    await launchLevel(page, 'hustle_hash_1');
     const upgraded = await getSnapshot(page);
-    expect(upgraded.flo.shoeTier).toBe(1);
-    expect(upgraded.flo.speed).toBe(285);
+    expect(upgraded.waitress.shoeTier).toBe(1);
+    expect(upgraded.waitress.speed).toBe(285);
     expect(upgraded.stations.coffeeMaxCups).toBe(2);
     await waitForSnapshot(page, (s) => s.elapsedSec >= 2.1, 8_000, 100, 'elapsedSec >= 2.1');
     await assertCanvasNonBlank(page, { requireMotion: true });
@@ -487,8 +487,8 @@ test.describe('Tier 3 — Cross-Feature Pairwise Combinations (@tier3)', () => {
         coins: 500,
         totalStars: 5,
         completeLevels: {
-          greasy_spoon_1: { stars: 3, score: 6000 },
-          greasy_spoon_2: { stars: 2, score: 5000 },
+          hustle_hash_1: { stars: 3, score: 6000 },
+          hustle_hash_2: { stars: 2, score: 5000 },
         },
       },
       { seed: 30105 },
@@ -500,17 +500,17 @@ test.describe('Tier 3 — Cross-Feature Pairwise Combinations (@tier3)', () => {
     await buyAndEquipHat(page, 'red_bandanna');
     await page.getByTestId('btn-close-hats').click();
 
-    // Toggle fast_flo (75c) + carry_four (90c) -> total spent 325c (500 -> 175c)
-    await launchLevel(page, 'greasy_spoon_1', {
-      boosts: ['fast_flo', 'carry_four'],
+    // Toggle fast_waitress (75c) + carry_four (90c) -> total spent 325c (500 -> 175c)
+    await launchLevel(page, 'hustle_hash_1', {
+      boosts: ['fast_waitress', 'carry_four'],
       speed15x: true,
     });
 
     const liveSnap = await getSnapshot(page);
-    expect(liveSnap.flo.equippedHat).toBe('red_bandanna');
-    expect(liveSnap.flo.maxHands).toBe(4);
-    // Stacked speed (240 * 1.08 * 1.45 ≈ 375.84) strictly exceeds fast_flo alone (348)
-    expect(liveSnap.flo.speed).toBeGreaterThan(350);
+    expect(liveSnap.waitress.equippedHat).toBe('red_bandanna');
+    expect(liveSnap.waitress.maxHands).toBe(4);
+    // Stacked speed (240 * 1.08 * 1.45 ≈ 375.84) strictly exceeds fast_waitress alone (348)
+    expect(liveSnap.waitress.speed).toBeGreaterThan(350);
 
     // Pick up 3 items simultaneously: ORDER_TICKET FIRST, then COFFEE_CUP, then MENU (zero coffee-vs-order conflict!)
     const w1 = await waitForSnapshot(
@@ -528,18 +528,18 @@ test.describe('Tier 3 — Cross-Feature Pairwise Combinations (@tier3)', () => {
     await clickTable(page, 'table_1');
     await waitForSnapshot(
       page,
-      (s) => s.flo.hands.some((h) => h.kind === 'ORDER_TICKET'),
+      (s) => s.waitress.hands.some((h) => h.kind === 'ORDER_TICKET'),
       8_000,
     );
     await clickStation(page, 'coffee_station');
     await waitForSnapshot(
       page,
-      (s) => s.flo.hands.some((h) => h.kind === 'COFFEE_CUP') && s.flo.hands.length >= 2,
+      (s) => s.waitress.hands.some((h) => h.kind === 'COFFEE_CUP') && s.waitress.hands.length >= 2,
       8_000,
     );
     await clickStation(page, 'podium');
-    const threeHands = await waitForSnapshot(page, (s) => s.flo.hands.length >= 3, 8_000);
-    expect(threeHands.flo.hands.length).toBeGreaterThanOrEqual(3);
+    const threeHands = await waitForSnapshot(page, (s) => s.waitress.hands.length >= 3, 8_000);
+    expect(threeHands.waitress.hands.length).toBeGreaterThanOrEqual(3);
 
     // Verify exact coin balance on Venue Map
     await page.getByTestId('btn-pause').click();
@@ -555,7 +555,7 @@ test.describe('Tier 3 — Cross-Feature Pairwise Combinations (@tier3)', () => {
     test.setTimeout(45_000);
     const telemetry = attachTelemetry(page);
     await openGame(page, { seed: 30106, clearStorage: true });
-    await launchLevel(page, 'greasy_spoon_1');
+    await launchLevel(page, 'hustle_hash_1');
 
     // Seat Wave 1 and wait until READY_TO_ORDER so hearts are actively decaying & stations are ready
     const w1 = await waitForSnapshot(
@@ -573,14 +573,14 @@ test.describe('Tier 3 — Cross-Feature Pairwise Combinations (@tier3)', () => {
       12_000,
     );
 
-    // Queue guaranteed-valid far tasks (podium + coffee_station) so Flo has an active currentTask + queued task
+    // Queue guaranteed-valid far tasks (podium + coffee_station) so Pip has an active currentTask + queued task
     const bounds = await getBounds(page);
     const podium = findBound(bounds, 'podium')!;
     const coffeeStation = findBound(bounds, 'coffee_station')!;
     await page.mouse.click(podium.cx, podium.cy);
     await page.mouse.click(coffeeStation.cx, coffeeStation.cy);
 
-    await waitForSnapshot(page, (s) => s.flo.currentTask !== null && s.flo.queueLength >= 1, 4_000, 50);
+    await waitForSnapshot(page, (s) => s.waitress.currentTask !== null && s.waitress.queueLength >= 1, 4_000, 50);
 
     // Pause immediately
     await page.getByTestId('btn-pause').click();
@@ -596,20 +596,20 @@ test.describe('Tier 3 — Cross-Feature Pairwise Combinations (@tier3)', () => {
     const snapB = await getSnapshot(page);
     expect(snapB.elapsedSec).toBe(snapA.elapsedSec);
     expect(snapB.tables.find((t) => t.id === 'table_1')!.partyHearts).toBe(heartsA);
-    expect(snapB.flo.pos.x).toBe(snapA.flo.pos.x);
-    expect(snapB.flo.pos.y).toBe(snapA.flo.pos.y);
-    expect(snapB.flo.queueLength).toBe(snapA.flo.queueLength);
-    expect(snapB.flo.currentTask?.id).toBe(snapA.flo.currentTask?.id);
+    expect(snapB.waitress.pos.x).toBe(snapA.waitress.pos.x);
+    expect(snapB.waitress.pos.y).toBe(snapA.waitress.pos.y);
+    expect(snapB.waitress.queueLength).toBe(snapA.waitress.queueLength);
+    expect(snapB.waitress.currentTask?.id).toBe(snapA.waitress.currentTask?.id);
 
-    // Resume and verify clock advances & Flo finishes her preserved tasks
+    // Resume and verify clock advances & Pip finishes her preserved tasks
     await page.getByTestId('btn-resume').click();
     await expect(page.getByTestId('modal-pause')).toBeHidden();
     const resumed = await waitForSnapshot(
       page,
-      (s) => s.status === 'active' && s.elapsedSec > snapA.elapsedSec + 0.5 && s.flo.queueLength === 0 && s.flo.currentTask === null,
+      (s) => s.status === 'active' && s.elapsedSec > snapA.elapsedSec + 0.5 && s.waitress.queueLength === 0 && s.waitress.currentTask === null,
       15_000,
       120,
-      'Flo completes preserved queue after resume',
+      'Pip completes preserved queue after resume',
     );
     expect(resumed.elapsedSec).toBeGreaterThan(snapA.elapsedSec);
 
@@ -621,7 +621,7 @@ test.describe('Tier 3 — Cross-Feature Pairwise Combinations (@tier3)', () => {
     test.setTimeout(50_000);
     const telemetry = attachTelemetry(page);
     await openGame(page, { seed: 30107, clearStorage: true });
-    await launchLevel(page, 'greasy_spoon_1');
+    await launchLevel(page, 'hustle_hash_1');
 
     expect((await getSnapshot(page)).speedMultiplier).toBe(1);
     await waitForSnapshot(
@@ -640,7 +640,7 @@ test.describe('Tier 3 — Cross-Feature Pairwise Combinations (@tier3)', () => {
 
     await waitForSnapshot(
       page,
-      (s) => s.flo.queueLength + (s.flo.currentTask ? 1 : 0) >= 2,
+      (s) => s.waitress.queueLength + (s.waitress.currentTask ? 1 : 0) >= 2,
       4_000,
       50,
     );
@@ -648,17 +648,17 @@ test.describe('Tier 3 — Cross-Feature Pairwise Combinations (@tier3)', () => {
     // Toggle 1.5x mid-walk -> queue preserved and simulation runs ~1.5x faster
     await page.getByTestId('btn-speed-toggle').click();
     const snap15Start = await waitForSnapshot(page, (s) => s.speedMultiplier === 1.5, 4_000, 50);
-    expect(snap15Start.flo.queueLength + (snap15Start.flo.currentTask ? 1 : 0)).toBeGreaterThanOrEqual(1);
+    expect(snap15Start.waitress.queueLength + (snap15Start.waitress.currentTask ? 1 : 0)).toBeGreaterThanOrEqual(1);
 
     await page.waitForTimeout(1_000);
     const snap15End = await getSnapshot(page);
     expect(snap15End.elapsedSec - snap15Start.elapsedSec).toBeGreaterThanOrEqual(1.15);
 
     // Let Phase 1 queue finish, empty held items at Dish Bin, then queue 2 valid far stations before toggling 1x
-    await waitForSnapshot(page, (s) => s.flo.queueLength === 0 && s.flo.currentTask === null, 12_000);
-    if ((await getSnapshot(page)).flo.hands.length > 0) {
+    await waitForSnapshot(page, (s) => s.waitress.queueLength === 0 && s.waitress.currentTask === null, 12_000);
+    if ((await getSnapshot(page)).waitress.hands.length > 0) {
       await clickStation(page, 'dish_bin');
-      await waitForSnapshot(page, (s) => s.flo.hands.length === 0, 8_000);
+      await waitForSnapshot(page, (s) => s.waitress.hands.length === 0, 8_000);
     }
     await waitForSnapshot(
       page,
@@ -670,7 +670,7 @@ test.describe('Tier 3 — Cross-Feature Pairwise Combinations (@tier3)', () => {
     await page.mouse.click(coffeeStation.cx, coffeeStation.cy);
     await waitForSnapshot(
       page,
-      (s) => s.flo.queueLength + (s.flo.currentTask ? 1 : 0) >= 2,
+      (s) => s.waitress.queueLength + (s.waitress.currentTask ? 1 : 0) >= 2,
       4_000,
       50,
     );
@@ -684,8 +684,8 @@ test.describe('Tier 3 — Cross-Feature Pairwise Combinations (@tier3)', () => {
     expect(delta1x).toBeGreaterThanOrEqual(0.65);
     expect(delta1x).toBeLessThanOrEqual(1.25);
 
-    // Confirm Flo completes remaining queue cleanly
-    await waitForSnapshot(page, (s) => s.flo.queueLength === 0 && s.flo.currentTask === null, 15_000);
+    // Confirm Pip completes remaining queue cleanly
+    await waitForSnapshot(page, (s) => s.waitress.queueLength === 0 && s.waitress.currentTask === null, 15_000);
 
     assertZeroRuntimeErrors(telemetry);
     assertZeroExternalAudioRequests(telemetry);
@@ -695,7 +695,7 @@ test.describe('Tier 3 — Cross-Feature Pairwise Combinations (@tier3)', () => {
     test.setTimeout(45_000);
     const telemetry = attachTelemetry(page);
     await openGame(page, { seed: 30108, clearStorage: true });
-    await launchLevel(page, 'greasy_spoon_1');
+    await launchLevel(page, 'hustle_hash_1');
 
     // 1. Wait Wave 1 settled in line -> press Digit1 to select queue slot 0 -> click table_1 to seat!
     const w1 = await waitForSnapshot(
@@ -752,20 +752,20 @@ test.describe('Tier 3 — Cross-Feature Pairwise Combinations (@tier3)', () => {
 
     // 4. Pointer/canvas remains fully responsive after keyboard shortcuts
     await clickStation(page, 'podium');
-    await waitForSnapshot(page, (s) => s.flo.hands.some((h) => h.kind === 'MENU'), 8_000);
+    await waitForSnapshot(page, (s) => s.waitress.hands.some((h) => h.kind === 'MENU'), 8_000);
 
     assertZeroRuntimeErrors(telemetry);
     assertZeroExternalAudioRequests(telemetry);
   });
 
-  test('T3-09 Hennui Menu Cure + Line-Only Jukebox + Kingston Penalty', async ({ page }) => {
+  test('T3-09 Mopsy Menu Cure + Line-Only Jukebox + Marlowe Penalty', async ({ page }) => {
     test.setTimeout(75_000);
     const telemetry = attachTelemetry(page);
     await seedProfile(page, ALL_VENUES_PATCH, { seed: 30109 });
-    // deep_sea_2: 2s Rosie, 9s Hennui, 17s Norbert, 25s Shakes, 34s Kingston
-    await launchLevel(page, 'deep_sea_2', { speed15x: true });
+    // lagoon_luau_2: 2s Poppy, 9s Mopsy, 17s Odo, 25s Fizz, 34s Marlowe
+    await launchLevel(page, 'lagoon_luau_2', { speed15x: true });
 
-    // 1. Seat Wave 1 Rosie at table_1 (leave seated so hearts decay < 2.5)
+    // 1. Seat Wave 1 Poppy at table_1 (leave seated so hearts decay < 2.5)
     const w1 = await waitForSnapshot(
       page,
       (s) => s.waitingParties.some((p) => isSeatReadyInLine(p)),
@@ -773,79 +773,79 @@ test.describe('Tier 3 — Cross-Feature Pairwise Combinations (@tier3)', () => {
     );
     await tapSeatParty(page, w1.waitingParties.find((p) => isSeatReadyInLine(p))!.id, 'table_1');
 
-    // 2. Wait for Wave 2 Hennui settled in line (blueHearts: true), cure via Podium Menu, then seat at table_2
-    const hennuiSnap = await waitForSnapshot(
+    // 2. Wait for Wave 2 Mopsy settled in line (blueHearts: true), cure via Podium Menu, then seat at table_2
+    const mopsySnap = await waitForSnapshot(
       page,
-      (s) => s.waitingParties.some((p) => p.archetype === 'hennui' && p.blueHearts && isReadyInLine(p)),
+      (s) => s.waitingParties.some((p) => p.archetype === 'mopsy' && p.blueHearts && isReadyInLine(p)),
       15_000,
     );
-    const hennui = hennuiSnap.waitingParties.find(
-      (p) => p.archetype === 'hennui' && p.blueHearts && isReadyInLine(p),
+    const mopsy = mopsySnap.waitingParties.find(
+      (p) => p.archetype === 'mopsy' && p.blueHearts && isReadyInLine(p),
     )!;
 
     await clickStation(page, 'podium');
-    await waitForSnapshot(page, (s) => s.flo.hands.some((h) => h.kind === 'MENU'), 8_000);
-    const hennuiBound = await waitForEntityBound(page, 'waiting_party', hennui.id, 5_000);
-    await clickBound(page, hennuiBound);
+    await waitForSnapshot(page, (s) => s.waitress.hands.some((h) => h.kind === 'MENU'), 8_000);
+    const mopsyBound = await waitForEntityBound(page, 'waiting_party', mopsy.id, 5_000);
+    await clickBound(page, mopsyBound);
 
     await waitForSnapshot(
       page,
-      (s) => s.waitingParties.some((p) => p.id === hennui.id && !p.blueHearts),
+      (s) => s.waitingParties.some((p) => p.id === mopsy.id && !p.blueHearts),
       10_000,
       100,
-      'Hennui cured via Podium Menu',
+      'Mopsy cured via Podium Menu',
     );
-    await tapSeatParty(page, hennui.id, 'table_2');
+    await tapSeatParty(page, mopsy.id, 'table_2');
     await waitForSnapshot(
       page,
-      (s) => s.tables.some((t) => t.id === 'table_2' && t.occupiedByPartyId === hennui.id),
+      (s) => s.tables.some((t) => t.id === 'table_2' && t.occupiedByPartyId === mopsy.id),
       6_000,
     );
 
-    // 3. Seat Wave 4 Shakes (t=25s) out of line so Norbert (t=17s) & Kingston (t=34s) share the waiting line
-    const shakesSnap = await waitForSnapshot(
+    // 3. Seat Wave 4 Fizz (t=25s) out of line so Odo (t=17s) & Marlowe (t=34s) share the waiting line
+    const fizzSnap = await waitForSnapshot(
       page,
-      (s) => s.waitingParties.some((p) => p.archetype === 'shakes' && isSeatReadyInLine(p)),
+      (s) => s.waitingParties.some((p) => p.archetype === 'fizz' && isSeatReadyInLine(p)),
       25_000,
     );
-    const shakes = shakesSnap.waitingParties.find(
-      (p) => p.archetype === 'shakes' && isSeatReadyInLine(p),
+    const fizz = fizzSnap.waitingParties.find(
+      (p) => p.archetype === 'fizz' && isSeatReadyInLine(p),
     )!;
-    await tapSeatParty(page, shakes.id, 'table_3');
+    await tapSeatParty(page, fizz.id, 'table_3');
 
-    // Wait for Wave 5 Kingston (t=34s) settled in line alongside Norbert
+    // Wait for Wave 5 Marlowe (t=34s) settled in line alongside Odo
     const readySnap = await waitForSnapshot(
       page,
       (s) =>
-        s.waitingParties.some((p) => p.archetype === 'kingston' && isSeatReadyInLine(p)) &&
-        s.waitingParties.some((p) => p.archetype === 'norbert' && isSeatReadyInLine(p) && p.hearts < 2.85),
+        s.waitingParties.some((p) => p.archetype === 'marlowe' && isSeatReadyInLine(p)) &&
+        s.waitingParties.some((p) => p.archetype === 'odo' && isSeatReadyInLine(p) && p.hearts < 2.85),
       20_000,
       150,
-      'Norbert & Kingston waiting together',
+      'Odo & Marlowe waiting together',
     );
-    const norbertId = readySnap.waitingParties.find(
-      (p) => p.archetype === 'norbert' && isSeatReadyInLine(p),
+    const odoId = readySnap.waitingParties.find(
+      (p) => p.archetype === 'odo' && isSeatReadyInLine(p),
     )!.id;
-    const kingstonId = readySnap.waitingParties.find(
-      (p) => p.archetype === 'kingston' && isSeatReadyInLine(p),
+    const marloweId = readySnap.waitingParties.find(
+      (p) => p.archetype === 'marlowe' && isSeatReadyInLine(p),
     )!.id;
 
-    // 4. Trigger Jukebox: waiting Norbert healed, waiting Kingston penalized -0.5, seated Rosie unaffected!
+    // 4. Trigger Jukebox: waiting Odo healed, waiting Marlowe penalized -0.5, seated Poppy unaffected!
     const preSnap = await getSnapshot(page);
-    const rosieBefore = preSnap.tables.find((t) => t.id === 'table_1')!.partyHearts!;
-    const norbertBefore = preSnap.waitingParties.find((p) => p.id === norbertId)!.hearts;
-    const kingstonBefore = preSnap.waitingParties.find((p) => p.id === kingstonId)!.hearts;
+    const poppyBefore = preSnap.tables.find((t) => t.id === 'table_1')!.partyHearts!;
+    const odoBefore = preSnap.waitingParties.find((p) => p.id === odoId)!.hearts;
+    const marloweBefore = preSnap.waitingParties.find((p) => p.id === marloweId)!.hearts;
 
     await clickStation(page, 'jukebox');
     const postSnap = await waitForSnapshot(page, (s) => s.stations.jukeboxCooldown > 0, 8_000, 80);
 
-    const rosieAfter = postSnap.tables.find((t) => t.id === 'table_1')!.partyHearts!;
-    const norbertAfter = postSnap.waitingParties.find((p) => p.id === norbertId)!.hearts;
-    const kingstonAfter = postSnap.waitingParties.find((p) => p.id === kingstonId)!.hearts;
+    const poppyAfter = postSnap.tables.find((t) => t.id === 'table_1')!.partyHearts!;
+    const odoAfter = postSnap.waitingParties.find((p) => p.id === odoId)!.hearts;
+    const marloweAfter = postSnap.waitingParties.find((p) => p.id === marloweId)!.hearts;
 
-    expect(norbertAfter).toBeGreaterThan(norbertBefore + 0.1);
-    expect(kingstonAfter).toBeLessThan(kingstonBefore - 0.35);
-    expect(rosieAfter).toBeLessThanOrEqual(rosieBefore + 0.05);
+    expect(odoAfter).toBeGreaterThan(odoBefore + 0.1);
+    expect(marloweAfter).toBeLessThan(marloweBefore - 0.35);
+    expect(poppyAfter).toBeLessThanOrEqual(poppyBefore + 0.05);
 
     assertZeroRuntimeErrors(telemetry);
     assertZeroExternalAudioRequests(telemetry);
@@ -858,18 +858,18 @@ test.describe('Tier 3 — Cross-Feature Pairwise Combinations (@tier3)', () => {
       page,
       {
         coins: 300,
-        unlockLevels: ['greasy_spoon_5'],
+        unlockLevels: ['hustle_hash_5'],
         completeLevels: {
-          greasy_spoon_1: { stars: 1, score: 2000 },
-          greasy_spoon_2: { stars: 1, score: 2600 },
-          greasy_spoon_3: { stars: 1, score: 2800 },
-          greasy_spoon_4: { stars: 1, score: 3100 },
+          hustle_hash_1: { stars: 1, score: 2000 },
+          hustle_hash_2: { stars: 1, score: 2600 },
+          hustle_hash_3: { stars: 1, score: 2800 },
+          hustle_hash_4: { stars: 1, score: 3100 },
         },
       },
       { seed: 30110 },
     );
 
-    await launchLevel(page, 'greasy_spoon_5', {
+    await launchLevel(page, 'hustle_hash_5', {
       boosts: ['order_slingshot'],
       speed15x: true,
     });
@@ -890,13 +890,13 @@ test.describe('Tier 3 — Cross-Feature Pairwise Combinations (@tier3)', () => {
       12_000,
     );
     await clickTable(page, 'table_1');
-    await waitForSnapshot(page, (s) => s.flo.hands.some((h) => h.kind === 'ORDER_TICKET'), 8_000);
+    await waitForSnapshot(page, (s) => s.waitress.hands.some((h) => h.kind === 'ORDER_TICKET'), 8_000);
 
     const scoreBeforeDrop = (await getSnapshot(page)).score;
     await clickStation(page, 'order_wheel');
-    await waitForSnapshot(page, (s) => s.flo.hands.length === 0, 8_000);
+    await waitForSnapshot(page, (s) => s.waitress.hands.length === 0, 8_000);
 
-    // Cookie cooks & Order Slingshot launches hot dish straight to seated table_1 -> EATING without Flo touching pass!
+    // Chef Bram cooks & Order Slingshot launches hot dish straight to seated table_1 -> EATING without Pip touching pass!
     const eatingSnap = await waitForSnapshot(
       page,
       (s) => s.tables.some((t) => t.id === 'table_1' && t.partyState === 'EATING'),
@@ -906,7 +906,7 @@ test.describe('Tier 3 — Cross-Feature Pairwise Combinations (@tier3)', () => {
     );
 
     expect(eatingSnap.score).toBeGreaterThan(scoreBeforeDrop);
-    expect(eatingSnap.flo.hands.length).toBe(0);
+    expect(eatingSnap.waitress.hands.length).toBe(0);
 
     assertZeroRuntimeErrors(telemetry);
     assertZeroExternalAudioRequests(telemetry);

@@ -279,7 +279,7 @@ export function getStaticAvoidCenters(state: GameState): Vec2[] {
 }
 
 /**
- * Resolves conflict-free world positions for ALL badges in Flo's action queue.
+ * Resolves conflict-free world positions for ALL badges in Pip's action queue.
  * Guarantees:
  * - Every badge stays strictly inside [28..1252] x [96..692].
  * - Every pair of badges has Chebyshev distance >= 32px (> 28px half-width),
@@ -386,7 +386,7 @@ export function resolveQueueBadgePositions(
 }
 
 /**
- * Shared SSOT world position for Flo's cancelable queued action badge at `index`.
+ * Shared SSOT world position for Pip's cancelable queued action badge at `index`.
  * Delegates directly to resolveQueueBadgePositions so single-index lookups and
  * full-queue placement stay 100% pixel-identical.
  */
@@ -447,15 +447,15 @@ export function getWorldInteractiveEntries(state: GameState): WorldHitEntry[] {
     });
   }
 
-  // 3. Escaping Skip (highest escapeProgress = closest to door first)
+  // 3. Escaping Jinx (highest escapeProgress = closest to door first)
   const escaping = state.parties
-    .filter((p) => p.state === 'SKIP_ESCAPING')
+    .filter((p) => p.state === 'JINX_ESCAPING')
     .sort((a, b) => safeDesc(a.escapeProgress, b.escapeProgress));
   for (const party of escaping) {
     const rect = makeSafeCenteredRect(party.pos.x, party.pos.y, 112, 112);
     entries.push({
       id: party.id,
-      kind: 'skip_escaping',
+      kind: 'jinx_escaping',
       rect,
       worldPos: rectCenter(rect),
       meta: {
@@ -485,8 +485,8 @@ export function getWorldInteractiveEntries(state: GameState): WorldHitEntry[] {
     });
   }
 
-  // 5. Flo Queued Action Cancel Badges (highest queue index first = top-most drawn badge)
-  const queue = state.flo.queue;
+  // 5. Pip Queued Action Cancel Badges (highest queue index first = top-most drawn badge)
+  const queue = state.waitress.queue;
   if (queue.length > 0) {
     const badgePositions = resolveQueueBadgePositions(
       queue,
@@ -850,7 +850,7 @@ export function hitTestWorld(
 
 /**
  * Projects all active world interactive targets into viewport CSS bounding boxes.
- * Consumed directly by window.__DINER_DASH_DEBUG__.getInteractiveBounds().
+ * Consumed directly by window.__HUSTLE_DEBUG__.getInteractiveBounds().
  */
 export function getInteractiveBounds(
   state: GameState,

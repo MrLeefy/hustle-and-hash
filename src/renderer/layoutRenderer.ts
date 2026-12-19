@@ -1,7 +1,7 @@
 import {
   INK_PRIMARY,
   SPILL_STINK_DELAY_SEC,
-  VAN_RYDER_WRECK_DURATION_SEC,
+  BARON_CRUMB_WRECK_DURATION_SEC,
   VENUES,
   VENUE_LAYOUTS,
   WORLD_HEIGHT,
@@ -22,9 +22,9 @@ import type {
   Vec2,
 } from '../types';
 import {
-  drawCookie,
-  drawCookieUpperBody,
-  drawFlo,
+  drawChef,
+  drawChefUpperBody,
+  drawWaitress,
   drawSeatedPartyMembers,
 } from './characterRenderer';
 import {
@@ -160,7 +160,7 @@ function drawEntranceRunnerAndDoor(
   state: GameState,
   palette: ResolvedVenuePalette,
 ): void {
-  const layout = VENUE_LAYOUTS[state.venueId] ?? VENUE_LAYOUTS.greasy_spoon;
+  const layout = VENUE_LAYOUTS[state.venueId] ?? VENUE_LAYOUTS.hustle_hash;
 
   ctx.save();
   try {
@@ -218,7 +218,7 @@ function drawEntranceRunnerAndDoor(
       (p.state === 'ARRIVING' ||
         p.state === 'PAID_LEAVING' ||
         p.state === 'WALKOUT_ANGRY' ||
-        p.state === 'WALKOUT_SKIP') &&
+        p.state === 'WALKOUT_JINX') &&
       p.pos.x < 145 &&
       p.pos.y > 555,
   );
@@ -329,7 +329,7 @@ function drawBackWallAndAmbientArt(
   }
 
   // Venue-Specific Ambient Wall Art (Left flank x:24..275, Right flank x:1085..1258)
-  if (venueId === 'greasy_spoon') {
+  if (venueId === 'hustle_hash') {
     // Left: Retro framed SPECIALS menu board
     drawInkedRoundedRect(ctx, 34, 80, 128, 60, 6, {
       fill: '#261C1A',
@@ -380,7 +380,7 @@ function drawBackWallAndAmbientArt(
     ctx.moveTo(clockX, clockY);
     ctx.lineTo(clockX + Math.cos(minAngle) * 12, clockY + Math.sin(minAngle) * 12);
     ctx.stroke();
-  } else if (venueId === 'deep_sea') {
+  } else if (venueId === 'lagoon_luau') {
     // Left & Right Brass Portholes showing ocean & swimming cartoon fish
     for (const [px, fishDir] of [
       [104, 1],
@@ -430,7 +430,7 @@ function drawBackWallAndAmbientArt(
       }
     }
   } else {
-    // Rocket Diner: Panoramic Googie Space Viewports with Saturn & Orbiting Rocket
+    // Moonbase Malt Shop: Panoramic Googie Space Viewports with Saturn & Orbiting Rocket
     for (const [vx, isLeft] of [
       [104, true],
       [1172, false],
@@ -632,7 +632,7 @@ function drawKitchenInteriorAndGrills(
   palette: ResolvedVenuePalette,
   timeMs: number,
 ): void {
-  const layout = VENUE_LAYOUTS[state.venueId] ?? VENUE_LAYOUTS.greasy_spoon;
+  const layout = VENUE_LAYOUTS[state.venueId] ?? VENUE_LAYOUTS.hustle_hash;
   const timeSec = timeMs / 1000;
   const stoveTier = clamp(Math.floor(state.upgrades.stove_grill), 0, 3);
 
@@ -658,8 +658,8 @@ function drawKitchenInteriorAndGrills(
       ctx.stroke();
     }
 
-    // Cookie rendered STRICTLY BEFORE overhead exhaust hood, heat lamps & grill deck!
-    drawCookie(ctx, state.kitchen, state.venueId, timeSec);
+    // Chef Bram rendered STRICTLY BEFORE overhead exhaust hood, heat lamps & grill deck!
+    drawChef(ctx, state.kitchen, state.venueId, timeSec);
 
     // Stainless overhead exhaust hood (y: 100..113)
     drawChromeBevel(ctx, 394, 100, 492, 13, 3, {
@@ -780,7 +780,7 @@ function drawKitchenInteriorAndGrills(
         ctx.fillText(`#${slot.tableNumber}`, burnerX, 131.5);
       }
     } else if (slot.status === 'holding_ready') {
-      // Authentic 2014 Zero-Burn Backpressure: warm golden shimmer + HOT pill!
+      // original Zero-Burn Backpressure: warm golden shimmer + HOT pill!
       const glowAlpha = clampAlpha(0.45 + 0.28 * Math.sin(timeSec * 7 + i));
       ctx.save();
       try {
@@ -1135,7 +1135,7 @@ function drawPassCounterAndBackStations(
     const sy = safeNum(snack.pos.y, 172);
 
     if (!snack.unlocked) {
-      // Venue 1 Greasy Spoon: non-interactive retro diner condiments (napkin dispenser + ketchup/mustard)
+      // Venue 1 Hustle & Hash Diner: non-interactive retro diner condiments (napkin dispenser + ketchup/mustard)
       drawChromeBevel(ctx, sx - 20, sy - 18, 16, 22, 3, { ribs: 1, lineWidth: 1.8 });
       drawInkedRoundedRect(ctx, sx + 2, sy - 20, 10, 24, 3, {
         fill: '#E63946',
@@ -1199,7 +1199,7 @@ function drawPassCounterAndBackStations(
 
   // ---- Helper Dock Floor Pad at helperDockPos (1145, 585) ----
   {
-    const layout = VENUE_LAYOUTS[state.venueId] ?? VENUE_LAYOUTS.greasy_spoon;
+    const layout = VENUE_LAYOUTS[state.venueId] ?? VENUE_LAYOUTS.hustle_hash;
     const hx = layout.stations.helperDockPos.x;
     const hy = layout.stations.helperDockPos.y;
     const helperOwned = state.stations.helper?.owned === true;
@@ -2057,7 +2057,7 @@ export function drawBoothComposite(
     setLineDashSafe(ctx, []);
 
     const repairProg = clamp(
-      table.wreckedTimer / VAN_RYDER_WRECK_DURATION_SEC,
+      table.wreckedTimer / BARON_CRUMB_WRECK_DURATION_SEC,
       0,
       1,
     );
@@ -2072,7 +2072,7 @@ export function drawBoothComposite(
       Math.floor(clamp(seatedParty.eatProgress, 0, 0.999) * 4),
     ) as 0 | 1 | 2 | 3;
     const dishId =
-      seatedParty.archetype === 'shakes'
+      seatedParty.archetype === 'fizz'
         ? 'diner_coffee'
         : seatedParty.orderedDishId ?? 'gs_cheeseburger';
     const platePositions: Vec2[] =
@@ -2448,7 +2448,7 @@ export function renderStorefrontBackdrop(
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
 
-    // 1. Golden-hour DinerTown sunset sky
+    // 1. Golden-hour Hashville sunset sky
     const sky = ctx.createLinearGradient(0, 0, 0, 420);
     sky.addColorStop(0, '#FF9E64');
     sky.addColorStop(0.55, '#FFD28C');
@@ -2484,14 +2484,14 @@ export function renderStorefrontBackdrop(
       ctx.fill();
     }
 
-    // Distant DinerTown town roofline silhouettes
+    // Distant Hashville town roofline silhouettes
     ctx.fillStyle = '#E09A6B';
     ctx.fillRect(0, 315, 260, 150);
     ctx.fillRect(1020, 300, 260, 165);
     ctx.fillRect(110, 275, 110, 190);
     ctx.fillRect(1065, 262, 120, 200);
 
-    // 2. Retro Stainless-Steel 1950s Greasy Spoon Exterior Facade
+    // 2. Retro Stainless-Steel 1950s Hustle & Hash Diner Exterior Facade
     drawChromeBevel(ctx, 130, 230, 1020, 360, 16, {
       base: '#D9E2E6',
       highlight: '#FFFFFF',
@@ -2542,7 +2542,7 @@ export function renderStorefrontBackdrop(
       ctx.stroke();
     }
 
-    // Authentic 2014 Cookie waving in pleated white toque inside right diner window!
+    // original Chef Bram waving in his green beret inside right diner window!
     ctx.save();
     try {
       ctx.beginPath();
@@ -2553,14 +2553,14 @@ export function renderStorefrontBackdrop(
       const cy = 432;
       const wave = Math.sin(timeSec * 5) * 9;
 
-      // Waving right arm (cuffed chef sleeve + warm peach hand) behind/beside coat
+      // Waving right arm (cuffed slate chef sleeve + warm peach hand) behind/beside coat
       ctx.strokeStyle = INK_PRIMARY;
       ctx.lineWidth = 10;
       ctx.beginPath();
       ctx.moveTo(cx + 20, cy + 20);
       ctx.lineTo(cx + 42 + wave * 0.45, cy - 6 + wave * 0.25);
       ctx.stroke();
-      ctx.strokeStyle = '#FFFFFF';
+      ctx.strokeStyle = '#3E4A5E';
       ctx.lineWidth = 6.2;
       ctx.stroke();
 
@@ -2572,11 +2572,11 @@ export function renderStorefrontBackdrop(
       ctx.lineWidth = 2;
       ctx.stroke();
 
-      // Authentic Cookie face, eyes+catchlights, cheeks, separate hair tufts, mustache,
-      // smile, red neckerchief, double-breasted chef coat, and closed pleated white toque!
+      // original Chef Bram face, eyes+catchlights, cheeks, separate hair tufts, mustache,
+      // smile, red neckerchief, slate double-breasted chef coat, and green beret!
       ctx.translate(cx, cy);
       ctx.scale(1.16, 1.16);
-      drawCookieUpperBody(ctx, '#E63946');
+      drawChefUpperBody(ctx, '#E63946');
     } finally {
       ctx.restore();
     }
@@ -2615,7 +2615,7 @@ export function renderStorefrontBackdrop(
     ctx.lineWidth = 2.6;
     ctx.strokeRect(awningLeft, awningTop, stripeCount * stripeW, 44);
 
-    // 5. Roof-Mounted Animated Neon Marquee ("THE GREASY SPOON")
+    // 5. Roof-Mounted Animated Neon Marquee ("HUSTLE & HASH DINER")
     drawInkedRoundedRect(ctx, 355, 166, 570, 74, 16, {
       fill: '#1FA2A8',
       shadow: '#14757A',
@@ -2650,7 +2650,20 @@ export function renderStorefrontBackdrop(
     ctx.font = 'bold 28px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('THE GREASY SPOON', 640, 204);
+    ctx.fillText('HUSTLE & HASH DINER', 640, 204);
+    // Original ampersand medallions flanking the neon sign
+    for (const badgeX of [436, 844]) {
+      ctx.beginPath();
+      ctx.arc(badgeX, 204, 17, 0, Math.PI * 2);
+      ctx.fillStyle = '#FFB703';
+      ctx.fill();
+      ctx.strokeStyle = INK_PRIMARY;
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+      ctx.fillStyle = '#7B3FA0';
+      ctx.font = 'bold 22px sans-serif';
+      ctx.fillText('&', badgeX, 205);
+    }
 
     // 6. Warm Terrazzo Sidewalk & Red Welcome Mat
     ctx.fillStyle = '#E8D9C5';
@@ -2668,12 +2681,12 @@ export function renderStorefrontBackdrop(
       lineWidth: 2.4,
     });
 
-    // Flo smiling beside the open doorway holding a steaming cheeseburger plate!
+    // Pip smiling beside the open doorway holding a steaming cheeseburger plate!
     ctx.save();
     try {
       ctx.translate(505, 598);
       ctx.scale(1.45, 1.45);
-      drawFlo(
+      drawWaitress(
         ctx,
         {
           pos: { x: 0, y: 0 },

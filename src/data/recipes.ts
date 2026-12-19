@@ -2,10 +2,10 @@ import type { DishConfig, VenueId } from '../types';
 import { BASE_COFFEE_BREW_SEC, COFFEE_SOOTHE_HEART_RELIEF } from './constants';
 
 export const DISHES: Readonly<Record<string, DishConfig>> = {
-  // Venue 1 — The Greasy Spoon (4 Main Dishes)
+  // Venue 1 — Hustle & Hash Diner (4 Main Dishes)
   gs_cheeseburger: {
     id: 'gs_cheeseburger',
-    venueId: 'greasy_spoon',
+    venueId: 'hustle_hash',
     name: 'Cheeseburger & Fries',
     category: 'main',
     cookTimeSec: 6.0,
@@ -14,7 +14,7 @@ export const DISHES: Readonly<Record<string, DishConfig>> = {
   },
   gs_pancakes: {
     id: 'gs_pancakes',
-    venueId: 'greasy_spoon',
+    venueId: 'hustle_hash',
     name: 'Stack of Pancakes',
     category: 'main',
     cookTimeSec: 5.2,
@@ -23,7 +23,7 @@ export const DISHES: Readonly<Record<string, DishConfig>> = {
   },
   gs_club_sandwich: {
     id: 'gs_club_sandwich',
-    venueId: 'greasy_spoon',
+    venueId: 'hustle_hash',
     name: 'Classic Club Sandwich',
     category: 'main',
     cookTimeSec: 5.5,
@@ -32,7 +32,7 @@ export const DISHES: Readonly<Record<string, DishConfig>> = {
   },
   gs_cherry_pie: {
     id: 'gs_cherry_pie',
-    venueId: 'greasy_spoon',
+    venueId: 'hustle_hash',
     name: 'Slice of Cherry Pie',
     category: 'main',
     cookTimeSec: 4.8,
@@ -40,10 +40,10 @@ export const DISHES: Readonly<Record<string, DishConfig>> = {
     visualKey: 'cherry_pie',
   },
 
-  // Venue 2 — Deep Sea Diner (4 Main Dishes)
+  // Venue 2 — Lagoon Luau Lounge (4 Main Dishes)
   ds_clam_chowder: {
     id: 'ds_clam_chowder',
-    venueId: 'deep_sea',
+    venueId: 'lagoon_luau',
     name: 'Clam Chowder Bowl',
     category: 'main',
     cookTimeSec: 5.5,
@@ -52,7 +52,7 @@ export const DISHES: Readonly<Record<string, DishConfig>> = {
   },
   ds_buttered_lobster: {
     id: 'ds_buttered_lobster',
-    venueId: 'deep_sea',
+    venueId: 'lagoon_luau',
     name: 'Buttered Lobster',
     category: 'main',
     cookTimeSec: 6.5,
@@ -61,7 +61,7 @@ export const DISHES: Readonly<Record<string, DishConfig>> = {
   },
   ds_fish_and_chips: {
     id: 'ds_fish_and_chips',
-    venueId: 'deep_sea',
+    venueId: 'lagoon_luau',
     name: 'Fish & Chips Basket',
     category: 'main',
     cookTimeSec: 5.8,
@@ -70,7 +70,7 @@ export const DISHES: Readonly<Record<string, DishConfig>> = {
   },
   ds_grilled_shrimp: {
     id: 'ds_grilled_shrimp',
-    venueId: 'deep_sea',
+    venueId: 'lagoon_luau',
     name: 'Grilled Shrimp Platter',
     category: 'main',
     cookTimeSec: 6.2,
@@ -78,10 +78,10 @@ export const DISHES: Readonly<Record<string, DishConfig>> = {
     visualKey: 'grilled_shrimp',
   },
 
-  // Venue 3 — Rocket Diner (4 Main Dishes)
+  // Venue 3 — Moonbase Malt Shop (4 Main Dishes)
   rd_astro_burger: {
     id: 'rd_astro_burger',
-    venueId: 'rocket_diner',
+    venueId: 'moonbase_malt',
     name: 'Astro-Burger',
     category: 'main',
     cookTimeSec: 6.2,
@@ -90,7 +90,7 @@ export const DISHES: Readonly<Record<string, DishConfig>> = {
   },
   rd_cosmic_ribs: {
     id: 'rd_cosmic_ribs',
-    venueId: 'rocket_diner',
+    venueId: 'moonbase_malt',
     name: 'Cosmic Ribs',
     category: 'main',
     cookTimeSec: 7.0,
@@ -99,7 +99,7 @@ export const DISHES: Readonly<Record<string, DishConfig>> = {
   },
   rd_saturn_rings: {
     id: 'rd_saturn_rings',
-    venueId: 'rocket_diner',
+    venueId: 'moonbase_malt',
     name: 'Saturn Onion Rings',
     category: 'main',
     cookTimeSec: 6.0,
@@ -108,7 +108,7 @@ export const DISHES: Readonly<Record<string, DishConfig>> = {
   },
   rd_meteorite_sundae: {
     id: 'rd_meteorite_sundae',
-    venueId: 'rocket_diner',
+    venueId: 'moonbase_malt',
     name: 'Meteorite Sundae',
     category: 'main',
     cookTimeSec: 6.8,
@@ -119,7 +119,7 @@ export const DISHES: Readonly<Record<string, DishConfig>> = {
   // Venue 2+ — Snack & Dessert Counter Items (4 Snacks)
   ds_key_lime_tart: {
     id: 'ds_key_lime_tart',
-    venueId: 'deep_sea',
+    venueId: 'lagoon_luau',
     name: 'Key Lime Tart',
     category: 'snack',
     cookTimeSec: 0,
@@ -128,7 +128,7 @@ export const DISHES: Readonly<Record<string, DishConfig>> = {
   },
   ds_sea_salt_pretzels: {
     id: 'ds_sea_salt_pretzels',
-    venueId: 'deep_sea',
+    venueId: 'lagoon_luau',
     name: 'Sea-Salt Pretzel Bites',
     category: 'snack',
     cookTimeSec: 0,
@@ -137,7 +137,7 @@ export const DISHES: Readonly<Record<string, DishConfig>> = {
   },
   rd_starlight_parfait: {
     id: 'rd_starlight_parfait',
-    venueId: 'rocket_diner',
+    venueId: 'moonbase_malt',
     name: 'Starlight Parfait',
     category: 'snack',
     cookTimeSec: 0,
@@ -146,7 +146,7 @@ export const DISHES: Readonly<Record<string, DishConfig>> = {
   },
   rd_moon_donut: {
     id: 'rd_moon_donut',
-    venueId: 'rocket_diner',
+    venueId: 'moonbase_malt',
     name: 'Moon-Crater Donut',
     category: 'snack',
     cookTimeSec: 0,
@@ -156,19 +156,19 @@ export const DISHES: Readonly<Record<string, DishConfig>> = {
 } as const;
 
 export const MAIN_DISHES_BY_VENUE: Readonly<Record<VenueId, readonly DishConfig[]>> = {
-  greasy_spoon: [
+  hustle_hash: [
     DISHES.gs_cheeseburger,
     DISHES.gs_pancakes,
     DISHES.gs_club_sandwich,
     DISHES.gs_cherry_pie,
   ],
-  deep_sea: [
+  lagoon_luau: [
     DISHES.ds_clam_chowder,
     DISHES.ds_buttered_lobster,
     DISHES.ds_fish_and_chips,
     DISHES.ds_grilled_shrimp,
   ],
-  rocket_diner: [
+  moonbase_malt: [
     DISHES.rd_astro_burger,
     DISHES.rd_cosmic_ribs,
     DISHES.rd_saturn_rings,
@@ -177,9 +177,9 @@ export const MAIN_DISHES_BY_VENUE: Readonly<Record<VenueId, readonly DishConfig[
 } as const;
 
 export const SNACK_DISHES_BY_VENUE: Readonly<Record<VenueId, readonly DishConfig[]>> = {
-  greasy_spoon: [],
-  deep_sea: [DISHES.ds_key_lime_tart, DISHES.ds_sea_salt_pretzels],
-  rocket_diner: [DISHES.rd_starlight_parfait, DISHES.rd_moon_donut],
+  hustle_hash: [],
+  lagoon_luau: [DISHES.ds_key_lime_tart, DISHES.ds_sea_salt_pretzels],
+  moonbase_malt: [DISHES.rd_starlight_parfait, DISHES.rd_moon_donut],
 } as const;
 
 export interface CoffeeItemMeta {

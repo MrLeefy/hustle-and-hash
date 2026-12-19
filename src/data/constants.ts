@@ -106,33 +106,33 @@ export const INK_DEEP = '#1F1410';
 
 export const MAX_WALKOUTS = 5;
 export const MAX_QUEUE_SLOTS = 5;
-export const MAX_FLO_ACTION_QUEUE = 8;
-export const DEFAULT_FLO_HANDS = 2 as const;
+export const MAX_WAITRESS_ACTION_QUEUE = 8;
+export const DEFAULT_WAITRESS_HANDS = 2 as const;
 export const CARRY_FOUR_HANDS = 4 as const;
-export const BASE_FLO_SPEED = 240;
-/** Arrival distance threshold (px) from Flo's center to a queued task's targetPos / station or table servicePos. */
-export const FLO_INTERACT_RADIUS = 38;
-export const FAST_FLO_SPEED_MULT = 1.45;
+export const BASE_WAITRESS_SPEED = 240;
+/** Arrival distance threshold (px) from Pip's center to a queued task's targetPos / station or table servicePos. */
+export const WAITRESS_INTERACT_RADIUS = 38;
+export const FAST_WAITRESS_SPEED_MULT = 1.45;
 export const PATIENT_PEOPLE_DECAY_MULT = 0.65;
 
 export const DEFAULT_MAX_HEARTS = 3.0;
 export const FLASH_HEART_THRESHOLD = 1.0;
 export const FLAMING_EYES_HEART_THRESHOLD = 0.35;
-export const HENNUI_CURED_HEARTS = 2.0;
-export const MADDIE_START_HEARTS = 1.5;
+export const MOPSY_CURED_HEARTS = 2.0;
+export const DAHLIA_START_HEARTS = 1.5;
 export const COOKING_PATIENCE_DECAY_MULT = 0.85;
 
 export const SPILL_STINK_DELAY_SEC = 6.0;
 export const SPILL_STINK_DRAIN_PER_SEC = 0.04;
 export const SPILL_STINK_RADIUS_PX = 220;
 export const SPILL_HITBOX_RADIUS = 28; // 56x56 interactive bounding box
-export const FLO_MOP_DURATION_SEC = 0.6;
+export const WAITRESS_MOP_DURATION_SEC = 0.6;
 export const HELPER_MOVE_SPEED = 190;
 export const HELPER_MOP_DURATION_SEC = 1.0;
 
-export const SKIP_ESCAPE_DURATION_SEC = 4.0;
-export const HUGO_CHAT_DURATION_SEC = 1.5;
-export const KINGSTON_JUKEBOX_HEART_PENALTY = 0.5;
+export const JINX_ESCAPE_DURATION_SEC = 4.0;
+export const GUS_CHAT_DURATION_SEC = 1.5;
+export const MARLOWE_JUKEBOX_HEART_PENALTY = 0.5;
 export const TABLE_SIZE_MISMATCH_HEART_PENALTY = 1.0;
 export const TABLE_SIZE_MISMATCH_DECAY_MULT = 1.4;
 
@@ -145,8 +145,8 @@ export const PAPARAZZI_HEART_PENALTY = 0.5;
 export const BOSS_ATTACK_FLIGHT_DURATION_SEC = 4.5;
 export const BOSS_BROKEN_HEART_PENALTY = 1.0;
 export const BOSS_STATION_BOMB_COOLDOWNS = 2;
-export const VAN_RYDER_WRECK_HEART_THRESHOLD = 0.5;
-export const VAN_RYDER_WRECK_DURATION_SEC = 8.0;
+export const BARON_CRUMB_WRECK_HEART_THRESHOLD = 0.5;
+export const BARON_CRUMB_WRECK_DURATION_SEC = 8.0;
 
 // ============================================================================
 // Scoring, Chains, Heart Relief, Penalties & Coin Conversion
@@ -181,7 +181,7 @@ export const NON_BREAKING_ACTIONS: readonly NonBreakingActionType[] = [
   'PICK_UP_MENU',
   'PICK_UP_SNACK',
   'SHIELD_ROCKET',
-  'CATCH_SKIP',
+  'CATCH_JINX',
   'SHOO_PAPARAZZI',
   'CANCEL_BOSS_ATTACK',
 ] as const;
@@ -203,7 +203,7 @@ export const JUKEBOX_SOOTHE_HEART_RELIEF = 1.0;
 // Penalties (signed constants; ScoreBreakdown.walkoutPenalties stores Math.abs(penalty))
 export const WALKOUT_LINE_PENALTY = -200;
 export const WALKOUT_SEATED_PENALTY = -300;
-export const SKIP_ESCAPE_PENALTY = -150;
+export const JINX_ESCAPE_PENALTY = -150;
 
 // Coins & Progression
 export const SCORE_PER_COIN = 20;
@@ -216,7 +216,7 @@ export const VENUE_UNLOCK_MIN_STARS = 10;
 export const BASE_COFFEE_BREW_SEC = 4.5;
 
 export const VENUE_BASE_COOK_TIME_SEC: Readonly<Record<VenueId, number>> = {
-  greasy_spoon: 5.5,
-  deep_sea: 6.0,
-  rocket_diner: 6.5,
+  hustle_hash: 5.5,
+  lagoon_luau: 6.0,
+  moonbase_malt: 6.5,
 } as const;

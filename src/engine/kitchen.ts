@@ -1,4 +1,4 @@
-// 100% Table-Side Cookie Kitchen (Zero-Burn Stoves, Pass Backpressure, Slingshot) & Support Stations.
+// 100% Table-Side Chef Bram Kitchen (Zero-Burn Stoves, Pass Backpressure, Slingshot) & Support Stations.
 
 import type {
   BoostId,
@@ -23,7 +23,7 @@ import {
   CUSTOMER_ARCHETYPES,
   HATS,
   JUKEBOX_SOOTHE_HEART_RELIEF,
-  KINGSTON_JUKEBOX_HEART_PENALTY,
+  MARLOWE_JUKEBOX_HEART_PENALTY,
   VENUES,
   VENUE_LAYOUTS,
   getDishById,
@@ -32,11 +32,11 @@ import {
 import { TIMER_EPS, allocateId } from './rng';
 import { createInitialHelperBot, isStationDisabled } from './hazards';
 
-export const COOKIE_GLIDE_SPEED_PX = 220;
+export const CHEF_GLIDE_SPEED_PX = 220;
 export const SLINGSHOT_FLIGHT_DURATION_SEC = 0.65;
 export const JUKEBOX_PLAYING_ANIM_SEC = 3.0;
 export const SOOTHE_SPARKLE_SEC = 1.2;
-export const KINGSTON_ANNOYED_SEC = 2.0;
+export const MARLOWE_ANNOYED_SEC = 2.0;
 
 export interface KitchenStepHooks {
   /** Called when an Order Slingshot projectile lands on an active WAITING_FOR_FOOD table. */
@@ -137,10 +137,10 @@ export function createInitialKitchenState(
     maxStoveSlots,
     maxPassSlots,
     cookSpeedMultiplier,
-    cookiePos: { x: stationsLayout.cookieHomePos.x, y: stationsLayout.cookieHomePos.y },
-    cookieTargetX: stationsLayout.cookieHomePos.x,
-    cookieAnimState: 'idle',
-    cookieAnimTimer: 0,
+    chefPos: { x: stationsLayout.chefHomePos.x, y: stationsLayout.chefHomePos.y },
+    chefTargetX: stationsLayout.chefHomePos.x,
+    chefAnimState: 'idle',
+    chefAnimTimer: 0,
     slingshotActive: activeBoosts.includes('order_slingshot'),
     slingshotProjectiles: [],
   };
@@ -238,7 +238,7 @@ export function createInitialStationsState(
 }
 
 // ============================================================================
-// Cookie Kitchen Actions & Tick
+// Chef Bram Kitchen Actions & Tick
 // ============================================================================
 
 function findActiveWaitingPartyForTable(
@@ -255,14 +255,14 @@ function findActiveWaitingPartyForTable(
 }
 
 /**
- * Drops ALL ORDER_TICKET items held in Flo's hands onto Cookie's Order Wheel in one beat.
+ * Drops ALL ORDER_TICKET items held in Pip's hands onto Chef Bram's Order Wheel in one beat.
  * 100% chain-safe (DROP_ORDER_WHEEL is in NON_BREAKING_ACTIONS).
  */
 export function dropTicketsOnOrderWheel(state: GameState): number {
-  const kept: typeof state.flo.hands = [];
+  const kept: typeof state.waitress.hands = [];
   let droppedCount = 0;
 
-  for (const item of state.flo.hands) {
+  for (const item of state.waitress.hands) {
     if (item.kind !== 'ORDER_TICKET') {
       kept.push(item);
       continue;
@@ -283,7 +283,7 @@ export function dropTicketsOnOrderWheel(state: GameState): number {
     droppedCount += 1;
   }
 
-  state.flo.hands = kept;
+  state.waitress.hands = kept;
 
   if (droppedCount > 0) {
     state.kitchen.orderWheelSpinTimer = 0.7;
@@ -299,11 +299,11 @@ export function dropTicketsOnOrderWheel(state: GameState): number {
 
 /**
  * Picks up a ready cooked plate from the specified Kitchen Pass slot.
- * Auto-drops any held ORDER_TICKETs onto Cookie's Order Wheel first (chain-safe!).
+ * Auto-drops any held ORDER_TICKETs onto Chef Bram's Order Wheel first (chain-safe!).
  */
 export function pickUpCookedDish(state: GameState, slotIndex: number): boolean {
   // Auto-drop held tickets before checking hand capacity
-  if (state.flo.hands.some((item) => item.kind === 'ORDER_TICKET')) {
+  if (state.waitress.hands.some((item) => item.kind === 'ORDER_TICKET')) {
     dropTicketsOnOrderWheel(state);
   }
 
@@ -322,18 +322,18 @@ export function pickUpCookedDish(state: GameState, slotIndex: number): boolean {
     return false;
   }
 
-  if (state.flo.hands.length >= state.flo.maxHands) {
+  if (state.waitress.hands.length >= state.waitress.maxHands) {
     state.pendingEvents.push({
       type: 'ACTION_REJECTED',
       reason: 'hands_full',
       targetId: `pass_${slotIndex}`,
       pos: { x: slot.pos.x, y: slot.pos.y },
-      message: 'Flo’s hands are full!',
+      message: 'Pip’s hands are full!',
     });
     return false;
   }
 
-  state.flo.hands.push({
+  state.waitress.hands.push({
     kind: 'COOKED_DISH',
     tableId: slot.tableId,
     dishId: slot.dishId,
@@ -345,13 +345,13 @@ export function pickUpCookedDish(state: GameState, slotIndex: number): boolean {
 }
 
 /**
- * Purges every orphaned order/dish for a table across ALL 6 locations so the kitchen & Flo never jam.
+ * Purges every orphaned order/dish for a table across ALL 6 locations so the kitchen & Pip never jam.
  * Called on seated angry walkout and unshielded Rocket Blast hits.
  */
 export function cleanupOrphanedKitchenOrders(
   state: GameState,
   tableId: string,
-  pruneFloQueueTarget?: (state: GameState, predicate: (task: QueuedAction) => boolean) => void,
+  pruneWaitressQueueTarget?: (state: GameState, predicate: (task: QueuedAction) => boolean) => void,
 ): void {
   // 1. Order Wheel
   state.kitchen.orderWheel = state.kitchen.orderWheel.filter((t) => t.tableId !== tableId);
@@ -377,15 +377,15 @@ export function cleanupOrphanedKitchenOrders(
     (p) => p.tableId !== tableId,
   );
 
-  // 5. Flo's hands (only ORDER_TICKET / COOKED_DISH belonging to this table)
-  state.flo.hands = state.flo.hands.filter(
+  // 5. Pip's hands (only ORDER_TICKET / COOKED_DISH belonging to this table)
+  state.waitress.hands = state.waitress.hands.filter(
     (item) =>
       !((item.kind === 'ORDER_TICKET' || item.kind === 'COOKED_DISH') && item.tableId === tableId),
   );
 
-  // 6. Flo's queued PICK_UP_COOKED_DISH tasks targeting cleared pass slots
-  if (clearedPassSlots.size > 0 && pruneFloQueueTarget) {
-    pruneFloQueueTarget(
+  // 6. Pip's queued PICK_UP_COOKED_DISH tasks targeting cleared pass slots
+  if (clearedPassSlots.size > 0 && pruneWaitressQueueTarget) {
+    pruneWaitressQueueTarget(
       state,
       (task) =>
         task.actionType === 'PICK_UP_COOKED_DISH' &&
@@ -399,17 +399,17 @@ export function stepKitchen(state: GameState, dt: number, hooks: KitchenStepHook
   const kitchen = state.kitchen;
   const stationsLayout = VENUE_LAYOUTS[state.venueId].stations;
 
-  // Step A: Wheel spin & Cookie smooth glide
+  // Step A: Wheel spin & Chef Bram smooth glide
   const nextSpin = kitchen.orderWheelSpinTimer - dt;
   kitchen.orderWheelSpinTimer = nextSpin <= TIMER_EPS ? 0 : nextSpin;
-  const nextCookieAnim = kitchen.cookieAnimTimer - dt;
-  kitchen.cookieAnimTimer = nextCookieAnim <= TIMER_EPS ? 0 : nextCookieAnim;
-  const dx = kitchen.cookieTargetX - kitchen.cookiePos.x;
-  const maxMove = COOKIE_GLIDE_SPEED_PX * dt;
+  const nextChefAnim = kitchen.chefAnimTimer - dt;
+  kitchen.chefAnimTimer = nextChefAnim <= TIMER_EPS ? 0 : nextChefAnim;
+  const dx = kitchen.chefTargetX - kitchen.chefPos.x;
+  const maxMove = CHEF_GLIDE_SPEED_PX * dt;
   if (Math.abs(dx) <= maxMove) {
-    kitchen.cookiePos.x = kitchen.cookieTargetX;
+    kitchen.chefPos.x = kitchen.chefTargetX;
   } else {
-    kitchen.cookiePos.x += Math.sign(dx) * maxMove;
+    kitchen.chefPos.x += Math.sign(dx) * maxMove;
   }
 
   // Step B: Pull Order Wheel tickets into empty Stove slots (FIFO)
@@ -437,16 +437,16 @@ export function stepKitchen(state: GameState, dt: number, hooks: KitchenStepHook
       stove.status = 'cooking';
 
       const stoveX = 460 + (stove.slotIndex + 0.5) * (360 / Math.max(1, kitchen.maxStoveSlots));
-      kitchen.cookieTargetX = stoveX;
-      kitchen.cookieAnimState = 'cooking';
-      kitchen.cookieAnimTimer = 0.6;
+      kitchen.chefTargetX = stoveX;
+      kitchen.chefAnimState = 'cooking';
+      kitchen.chefAnimTimer = 0.6;
 
       state.pendingEvents.push({
         type: 'COOK_STARTED',
         slotIndex: stove.slotIndex,
         dishId: ticket.dishId,
         tableId: ticket.tableId,
-        pos: { x: stoveX, y: kitchen.cookiePos.y },
+        pos: { x: stoveX, y: kitchen.chefPos.y },
       });
       break;
     }
@@ -481,7 +481,7 @@ export function stepKitchen(state: GameState, dt: number, hooks: KitchenStepHook
 
     if (kitchen.slingshotActive) {
       const fromPos = {
-        x: kitchen.cookiePos.x,
+        x: kitchen.chefPos.x,
         y: stationsLayout.passSlotPositions[0].y,
       };
       const toPos = { x: active.table.pos.x, y: active.table.pos.y };
@@ -494,8 +494,8 @@ export function stepKitchen(state: GameState, dt: number, hooks: KitchenStepHook
         toPos,
         progress: 0,
       });
-      kitchen.cookieAnimState = 'slingshot';
-      kitchen.cookieAnimTimer = 0.6;
+      kitchen.chefAnimState = 'slingshot';
+      kitchen.chefAnimTimer = 0.6;
 
       state.pendingEvents.push({
         type: 'SLINGSHOT_LAUNCH',
@@ -512,7 +512,7 @@ export function stepKitchen(state: GameState, dt: number, hooks: KitchenStepHook
     // Standard Kitchen Pass plating
     const openPass = kitchen.passSlots.find((p) => p.dishId === null);
     if (!openPass) {
-      // Zero-burn backpressure: hold hot on stove until Flo clears a pass slot
+      // Zero-burn backpressure: hold hot on stove until Pip clears a pass slot
       continue;
     }
 
@@ -523,9 +523,9 @@ export function stepKitchen(state: GameState, dt: number, hooks: KitchenStepHook
     openPass.dishId = stove.dishId;
     openPass.readyAtSec = state.elapsedSec;
 
-    kitchen.cookieTargetX = openPass.pos.x;
-    kitchen.cookieAnimState = 'plating';
-    kitchen.cookieAnimTimer = 0.5;
+    kitchen.chefTargetX = openPass.pos.x;
+    kitchen.chefAnimState = 'plating';
+    kitchen.chefAnimTimer = 0.5;
 
     state.pendingEvents.push({
       type: 'DISH_READY',
@@ -553,9 +553,9 @@ export function stepKitchen(state: GameState, dt: number, hooks: KitchenStepHook
     }
   }
 
-  // Step F: Update Cookie idle/cooking animation state
-  if (kitchen.cookieAnimTimer <= 0) {
-    kitchen.cookieAnimState = kitchen.stoveSlots.some((s) => s.status === 'cooking')
+  // Step F: Update Chef Bram idle/cooking animation state
+  if (kitchen.chefAnimTimer <= 0) {
+    kitchen.chefAnimState = kitchen.stoveSlots.some((s) => s.status === 'cooking')
       ? 'cooking'
       : 'idle';
   }
@@ -641,18 +641,18 @@ export function pickUpCoffee(state: GameState): boolean {
     });
     return false;
   }
-  if (state.flo.hands.length >= state.flo.maxHands) {
+  if (state.waitress.hands.length >= state.waitress.maxHands) {
     state.pendingEvents.push({
       type: 'ACTION_REJECTED',
       reason: 'hands_full',
       targetId: 'coffee',
       pos: { x: coffee.pos.x, y: coffee.pos.y },
-      message: 'Flo’s hands are full!',
+      message: 'Pip’s hands are full!',
     });
     return false;
   }
   coffee.readyCups -= 1;
-  state.flo.hands.push({ kind: 'COFFEE_CUP' });
+  state.waitress.hands.push({ kind: 'COFFEE_CUP' });
   return true;
 }
 
@@ -678,18 +678,18 @@ export function pickUpMenu(state: GameState): boolean {
     });
     return false;
   }
-  if (state.flo.hands.length >= state.flo.maxHands) {
+  if (state.waitress.hands.length >= state.waitress.maxHands) {
     state.pendingEvents.push({
       type: 'ACTION_REJECTED',
       reason: 'hands_full',
       targetId: 'podium',
       pos: { x: podium.pos.x, y: podium.pos.y },
-      message: 'Flo’s hands are full!',
+      message: 'Pip’s hands are full!',
     });
     return false;
   }
   podium.readyMenus -= 1;
-  state.flo.hands.push({ kind: 'MENU' });
+  state.waitress.hands.push({ kind: 'MENU' });
   return true;
 }
 
@@ -725,24 +725,24 @@ export function pickUpSnack(state: GameState): boolean {
     });
     return false;
   }
-  if (state.flo.hands.length >= state.flo.maxHands) {
+  if (state.waitress.hands.length >= state.waitress.maxHands) {
     state.pendingEvents.push({
       type: 'ACTION_REJECTED',
       reason: 'hands_full',
       targetId: 'snack',
       pos: { x: snack.pos.x, y: snack.pos.y },
-      message: 'Flo’s hands are full!',
+      message: 'Pip’s hands are full!',
     });
     return false;
   }
   snack.readySnacks -= 1;
-  state.flo.hands.push({ kind: 'SNACK_PLATE', dishId: snack.snackDishId });
+  state.waitress.hands.push({ kind: 'SNACK_PLATE', dishId: snack.snackDishId });
   return true;
 }
 
 /**
  * Activates the Wurlitzer Jukebox (hand-free, waiting-line ONLY, chain-safe!).
- * Calms all waiting-line guests (+1.0 heart) while annoying Kingston (-0.5 heart).
+ * Calms all waiting-line guests (+1.0 heart) while annoying Marlowe (-0.5 heart).
  */
 export function activateJukebox(
   state: GameState,
@@ -780,7 +780,7 @@ export function activateJukebox(
     return false;
   }
 
-  // Strictly eligible waiting-line guests ONLY (never seated tables, never uncured blue-heart Hennui!)
+  // Strictly eligible waiting-line guests ONLY (never seated tables, never uncured blue-heart Mopsy!)
   const lineParties = state.parties.filter(
     (p) => p.state === 'WAITING_IN_LINE' && !p.blueHearts,
   );
@@ -809,8 +809,8 @@ export function activateJukebox(
 
   jukebox.cooldownTimer = jukebox.cooldownDuration;
   jukebox.playingTimer = JUKEBOX_PLAYING_ANIM_SEC;
-  state.flo.animState = 'soothe';
-  state.flo.taskTimer = Math.max(state.flo.taskTimer, 0.25);
+  state.waitress.animState = 'soothe';
+  state.waitress.taskTimer = Math.max(state.waitress.taskTimer, 0.25);
 
   state.pendingEvents.push({
     type: 'JUKEBOX_PLAYED',
@@ -825,8 +825,8 @@ export function activateJukebox(
     }
     const arch = CUSTOMER_ARCHETYPES[party.archetype];
     if (arch.dislikesJukebox) {
-      party.jukeboxAnnoyedTimer = KINGSTON_ANNOYED_SEC;
-      applyPartyHeartDelta(state, party, -KINGSTON_JUKEBOX_HEART_PENALTY);
+      party.jukeboxAnnoyedTimer = MARLOWE_ANNOYED_SEC;
+      applyPartyHeartDelta(state, party, -MARLOWE_JUKEBOX_HEART_PENALTY);
     } else {
       party.sootheSparkleTimer = SOOTHE_SPARKLE_SEC;
       applyPartyHeartDelta(state, party, JUKEBOX_SOOTHE_HEART_RELIEF);
@@ -848,13 +848,13 @@ export function dumpAtDishBin(state: GameState): number {
   const dumpSec =
     getUpgradeTierEffect('dish_bin', dishBin.tier).statDelta.dumpSec ?? 0.25;
 
-  const dirtyItems = state.flo.hands.filter((h) => h.kind === 'DIRTY_DISHES');
+  const dirtyItems = state.waitress.hands.filter((h) => h.kind === 'DIRTY_DISHES');
   if (dirtyItems.length > 0) {
-    state.flo.hands = state.flo.hands.filter((h) => h.kind !== 'DIRTY_DISHES');
+    state.waitress.hands = state.waitress.hands.filter((h) => h.kind !== 'DIRTY_DISHES');
     dishBin.stackedCount += dirtyItems.length;
-    state.flo.animState = 'serve';
-    state.flo.taskTimer = Math.max(state.flo.taskTimer, dumpSec);
-    state.flo.vel = { x: 0, y: 0 };
+    state.waitress.animState = 'serve';
+    state.waitress.taskTimer = Math.max(state.waitress.taskTimer, dumpSec);
+    state.waitress.vel = { x: 0, y: 0 };
     state.pendingEvents.push({
       type: 'DISHES_BINNED',
       count: dirtyItems.length,
@@ -866,12 +866,12 @@ export function dumpAtDishBin(state: GameState): number {
   const isUtility = (kind: string): boolean =>
     kind === 'COFFEE_CUP' || kind === 'MENU' || kind === 'SNACK_PLATE';
 
-  const utilityItems = state.flo.hands.filter((h) => isUtility(h.kind));
+  const utilityItems = state.waitress.hands.filter((h) => isUtility(h.kind));
   if (utilityItems.length > 0) {
-    state.flo.hands = state.flo.hands.filter((h) => !isUtility(h.kind));
-    state.flo.animState = 'serve';
-    state.flo.taskTimer = Math.max(state.flo.taskTimer, dumpSec);
-    state.flo.vel = { x: 0, y: 0 };
+    state.waitress.hands = state.waitress.hands.filter((h) => !isUtility(h.kind));
+    state.waitress.animState = 'serve';
+    state.waitress.taskTimer = Math.max(state.waitress.taskTimer, dumpSec);
+    state.waitress.vel = { x: 0, y: 0 };
     state.pendingEvents.push({
       type: 'DISHES_BINNED',
       count: utilityItems.length,
@@ -880,10 +880,10 @@ export function dumpAtDishBin(state: GameState): number {
     return utilityItems.length;
   }
 
-  // Safety net: discard any orphaned ORDER_TICKET / COOKED_DISH so Flo can never get stuck
-  const kept: typeof state.flo.hands = [];
+  // Safety net: discard any orphaned ORDER_TICKET / COOKED_DISH so Pip can never get stuck
+  const kept: typeof state.waitress.hands = [];
   let discardedOrphans = 0;
-  for (const item of state.flo.hands) {
+  for (const item of state.waitress.hands) {
     if (
       (item.kind === 'ORDER_TICKET' || item.kind === 'COOKED_DISH') &&
       !findActiveWaitingPartyForTable(state, item.tableId)
@@ -894,10 +894,10 @@ export function dumpAtDishBin(state: GameState): number {
     }
   }
   if (discardedOrphans > 0) {
-    state.flo.hands = kept;
-    state.flo.animState = 'serve';
-    state.flo.taskTimer = Math.max(state.flo.taskTimer, dumpSec);
-    state.flo.vel = { x: 0, y: 0 };
+    state.waitress.hands = kept;
+    state.waitress.animState = 'serve';
+    state.waitress.taskTimer = Math.max(state.waitress.taskTimer, dumpSec);
+    state.waitress.vel = { x: 0, y: 0 };
     state.pendingEvents.push({
       type: 'DISHES_BINNED',
       count: discardedOrphans,

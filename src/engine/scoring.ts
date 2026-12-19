@@ -1,4 +1,4 @@
-// Authentic 2014 Diner Dash scoring, Action Chains, Color Matches, Tips, Objectives & Shift Results.
+// original Hustle & Hash scoring, Action Chains, Color Matches, Tips, Objectives & Shift Results.
 
 import type {
   ActionChainState,
@@ -30,7 +30,7 @@ import {
   MAX_ACTION_CHAIN,
   MAX_COLOR_STREAK,
   SCORE_PER_COIN,
-  SKIP_ESCAPE_PENALTY,
+  JINX_ESCAPE_PENALTY,
   STAR_2_BONUS_COINS,
   STAR_3_BONUS_COINS,
   WALKOUT_LINE_PENALTY,
@@ -161,7 +161,7 @@ export function syncStarsAndEmitCrossings(state: GameState): 0 | 1 | 2 | 3 {
 }
 
 /**
- * Applies the official 2014 5-action Action Chain (x1..x5).
+ * Applies the original 5-action Action Chain (x1..x5).
  * Base points go into the action's dedicated breakdown bucket;
  * extra multiplier points base * (streak - 1) go into actionChainBonusPoints
  * so there is ZERO double-counting in ScoreBreakdown.
@@ -272,7 +272,7 @@ export function awardCheckCollected(
 }
 
 /**
- * Awards non-chain-breaking Skip catch: full Heart Tip + HAZARD_INTERRUPT_BONUS_POINTS (+50).
+ * Awards non-chain-breaking Jinx catch: full Heart Tip + HAZARD_INTERRUPT_BONUS_POINTS (+50).
  */
 export function awardSkipCaught(
   state: GameState,
@@ -351,14 +351,14 @@ export function awardHazardBonus(
  */
 export function applyWalkoutPenalty(
   state: GameState,
-  reason: 'line' | 'seated' | 'skip_escaped',
+  reason: 'line' | 'seated' | 'jinx_escaped',
 ): { signedPenalty: number; magnitude: number } {
   const signedPenalty =
     reason === 'line'
       ? WALKOUT_LINE_PENALTY
       : reason === 'seated'
         ? WALKOUT_SEATED_PENALTY
-        : SKIP_ESCAPE_PENALTY;
+        : JINX_ESCAPE_PENALTY;
   const magnitude = Math.abs(signedPenalty);
 
   state.breakdown.walkoutPenalties += magnitude;

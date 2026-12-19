@@ -10,7 +10,7 @@ import type {
   DebugTableSummary,
   DecorId,
   DecorSlot,
-  FloQueuedActionType,
+  WaitressQueuedActionType,
   HatId,
   InteractiveBound,
   InteractiveBoundKind,
@@ -32,9 +32,9 @@ export const WORLD_HEIGHT = 720;
 export const HUD_SAFE_TOP_Y = 68;
 export const MAX_DPR = 2.5;
 export const MAX_WALKOUTS = 5;
-export const MAX_FLO_ACTION_QUEUE = 8;
+export const MAX_WAITRESS_ACTION_QUEUE = 8;
 export const MAX_PRE_SHIFT_BOOSTS = 3;
-export const BASE_FLO_SPEED = 240;
+export const BASE_WAITRESS_SPEED = 240;
 
 export const VALID_BOUND_KINDS: readonly InteractiveBoundKind[] = [
   'waiting_party',
@@ -47,7 +47,7 @@ export const VALID_BOUND_KINDS: readonly InteractiveBoundKind[] = [
   'snack_station',
   'dish_bin',
   'spill',
-  'skip_escaping',
+  'jinx_escaping',
   'paparazzi',
   'boss_attack',
   'rocket_warning',
@@ -55,52 +55,52 @@ export const VALID_BOUND_KINDS: readonly InteractiveBoundKind[] = [
 ];
 
 export const VENUE_LEVEL_IDS: Record<VenueId, readonly string[]> = {
-  greasy_spoon: [
-    'greasy_spoon_1',
-    'greasy_spoon_2',
-    'greasy_spoon_3',
-    'greasy_spoon_4',
-    'greasy_spoon_5',
+  hustle_hash: [
+    'hustle_hash_1',
+    'hustle_hash_2',
+    'hustle_hash_3',
+    'hustle_hash_4',
+    'hustle_hash_5',
   ],
-  deep_sea: [
-    'deep_sea_1',
-    'deep_sea_2',
-    'deep_sea_3',
-    'deep_sea_4',
-    'deep_sea_5',
+  lagoon_luau: [
+    'lagoon_luau_1',
+    'lagoon_luau_2',
+    'lagoon_luau_3',
+    'lagoon_luau_4',
+    'lagoon_luau_5',
   ],
-  rocket_diner: [
-    'rocket_diner_1',
-    'rocket_diner_2',
-    'rocket_diner_3',
-    'rocket_diner_4',
-    'rocket_diner_5',
+  moonbase_malt: [
+    'moonbase_malt_1',
+    'moonbase_malt_2',
+    'moonbase_malt_3',
+    'moonbase_malt_4',
+    'moonbase_malt_5',
   ],
 };
 
 export const ALL_CAMPAIGN_LEVEL_IDS: readonly string[] = [
-  ...VENUE_LEVEL_IDS.greasy_spoon,
-  ...VENUE_LEVEL_IDS.deep_sea,
-  ...VENUE_LEVEL_IDS.rocket_diner,
+  ...VENUE_LEVEL_IDS.hustle_hash,
+  ...VENUE_LEVEL_IDS.lagoon_luau,
+  ...VENUE_LEVEL_IDS.moonbase_malt,
 ];
 
 const ALL_VENUES_COMPLETED_LEVELS: Record<string, { stars: 1 | 2 | 3; score?: number }> = {
-  greasy_spoon_1: { stars: 3, score: 6000 },
-  greasy_spoon_2: { stars: 3, score: 8000 },
-  greasy_spoon_3: { stars: 3, score: 8600 },
-  greasy_spoon_4: { stars: 3, score: 9400 },
-  greasy_spoon_5: { stars: 3, score: 11000 },
-  deep_sea_1: { stars: 3, score: 11200 },
-  deep_sea_2: { stars: 3, score: 12000 },
-  deep_sea_3: { stars: 3, score: 13000 },
-  deep_sea_4: { stars: 3, score: 14600 },
-  deep_sea_5: { stars: 3, score: 14600 },
+  hustle_hash_1: { stars: 3, score: 6000 },
+  hustle_hash_2: { stars: 3, score: 8000 },
+  hustle_hash_3: { stars: 3, score: 8600 },
+  hustle_hash_4: { stars: 3, score: 9400 },
+  hustle_hash_5: { stars: 3, score: 11000 },
+  lagoon_luau_1: { stars: 3, score: 11200 },
+  lagoon_luau_2: { stars: 3, score: 12000 },
+  lagoon_luau_3: { stars: 3, score: 13000 },
+  lagoon_luau_4: { stars: 3, score: 14600 },
+  lagoon_luau_5: { stars: 3, score: 14600 },
 };
 
 export const ALL_VENUES_PATCH: ProfileSeedPatch = {
   coins: 0,
   totalStars: 30,
-  unlockedVenues: ['greasy_spoon', 'deep_sea', 'rocket_diner'],
+  unlockedVenues: ['hustle_hash', 'lagoon_luau', 'moonbase_malt'],
   unlockLevels: [...ALL_CAMPAIGN_LEVEL_IDS],
   completeLevels: { ...ALL_VENUES_COMPLETED_LEVELS },
 };
@@ -108,7 +108,7 @@ export const ALL_VENUES_PATCH: ProfileSeedPatch = {
 export const RICH_SHOP_PATCH: ProfileSeedPatch = {
   coins: 1200,
   totalStars: 30,
-  unlockedVenues: ['greasy_spoon', 'deep_sea', 'rocket_diner'],
+  unlockedVenues: ['hustle_hash', 'lagoon_luau', 'moonbase_malt'],
   unlockLevels: [...ALL_CAMPAIGN_LEVEL_IDS],
   completeLevels: { ...ALL_VENUES_COMPLETED_LEVELS },
 };
@@ -238,7 +238,7 @@ async function scanStorageForSave(page: Page): Promise<DiscoveredSaveStorage | n
           return { key, baseSave: parsed as SaveData };
         }
       } catch {
-        // Skip non-JSON or unrelated keys
+        // Jinx non-JSON or unrelated keys
       }
     }
     return null;
@@ -288,9 +288,9 @@ export async function readPersistedSave(page: Page): Promise<SaveData | null> {
 }
 
 function inferVenueFromLevelId(levelId: string): VenueId | null {
-  if (levelId.startsWith('greasy_spoon')) return 'greasy_spoon';
-  if (levelId.startsWith('deep_sea')) return 'deep_sea';
-  if (levelId.startsWith('rocket_diner')) return 'rocket_diner';
+  if (levelId.startsWith('hustle_hash')) return 'hustle_hash';
+  if (levelId.startsWith('lagoon_luau')) return 'lagoon_luau';
+  if (levelId.startsWith('moonbase_malt')) return 'moonbase_malt';
   return null;
 }
 
@@ -309,7 +309,7 @@ export async function seedProfile(
     next.coins = patch.coins;
   }
 
-  const venueSet = new Set<VenueId>(next.unlockedVenues ?? ['greasy_spoon']);
+  const venueSet = new Set<VenueId>(next.unlockedVenues ?? ['hustle_hash']);
   for (const v of patch.unlockedVenues ?? []) {
     venueSet.add(v);
   }
@@ -348,7 +348,7 @@ export async function seedProfile(
   }
 
   // Enforce venue prerequisite consistency so sanitizing loadSaveData() implementations
-  // never re-lock deep_sea or rocket_diner on reload.
+  // never re-lock lagoon_luau or moonbase_malt on reload.
   const ensureVenueCompletedWithThreeStars = (venueId: VenueId): void => {
     for (const levelId of VENUE_LEVEL_IDS[venueId]) {
       const existing: LevelProgress | undefined = next.levels[levelId];
@@ -363,14 +363,14 @@ export async function seedProfile(
     }
   };
 
-  if (venueSet.has('rocket_diner')) {
-    venueSet.add('deep_sea');
-    venueSet.add('greasy_spoon');
-    ensureVenueCompletedWithThreeStars('deep_sea');
-    ensureVenueCompletedWithThreeStars('greasy_spoon');
-  } else if (venueSet.has('deep_sea')) {
-    venueSet.add('greasy_spoon');
-    ensureVenueCompletedWithThreeStars('greasy_spoon');
+  if (venueSet.has('moonbase_malt')) {
+    venueSet.add('lagoon_luau');
+    venueSet.add('hustle_hash');
+    ensureVenueCompletedWithThreeStars('lagoon_luau');
+    ensureVenueCompletedWithThreeStars('hustle_hash');
+  } else if (venueSet.has('lagoon_luau')) {
+    venueSet.add('hustle_hash');
+    ensureVenueCompletedWithThreeStars('hustle_hash');
   }
 
   // Ensure sum(levels[*].bestStars) meets patch.totalStars when requested
@@ -718,8 +718,8 @@ export async function waitForDebugHandle(page: Page, timeoutMs = 10_000): Promis
       () =>
         page.evaluate(
           () =>
-            typeof window.__DINER_DASH_DEBUG__?.getSnapshot === 'function' &&
-            typeof window.__DINER_DASH_DEBUG__?.getInteractiveBounds === 'function',
+            typeof window.__HUSTLE_DEBUG__?.getSnapshot === 'function' &&
+            typeof window.__HUSTLE_DEBUG__?.getInteractiveBounds === 'function',
         ),
       { timeout: timeoutMs, intervals: [50, 100, 150] },
     )
@@ -728,9 +728,9 @@ export async function waitForDebugHandle(page: Page, timeoutMs = 10_000): Promis
 
 export async function getSnapshot(page: Page): Promise<DebugSnapshot> {
   return page.evaluate(() => {
-    const dbg = window.__DINER_DASH_DEBUG__;
+    const dbg = window.__HUSTLE_DEBUG__;
     if (!dbg) {
-      throw new Error('window.__DINER_DASH_DEBUG__ is not mounted');
+      throw new Error('window.__HUSTLE_DEBUG__ is not mounted');
     }
     return dbg.getSnapshot();
   });
@@ -738,9 +738,9 @@ export async function getSnapshot(page: Page): Promise<DebugSnapshot> {
 
 export async function getBounds(page: Page): Promise<InteractiveBound[]> {
   return page.evaluate(() => {
-    const dbg = window.__DINER_DASH_DEBUG__;
+    const dbg = window.__HUSTLE_DEBUG__;
     if (!dbg) {
-      throw new Error('window.__DINER_DASH_DEBUG__ is not mounted');
+      throw new Error('window.__HUSTLE_DEBUG__ is not mounted');
     }
     return [...dbg.getInteractiveBounds()];
   });
@@ -754,7 +754,7 @@ function summarizeSnapshotForError(snap: DebugSnapshot | null): string {
   const waiting = snap.waitingParties
     .map((p) => `${p.archetype}#${p.queueSlot}:${p.state}(h=${p.hearts.toFixed(2)},b=${p.blueHearts})`)
     .join(', ');
-  return `level=${snap.levelId} status=${snap.status} t=${snap.elapsedSec.toFixed(2)}s score=${snap.score} served=${snap.partiesServed} walkouts=${snap.walkouts} combo=${snap.combo}(${snap.comboAction}) hands=${snap.flo.hands.map((h) => h.kind).join('+') || 'none'} q=${snap.flo.queueLength} waiting=[${waiting}] tables=[${tables}]`;
+  return `level=${snap.levelId} status=${snap.status} t=${snap.elapsedSec.toFixed(2)}s score=${snap.score} served=${snap.partiesServed} walkouts=${snap.walkouts} combo=${snap.combo}(${snap.comboAction}) hands=${snap.waitress.hands.map((h) => h.kind).join('+') || 'none'} q=${snap.waitress.queueLength} waiting=[${waiting}] tables=[${tables}]`;
 }
 
 export async function waitForSnapshot(
@@ -903,19 +903,19 @@ export function findQueueBadgeBound(
 
 export function isActionTypeQueued(
   snap: DebugSnapshot,
-  actionTypes: readonly FloQueuedActionType[],
+  actionTypes: readonly WaitressQueuedActionType[],
   slotIndex?: number,
 ): boolean {
   const matches = (
-    task: Readonly<{ actionType: FloQueuedActionType; slotIndex?: number }> | null,
+    task: Readonly<{ actionType: WaitressQueuedActionType; slotIndex?: number }> | null,
   ): boolean => {
     if (!task) return false;
     if (!actionTypes.includes(task.actionType)) return false;
     if (slotIndex !== undefined && task.slotIndex !== slotIndex) return false;
     return true;
   };
-  if (matches(snap.flo.currentTask)) return true;
-  return snap.flo.queue.some((q) => matches(q));
+  if (matches(snap.waitress.currentTask)) return true;
+  return snap.waitress.queue.some((q) => matches(q));
 }
 
 export type GuaranteedFarTaskKind =
@@ -955,9 +955,9 @@ function collectGuaranteedFarTaskCandidates(
   bounds: readonly InteractiveBound[],
 ): FarTaskCandidate[] {
   const candidates: FarTaskCandidate[] = [];
-  const hasFreeHand = snap.flo.hands.length < snap.flo.maxHands;
+  const hasFreeHand = snap.waitress.hands.length < snap.waitress.maxHands;
 
-  // Priority 1: Non-disabled pickup stations when Flo has a free hand
+  // Priority 1: Non-disabled pickup stations when Pip has a free hand
   if (hasFreeHand) {
     if (snap.stations.podiumReadyMenus >= 1 && !isStationDisabled(snap, 'podium')) {
       const b = findBound(bounds, 'podium');
@@ -1019,7 +1019,7 @@ function collectGuaranteedFarTaskCandidates(
       });
     }
   }
-  if (snap.flo.hands.length >= snap.flo.maxHands) {
+  if (snap.waitress.hands.length >= snap.waitress.maxHands) {
     const b = findBound(bounds, 'dish_bin');
     if (b) {
       candidates.push({
@@ -1038,7 +1038,7 @@ function collectGuaranteedFarTaskCandidates(
 /**
  * Queues a genuinely valid, non-disabled, distant station task (never empty-handed
  * dish_bin, never disabled stations, never stale pre-existing task IDs with wrong
- * completion predicates) so instant-interrupt tests can strictly assert Flo's queue
+ * completion predicates) so instant-interrupt tests can strictly assert Pip's queue
  * stays intact without hollow false-passes or vacuous `currentTask === null` checks.
  */
 export async function queueGuaranteedFarTask(page: Page): Promise<GuaranteedFarTaskResult> {
@@ -1051,7 +1051,7 @@ export async function queueGuaranteedFarTask(page: Page): Promise<GuaranteedFarT
     initialSnap = await waitForSnapshot(
       page,
       (s) => {
-        const hasFree = s.flo.hands.length < s.flo.maxHands;
+        const hasFree = s.waitress.hands.length < s.waitress.maxHands;
         const pickupReady =
           hasFree &&
           ((s.stations.podiumReadyMenus >= 1 && !isStationDisabled(s, 'podium')) ||
@@ -1064,7 +1064,7 @@ export async function queueGuaranteedFarTask(page: Page): Promise<GuaranteedFarT
           s.stations.jukeboxCooldown <= 0 &&
           !isStationDisabled(s, 'jukebox') &&
           s.waitingParties.some((p) => isSeatReadyInLine(p));
-        const handsFull = s.flo.hands.length >= s.flo.maxHands;
+        const handsFull = s.waitress.hands.length >= s.waitress.maxHands;
         return pickupReady || jukeboxReady || handsFull;
       },
       4_500,
@@ -1080,18 +1080,18 @@ export async function queueGuaranteedFarTask(page: Page): Promise<GuaranteedFarT
     pool: readonly FarTaskCandidate[],
   ): FarTaskCandidate | undefined => {
     const byFarthest = (a: FarTaskCandidate, b: FarTaskCandidate): number =>
-      Math.abs(b.logicalX - snap.flo.pos.x) - Math.abs(a.logicalX - snap.flo.pos.x);
+      Math.abs(b.logicalX - snap.waitress.pos.x) - Math.abs(a.logicalX - snap.waitress.pos.x);
 
     const tier1 = pool.filter((c) => c.tier === 1).sort(byFarthest);
     const tier2 = pool.filter((c) => c.tier === 2).sort(byFarthest);
 
     if (tier1.length > 0) {
       const bestTier1 = tier1[0]!;
-      // If the sole ready pickup station is right under Flo's feet (<120px) and a far Tier-2 station (>=300px) is ready, pick the far station
+      // If the sole ready pickup station is right under Pip's feet (<120px) and a far Tier-2 station (>=300px) is ready, pick the far station
       if (
-        Math.abs(bestTier1.logicalX - snap.flo.pos.x) < 120 &&
+        Math.abs(bestTier1.logicalX - snap.waitress.pos.x) < 120 &&
         tier2.length > 0 &&
-        Math.abs(tier2[0]!.logicalX - snap.flo.pos.x) >= 300
+        Math.abs(tier2[0]!.logicalX - snap.waitress.pos.x) >= 300
       ) {
         return tier2[0];
       }
@@ -1106,17 +1106,17 @@ export async function queueGuaranteedFarTask(page: Page): Promise<GuaranteedFarT
     timeoutMs: number,
   ): Promise<{ snap: DebugSnapshot; newTaskId: string | null }> => {
     const taskIdsBefore = new Set<string>(
-      [snapBeforeClick.flo.currentTask?.id, ...snapBeforeClick.flo.queue.map((q) => q.id)].filter(
+      [snapBeforeClick.waitress.currentTask?.id, ...snapBeforeClick.waitress.queue.map((q) => q.id)].filter(
         (id): id is string => Boolean(id),
       ),
     );
     const findNewTaskId = (s: DebugSnapshot): string | null => {
-      for (let i = s.flo.queue.length - 1; i >= 0; i -= 1) {
-        const id = s.flo.queue[i]!.id;
+      for (let i = s.waitress.queue.length - 1; i >= 0; i -= 1) {
+        const id = s.waitress.queue[i]!.id;
         if (!taskIdsBefore.has(id)) return id;
       }
-      if (s.flo.currentTask && !taskIdsBefore.has(s.flo.currentTask.id)) {
-        return s.flo.currentTask.id;
+      if (s.waitress.currentTask && !taskIdsBefore.has(s.waitress.currentTask.id)) {
+        return s.waitress.currentTask.id;
       }
       return null;
     };
@@ -1127,7 +1127,7 @@ export async function queueGuaranteedFarTask(page: Page): Promise<GuaranteedFarT
       (s) => findNewTaskId(s) !== null,
       timeoutMs,
       40,
-      `new guaranteed far Flo task (${candidate.chosenKind}) queued`,
+      `new guaranteed far Pip task (${candidate.chosenKind}) queued`,
     ).catch(() => getSnapshot(page));
 
     return { snap: afterSnap, newTaskId: findNewTaskId(afterSnap) };
@@ -1168,14 +1168,14 @@ export async function queueGuaranteedFarTask(page: Page): Promise<GuaranteedFarT
     // newTaskId is actively pending in preSnap (not yet executed), so preSnap reflects the exact pre-task hand/bin counts
     const initialExpectedKindCount =
       activeChosen.expectedHandKind !== null
-        ? preSnap.flo.hands.filter((h) => h.kind === activeChosen.expectedHandKind).length
+        ? preSnap.waitress.hands.filter((h) => h.kind === activeChosen.expectedHandKind).length
         : 0;
     return {
       queuedTaskId: newTaskId,
       preSnap,
       chosenKind: activeChosen.chosenKind,
       expectedHandKind: activeChosen.expectedHandKind,
-      initialHandsLen: preSnap.flo.hands.length,
+      initialHandsLen: preSnap.waitress.hands.length,
       initialExpectedKindCount,
       initialDishBinStacked: preSnap.stations.dishBinStacked,
       allowCompletionFallback: true,
@@ -1184,13 +1184,13 @@ export async function queueGuaranteedFarTask(page: Page): Promise<GuaranteedFarT
 
   // Fallback only if no new task ID appeared (e.g., queue already full at 8) AND a pre-existing queued task exists:
   // enforce strict ID-only preservation (never mismatched hand/bin completion fallback).
-  if (preSnap.flo.queue.length > 0) {
+  if (preSnap.waitress.queue.length > 0) {
     return {
-      queuedTaskId: preSnap.flo.queue[preSnap.flo.queue.length - 1]!.id,
+      queuedTaskId: preSnap.waitress.queue[preSnap.waitress.queue.length - 1]!.id,
       preSnap,
       chosenKind: 'existing',
       expectedHandKind: null,
-      initialHandsLen: preSnap.flo.hands.length,
+      initialHandsLen: preSnap.waitress.hands.length,
       initialExpectedKindCount: 0,
       initialDishBinStacked: preSnap.stations.dishBinStacked,
       allowCompletionFallback: false,
@@ -1202,7 +1202,7 @@ export async function queueGuaranteedFarTask(page: Page): Promise<GuaranteedFarT
     preSnap,
     chosenKind: null,
     expectedHandKind: null,
-    initialHandsLen: preSnap.flo.hands.length,
+    initialHandsLen: preSnap.waitress.hands.length,
     initialExpectedKindCount: 0,
     initialDishBinStacked: preSnap.stations.dishBinStacked,
     allowCompletionFallback: false,
@@ -1214,18 +1214,18 @@ export function isQueuedTaskPreserved(
   queued: GuaranteedFarTaskResult,
 ): boolean {
   if (!queued.queuedTaskId) return false;
-  if (postSnap.flo.currentTask?.id === queued.queuedTaskId) return true;
-  if (postSnap.flo.queue.some((q) => q.id === queued.queuedTaskId)) return true;
+  if (postSnap.waitress.currentTask?.id === queued.queuedTaskId) return true;
+  if (postSnap.waitress.queue.some((q) => q.id === queued.queuedTaskId)) return true;
   if (!queued.allowCompletionFallback) return false;
   if (queued.expectedHandKind !== null) {
     return (
-      postSnap.flo.hands.filter((h) => h.kind === queued.expectedHandKind).length >
+      postSnap.waitress.hands.filter((h) => h.kind === queued.expectedHandKind).length >
       queued.initialExpectedKindCount
     );
   }
   if (queued.chosenKind === 'dish_bin') {
     return (
-      postSnap.flo.hands.length === 0 &&
+      postSnap.waitress.hands.length === 0 &&
       postSnap.stations.dishBinStacked >= queued.initialDishBinStacked
     );
   }
@@ -1671,9 +1671,9 @@ export async function assertBoundsClearTopHud(page: Page): Promise<void> {
 
 export async function assertDebugHandleReadOnly(page: Page): Promise<void> {
   const inspection = await page.evaluate(() => {
-    const dbg = window.__DINER_DASH_DEBUG__ as unknown as Record<string, unknown> | undefined;
+    const dbg = window.__HUSTLE_DEBUG__ as unknown as Record<string, unknown> | undefined;
     if (!dbg) {
-      throw new Error('window.__DINER_DASH_DEBUG__ is missing');
+      throw new Error('window.__HUSTLE_DEBUG__ is missing');
     }
     const ownKeys = Object.keys(dbg).sort();
     const proto = Object.getPrototypeOf(dbg);
@@ -1681,9 +1681,9 @@ export async function assertDebugHandleReadOnly(page: Page): Promise<void> {
       proto && proto !== Object.prototype
         ? Object.getOwnPropertyNames(proto).filter((k) => k !== 'constructor')
         : [];
-    const snap1 = window.__DINER_DASH_DEBUG__!.getSnapshot();
+    const snap1 = window.__HUSTLE_DEBUG__!.getSnapshot();
     const isTopFrozen = Object.isFrozen(snap1);
-    const isFloFrozen = Object.isFrozen(snap1.flo);
+    const isWaitressFrozen = Object.isFrozen(snap1.waitress);
     const beforeScore = snap1.score;
     let mutationThrew = false;
     try {
@@ -1691,12 +1691,12 @@ export async function assertDebugHandleReadOnly(page: Page): Promise<void> {
     } catch {
       mutationThrew = true;
     }
-    const snap2 = window.__DINER_DASH_DEBUG__!.getSnapshot();
+    const snap2 = window.__HUSTLE_DEBUG__!.getSnapshot();
     return {
       ownKeys,
       protoKeys,
       isTopFrozen,
-      isFloFrozen,
+      isWaitressFrozen,
       mutationThrew,
       beforeScore,
       afterScore: snap2.score,
@@ -1706,7 +1706,7 @@ export async function assertDebugHandleReadOnly(page: Page): Promise<void> {
   expect(inspection.ownKeys).toEqual(['getInteractiveBounds', 'getSnapshot']);
   expect(inspection.protoKeys).toEqual([]);
   expect(inspection.isTopFrozen).toBe(true);
-  expect(inspection.isFloFrozen).toBe(true);
+  expect(inspection.isWaitressFrozen).toBe(true);
   expect(inspection.afterScore).toBe(inspection.beforeScore);
 }
 
@@ -1728,17 +1728,17 @@ export interface PlayStepOptions {
   enablePassPickup?: boolean;
   enableOrders?: boolean;
   enableCoffee?: boolean;
-  enableHennuiCure?: boolean;
-  maxQueuedFloTasks?: number;
-  skipTableIds?: readonly string[];
-  skipPartyArchetypes?: readonly CustomerArchetypeId[];
+  enableMopsyCure?: boolean;
+  maxQueuedWaitressTasks?: number;
+  jinxTableIds?: readonly string[];
+  jinxPartyArchetypes?: readonly CustomerArchetypeId[];
 }
 
 export interface ObservedServiceMilestones {
   sawReadingOrOrdering: boolean;
-  sawCookieCooking: boolean;
+  sawChefCooking: boolean;
   sawPlateOnPass: boolean;
-  sawFloCarryingCookedDish: boolean;
+  sawWaitressCarryingCookedDish: boolean;
   sawDirectTableDelivery: boolean;
   sawDirtyTableCleared: boolean;
   sawSkipCaught: boolean;
@@ -1769,9 +1769,9 @@ function createBotMemory(): BotMemory {
     prevSpillCount: 0,
     observed: {
       sawReadingOrOrdering: false,
-      sawCookieCooking: false,
+      sawChefCooking: false,
       sawPlateOnPass: false,
-      sawFloCarryingCookedDish: false,
+      sawWaitressCarryingCookedDish: false,
       sawDirectTableDelivery: false,
       sawDirtyTableCleared: false,
       sawSkipCaught: false,
@@ -1799,13 +1799,13 @@ function recordMilestones(snap: DebugSnapshot, mem: BotMemory): void {
   }
 
   if (snap.kitchen.stoveSlots.some((s) => s.status === 'cooking' || s.status === 'holding_ready')) {
-    mem.observed.sawCookieCooking = true;
+    mem.observed.sawChefCooking = true;
   }
   if (snap.kitchen.passSlots.some((s) => s.dishId !== null)) {
     mem.observed.sawPlateOnPass = true;
   }
-  if (snap.flo.hands.some((h) => h.kind === 'COOKED_DISH')) {
-    mem.observed.sawFloCarryingCookedDish = true;
+  if (snap.waitress.hands.some((h) => h.kind === 'COOKED_DISH')) {
+    mem.observed.sawWaitressCarryingCookedDish = true;
   }
   if (mem.prevEscapingCount > 0 && snap.escapingParties.length < mem.prevEscapingCount) {
     mem.observed.sawSkipCaught = true;
@@ -1823,8 +1823,8 @@ function isTargetBusy(snap: DebugSnapshot, mem: BotMemory, targetKey: string, ta
   const expiry = mem.inFlightUntil.get(targetKey);
   if (expiry && expiry > now) return true;
   if (targetId) {
-    if (snap.flo.currentTask?.targetId === targetId) return true;
-    if (snap.flo.queue.some((q) => q.targetId === targetId)) return true;
+    if (snap.waitress.currentTask?.targetId === targetId) return true;
+    if (snap.waitress.queue.some((q) => q.targetId === targetId)) return true;
   }
   return false;
 }
@@ -1853,10 +1853,10 @@ function scoreTableForParty(
     }
   }
 
-  // Archetype size preferences (Klaus dislikes 2-top; Agora dislikes 6-top)
-  if (party.archetype === 'klaus') {
+  // Archetype size preferences (Otto dislikes 2-top; Nook dislikes 6-top)
+  if (party.archetype === 'otto') {
     score += table.capacity >= 4 ? 80 : -140;
-  } else if (party.archetype === 'agora') {
+  } else if (party.archetype === 'nook') {
     score += table.capacity <= 4 ? 80 : -140;
   }
 
@@ -1897,16 +1897,16 @@ export async function playRealShiftStep(
   }
 
   const bounds = await getBounds(page);
-  const skipTables = new Set(opts.skipTableIds ?? []);
-  const skipArchetypes = new Set(opts.skipPartyArchetypes ?? []);
+  const jinxTables = new Set(opts.jinxTableIds ?? []);
+  const jinxArchetypes = new Set(opts.jinxPartyArchetypes ?? []);
 
-  // 1. Instant non-disruptive interrupts (Skip, Boss Attacks, Paparazzi) & Rocket Warnings
+  // 1. Instant non-disruptive interrupts (Jinx, Boss Attacks, Paparazzi) & Rocket Warnings
   if (opts.enableInterrupts !== false) {
     for (const escaping of snap.escapingParties) {
-      const b = findBound(bounds, 'skip_escaping', escaping.id);
-      if (b && !isTargetBusy(snap, mem, `skip:${escaping.id}`)) {
+      const b = findBound(bounds, 'jinx_escaping', escaping.id);
+      if (b && !isTargetBusy(snap, mem, `jinx:${escaping.id}`)) {
         await clickBound(page, b);
-        markInFlight(mem, `skip:${escaping.id}`, 300);
+        markInFlight(mem, `jinx:${escaping.id}`, 300);
         return true;
       }
     }
@@ -1945,13 +1945,13 @@ export async function playRealShiftStep(
     }
   }
 
-  // 2. Seat waiting parties (hand-free & queue-free — deferred while Flo holds a MENU!)
+  // 2. Seat waiting parties (hand-free & queue-free — deferred while Pip holds a MENU!)
   const maxSeated = opts.maxSeatedTotal ?? Number.POSITIVE_INFINITY;
   const currentlySeatedCount = snap.tables.filter((t) => t.occupiedByPartyId !== null).length;
   const underTargetServed =
     opts.maxTargetServed === undefined ||
     snap.partiesServed + currentlySeatedCount < opts.maxTargetServed;
-  const holdingMenu = snap.flo.hands.some((h) => h.kind === 'MENU');
+  const holdingMenu = snap.waitress.hands.some((h) => h.kind === 'MENU');
 
   if (
     opts.allowSeating !== false &&
@@ -1963,7 +1963,7 @@ export async function playRealShiftStep(
       .filter(
         (p) =>
           isSeatReadyInLine(p) &&
-          !skipArchetypes.has(p.archetype) &&
+          !jinxArchetypes.has(p.archetype) &&
           !isTargetBusy(snap, mem, `seat:${p.id}`),
       )
       .sort((a, b) => a.hearts - b.hearts);
@@ -1973,7 +1973,7 @@ export async function playRealShiftStep(
         t.cleanState === 'clean' &&
         t.occupiedByPartyId === null &&
         t.wreckedTimer <= 0 &&
-        !skipTables.has(t.id),
+        !jinxTables.has(t.id),
     );
 
     for (const party of seatableParties) {
@@ -1999,17 +1999,17 @@ export async function playRealShiftStep(
     }
   }
 
-  // Respect Flo queue cap to avoid action spam
-  const maxQueued = opts.maxQueuedFloTasks ?? 3;
-  const activeTaskCount = snap.flo.queueLength + (snap.flo.currentTask ? 1 : 0);
+  // Respect Pip queue cap to avoid action spam
+  const maxQueued = opts.maxQueuedWaitressTasks ?? 3;
+  const activeTaskCount = snap.waitress.queueLength + (snap.waitress.currentTask ? 1 : 0);
   if (activeTaskCount >= maxQueued) {
     return false;
   }
 
-  const hands = snap.flo.hands;
-  const freeHands = snap.flo.maxHands - hands.length;
+  const hands = snap.waitress.hands;
+  const freeHands = snap.waitress.maxHands - hands.length;
 
-  // 3. Deliver / offload items already in Flo's hands (prevents hands-full deadlock)
+  // 3. Deliver / offload items already in Pip's hands (prevents hands-full deadlock)
   const heldDish = findMatchingHandItem(hands, 'COOKED_DISH');
   if (heldDish && heldDish.kind === 'COOKED_DISH') {
     const destTable = snap.tables.find(
@@ -2038,11 +2038,11 @@ export async function playRealShiftStep(
 
   const heldCoffee = findMatchingHandItem(hands, 'COFFEE_CUP');
   if (heldCoffee) {
-    const shakesTable = snap.tables.find(
+    const fizzTable = snap.tables.find(
       (t) =>
-        t.partyArchetype === 'shakes' &&
+        t.partyArchetype === 'fizz' &&
         t.partyState === 'READY_TO_ORDER' &&
-        !skipTables.has(t.id),
+        !jinxTables.has(t.id),
     );
     const lowHeartTable = [...snap.tables]
       .filter(
@@ -2051,10 +2051,10 @@ export async function playRealShiftStep(
           t.partyState !== null &&
           SOOTHABLE_WAITING_STATES.has(t.partyState) &&
           (t.partyHearts ?? 3) < 2.5 &&
-          !skipTables.has(t.id),
+          !jinxTables.has(t.id),
       )
       .sort((a, b) => (a.partyHearts ?? 3) - (b.partyHearts ?? 3))[0];
-    const targetTable = shakesTable ?? lowHeartTable;
+    const targetTable = fizzTable ?? lowHeartTable;
     if (targetTable) {
       const tb = findBound(bounds, 'table', targetTable.id);
       if (tb && !isTargetBusy(snap, mem, `coffee:${targetTable.id}`, targetTable.id)) {
@@ -2079,7 +2079,7 @@ export async function playRealShiftStep(
   const heldSnack = findMatchingHandItem(hands, 'SNACK_PLATE');
   if (heldSnack) {
     const snackTable = snap.tables.find(
-      (t) => t.snackRequestedDishId !== null && !skipTables.has(t.id),
+      (t) => t.snackRequestedDishId !== null && !jinxTables.has(t.id),
     );
     if (snackTable) {
       const tb = findBound(bounds, 'table', snackTable.id);
@@ -2104,11 +2104,11 @@ export async function playRealShiftStep(
 
   const heldMenu = findMatchingHandItem(hands, 'MENU');
   if (heldMenu) {
-    const hennui = snap.waitingParties.find((p) => isReadyInLine(p) && p.blueHearts);
+    const mopsy = snap.waitingParties.find((p) => isReadyInLine(p) && p.blueHearts);
     const lowWaiting = [...snap.waitingParties]
-      .filter((p) => isSeatReadyInLine(p) && p.archetype !== 'shakes' && p.hearts < 2.6)
+      .filter((p) => isSeatReadyInLine(p) && p.archetype !== 'fizz' && p.hearts < 2.6)
       .sort((a, b) => a.hearts - b.hearts)[0];
-    const targetParty = hennui ?? lowWaiting;
+    const targetParty = mopsy ?? lowWaiting;
     if (targetParty) {
       const pb = findBound(bounds, 'waiting_party', targetParty.id);
       if (pb && !isTargetBusy(snap, mem, `menu:${targetParty.id}`, targetParty.id)) {
@@ -2139,15 +2139,15 @@ export async function playRealShiftStep(
       snap.tables.some(
         (t) =>
           t.partyState === 'READY_TO_ORDER' &&
-          t.partyArchetype !== 'shakes' &&
-          !skipTables.has(t.id) &&
+          t.partyArchetype !== 'fizz' &&
+          !jinxTables.has(t.id) &&
           !isTargetBusy(snap, mem, `order:${t.id}`, t.id),
       );
     if (!anotherReadyOrder && !ticketDropPlanned) {
       const readyPassSlot =
         opts.enablePassPickup !== false && freeHands > 0
           ? snap.kitchen.passSlots.find(
-              (s) => s.dishId !== null && s.tableId !== null && !skipTables.has(s.tableId),
+              (s) => s.dishId !== null && s.tableId !== null && !jinxTables.has(s.tableId),
             )
           : undefined;
       if (readyPassSlot) {
@@ -2187,7 +2187,7 @@ export async function playRealShiftStep(
         (t) =>
           t.cleanState === 'dirty' &&
           t.occupiedByPartyId === null &&
-          !skipTables.has(t.id) &&
+          !jinxTables.has(t.id) &&
           !isTargetBusy(snap, mem, `bus:${t.id}`, t.id),
       );
     if (!anotherDirty) {
@@ -2211,7 +2211,7 @@ export async function playRealShiftStep(
       .filter(
         (t) =>
           t.partyState === 'READY_FOR_CHECK' &&
-          !skipTables.has(t.id) &&
+          !jinxTables.has(t.id) &&
           !isTargetBusy(snap, mem, `check:${t.id}`, t.id),
       )
       .sort((a, b) => (a.partyHearts ?? 3) - (b.partyHearts ?? 3));
@@ -2232,7 +2232,7 @@ export async function playRealShiftStep(
       (s) =>
         s.dishId !== null &&
         s.tableId !== null &&
-        !skipTables.has(s.tableId) &&
+        !jinxTables.has(s.tableId) &&
         !isTargetBusy(snap, mem, `pass:${s.slotIndex}`) &&
         !isActionTypeQueued(snap, ['PICK_UP_COOKED_DISH'], s.slotIndex),
     );
@@ -2246,16 +2246,16 @@ export async function playRealShiftStep(
     }
   }
 
-  // 4c. Pour Coffee for Shakes McGee
+  // 4c. Pour Coffee for Fizz Malone
   if (opts.enableCoffee !== false && freeHands > 0 && snap.stations.coffeeReadyCups > 0) {
-    const shakesReady = snap.tables.some(
+    const fizzReady = snap.tables.some(
       (t) =>
-        t.partyArchetype === 'shakes' &&
+        t.partyArchetype === 'fizz' &&
         t.partyState === 'READY_TO_ORDER' &&
-        !skipTables.has(t.id),
+        !jinxTables.has(t.id),
     );
     if (
-      shakesReady &&
+      fizzReady &&
       !isTargetBusy(snap, mem, 'coffee_station') &&
       !isActionTypeQueued(snap, ['PICK_UP_COFFEE'])
     ) {
@@ -2274,8 +2274,8 @@ export async function playRealShiftStep(
       .filter(
         (t) =>
           t.partyState === 'READY_TO_ORDER' &&
-          t.partyArchetype !== 'shakes' &&
-          !skipTables.has(t.id) &&
+          t.partyArchetype !== 'fizz' &&
+          !jinxTables.has(t.id) &&
           !isTargetBusy(snap, mem, `order:${t.id}`, t.id),
       )
       .sort((a, b) => (a.partyHearts ?? 3) - (b.partyHearts ?? 3));
@@ -2298,7 +2298,7 @@ export async function playRealShiftStep(
     snap.stations.snackReady > 0
   ) {
     const needsSnack = snap.tables.some(
-      (t) => t.snackRequestedDishId !== null && !skipTables.has(t.id),
+      (t) => t.snackRequestedDishId !== null && !jinxTables.has(t.id),
     );
     if (
       needsSnack &&
@@ -2314,13 +2314,13 @@ export async function playRealShiftStep(
     }
   }
 
-  // 4f. Pick up Menu for waiting Hennui (blue hearts)
-  if (opts.enableHennuiCure !== false && freeHands > 0 && snap.stations.podiumReadyMenus > 0) {
-    const waitingHennui = snap.waitingParties.some(
-      (p) => isReadyInLine(p) && p.blueHearts && !skipArchetypes.has(p.archetype),
+  // 4f. Pick up Menu for waiting Mopsy (blue hearts)
+  if (opts.enableMopsyCure !== false && freeHands > 0 && snap.stations.podiumReadyMenus > 0) {
+    const waitingMopsy = snap.waitingParties.some(
+      (p) => isReadyInLine(p) && p.blueHearts && !jinxArchetypes.has(p.archetype),
     );
     if (
-      waitingHennui &&
+      waitingMopsy &&
       !isTargetBusy(snap, mem, 'podium') &&
       !isActionTypeQueued(snap, ['PICK_UP_MENU'])
     ) {
@@ -2339,7 +2339,7 @@ export async function playRealShiftStep(
       (t) =>
         t.cleanState === 'dirty' &&
         t.occupiedByPartyId === null &&
-        !skipTables.has(t.id) &&
+        !jinxTables.has(t.id) &&
         !isTargetBusy(snap, mem, `bus:${t.id}`, t.id),
     );
     for (const table of dirtyTables) {
@@ -2367,9 +2367,9 @@ export async function playRealShiftStep(
     }
   }
 
-  // 4i. Emergency Soothe (Jukebox line-only when no Kingston, or Coffee for seated waiting states)
+  // 4i. Emergency Soothe (Jukebox line-only when no Marlowe, or Coffee for seated waiting states)
   if (opts.enableSoothe !== false) {
-    const hasKingstonInLine = snap.waitingParties.some((p) => p.archetype === 'kingston');
+    const hasKingstonInLine = snap.waitingParties.some((p) => p.archetype === 'marlowe');
     const urgentWaiting = snap.waitingParties.some(
       (p) => isSeatReadyInLine(p) && p.hearts < 1.25,
     );
@@ -2395,7 +2395,7 @@ export async function playRealShiftStep(
         t.partyState !== null &&
         SOOTHABLE_WAITING_STATES.has(t.partyState) &&
         (t.partyHearts ?? 3) < 1.1 &&
-        !skipTables.has(t.id),
+        !jinxTables.has(t.id),
     );
     if (
       urgentSeated &&
@@ -2479,7 +2479,7 @@ export async function serveSingleTableFullCycle(
   const afterOrder = await waitForSnapshot(
     page,
     (s) =>
-      s.flo.hands.some((h) => h.kind === 'ORDER_TICKET' && h.tableId === tableId) ||
+      s.waitress.hands.some((h) => h.kind === 'ORDER_TICKET' && h.tableId === tableId) ||
       s.tables.some((t) => t.id === tableId && t.partyState === 'WAITING_FOR_FOOD'),
     10_000,
     100,
@@ -2492,7 +2492,7 @@ export async function serveSingleTableFullCycle(
   await clickStation(page, 'order_wheel');
   await waitForSnapshot(
     page,
-    (s) => !s.flo.hands.some((h) => h.kind === 'ORDER_TICKET' && h.tableId === tableId),
+    (s) => !s.waitress.hands.some((h) => h.kind === 'ORDER_TICKET' && h.tableId === tableId),
     10_000,
     100,
     `${tableId} ticket dropped on order_wheel`,
@@ -2502,7 +2502,7 @@ export async function serveSingleTableFullCycle(
   await clickPassSlotForTable(page, tableId, 20_000);
   await waitForSnapshot(
     page,
-    (s) => s.flo.hands.some((h) => h.kind === 'COOKED_DISH' && h.tableId === tableId),
+    (s) => s.waitress.hands.some((h) => h.kind === 'COOKED_DISH' && h.tableId === tableId),
     10_000,
     100,
     `${tableId} cooked dish picked up`,
@@ -2554,11 +2554,11 @@ export async function serveSingleTableFullCycle(
       );
     }
     const afterPick = await getSnapshot(page);
-    if (afterPick.flo.hands.some((h) => h.kind === 'DIRTY_DISHES')) {
+    if (afterPick.waitress.hands.some((h) => h.kind === 'DIRTY_DISHES')) {
       await clickStation(page, 'dish_bin');
       await waitForSnapshot(
         page,
-        (s) => !s.flo.hands.some((h) => h.kind === 'DIRTY_DISHES'),
+        (s) => !s.waitress.hands.some((h) => h.kind === 'DIRTY_DISHES'),
         10_000,
         100,
         'dirty dishes dropped at dish_bin',

@@ -1,10 +1,10 @@
-// Flo Obstacle-Avoiding Visibility-Graph + A* Pathfinding, Fast Flo Vaulting, Inventory, 8-Action Queue & Task Execution.
+// Pip Obstacle-Avoiding Visibility-Graph + A* Pathfinding, Fast Pip Vaulting, Inventory, 8-Action Queue & Task Execution.
 
 import type {
   BoostId,
   CarryItem,
   FacingDir,
-  FloState,
+  WaitressState,
   GameState,
   HatId,
   QueuedAction,
@@ -14,16 +14,16 @@ import type {
   VenueUpgrades,
 } from '../types';
 import {
-  BASE_FLO_SPEED,
+  BASE_WAITRESS_SPEED,
   BOOST_EFFECTS,
   CARRY_FOUR_HANDS,
   CUSTOMER_ARCHETYPES,
-  DEFAULT_FLO_HANDS,
-  FAST_FLO_SPEED_MULT,
-  FLO_INTERACT_RADIUS,
-  FLO_MOP_DURATION_SEC,
+  DEFAULT_WAITRESS_HANDS,
+  FAST_WAITRESS_SPEED_MULT,
+  WAITRESS_INTERACT_RADIUS,
+  WAITRESS_MOP_DURATION_SEC,
   HATS,
-  MAX_FLO_ACTION_QUEUE,
+  MAX_WAITRESS_ACTION_QUEUE,
   STATION_HITBOX_SIZES,
   VENUE_LAYOUTS,
   getUpgradeTierEffect,
@@ -33,7 +33,7 @@ import {
   cleanSpill,
   isStationDisabled,
   shieldRocketWarning,
-  tryAutoCleanSpillAtFlo,
+  tryAutoCleanSpillAtWaitress,
 } from './hazards';
 import {
   activateJukebox,
@@ -172,7 +172,7 @@ function escapeFromObstacles(
 }
 
 /**
- * Builds inflated AABB interior obstacles (all active tables + Host Podium) for Flo pathfinding.
+ * Builds inflated AABB interior obstacles (all active tables + Host Podium) for Pip pathfinding.
  */
 export function buildVenueObstacles(state: GameState): ObstacleRect[] {
   const obstacles: ObstacleRect[] = [];
@@ -206,7 +206,7 @@ export function buildVenueObstacles(state: GameState): ObstacleRect[] {
 
 /**
  * Exact Visibility-Graph + Deterministic A* pathfinder inside walkableBounds.
- * When canVaultTables === true (Fast Flo boost), ignores table obstacles for straight-line table vaulting.
+ * When canVaultTables === true (Fast Pip boost), ignores table obstacles for straight-line table vaulting.
  */
 export function computePath(
   from: Vec2,
@@ -314,38 +314,38 @@ export function computePath(
 }
 
 // ============================================================================
-// Flo Speed, Initialization & Inventory Helpers
+// Pip Speed, Initialization & Inventory Helpers
 // ============================================================================
 
-export function computeFloSpeed(
+export function computeWaitressSpeed(
   upgrades: VenueUpgrades,
   activeBoosts: readonly BoostId[],
   equippedHat: HatId,
 ): number {
-  const shoeEffect = getUpgradeTierEffect('flo_shoes', upgrades.flo_shoes);
-  const baseSpeed = shoeEffect.statDelta.floSpeed ?? BASE_FLO_SPEED;
+  const shoeEffect = getUpgradeTierEffect('waitress_shoes', upgrades.waitress_shoes);
+  const baseSpeed = shoeEffect.statDelta.waitressSpeed ?? BASE_WAITRESS_SPEED;
   const hatPct = HATS[equippedHat]?.perk.speedBonusPct ?? 0;
   const hatMult = 1 + hatPct / 100;
-  const boostMult = activeBoosts.includes('fast_flo')
-    ? (BOOST_EFFECTS.fast_flo.floSpeedMult ?? FAST_FLO_SPEED_MULT)
+  const boostMult = activeBoosts.includes('fast_waitress')
+    ? (BOOST_EFFECTS.fast_waitress.waitressSpeedMult ?? FAST_WAITRESS_SPEED_MULT)
     : 1;
   return Math.round(baseSpeed * hatMult * boostMult);
 }
 
-export function createInitialFloState(
+export function createInitialWaitressState(
   startPos: Vec2,
   upgrades: VenueUpgrades,
   activeBoosts: readonly BoostId[],
   equippedHat: HatId,
-): FloState {
+): WaitressState {
   const maxHands: 2 | 4 = activeBoosts.includes('carry_four')
     ? CARRY_FOUR_HANDS
-    : DEFAULT_FLO_HANDS;
+    : DEFAULT_WAITRESS_HANDS;
   return {
     pos: { x: startPos.x, y: startPos.y },
     vel: { x: 0, y: 0 },
     facing: 'down',
-    speed: computeFloSpeed(upgrades, activeBoosts, equippedHat),
+    speed: computeWaitressSpeed(upgrades, activeBoosts, equippedHat),
     maxHands,
     hands: [],
     queue: [],
@@ -356,54 +356,54 @@ export function createInitialFloState(
     vaultProgress: 0,
     animState: 'idle',
     animTimer: 0,
-    shoeTier: upgrades.flo_shoes,
+    shoeTier: upgrades.waitress_shoes,
     equippedHat,
   };
 }
 
-export function hasFreeHand(flo: FloState): boolean {
-  return flo.hands.length < flo.maxHands;
+export function hasFreeHand(waitress: WaitressState): boolean {
+  return waitress.hands.length < waitress.maxHands;
 }
 
-export function countCarryKind(flo: FloState, kind: CarryItem['kind']): number {
+export function countCarryKind(waitress: WaitressState, kind: CarryItem['kind']): number {
   let count = 0;
-  for (const item of flo.hands) {
+  for (const item of waitress.hands) {
     if (item.kind === kind) count += 1;
   }
   return count;
 }
 
 export function findCarryIndex(
-  flo: FloState,
+  waitress: WaitressState,
   predicate: (item: CarryItem) => boolean,
 ): number {
-  return flo.hands.findIndex(predicate);
+  return waitress.hands.findIndex(predicate);
 }
 
-export function removeCarryAt(flo: FloState, index: number): CarryItem | undefined {
-  if (index < 0 || index >= flo.hands.length) return undefined;
-  return flo.hands.splice(index, 1)[0];
+export function removeCarryAt(waitress: WaitressState, index: number): CarryItem | undefined {
+  if (index < 0 || index >= waitress.hands.length) return undefined;
+  return waitress.hands.splice(index, 1)[0];
 }
 
 export function removeAllCarryKind<K extends CarryItem['kind']>(
-  flo: FloState,
+  waitress: WaitressState,
   kind: K,
 ): Extract<CarryItem, { kind: K }>[] {
   const removed: Extract<CarryItem, { kind: K }>[] = [];
   const kept: CarryItem[] = [];
-  for (const item of flo.hands) {
+  for (const item of waitress.hands) {
     if (item.kind === kind) {
       removed.push(item as Extract<CarryItem, { kind: K }>);
     } else {
       kept.push(item);
     }
   }
-  flo.hands = kept;
+  waitress.hands = kept;
   return removed;
 }
 
 // ============================================================================
-// Flo Queue Management, Pruning & Enqueueing
+// Pip Queue Management, Pruning & Enqueueing
 // ============================================================================
 
 function findTableContainingPoint(
@@ -425,20 +425,20 @@ function findTableContainingPoint(
 
 /**
  * Computes a guaranteed walkable landing point outside every table & podium obstacle.
- * If Flo is moving across a booth, projects forward past the booth's exit edge; otherwise
+ * If Pip is moving across a booth, projects forward past the booth's exit edge; otherwise
  * escapes to the nearest clear floor edge inside WALKABLE_FLOOR_BOUNDS.
  */
 function computeVaultLandingPoint(state: GameState): Vec2 {
   const layout = VENUE_LAYOUTS[state.venueId];
   const bounds = layout.walkableBounds;
   const obstacles = buildVenueObstacles(state);
-  const flo = state.flo;
+  const waitress = state.waitress;
 
-  const velMag = Math.hypot(flo.vel.x, flo.vel.y);
-  const table = findTableContainingPoint(flo.pos, state.tables, OBSTACLE_MARGIN_PX);
+  const velMag = Math.hypot(waitress.vel.x, waitress.vel.y);
+  const table = findTableContainingPoint(waitress.pos, state.tables, OBSTACLE_MARGIN_PX);
   if (velMag > 1e-3 && table) {
-    const dirX = flo.vel.x / velMag;
-    const dirY = flo.vel.y / velMag;
+    const dirX = waitress.vel.x / velMag;
+    const dirY = waitress.vel.y / velMag;
     const pad = OBSTACLE_MARGIN_PX + CORNER_EPSILON_PX;
     const minX = table.pos.x - table.size.width / 2 - pad;
     const maxX = table.pos.x + table.size.width / 2 + pad;
@@ -447,17 +447,17 @@ function computeVaultLandingPoint(state: GameState): Vec2 {
 
     let tExit = Infinity;
     if (Math.abs(dirX) > 1e-6) {
-      const tx = dirX > 0 ? (maxX - flo.pos.x) / dirX : (minX - flo.pos.x) / dirX;
+      const tx = dirX > 0 ? (maxX - waitress.pos.x) / dirX : (minX - waitress.pos.x) / dirX;
       if (tx > 0) tExit = Math.min(tExit, tx);
     }
     if (Math.abs(dirY) > 1e-6) {
-      const ty = dirY > 0 ? (maxY - flo.pos.y) / dirY : (minY - flo.pos.y) / dirY;
+      const ty = dirY > 0 ? (maxY - waitress.pos.y) / dirY : (minY - waitress.pos.y) / dirY;
       if (ty > 0) tExit = Math.min(tExit, ty);
     }
 
     if (Number.isFinite(tExit) && tExit > 0) {
       const candidate = clampToRect(
-        { x: flo.pos.x + dirX * tExit, y: flo.pos.y + dirY * tExit },
+        { x: waitress.pos.x + dirX * tExit, y: waitress.pos.y + dirY * tExit },
         bounds,
       );
       const blocked =
@@ -469,28 +469,28 @@ function computeVaultLandingPoint(state: GameState): Vec2 {
     }
   }
 
-  return escapeFromObstacles(flo.pos, bounds, obstacles);
+  return escapeFromObstacles(waitress.pos, bounds, obstacles);
 }
 
 export function clearCurrentTaskSafely(state: GameState): void {
-  const flo = state.flo;
-  flo.currentTask = null;
-  if (flo.isVaulting || findTableContainingPoint(flo.pos, state.tables, VAULT_BOX_PAD_PX)) {
-    flo.waypoints = [computeVaultLandingPoint(state)];
+  const waitress = state.waitress;
+  waitress.currentTask = null;
+  if (waitress.isVaulting || findTableContainingPoint(waitress.pos, state.tables, VAULT_BOX_PAD_PX)) {
+    waitress.waypoints = [computeVaultLandingPoint(state)];
   } else {
-    flo.waypoints = [];
+    waitress.waypoints = [];
   }
 }
 
-export function pruneFloQueueTarget(
+export function pruneWaitressQueueTarget(
   state: GameState,
   predicate: (task: QueuedAction) => boolean,
 ): void {
-  state.flo.queue = state.flo.queue.filter((t) => !predicate(t));
-  if (state.flo.currentTask && predicate(state.flo.currentTask)) {
+  state.waitress.queue = state.waitress.queue.filter((t) => !predicate(t));
+  if (state.waitress.currentTask && predicate(state.waitress.currentTask)) {
     clearCurrentTaskSafely(state);
   }
-  pruneInvalidFloTasks(state);
+  pruneInvalidWaitressTasks(state);
 }
 
 interface CausalInventoryTracker {
@@ -504,7 +504,7 @@ function createCausalInventoryTracker(state: GameState): CausalInventoryTracker 
   let menus = 0;
   let dirty = 0;
   let hasTicket = false;
-  for (const item of state.flo.hands) {
+  for (const item of state.waitress.hands) {
     if (item.kind === 'MENU') {
       menus += 1;
     } else if (item.kind === 'DIRTY_DISHES') {
@@ -618,14 +618,14 @@ function isTaskValid(state: GameState, task: QueuedAction, isCurrent: boolean): 
       return slot !== undefined && slot.dishId !== null;
     }
     case 'DROP_ORDER_WHEEL':
-      // If active currentTask and Flo holds 0 tickets, prune; queued DROP_ORDER_WHEEL is checked causally.
-      return !isCurrent || state.flo.hands.some((h) => h.kind === 'ORDER_TICKET');
+      // If active currentTask and Pip holds 0 tickets, prune; queued DROP_ORDER_WHEEL is checked causally.
+      return !isCurrent || state.waitress.hands.some((h) => h.kind === 'ORDER_TICKET');
     case 'DELIVER_MENU': {
       const party = state.parties.find((p) => p.id === task.targetId);
       if (!party || (party.state !== 'WAITING_IN_LINE' && party.state !== 'WAITING_BLUE_HEARTS')) {
         return false;
       }
-      if (isCurrent && !state.flo.hands.some((h) => h.kind === 'MENU')) {
+      if (isCurrent && !state.waitress.hands.some((h) => h.kind === 'MENU')) {
         return false;
       }
       return true;
@@ -641,13 +641,13 @@ function isTaskValid(state: GameState, task: QueuedAction, isCurrent: boolean): 
     case 'INTERACT_TABLE': {
       const table = state.tables.find((t) => t.id === task.targetId);
       if (!table) return false;
-      // Only prune wrecked tables if unoccupied (still allow rescuing Van Ryder while seated!)
+      // Only prune wrecked tables if unoccupied (still allow rescuing Baron Von Crumb while seated!)
       if (table.wreckedTimer > 0 && table.occupiedByPartyId === null) return false;
       if (table.occupiedByPartyId === null && table.cleanState === 'clean') return false;
       return true;
     }
     case 'DROP_DISH_BIN':
-      return !isCurrent || state.flo.hands.length > 0;
+      return !isCurrent || state.waitress.hands.length > 0;
     default:
       return true;
   }
@@ -670,33 +670,33 @@ function isQueuedTaskCausallyValid(
   return true;
 }
 
-export function pruneInvalidFloTasks(state: GameState): void {
-  if (state.flo.currentTask && !isTaskValid(state, state.flo.currentTask, true)) {
+export function pruneInvalidWaitressTasks(state: GameState): void {
+  if (state.waitress.currentTask && !isTaskValid(state, state.waitress.currentTask, true)) {
     clearCurrentTaskSafely(state);
   }
 
   const tracker = createCausalInventoryTracker(state);
-  if (state.flo.currentTask) {
-    advanceCausalTask(state, state.flo.currentTask, tracker);
+  if (state.waitress.currentTask) {
+    advanceCausalTask(state, state.waitress.currentTask, tracker);
   }
 
   const keptQueue: QueuedAction[] = [];
-  for (const task of state.flo.queue) {
+  for (const task of state.waitress.queue) {
     if (!isQueuedTaskCausallyValid(state, task, tracker)) {
       continue;
     }
     keptQueue.push(task);
     advanceCausalTask(state, task, tracker);
   }
-  state.flo.queue = keptQueue;
+  state.waitress.queue = keptQueue;
 }
 
 function evaluateCausalInventoryAtTail(state: GameState): CausalInventoryTracker {
   const tracker = createCausalInventoryTracker(state);
-  if (state.flo.currentTask && isTaskValid(state, state.flo.currentTask, true)) {
-    advanceCausalTask(state, state.flo.currentTask, tracker);
+  if (state.waitress.currentTask && isTaskValid(state, state.waitress.currentTask, true)) {
+    advanceCausalTask(state, state.waitress.currentTask, tracker);
   }
-  for (const task of state.flo.queue) {
+  for (const task of state.waitress.queue) {
     if (!isQueuedTaskCausallyValid(state, task, tracker)) {
       continue;
     }
@@ -716,10 +716,10 @@ export function hasPendingTicketAtTail(state: GameState): boolean {
 export function assignCurrentTaskWithPath(state: GameState, task: QueuedAction): void {
   const layout = VENUE_LAYOUTS[state.venueId];
   const obstacles = buildVenueObstacles(state);
-  const canVault = state.activeBoosts.includes('fast_flo');
-  state.flo.currentTask = task;
-  state.flo.waypoints = computePath(
-    state.flo.pos,
+  const canVault = state.activeBoosts.includes('fast_waitress');
+  state.waitress.currentTask = task;
+  state.waitress.waypoints = computePath(
+    state.waitress.pos,
     task.targetPos,
     layout.walkableBounds,
     obstacles,
@@ -728,16 +728,16 @@ export function assignCurrentTaskWithPath(state: GameState, task: QueuedAction):
 }
 
 /**
- * Enqueues a task onto Flo's FIFO queue (or assigns immediately as currentTask if idle).
- * Enforces MAX_FLO_ACTION_QUEUE (8) and emits ACTION_REJECTED('queue_full') on overflow.
+ * Enqueues a task onto Pip's FIFO queue (or assigns immediately as currentTask if idle).
+ * Enforces MAX_WAITRESS_ACTION_QUEUE (8) and emits ACTION_REJECTED('queue_full') on overflow.
  */
-export function enqueueFloTask(state: GameState, task: QueuedAction): boolean {
-  const flo = state.flo;
-  if (flo.currentTask === null && flo.queue.length === 0 && flo.taskTimer <= 0) {
+export function enqueueWaitressTask(state: GameState, task: QueuedAction): boolean {
+  const waitress = state.waitress;
+  if (waitress.currentTask === null && waitress.queue.length === 0 && waitress.taskTimer <= 0) {
     assignCurrentTaskWithPath(state, task);
     return true;
   }
-  if (flo.queue.length >= MAX_FLO_ACTION_QUEUE) {
+  if (waitress.queue.length >= MAX_WAITRESS_ACTION_QUEUE) {
     state.pendingEvents.push({
       type: 'ACTION_REJECTED',
       reason: 'queue_full',
@@ -747,12 +747,12 @@ export function enqueueFloTask(state: GameState, task: QueuedAction): boolean {
     });
     return false;
   }
-  flo.queue.push(task);
+  waitress.queue.push(task);
   return true;
 }
 
 // ============================================================================
-// Fast Flo Straight-Line Table Vault Progress Computation
+// Fast Pip Straight-Line Table Vault Progress Computation
 // ============================================================================
 
 function computeVaultProgressAlongRay(
@@ -790,31 +790,31 @@ function computeVaultProgressAlongRay(
   return clamp(dIn / total, 0, 1);
 }
 
-function updateFastFloVaultState(state: GameState, dir: Vec2): void {
-  const flo = state.flo;
-  const canVault = state.activeBoosts.includes('fast_flo');
+function updateFastWaitressVaultState(state: GameState, dir: Vec2): void {
+  const waitress = state.waitress;
+  const canVault = state.activeBoosts.includes('fast_waitress');
   if (!canVault) {
-    flo.isVaulting = false;
-    flo.vaultProgress = 0;
-    flo.animState = flo.shoeTier >= 3 ? 'skate_dash' : 'walk';
+    waitress.isVaulting = false;
+    waitress.vaultProgress = 0;
+    waitress.animState = waitress.shoeTier >= 3 ? 'skate_dash' : 'walk';
     return;
   }
 
-  const vaultedTable = findTableContainingPoint(flo.pos, state.tables, VAULT_BOX_PAD_PX);
+  const vaultedTable = findTableContainingPoint(waitress.pos, state.tables, VAULT_BOX_PAD_PX);
 
   if (vaultedTable) {
-    flo.isVaulting = true;
-    flo.vaultProgress = computeVaultProgressAlongRay(flo.pos, dir, vaultedTable);
-    flo.animState = 'vault';
+    waitress.isVaulting = true;
+    waitress.vaultProgress = computeVaultProgressAlongRay(waitress.pos, dir, vaultedTable);
+    waitress.animState = 'vault';
   } else {
-    flo.isVaulting = false;
-    flo.vaultProgress = 0;
-    flo.animState = 'skate_dash';
+    waitress.isVaulting = false;
+    waitress.vaultProgress = 0;
+    waitress.animState = 'skate_dash';
   }
 }
 
 // ============================================================================
-// Flo Task Execution Upon Arrival
+// Pip Task Execution Upon Arrival
 // ============================================================================
 
 function computeFacingDir(dx: number, dy: number, fallback: FacingDir): FacingDir {
@@ -859,7 +859,7 @@ function executeArrivedTask(state: GameState, task: QueuedAction): void {
 
     case 'ACTIVATE_JUKEBOX':
       activateJukebox(state, (s, party, delta) =>
-        applyPartyHeartDelta(s, party, delta, { pruneFloQueueTarget }),
+        applyPartyHeartDelta(s, party, delta, { pruneWaitressQueueTarget }),
       );
       break;
 
@@ -872,55 +872,55 @@ function executeArrivedTask(state: GameState, task: QueuedAction): void {
       break;
 
     case 'CLEAN_SPILL': {
-      const cleaned = cleanSpill(state, task.targetId, false, pruneFloQueueTarget);
+      const cleaned = cleanSpill(state, task.targetId, false, pruneWaitressQueueTarget);
       if (cleaned) {
-        state.flo.animState = 'mop_spill';
-        state.flo.taskTimer = FLO_MOP_DURATION_SEC;
-        state.flo.vel = { x: 0, y: 0 };
+        state.waitress.animState = 'mop_spill';
+        state.waitress.taskTimer = WAITRESS_MOP_DURATION_SEC;
+        state.waitress.vel = { x: 0, y: 0 };
       }
       break;
     }
 
     case 'SHIELD_ROCKET':
-      shieldRocketWarning(state, task.targetId, false, pruneFloQueueTarget);
+      shieldRocketWarning(state, task.targetId, false, pruneWaitressQueueTarget);
       break;
   }
 }
 
 // ============================================================================
-// Flo Per-Substep Movement & Execution Loop
+// Pip Per-Substep Movement & Execution Loop
 // ============================================================================
 
-export function stepFlo(state: GameState, dt: number): void {
-  const flo = state.flo;
-  flo.animTimer += dt;
+export function stepWaitress(state: GameState, dt: number): void {
+  const waitress = state.waitress;
+  waitress.animTimer += dt;
 
   // 1. Prune invalidated targets cleanly
-  pruneInvalidFloTasks(state);
+  pruneInvalidWaitressTasks(state);
 
-  // 2. Active in-place interaction timer (scribble, mop_spill, Hugo chat, shield, dump)
-  if (flo.taskTimer > 0) {
-    const nextTimer = flo.taskTimer - dt;
-    flo.taskTimer = nextTimer <= TIMER_EPS ? 0 : nextTimer;
-    flo.vel = { x: 0, y: 0 };
-    if (flo.taskTimer > 0) {
+  // 2. Active in-place interaction timer (scribble, mop_spill, Gus chat, shield, dump)
+  if (waitress.taskTimer > 0) {
+    const nextTimer = waitress.taskTimer - dt;
+    waitress.taskTimer = nextTimer <= TIMER_EPS ? 0 : nextTimer;
+    waitress.vel = { x: 0, y: 0 };
+    if (waitress.taskTimer > 0) {
       return;
     }
     // Just finished in-place task — transition cleanly
     if (
-      flo.currentTask === null &&
-      flo.queue.length === 0 &&
-      !flo.isVaulting &&
-      !findTableContainingPoint(flo.pos, state.tables, VAULT_BOX_PAD_PX)
+      waitress.currentTask === null &&
+      waitress.queue.length === 0 &&
+      !waitress.isVaulting &&
+      !findTableContainingPoint(waitress.pos, state.tables, VAULT_BOX_PAD_PX)
     ) {
-      flo.animState = 'idle';
+      waitress.animState = 'idle';
     }
   }
 
   // 3. Pop next queued task when idle
-  if (flo.currentTask === null) {
-    while (flo.queue.length > 0) {
-      const nextTask = flo.queue.shift()!;
+  if (waitress.currentTask === null) {
+    while (waitress.queue.length > 0) {
+      const nextTask = waitress.queue.shift()!;
       if (!isTaskValid(state, nextTask, true)) {
         continue;
       }
@@ -944,61 +944,61 @@ export function stepFlo(state: GameState, dt: number): void {
     }
   }
 
-  if (flo.currentTask === null) {
-    const onTable = findTableContainingPoint(flo.pos, state.tables, VAULT_BOX_PAD_PX);
-    if (flo.isVaulting || onTable !== undefined) {
-      if (flo.waypoints.length === 0) {
-        flo.waypoints = [computeVaultLandingPoint(state)];
+  if (waitress.currentTask === null) {
+    const onTable = findTableContainingPoint(waitress.pos, state.tables, VAULT_BOX_PAD_PX);
+    if (waitress.isVaulting || onTable !== undefined) {
+      if (waitress.waypoints.length === 0) {
+        waitress.waypoints = [computeVaultLandingPoint(state)];
       }
-      let budget = flo.speed * dt;
-      while (budget > 1e-6 && flo.waypoints.length > 0) {
-        const wp = flo.waypoints[0];
-        const dx = wp.x - flo.pos.x;
-        const dy = wp.y - flo.pos.y;
+      let budget = waitress.speed * dt;
+      while (budget > 1e-6 && waitress.waypoints.length > 0) {
+        const wp = waitress.waypoints[0];
+        const dx = wp.x - waitress.pos.x;
+        const dy = wp.y - waitress.pos.y;
         const dist = Math.hypot(dx, dy);
         if (dist < 1e-6) {
-          flo.waypoints.shift();
+          waitress.waypoints.shift();
           continue;
         }
         const dir: Vec2 = { x: dx / dist, y: dy / dist };
-        flo.facing = computeFacingDir(dx, dy, flo.facing);
+        waitress.facing = computeFacingDir(dx, dy, waitress.facing);
         if (dist <= budget) {
-          flo.pos.x = wp.x;
-          flo.pos.y = wp.y;
+          waitress.pos.x = wp.x;
+          waitress.pos.y = wp.y;
           budget -= dist;
-          flo.waypoints.shift();
+          waitress.waypoints.shift();
         } else {
-          flo.pos.x += dir.x * budget;
-          flo.pos.y += dir.y * budget;
+          waitress.pos.x += dir.x * budget;
+          waitress.pos.y += dir.y * budget;
           budget = 0;
         }
-        flo.vel = { x: dir.x * flo.speed, y: dir.y * flo.speed };
-        updateFastFloVaultState(state, dir);
+        waitress.vel = { x: dir.x * waitress.speed, y: dir.y * waitress.speed };
+        updateFastWaitressVaultState(state, dir);
       }
       if (
-        (flo.waypoints.length === 0 || !flo.isVaulting) &&
-        !findTableContainingPoint(flo.pos, state.tables, VAULT_BOX_PAD_PX)
+        (waitress.waypoints.length === 0 || !waitress.isVaulting) &&
+        !findTableContainingPoint(waitress.pos, state.tables, VAULT_BOX_PAD_PX)
       ) {
-        flo.waypoints = [];
-        flo.vel = { x: 0, y: 0 };
-        flo.isVaulting = false;
-        flo.vaultProgress = 0;
-        flo.animState = 'idle';
+        waitress.waypoints = [];
+        waitress.vel = { x: 0, y: 0 };
+        waitress.isVaulting = false;
+        waitress.vaultProgress = 0;
+        waitress.animState = 'idle';
       }
       return;
     }
 
-    flo.waypoints = [];
-    flo.vel = { x: 0, y: 0 };
-    flo.isVaulting = false;
-    flo.vaultProgress = 0;
-    flo.animState = 'idle';
+    waitress.waypoints = [];
+    waitress.vel = { x: 0, y: 0 };
+    waitress.isVaulting = false;
+    waitress.vaultProgress = 0;
+    waitress.animState = 'idle';
     return;
   }
 
   // 4. Refresh live target Y if currentTask is DELIVER_MENU and waiting guest shifted
-  if (flo.currentTask.actionType === 'DELIVER_MENU') {
-    const party = state.parties.find((p) => p.id === flo.currentTask!.targetId);
+  if (waitress.currentTask.actionType === 'DELIVER_MENU') {
+    const party = state.parties.find((p) => p.id === waitress.currentTask!.targetId);
     if (party) {
       const layout = VENUE_LAYOUTS[state.venueId];
       const nextY = clamp(
@@ -1006,93 +1006,93 @@ export function stepFlo(state: GameState, dt: number): void {
         layout.walkableBounds.y,
         layout.walkableBounds.y + layout.walkableBounds.height,
       );
-      if (Math.abs(nextY - flo.currentTask.targetPos.y) > 4) {
-        flo.currentTask.targetPos = { x: layout.stations.queueServiceX, y: nextY };
-        assignCurrentTaskWithPath(state, flo.currentTask);
+      if (Math.abs(nextY - waitress.currentTask.targetPos.y) > 4) {
+        waitress.currentTask.targetPos = { x: layout.stations.queueServiceX, y: nextY };
+        assignCurrentTaskWithPath(state, waitress.currentTask);
       }
     }
   }
 
   // 5. Check immediate arrival before stepping
   const distToGoal = Math.hypot(
-    flo.currentTask.targetPos.x - flo.pos.x,
-    flo.currentTask.targetPos.y - flo.pos.y,
+    waitress.currentTask.targetPos.x - waitress.pos.x,
+    waitress.currentTask.targetPos.y - waitress.pos.y,
   );
-  if (distToGoal <= FLO_INTERACT_RADIUS && !flo.isVaulting) {
-    const arrivedTask = flo.currentTask;
-    flo.currentTask = null;
-    flo.waypoints = [];
-    flo.vel = { x: 0, y: 0 };
-    flo.isVaulting = false;
-    flo.vaultProgress = 0;
+  if (distToGoal <= WAITRESS_INTERACT_RADIUS && !waitress.isVaulting) {
+    const arrivedTask = waitress.currentTask;
+    waitress.currentTask = null;
+    waitress.waypoints = [];
+    waitress.vel = { x: 0, y: 0 };
+    waitress.isVaulting = false;
+    waitress.vaultProgress = 0;
     executeArrivedTask(state, arrivedTask);
     if (state.status === 'active' || state.status === 'last_call') {
-      pruneInvalidFloTasks(state);
+      pruneInvalidWaitressTasks(state);
     }
     return;
   }
 
   // 6. Advance along waypoints
-  if (flo.waypoints.length === 0) {
-    assignCurrentTaskWithPath(state, flo.currentTask);
+  if (waitress.waypoints.length === 0) {
+    assignCurrentTaskWithPath(state, waitress.currentTask);
   }
 
-  let budget = flo.speed * dt;
+  let budget = waitress.speed * dt;
   let lastDir: Vec2 = { x: 0, y: 0 };
 
-  while (budget > 1e-6 && flo.waypoints.length > 0) {
-    const wp = flo.waypoints[0];
-    const dx = wp.x - flo.pos.x;
-    const dy = wp.y - flo.pos.y;
+  while (budget > 1e-6 && waitress.waypoints.length > 0) {
+    const wp = waitress.waypoints[0];
+    const dx = wp.x - waitress.pos.x;
+    const dy = wp.y - waitress.pos.y;
     const dist = Math.hypot(dx, dy);
 
     if (dist < 1e-6) {
-      flo.waypoints.shift();
+      waitress.waypoints.shift();
       continue;
     }
 
     lastDir = { x: dx / dist, y: dy / dist };
-    flo.facing = computeFacingDir(dx, dy, flo.facing);
+    waitress.facing = computeFacingDir(dx, dy, waitress.facing);
 
     if (dist <= budget) {
-      flo.pos.x = wp.x;
-      flo.pos.y = wp.y;
+      waitress.pos.x = wp.x;
+      waitress.pos.y = wp.y;
       budget -= dist;
-      flo.waypoints.shift();
+      waitress.waypoints.shift();
     } else {
-      flo.pos.x += lastDir.x * budget;
-      flo.pos.y += lastDir.y * budget;
+      waitress.pos.x += lastDir.x * budget;
+      waitress.pos.y += lastDir.y * budget;
       budget = 0;
     }
 
-    flo.vel = { x: lastDir.x * flo.speed, y: lastDir.y * flo.speed };
-    updateFastFloVaultState(state, lastDir);
+    waitress.vel = { x: lastDir.x * waitress.speed, y: lastDir.y * waitress.speed };
+    updateFastWaitressVaultState(state, lastDir);
 
     // 7. Auto-Spill Clean on Contact during walk movement (Harmonized Decision #1!)
-    // Preserves Flo's currentTask (unless CLEAN_SPILL for this exact spill), waypoints, queue, and actionChain!
-    if (!flo.isVaulting && flo.taskTimer <= 0) {
-      const cleanedSpill = tryAutoCleanSpillAtFlo(state, pruneFloQueueTarget);
+    // Preserves Pip's currentTask (unless CLEAN_SPILL for this exact spill), waypoints, queue, and actionChain!
+    if (!waitress.isVaulting && waitress.taskTimer <= 0) {
+      const cleanedSpill = tryAutoCleanSpillAtWaitress(state, pruneWaitressQueueTarget);
       if (cleanedSpill) {
         return;
       }
     }
 
     // Check arrival at final goal after step
-    if (flo.currentTask) {
+    if (waitress.currentTask) {
       const remainingToGoal = Math.hypot(
-        flo.currentTask.targetPos.x - flo.pos.x,
-        flo.currentTask.targetPos.y - flo.pos.y,
+        waitress.currentTask.targetPos.x - waitress.pos.x,
+        waitress.currentTask.targetPos.y - waitress.pos.y,
       );
-      if (remainingToGoal <= FLO_INTERACT_RADIUS && !flo.isVaulting) {
-        const arrivedTask = flo.currentTask;
-        flo.currentTask = null;
-        flo.waypoints = [];
-        flo.vel = { x: 0, y: 0 };
-        flo.isVaulting = false;
-        flo.vaultProgress = 0;
+      if (remainingToGoal <= WAITRESS_INTERACT_RADIUS && !waitress.isVaulting) {
+        const arrivedTask = waitress.currentTask;
+        waitress.currentTask = null;
+        waitress.waypoints = [];
+        waitress.vel = { x: 0, y: 0 };
+        waitress.isVaulting = false;
+        waitress.vaultProgress = 0;
         executeArrivedTask(state, arrivedTask);
         if (state.status === 'active' || state.status === 'last_call') {
-          pruneInvalidFloTasks(state);
+          pruneInvalidWaitressTasks(state);
         }
         return;
       }

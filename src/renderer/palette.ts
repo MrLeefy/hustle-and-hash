@@ -94,10 +94,10 @@ export interface SeatVisualToken {
 }
 
 const BASE_VENUE_PALETTES: Readonly<Record<VenueId, ResolvedVenuePalette>> = {
-  greasy_spoon: {
-    venueId: 'greasy_spoon',
+  hustle_hash: {
+    venueId: 'hustle_hash',
     themeTag: 'americana_1950s',
-    signTitle: 'THE GREASY SPOON',
+    signTitle: 'HUSTLE & HASH DINER',
     signSubtitle: 'EST. 1954',
     backdropMatte: '#231712',
     floor: {
@@ -164,10 +164,10 @@ const BASE_VENUE_PALETTES: Readonly<Record<VenueId, ResolvedVenuePalette>> = {
       bubble: '#E6B88A',
     },
   },
-  deep_sea: {
-    venueId: 'deep_sea',
+  lagoon_luau: {
+    venueId: 'lagoon_luau',
     themeTag: 'nautical_pier',
-    signTitle: 'DEEP SEA DINER',
+    signTitle: 'LAGOON LUAU LOUNGE',
     signSubtitle: 'PIER 9 SEAFOOD',
     backdropMatte: '#122630',
     floor: {
@@ -234,10 +234,10 @@ const BASE_VENUE_PALETTES: Readonly<Record<VenueId, ResolvedVenuePalette>> = {
       bubble: '#C2F5EC',
     },
   },
-  rocket_diner: {
-    venueId: 'rocket_diner',
+  moonbase_malt: {
+    venueId: 'moonbase_malt',
     themeTag: 'googie_space',
-    signTitle: 'ROCKET DINER',
+    signTitle: 'MOONBASE MALT SHOP',
     signSubtitle: 'ORBITAL EATS',
     backdropMatte: '#17132B',
     floor: {
@@ -310,7 +310,7 @@ export function resolveVenuePalette(
   venueId: VenueId,
   decor: VenueDecorSelection,
 ): ResolvedVenuePalette {
-  const base = BASE_VENUE_PALETTES[venueId] ?? BASE_VENUE_PALETTES.greasy_spoon;
+  const base = BASE_VENUE_PALETTES[venueId] ?? BASE_VENUE_PALETTES.hustle_hash;
 
   const floor = { ...base.floor };
   if (decor.floor === 'floor_cherry_check') {
@@ -455,7 +455,7 @@ export function lerpSeatVisual(
   const b = getSeatColorVisual(to);
   if (t <= 0) return a;
   if (t >= 1) return b;
-  // Ease-out cubic for snappy 2014 vinyl repaint
+  // Ease-out cubic for snappy  vinyl repaint
   const eased = 1 - Math.pow(1 - t, 3);
   return {
     fill: lerpHexColor(a.fill, b.fill, eased),
@@ -465,7 +465,7 @@ export function lerpSeatVisual(
 }
 
 // ============================================================================
-// Safe Geometry & 2014 Inked Cel-Shading Primitives (Zero ctx.roundRect)
+// Safe Geometry &  Inked Cel-Shading Primitives (Zero ctx.roundRect)
 // ============================================================================
 
 export function safeNum(value: number, fallback = 0): number {
@@ -1111,7 +1111,7 @@ export interface DishIllustrationOptions {
 }
 
 /**
- * Draws unmistakable 2014 inked cartoon food illustrations for ALL 16 frozen
+ * Draws unmistakable  inked cartoon food illustrations for ALL 16 frozen
  * recipes in src/data/recipes.ts + diner_coffee + silver cloche fallback.
  */
 export function drawDishIllustration(

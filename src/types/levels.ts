@@ -32,30 +32,30 @@ export interface CustomerArchetypeConfig {
   debutVenue: VenueId;
   isVip: boolean;
   baseHearts: number;
-  /** Starting hearts on arrival (3.0 default; 1.5 for Maddie). */
+  /** Starting hearts on arrival (3.0 default; 1.5 for Dahlia). */
   initialHearts: number;
-  /** True for Hennui (requires Menu from Podium before seating). */
+  /** True for Mopsy (requires Menu from Podium before seating). */
   startsBlueHearts: boolean;
   lineDecayPerSec: number;
   seatedDecayPerSec: number;
-  /** 0 for Shakes McGee (skips menu reading). */
+  /** 0 for Fizz Malone (skips menu reading). */
   readDurationSec: number;
   eatDurationSec: number;
   tipMultiplier: number;
-  /** 1 normal, 2 VIP Gordon, 2–3 coffee rounds for Shakes. */
+  /** 1 normal, 2 VIP Marguerite, 2–3 coffee rounds for Fizz. */
   defaultCourses: number;
   coffeeOnly: boolean;
   rejectsMenus: boolean;
   dislikesJukebox: boolean;
   escapesAfterEating: boolean;
   letsQueueCut: boolean;
-  /** Seconds Flo is held chatting per visit (1.5 for Hugo; 0 others). */
+  /** Seconds Pip is held chatting per visit (1.5 for Gus; 0 others). */
   chatDelaySec: number;
   preferredTableSizes?: TableCapacity[];
   dislikedTableSizes?: TableCapacity[];
   menuSootheBonus: number;
   coffeeSootheBonus: number;
-  /** Extra tip points when leaving with full hearts (e.g., Maddie). */
+  /** Extra tip points when leaving with full hearts (e.g., Dahlia). */
   fullHeartTipBonus: number;
   spawnsPaparazzi: boolean;
   triggersBossAttacks: boolean;
@@ -93,7 +93,7 @@ export interface StationLayoutConfig {
   /** Canonical 6 pass slot centers across x: 430..850, y: 174. */
   passSlotPositions: Vec2[];
   passServiceY: number;
-  cookieHomePos: Vec2;
+  chefHomePos: Vec2;
   coffeePos: Vec2;
   coffeeServicePos: Vec2;
   snackPos: Vec2;
@@ -108,9 +108,9 @@ export interface StationLayoutConfig {
   doorPos: Vec2;
   /** Canonical 5 waiting-line slot coordinates along red entrance runner. */
   queueSlots: Vec2[];
-  /** Flo's unobstructed walkable X coordinate for delivering Menus to waiting guests in queueSlots[0..4]. */
+  /** Pip's unobstructed walkable X coordinate for delivering Menus to waiting guests in queueSlots[0..4]. */
   queueServiceX: number;
-  floStartPos: Vec2;
+  waitressStartPos: Vec2;
 }
 
 export interface VenueLayoutConfig {
@@ -142,7 +142,7 @@ export interface VenueConfig {
   themeTag: 'americana_1950s' | 'nautical_pier' | 'googie_space';
   dishIds: string[];
   /**
-   * Primary signature snack dish ID displayed on the Snack Counter (null for Greasy Spoon).
+   * Primary signature snack dish ID displayed on the Snack Counter (null for Hustle & Hash Diner).
    * Venues 2+ may also serve additional venue snack varieties listed in SNACK_DISHES_BY_VENUE[venueId].
    */
   snackDishId: string | null;
@@ -153,7 +153,7 @@ export type UpgradeId =
   | 'coffee_machine'
   | 'stove_grill'
   | 'pass_heat_lamp'
-  | 'flo_shoes'
+  | 'waitress_shoes'
   | 'host_podium'
   | 'jukebox'
   | 'plush_booths'
@@ -236,7 +236,7 @@ export interface HatConfig {
 }
 
 export interface ComicIntroTip {
-  speaker: 'flo' | 'cookie';
+  speaker: 'waitress' | 'chef';
   headline: string;
   line: string;
   highlightArchetype?: CustomerArchetypeId;

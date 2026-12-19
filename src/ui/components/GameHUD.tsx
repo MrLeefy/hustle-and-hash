@@ -56,7 +56,7 @@ export function GameHUD({
   return (
     <>
       <header className="game-hud" aria-label="Game status HUD">
-        {/* Top-Left: Authentic 2014 Green 3★ Goal & Score Bar + Color Wheel + Objective */}
+        {/* Top-Left: original Green 3★ Goal & Score Bar + Color Wheel + Objective */}
         <div className="hud-group hud-left">
           <div
             className="hud-star-module"
@@ -227,7 +227,7 @@ export function GameHUD({
 
       {showPortraitBanner && (
         <div className="portrait-rotate-banner" role="status" data-testid="portrait-rotate-banner">
-          <span>📱 Rotate device horizontally for the classic wide Diner Dash view!</span>
+          <span>📱 Rotate device horizontally for the wide Hustle &amp; Hash view!</span>
           <button
             type="button"
             className="btn-enamel btn-gold btn-sm"

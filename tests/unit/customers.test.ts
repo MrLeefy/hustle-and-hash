@@ -8,15 +8,15 @@ import {
   FLAMING_EYES_HEART_THRESHOLD,
   FLASH_HEART_THRESHOLD,
   HEART_TIP_POINTS_PER_HEART,
-  HENNUI_CURED_HEARTS,
-  HUGO_CHAT_DURATION_SEC,
-  MADDIE_START_HEARTS,
+  MOPSY_CURED_HEARTS,
+  GUS_CHAT_DURATION_SEC,
+  DAHLIA_START_HEARTS,
   MAX_QUEUE_SLOTS,
   PATIENT_PEOPLE_DECAY_MULT,
-  SKIP_ESCAPE_DURATION_SEC,
+  JINX_ESCAPE_DURATION_SEC,
   TABLE_SIZE_MISMATCH_DECAY_MULT,
   TABLE_SIZE_MISMATCH_HEART_PENALTY,
-  VAN_RYDER_WRECK_DURATION_SEC,
+  BARON_CRUMB_WRECK_DURATION_SEC,
   VENUE_LAYOUTS,
 } from '../../src/data';
 import type { CustomerArchetypeId, CustomerParty, GameState, SeatColor, VenueId } from '../../src/types';
@@ -29,14 +29,14 @@ import {
   dispatchAction,
   insertPartyIntoWaitingQueue,
   stepSimulation,
-  triggerVanRyderTableWreck,
+  triggerBaronCrumbTableWreck,
 } from '../../src/engine';
 
 function makeState(
   levelId: string,
   opts?: {
     upgrades?: Partial<typeof DEFAULT_VENUE_UPGRADES>;
-    activeBoosts?: ('fast_flo' | 'carry_four' | 'order_slingshot' | 'patient_people')[];
+    activeBoosts?: ('fast_waitress' | 'carry_four' | 'order_slingshot' | 'patient_people')[];
     equippedHat?:
       | 'none'
       | 'diner_visor'
@@ -48,11 +48,11 @@ function makeState(
     seed?: number;
   },
 ): GameState {
-  const venueId: VenueId = levelId.includes('deep_sea')
-    ? 'deep_sea'
-    : levelId.includes('rocket_diner')
-      ? 'rocket_diner'
-      : 'greasy_spoon';
+  const venueId: VenueId = levelId.includes('lagoon_luau')
+    ? 'lagoon_luau'
+    : levelId.includes('moonbase_malt')
+      ? 'moonbase_malt'
+      : 'hustle_hash';
   return createInitialState({
     levelId,
     seed: opts?.seed ?? 303,
@@ -116,7 +116,7 @@ function injectWaitingParty(
 
 describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 12 Customers & 3 VIPs', () => {
   it('walks a guest through the full standard table-side PartyState lifecycle', () => {
-    let s = makeState('greasy_spoon_1');
+    let s = makeState('hustle_hash_1');
     // Spawn wave 1 at delaySec = 2
     s = stepSimulation(s, 2.05);
     const pId = s.parties[0].id;
@@ -134,7 +134,7 @@ describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 12 
     s = stepSimulation(s, 2.0);
     expect(s.parties.find((p) => p.id === pId)?.state).toBe('READING_MENU');
 
-    // Finishes reading (3.5s for Rosie) -> READY_TO_ORDER
+    // Finishes reading (3.5s for Poppy) -> READY_TO_ORDER
     s = stepSimulation(s, 4.0);
     expect(s.parties.find((p) => p.id === pId)?.state).toBe('READY_TO_ORDER');
 
@@ -144,7 +144,7 @@ describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 12 
     s = stepSimulation(s, 3.0);
     expect(s.parties.find((p) => p.id === pId)?.state).toBe('WAITING_FOR_FOOD');
 
-    // Wait for Cookie to plate dish -> pick up & deliver -> EATING
+    // Wait for Chef Bram to plate dish -> pick up & deliver -> EATING
     s = stepSimulation(s, 8.0);
     expect(s.kitchen.passSlots[0].dishId).not.toBeNull();
     s = dispatchAction(s, { type: 'TAP_PASS_SLOT', slotIndex: 0 });
@@ -152,7 +152,7 @@ describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 12 
     s = stepSimulation(s, 4.0);
     expect(s.parties.find((p) => p.id === pId)?.state).toBe('EATING');
 
-    // Finish eating (6.0s for Rosie) -> READY_FOR_CHECK
+    // Finish eating (6.0s for Poppy) -> READY_FOR_CHECK
     s = stepSimulation(s, 6.5);
     expect(s.parties.find((p) => p.id === pId)?.state).toBe('READY_FOR_CHECK');
 
@@ -167,20 +167,20 @@ describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 12 
 
   it('triggers flashing (<=1.0), flaming eyes (<=0.35), edge-triggered PARTY_CRITICAL, decay multipliers, and 5-walkout instant loss', () => {
     // Verify decay multiplier math
-    const sMult = makeState('greasy_spoon_1', {
+    const sMult = makeState('hustle_hash_1', {
       upgrades: { plush_booths: 3 }, // 0.7x seated
       activeBoosts: ['patient_people'], // 0.65x
       equippedHat: 'sailor_cap', // -10%
     });
-    const rosie = injectWaitingParty(sMult, 'rosie', ['red', 'red']);
-    expect(computeLineDecayRate(sMult, rosie)).toBeCloseTo(
-      CUSTOMER_ARCHETYPES.rosie.lineDecayPerSec * PATIENT_PEOPLE_DECAY_MULT * 0.9,
+    const poppy = injectWaitingParty(sMult, 'poppy', ['red', 'red']);
+    expect(computeLineDecayRate(sMult, poppy)).toBeCloseTo(
+      CUSTOMER_ARCHETYPES.poppy.lineDecayPerSec * PATIENT_PEOPLE_DECAY_MULT * 0.9,
       6,
     );
-    rosie.state = 'WAITING_FOR_FOOD';
-    rosie.tableSizePenaltyActive = true;
-    expect(computeSeatedDecayRate(sMult, rosie)).toBeCloseTo(
-      CUSTOMER_ARCHETYPES.rosie.seatedDecayPerSec *
+    poppy.state = 'WAITING_FOR_FOOD';
+    poppy.tableSizePenaltyActive = true;
+    expect(computeSeatedDecayRate(sMult, poppy)).toBeCloseTo(
+      CUSTOMER_ARCHETYPES.poppy.seatedDecayPerSec *
         COOKING_PATIENCE_DECAY_MULT *
         0.7 *
         PATIENT_PEOPLE_DECAY_MULT *
@@ -190,8 +190,8 @@ describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 12 
     );
 
     // Edge-triggered PARTY_CRITICAL without spam
-    const sCrit = makeState('greasy_spoon_1');
-    const p = injectWaitingParty(sCrit, 'barb', ['red', 'red']);
+    const sCrit = makeState('hustle_hash_1');
+    const p = injectWaitingParty(sCrit, 'tilly', ['red', 'red']);
     applyPartyHeartDelta(sCrit, p, -2.1); // 3.0 -> 0.9 (flashing!)
     expect(p.isFlashing).toBe(true);
     expect(p.hasFlamingEyes).toBe(false);
@@ -207,9 +207,9 @@ describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 12 
     expect(critEvents[1].type === 'PARTY_CRITICAL' && critEvents[1].flamingEyes).toBe(true);
 
     // 5th walkout immediately fails shift with too_many_walkouts
-    const sFail = makeState('greasy_spoon_1');
+    const sFail = makeState('hustle_hash_1');
     for (let i = 0; i < 5; i++) {
-      const wp = injectWaitingParty(sFail, 'barb', ['red', 'red']);
+      const wp = injectWaitingParty(sFail, 'tilly', ['red', 'red']);
       applyPartyHeartDelta(sFail, wp, -5.0);
     }
     expect(sFail.walkouts).toBe(5);
@@ -218,8 +218,8 @@ describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 12 
   });
 
   it('enforces seating rejections and computes exact Color Match streaks, mixed-color partial matches, and repaints', () => {
-    let s = makeState('greasy_spoon_1');
-    const p4 = injectWaitingParty(s, 'rosie', ['red', 'red', 'red', 'red']);
+    let s = makeState('hustle_hash_1');
+    const p4 = injectWaitingParty(s, 'poppy', ['red', 'red', 'red', 'red']);
 
     // Too small (4 at 2-top table_1)
     s = dispatchAction(s, { type: 'SEAT_PARTY', partyId: p4.id, tableId: 'table_1' });
@@ -249,7 +249,7 @@ describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 12 
     expect(s.colorChain.totalColorMatches).toBe(0);
 
     // Occupied rejection
-    const p2 = injectWaitingParty(s, 'rosie', ['red', 'blue']);
+    const p2 = injectWaitingParty(s, 'poppy', ['red', 'blue']);
     s = consumeEvents(s).state;
     s = dispatchAction(s, { type: 'SEAT_PARTY', partyId: p2.id, tableId: 'table_3' });
     expect(
@@ -277,74 +277,74 @@ describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 12 
     // Consecutive matches cap at streak 5, then mismatch repaints & resets streak to 1
     for (let expectedStreak = 3; expectedStreak <= 5; expectedStreak++) {
       s.tables[2].occupiedByPartyId = null;
-      const pm = injectWaitingParty(s, 'rosie', ['red', 'blue']);
+      const pm = injectWaitingParty(s, 'poppy', ['red', 'blue']);
       s = dispatchAction(s, { type: 'SEAT_PARTY', partyId: pm.id, tableId: 'table_3' });
       expect(s.tables[2].colorStreak).toBe(expectedStreak);
     }
     s.tables[2].occupiedByPartyId = null;
-    const pCap = injectWaitingParty(s, 'rosie', ['red', 'blue']);
+    const pCap = injectWaitingParty(s, 'poppy', ['red', 'blue']);
     s = dispatchAction(s, { type: 'SEAT_PARTY', partyId: pCap.id, tableId: 'table_3' });
     expect(s.tables[2].colorStreak).toBe(5); // capped!
 
     // Mismatch repaint clears unseated residual seats & resets streak to 1
     s.tables[2].occupiedByPartyId = null;
-    const pMiss = injectWaitingParty(s, 'rosie', ['green', 'green']);
+    const pMiss = injectWaitingParty(s, 'poppy', ['green', 'green']);
     s = dispatchAction(s, { type: 'SEAT_PARTY', partyId: pMiss.id, tableId: 'table_3' });
     expect(s.tables[2].colorStreak).toBe(1);
     expect(s.tables[2].tableColors).toEqual(['green', 'green', null, null]);
   });
 
-  it('implements Shakes McGee (skips menu, rejects menus, 2 coffee rounds), Skip (escape + instant catch vs escape walkout), and Hennui (blue hearts + menu cure)', () => {
-    // 1. Shakes McGee
-    let s = makeState('greasy_spoon_3', { upgrades: { coffee_machine: 2 } });
-    const shakes = injectWaitingParty(s, 'shakes', ['green', 'green']);
-    s.flo.hands = [{ kind: 'MENU' }];
-    s = dispatchAction(s, { type: 'TAP_WAITING_PARTY', partyId: shakes.id });
+  it('implements Fizz Malone (skips menu, rejects menus, 2 coffee rounds), Jinx (escape + instant catch vs escape walkout), and Mopsy (blue hearts + menu cure)', () => {
+    // 1. Fizz Malone
+    let s = makeState('hustle_hash_3', { upgrades: { coffee_machine: 2 } });
+    const fizz = injectWaitingParty(s, 'fizz', ['green', 'green']);
+    s.waitress.hands = [{ kind: 'MENU' }];
+    s = dispatchAction(s, { type: 'TAP_WAITING_PARTY', partyId: fizz.id });
     expect(
       consumeEvents(s).events.some(
-        (e) => e.type === 'ACTION_REJECTED' && e.reason === 'shakes_rejects_menu',
+        (e) => e.type === 'ACTION_REJECTED' && e.reason === 'fizz_rejects_menu',
       ),
     ).toBe(true);
-    expect(s.flo.hands).toEqual([{ kind: 'MENU' }]); // NOT consumed!
+    expect(s.waitress.hands).toEqual([{ kind: 'MENU' }]); // NOT consumed!
 
     s = consumeEvents(s).state;
-    s.flo.hands = [];
-    s = dispatchAction(s, { type: 'SEAT_PARTY', partyId: shakes.id, tableId: 'table_1' });
+    s.waitress.hands = [];
+    s = dispatchAction(s, { type: 'SEAT_PARTY', partyId: fizz.id, tableId: 'table_1' });
     s = stepSimulation(s, 2.5);
     // Skipped READING_MENU straight to READY_TO_ORDER!
-    expect(s.parties.find((p) => p.id === shakes.id)?.state).toBe('READY_TO_ORDER');
+    expect(s.parties.find((p) => p.id === fizz.id)?.state).toBe('READY_TO_ORDER');
 
     // Serve 2 consecutive coffees -> READY_FOR_CHECK
     s = dispatchAction(s, { type: 'TAP_COFFEE_STATION' });
     s = dispatchAction(s, { type: 'TAP_TABLE', tableId: 'table_1' });
     s = stepSimulation(s, 4.0);
-    expect(s.parties.find((p) => p.id === shakes.id)?.state).toBe('EATING');
-    expect(s.parties.find((p) => p.id === shakes.id)?.coursesRemaining).toBe(1);
+    expect(s.parties.find((p) => p.id === fizz.id)?.state).toBe('EATING');
+    expect(s.parties.find((p) => p.id === fizz.id)?.coursesRemaining).toBe(1);
     s = stepSimulation(s, 3.5);
-    expect(s.parties.find((p) => p.id === shakes.id)?.state).toBe('READY_TO_ORDER');
+    expect(s.parties.find((p) => p.id === fizz.id)?.state).toBe('READY_TO_ORDER');
 
     s = dispatchAction(s, { type: 'TAP_COFFEE_STATION' });
     s = dispatchAction(s, { type: 'TAP_TABLE', tableId: 'table_1' });
     s = stepSimulation(s, 7.5);
-    expect(s.parties.find((p) => p.id === shakes.id)?.state).toBe('READY_FOR_CHECK');
+    expect(s.parties.find((p) => p.id === fizz.id)?.state).toBe('READY_FOR_CHECK');
 
-    // 2. Skip dine-and-dash (catch vs escape)
-    let sSkip = makeState('greasy_spoon_4');
-    const skip = injectWaitingParty(sSkip, 'skip', ['blue', 'blue']);
-    sSkip = dispatchAction(sSkip, { type: 'SEAT_PARTY', partyId: skip.id, tableId: 'table_1' });
+    // 2. Jinx dine-and-dash (catch vs escape)
+    let sSkip = makeState('hustle_hash_4');
+    const jinx = injectWaitingParty(sSkip, 'jinx', ['blue', 'blue']);
+    sSkip = dispatchAction(sSkip, { type: 'SEAT_PARTY', partyId: jinx.id, tableId: 'table_1' });
     sSkip = stepSimulation(sSkip, 1.8);
-    // Put Skip at end of EATING
-    const skipLive = sSkip.parties.find((p) => p.id === skip.id)!;
-    skipLive.state = 'EATING';
-    skipLive.stateTimer = 5.4;
-    skipLive.stateDuration = 5.5;
-    skipLive.coursesRemaining = 0;
+    // Put Jinx at end of EATING
+    const jinxLive = sSkip.parties.find((p) => p.id === jinx.id)!;
+    jinxLive.state = 'EATING';
+    jinxLive.stateTimer = 5.4;
+    jinxLive.stateDuration = 5.5;
+    jinxLive.coursesRemaining = 0;
 
     sSkip = stepSimulation(sSkip, 0.2);
-    expect(sSkip.parties.find((p) => p.id === skip.id)?.state).toBe('SKIP_ESCAPING');
+    expect(sSkip.parties.find((p) => p.id === jinx.id)?.state).toBe('JINX_ESCAPING');
     expect(sSkip.tables[0].cleanState).toBe('dirty');
 
-    // Branch A: non-disruptive instant catch preserves Flo's queue & chain!
+    // Branch A: non-disruptive instant catch preserves Pip's queue & chain!
     let sCatch = dispatchAction(sSkip, { type: 'TAP_COFFEE_STATION' });
     sCatch.actionChain = {
       lastAction: 'DELIVER_FOOD',
@@ -352,142 +352,142 @@ describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 12 
       maxStreakAchieved: 3,
       totalChainBonusPoints: 300,
     };
-    const prevTask = sCatch.flo.currentTask?.id;
+    const prevTask = sCatch.waitress.currentTask?.id;
     sCatch = consumeEvents(sCatch).state;
-    sCatch = dispatchAction(sCatch, { type: 'TAP_SKIP_ESCAPING', partyId: skip.id });
-    expect(consumeEvents(sCatch).events.some((e) => e.type === 'SKIP_CAUGHT')).toBe(true);
-    expect(sCatch.parties.find((p) => p.id === skip.id)?.state).toBe('PAID_LEAVING');
-    expect(sCatch.flo.currentTask?.id).toBe(prevTask);
+    sCatch = dispatchAction(sCatch, { type: 'TAP_JINX_ESCAPING', partyId: jinx.id });
+    expect(consumeEvents(sCatch).events.some((e) => e.type === 'JINX_CAUGHT')).toBe(true);
+    expect(sCatch.parties.find((p) => p.id === jinx.id)?.state).toBe('PAID_LEAVING');
+    expect(sCatch.waitress.currentTask?.id).toBe(prevTask);
     expect(sCatch.actionChain.streak).toBe(3);
 
-    // Branch B: letting 4.0s elapse -> WALKOUT_SKIP (-150 penalty, walkouts++)
+    // Branch B: letting 4.0s elapse -> WALKOUT_JINX (-150 penalty, walkouts++)
     let sEsc = consumeEvents(sSkip).state;
-    sEsc = stepSimulation(sEsc, SKIP_ESCAPE_DURATION_SEC + 0.1);
+    sEsc = stepSimulation(sEsc, JINX_ESCAPE_DURATION_SEC + 0.1);
     const escEv = consumeEvents(sEsc).events.find((e) => e.type === 'PARTY_WALKOUT');
-    expect(escEv?.type === 'PARTY_WALKOUT' && escEv.reason).toBe('skip_escaped');
+    expect(escEv?.type === 'PARTY_WALKOUT' && escEv.reason).toBe('jinx_escaped');
     expect(escEv?.type === 'PARTY_WALKOUT' && escEv.penalty).toBe(-150);
     expect(sEsc.walkouts).toBe(1);
 
-    // 3. Hennui blue hearts -> blocked seating -> Menu cures!
-    let sHen = makeState('deep_sea_2');
-    const hennui = injectWaitingParty(sHen, 'hennui', ['purple', 'purple']);
-    expect(hennui.state).toBe('WAITING_BLUE_HEARTS');
-    expect(hennui.blueHearts).toBe(true);
+    // 3. Mopsy blue hearts -> blocked seating -> Menu cures!
+    let sHen = makeState('lagoon_luau_2');
+    const mopsy = injectWaitingParty(sHen, 'mopsy', ['purple', 'purple']);
+    expect(mopsy.state).toBe('WAITING_BLUE_HEARTS');
+    expect(mopsy.blueHearts).toBe(true);
 
-    sHen = dispatchAction(sHen, { type: 'SEAT_PARTY', partyId: hennui.id, tableId: 'table_1' });
+    sHen = dispatchAction(sHen, { type: 'SEAT_PARTY', partyId: mopsy.id, tableId: 'table_1' });
     expect(
       consumeEvents(sHen).events.some(
-        (e) => e.type === 'ACTION_REJECTED' && e.reason === 'hennui_needs_menu',
+        (e) => e.type === 'ACTION_REJECTED' && e.reason === 'mopsy_needs_menu',
       ),
     ).toBe(true);
 
     sHen = consumeEvents(sHen).state;
     sHen = dispatchAction(sHen, { type: 'TAP_PODIUM' });
-    sHen = dispatchAction(sHen, { type: 'TAP_WAITING_PARTY', partyId: hennui.id });
+    sHen = dispatchAction(sHen, { type: 'TAP_WAITING_PARTY', partyId: mopsy.id });
     sHen = stepSimulation(sHen, 4.0);
     const curedEv = consumeEvents(sHen).events.find((e) => e.type === 'SOOTHE_MENU');
-    expect(curedEv?.type === 'SOOTHE_MENU' && curedEv.curedHennui).toBe(true);
-    const hennuiAfter = sHen.parties.find((p) => p.id === hennui.id)!;
-    expect(hennuiAfter.blueHearts).toBe(false);
-    expect(hennuiAfter.state).toBe('WAITING_IN_LINE');
-    expect(hennuiAfter.hearts).toBeGreaterThanOrEqual(HENNUI_CURED_HEARTS);
+    expect(curedEv?.type === 'SOOTHE_MENU' && curedEv.curedMopsy).toBe(true);
+    const mopsyAfter = sHen.parties.find((p) => p.id === mopsy.id)!;
+    expect(mopsyAfter.blueHearts).toBe(false);
+    expect(mopsyAfter.state).toBe('WAITING_IN_LINE');
+    expect(mopsyAfter.hearts).toBeGreaterThanOrEqual(MOPSY_CURED_HEARTS);
 
     // Now seating succeeds!
-    sHen = dispatchAction(sHen, { type: 'SEAT_PARTY', partyId: hennui.id, tableId: 'table_1' });
-    expect(sHen.parties.find((p) => p.id === hennui.id)?.state).toBe('WALKING_TO_TABLE');
+    sHen = dispatchAction(sHen, { type: 'SEAT_PARTY', partyId: mopsy.id, tableId: 'table_1' });
+    expect(sHen.parties.find((p) => p.id === mopsy.id)?.state).toBe('WALKING_TO_TABLE');
   });
 
-  it('implements Maddie, Kingston, Hugo Furst (+ Patient People chat skip), Klaus, Agora, and all 3 VIPs', () => {
-    // 1. Maddie starts at 1.5 hearts and gets +1.5 soothe
-    const sMad = makeState('deep_sea_3');
-    const maddie = injectWaitingParty(sMad, 'maddie', ['yellow', 'yellow']);
-    expect(maddie.hearts).toBe(MADDIE_START_HEARTS);
-    expect(CUSTOMER_ARCHETYPES.maddie.menuSootheBonus).toBe(1.5);
-    expect(CUSTOMER_ARCHETYPES.maddie.fullHeartTipBonus).toBe(150);
+  it('implements Dahlia, Marlowe, Gus Gobble (+ Patient People chat jinx), Otto, Nook, and all 3 VIPs', () => {
+    // 1. Dahlia starts at 1.5 hearts and gets +1.5 soothe
+    const sMad = makeState('lagoon_luau_3');
+    const dahlia = injectWaitingParty(sMad, 'dahlia', ['yellow', 'yellow']);
+    expect(dahlia.hearts).toBe(DAHLIA_START_HEARTS);
+    expect(CUSTOMER_ARCHETYPES.dahlia.menuSootheBonus).toBe(1.5);
+    expect(CUSTOMER_ARCHETYPES.dahlia.fullHeartTipBonus).toBe(150);
 
-    // 2. Hugo lets newcomers cut ahead & holds Flo chatting 1.5s (skipped with patient_people!)
-    let sHugo = makeState('rocket_diner_1');
-    const hugo = injectWaitingParty(sHugo, 'hugo', ['green', 'green']);
-    const rosie = injectWaitingParty(sHugo, 'rosie', ['red', 'red']);
-    expect(sHugo.waitingQueueIds[0]).toBe(rosie.id);
-    expect(sHugo.waitingQueueIds[1]).toBe(hugo.id);
+    // 2. Gus lets newcomers cut ahead & holds Pip chatting 1.5s (skipped with patient_people!)
+    let sGus = makeState('moonbase_malt_1');
+    const gus = injectWaitingParty(sGus, 'gus', ['green', 'green']);
+    const poppy = injectWaitingParty(sGus, 'poppy', ['red', 'red']);
+    expect(sGus.waitingQueueIds[0]).toBe(poppy.id);
+    expect(sGus.waitingQueueIds[1]).toBe(gus.id);
 
-    sHugo = dispatchAction(sHugo, { type: 'SEAT_PARTY', partyId: hugo.id, tableId: 'table_1' });
-    sHugo = stepSimulation(sHugo, 6.5); // Hugo READY_TO_ORDER
-    sHugo = dispatchAction(sHugo, { type: 'TAP_TABLE', tableId: 'table_1' });
-    // Step until Flo arrives & takes order
-    for (let i = 0; i < 60 && sHugo.parties.find((p) => p.id === hugo.id)?.state === 'READY_TO_ORDER'; i++) {
-      sHugo = stepSimulation(sHugo, 0.05);
+    sGus = dispatchAction(sGus, { type: 'SEAT_PARTY', partyId: gus.id, tableId: 'table_1' });
+    sGus = stepSimulation(sGus, 6.5); // Gus READY_TO_ORDER
+    sGus = dispatchAction(sGus, { type: 'TAP_TABLE', tableId: 'table_1' });
+    // Step until Pip arrives & takes order
+    for (let i = 0; i < 60 && sGus.parties.find((p) => p.id === gus.id)?.state === 'READY_TO_ORDER'; i++) {
+      sGus = stepSimulation(sGus, 0.05);
     }
-    expect(sHugo.flo.taskTimer).toBeGreaterThanOrEqual(HUGO_CHAT_DURATION_SEC - 0.1);
+    expect(sGus.waitress.taskTimer).toBeGreaterThanOrEqual(GUS_CHAT_DURATION_SEC - 0.1);
 
-    // With patient_people boost: Hugo chat delay is bypassed!
-    let sHugoFast = makeState('rocket_diner_1', { activeBoosts: ['patient_people'] });
-    const hugo2 = injectWaitingParty(sHugoFast, 'hugo', ['green', 'green']);
-    sHugoFast = dispatchAction(sHugoFast, {
+    // With patient_people boost: Gus chat delay is bypassed!
+    let sGusFast = makeState('moonbase_malt_1', { activeBoosts: ['patient_people'] });
+    const gus2 = injectWaitingParty(sGusFast, 'gus', ['green', 'green']);
+    sGusFast = dispatchAction(sGusFast, {
       type: 'SEAT_PARTY',
-      partyId: hugo2.id,
+      partyId: gus2.id,
       tableId: 'table_1',
     });
-    sHugoFast = stepSimulation(sHugoFast, 6.5);
-    sHugoFast = dispatchAction(sHugoFast, { type: 'TAP_TABLE', tableId: 'table_1' });
-    for (let i = 0; i < 60 && sHugoFast.parties.find((p) => p.id === hugo2.id)?.state === 'READY_TO_ORDER'; i++) {
-      sHugoFast = stepSimulation(sHugoFast, 0.05);
+    sGusFast = stepSimulation(sGusFast, 6.5);
+    sGusFast = dispatchAction(sGusFast, { type: 'TAP_TABLE', tableId: 'table_1' });
+    for (let i = 0; i < 60 && sGusFast.parties.find((p) => p.id === gus2.id)?.state === 'READY_TO_ORDER'; i++) {
+      sGusFast = stepSimulation(sGusFast, 0.05);
     }
-    expect(sHugoFast.flo.taskTimer).toBeLessThan(0.5);
+    expect(sGusFast.waitress.taskTimer).toBeLessThan(0.5);
 
-    // 3. Klaus dislikes 2-top, loves 4/6-top; Agora dislikes 6-top, loves 2/4-top
-    let sPref = makeState('rocket_diner_2');
-    const klausBad = injectWaitingParty(sPref, 'klaus', ['blue', 'blue']);
-    const klausGood = injectWaitingParty(sPref, 'klaus', ['blue', 'blue']);
-    const agoraBad = injectWaitingParty(sPref, 'agora', ['green', 'green']);
-    const agoraGood = injectWaitingParty(sPref, 'agora', ['green', 'green']);
+    // 3. Otto dislikes 2-top, loves 4/6-top; Nook dislikes 6-top, loves 2/4-top
+    let sPref = makeState('moonbase_malt_2');
+    const ottoBad = injectWaitingParty(sPref, 'otto', ['blue', 'blue']);
+    const ottoGood = injectWaitingParty(sPref, 'otto', ['blue', 'blue']);
+    const nookBad = injectWaitingParty(sPref, 'nook', ['green', 'green']);
+    const nookGood = injectWaitingParty(sPref, 'nook', ['green', 'green']);
 
-    sPref = dispatchAction(sPref, { type: 'SEAT_PARTY', partyId: klausBad.id, tableId: 'table_1' }); // 2-top
-    sPref = dispatchAction(sPref, { type: 'SEAT_PARTY', partyId: klausGood.id, tableId: 'table_2' }); // 4-top
-    sPref = dispatchAction(sPref, { type: 'SEAT_PARTY', partyId: agoraBad.id, tableId: 'table_4' }); // 6-top
-    sPref = dispatchAction(sPref, { type: 'SEAT_PARTY', partyId: agoraGood.id, tableId: 'table_3' }); // 2-top
+    sPref = dispatchAction(sPref, { type: 'SEAT_PARTY', partyId: ottoBad.id, tableId: 'table_1' }); // 2-top
+    sPref = dispatchAction(sPref, { type: 'SEAT_PARTY', partyId: ottoGood.id, tableId: 'table_2' }); // 4-top
+    sPref = dispatchAction(sPref, { type: 'SEAT_PARTY', partyId: nookBad.id, tableId: 'table_4' }); // 6-top
+    sPref = dispatchAction(sPref, { type: 'SEAT_PARTY', partyId: nookGood.id, tableId: 'table_3' }); // 2-top
 
-    expect(sPref.parties.find((p) => p.id === klausBad.id)?.tableSizePenaltyActive).toBe(true);
-    expect(sPref.parties.find((p) => p.id === klausBad.id)?.hearts).toBe(
+    expect(sPref.parties.find((p) => p.id === ottoBad.id)?.tableSizePenaltyActive).toBe(true);
+    expect(sPref.parties.find((p) => p.id === ottoBad.id)?.hearts).toBe(
       3.0 - TABLE_SIZE_MISMATCH_HEART_PENALTY,
     );
-    expect(sPref.parties.find((p) => p.id === klausGood.id)?.tableSizePenaltyActive).toBe(false);
-    expect(sPref.parties.find((p) => p.id === agoraBad.id)?.tableSizePenaltyActive).toBe(true);
-    expect(sPref.parties.find((p) => p.id === agoraBad.id)?.hearts).toBe(
+    expect(sPref.parties.find((p) => p.id === ottoGood.id)?.tableSizePenaltyActive).toBe(false);
+    expect(sPref.parties.find((p) => p.id === nookBad.id)?.tableSizePenaltyActive).toBe(true);
+    expect(sPref.parties.find((p) => p.id === nookBad.id)?.hearts).toBe(
       3.0 - TABLE_SIZE_MISMATCH_HEART_PENALTY,
     );
-    expect(sPref.parties.find((p) => p.id === agoraGood.id)?.tableSizePenaltyActive).toBe(false);
+    expect(sPref.parties.find((p) => p.id === nookGood.id)?.tableSizePenaltyActive).toBe(false);
 
-    // 4. VIP Gordon orders 2 consecutive cooked courses
-    let sGor = makeState('greasy_spoon_5', { activeBoosts: ['order_slingshot'] });
-    const gordon = injectWaitingParty(sGor, 'vip_gordon', ['yellow', 'yellow']);
-    expect(gordon.coursesRemaining).toBe(2);
-    sGor = dispatchAction(sGor, { type: 'SEAT_PARTY', partyId: gordon.id, tableId: 'table_1' });
+    // 4. VIP Marguerite orders 2 consecutive cooked courses
+    let sGor = makeState('hustle_hash_5', { activeBoosts: ['order_slingshot'] });
+    const marguerite = injectWaitingParty(sGor, 'vip_marguerite', ['yellow', 'yellow']);
+    expect(marguerite.coursesRemaining).toBe(2);
+    sGor = dispatchAction(sGor, { type: 'SEAT_PARTY', partyId: marguerite.id, tableId: 'table_1' });
     sGor = stepSimulation(sGor, 5.5); // READY_TO_ORDER course 1
     sGor = dispatchAction(sGor, { type: 'TAP_TABLE', tableId: 'table_1' });
     sGor = dispatchAction(sGor, { type: 'TAP_ORDER_WHEEL' });
     sGor = stepSimulation(sGor, 16.0); // slingshot serves course 1 -> finishes eating -> READY_TO_ORDER course 2!
-    expect(sGor.parties.find((p) => p.id === gordon.id)?.state).toBe('READY_TO_ORDER');
-    expect(sGor.parties.find((p) => p.id === gordon.id)?.coursesRemaining).toBe(1);
+    expect(sGor.parties.find((p) => p.id === marguerite.id)?.state).toBe('READY_TO_ORDER');
+    expect(sGor.parties.find((p) => p.id === marguerite.id)?.coursesRemaining).toBe(1);
 
     sGor = dispatchAction(sGor, { type: 'TAP_TABLE', tableId: 'table_1' });
     sGor = dispatchAction(sGor, { type: 'TAP_ORDER_WHEEL' });
     sGor = stepSimulation(sGor, 16.0); // course 2 served & eaten -> READY_FOR_CHECK!
-    expect(sGor.parties.find((p) => p.id === gordon.id)?.state).toBe('READY_FOR_CHECK');
-    expect(sGor.parties.find((p) => p.id === gordon.id)?.coursesRemaining).toBe(0);
+    expect(sGor.parties.find((p) => p.id === marguerite.id)?.state).toBe('READY_FOR_CHECK');
+    expect(sGor.parties.find((p) => p.id === marguerite.id)?.coursesRemaining).toBe(0);
 
-    // 5. VIP Van Ryder wrecks booth at <= 0.5 hearts while still allowing Flo to serve him
-    let sVan = makeState('rocket_diner_5');
-    const van = injectWaitingParty(sVan, 'vip_van_ryder', ['purple', 'purple']);
+    // 5. VIP Baron Von Crumb wrecks booth at <= 0.5 hearts while still allowing Pip to serve him
+    let sVan = makeState('moonbase_malt_5');
+    const van = injectWaitingParty(sVan, 'vip_baron_crumb', ['purple', 'purple']);
     sVan = dispatchAction(sVan, { type: 'SEAT_PARTY', partyId: van.id, tableId: 'table_1' });
     sVan = stepSimulation(sVan, 5.0);
     const vanLive = sVan.parties.find((p) => p.id === van.id)!;
     applyPartyHeartDelta(sVan, vanLive, -2.6); // 3.0 -> 0.4 <= 0.5!
-    expect(sVan.tables[0].wreckedTimer).toBe(VAN_RYDER_WRECK_DURATION_SEC);
+    expect(sVan.tables[0].wreckedTimer).toBe(BARON_CRUMB_WRECK_DURATION_SEC);
     expect(consumeEvents(sVan).events.some((e) => e.type === 'TABLE_WRECKED')).toBe(true);
 
-    // Flo can STILL take Van Ryder's order while he occupies his wrecked booth!
+    // Pip can STILL take Baron Von Crumb's order while he occupies his wrecked booth!
     sVan = consumeEvents(sVan).state;
     sVan = dispatchAction(sVan, { type: 'TAP_TABLE', tableId: 'table_1' });
     sVan = stepSimulation(sVan, 2.5);
@@ -495,7 +495,7 @@ describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 12 
   });
 
   it('respects 5-slot waiting-line backpressure without dropping waves', () => {
-    let s = makeState('greasy_spoon_2');
+    let s = makeState('hustle_hash_2');
     // Step 60s without seating anyone — queue caps cleanly at MAX_QUEUE_SLOTS (5)
     s = stepSimulation(s, 60.0);
     expect(s.waitingQueueIds.length).toBeLessThanOrEqual(MAX_QUEUE_SLOTS);
@@ -506,53 +506,53 @@ describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 12 
 
   it('fires exact-duration float64 customer timer boundaries cleanly (bulk and 0.05s incremental)', () => {
     // 1. Career Wave 1 delaySec = 2.0s (bulk AND 40 x 0.05s)
-    const sWaveBulk = stepSimulation(makeState('greasy_spoon_1'), 2.0);
+    const sWaveBulk = stepSimulation(makeState('hustle_hash_1'), 2.0);
     expect(sWaveBulk.partiesSpawned).toBe(1);
 
-    let sWaveStep = makeState('greasy_spoon_1');
+    let sWaveStep = makeState('hustle_hash_1');
     for (let i = 0; i < 40; i++) {
       sWaveStep = stepSimulation(sWaveStep, 0.05);
     }
     expect(sWaveStep.partiesSpawned).toBe(1);
 
-    // 2. Skip exact 4.0s SKIP_ESCAPING -> WALKOUT_SKIP (bulk AND 80 x 0.05s)
+    // 2. Jinx exact 4.0s JINX_ESCAPING -> WALKOUT_JINX (bulk AND 80 x 0.05s)
     const makeEscapingSkip = (): GameState => {
-      const s = makeState('greasy_spoon_4');
+      const s = makeState('hustle_hash_4');
       s.nextWaveIndex = s.totalPlannedParties;
       s.nextSpillAtSec = 0;
-      const skip = injectWaitingParty(s, 'skip', ['blue', 'blue']);
+      const jinx = injectWaitingParty(s, 'jinx', ['blue', 'blue']);
       s.waitingQueueIds = [];
-      skip.queueSlot = null;
-      skip.state = 'SKIP_ESCAPING';
-      skip.stateTimer = 0;
-      skip.stateDuration = SKIP_ESCAPE_DURATION_SEC; // 4.0s
-      skip.pos = { x: 485, y: 360 };
-      skip.targetPos = { ...VENUE_LAYOUTS.greasy_spoon.stations.doorPos };
+      jinx.queueSlot = null;
+      jinx.state = 'JINX_ESCAPING';
+      jinx.stateTimer = 0;
+      jinx.stateDuration = JINX_ESCAPE_DURATION_SEC; // 4.0s
+      jinx.pos = { x: 485, y: 360 };
+      jinx.targetPos = { ...VENUE_LAYOUTS.hustle_hash.stations.doorPos };
       return s;
     };
 
-    const sSkipBulk = stepSimulation(makeEscapingSkip(), SKIP_ESCAPE_DURATION_SEC);
+    const sSkipBulk = stepSimulation(makeEscapingSkip(), JINX_ESCAPE_DURATION_SEC);
     expect(sSkipBulk.walkouts).toBe(1);
-    expect(sSkipBulk.parties[0]?.state).toBe('WALKOUT_SKIP');
+    expect(sSkipBulk.parties[0]?.state).toBe('WALKOUT_JINX');
 
     let sSkipStep = makeEscapingSkip();
     for (let i = 0; i < 80; i++) {
       sSkipStep = stepSimulation(sSkipStep, 0.05);
     }
     expect(sSkipStep.walkouts).toBe(1);
-    expect(sSkipStep.parties[0]?.state).toBe('WALKOUT_SKIP');
+    expect(sSkipStep.parties[0]?.state).toBe('WALKOUT_JINX');
 
-    // 3. Exact READING_MENU (3.5s Rosie) and EATING (6.0s Rosie) boundaries
-    const sRead = makeState('greasy_spoon_1');
+    // 3. Exact READING_MENU (3.5s Poppy) and EATING (6.0s Poppy) boundaries
+    const sRead = makeState('hustle_hash_1');
     sRead.nextWaveIndex = sRead.totalPlannedParties;
-    const rParty = injectWaitingParty(sRead, 'rosie', ['red', 'red']);
+    const rParty = injectWaitingParty(sRead, 'poppy', ['red', 'red']);
     sRead.waitingQueueIds = [];
     rParty.queueSlot = null;
     rParty.assignedTableId = 'table_1';
     sRead.tables[0].occupiedByPartyId = rParty.id;
     rParty.state = 'READING_MENU';
     rParty.stateTimer = 0;
-    rParty.stateDuration = CUSTOMER_ARCHETYPES.rosie.readDurationSec; // 3.5s
+    rParty.stateDuration = CUSTOMER_ARCHETYPES.poppy.readDurationSec; // 3.5s
     const sReadBulk = stepSimulation(sRead, 3.5);
     expect(sReadBulk.parties[0].state).toBe('READY_TO_ORDER');
 
@@ -562,16 +562,16 @@ describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 12 
     }
     expect(sReadStep.parties[0].state).toBe('READY_TO_ORDER');
 
-    const sEat = makeState('greasy_spoon_1');
+    const sEat = makeState('hustle_hash_1');
     sEat.nextWaveIndex = sEat.totalPlannedParties;
-    const eParty = injectWaitingParty(sEat, 'rosie', ['red', 'red']);
+    const eParty = injectWaitingParty(sEat, 'poppy', ['red', 'red']);
     sEat.waitingQueueIds = [];
     eParty.queueSlot = null;
     eParty.assignedTableId = 'table_1';
     sEat.tables[0].occupiedByPartyId = eParty.id;
     eParty.state = 'EATING';
     eParty.stateTimer = 0;
-    eParty.stateDuration = CUSTOMER_ARCHETYPES.rosie.eatDurationSec; // 6.0s
+    eParty.stateDuration = CUSTOMER_ARCHETYPES.poppy.eatDurationSec; // 6.0s
     eParty.coursesRemaining = 0;
     const sEatBulk = stepSimulation(sEat, 6.0);
     expect(sEatBulk.parties[0].state).toBe('READY_FOR_CHECK');
@@ -583,16 +583,16 @@ describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 12 
     expect(sEatStep.parties[0].state).toBe('READY_FOR_CHECK');
   });
 
-  it('emits PARTY_SEATED strictly before PARTY_WALKOUT and SHIFT_ENDED when low-heart Klaus is seated at a disliked 2-top on walkout #5', () => {
-    let s = makeState('rocket_diner_2');
+  it('emits PARTY_SEATED strictly before PARTY_WALKOUT and SHIFT_ENDED when low-heart Otto is seated at a disliked 2-top on walkout #5', () => {
+    let s = makeState('moonbase_malt_2');
     s.walkouts = 4;
     s.breakdown.orderPoints = 1000;
     s.breakdown.totalScore = 1000;
     s.score = 1000;
-    const klaus = injectWaitingParty(s, 'klaus', ['blue', 'blue']);
-    klaus.hearts = 0.8; // <= 1.0 penalty triggers immediate walkout #5 on neutral 2-top
+    const otto = injectWaitingParty(s, 'otto', ['blue', 'blue']);
+    otto.hearts = 0.8; // <= 1.0 penalty triggers immediate walkout #5 on neutral 2-top
 
-    s = dispatchAction(s, { type: 'SEAT_PARTY', partyId: klaus.id, tableId: 'table_1' });
+    s = dispatchAction(s, { type: 'SEAT_PARTY', partyId: otto.id, tableId: 'table_1' });
     const eventTypes = consumeEvents(s).events.map((e) => e.type);
 
     expect(eventTypes).toEqual(['PARTY_SEATED', 'PARTY_WALKOUT', 'SHIFT_ENDED']);
@@ -602,31 +602,31 @@ describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 12 
     expect(s.result?.walkouts).toBe(5);
   });
 
-  it('enforces table_wrecked rejections on SEAT_PARTY, TAP_TABLE, and Van Ryder double-tap Check+Bus, recovering cleanly after 8s', () => {
-    let s = makeState('rocket_diner_5');
+  it('enforces table_wrecked rejections on SEAT_PARTY, TAP_TABLE, and Baron Von Crumb double-tap Check+Bus, recovering cleanly after 8s', () => {
+    let s = makeState('moonbase_malt_5');
     s.nextWaveIndex = s.totalPlannedParties;
     s.nextSpillAtSec = 0;
     s.nextRocketAtSec = 0;
 
     // 1. SEAT_PARTY onto a wrecked booth emits ACTION_REJECTED('table_wrecked')
     const table1 = s.tables.find((t) => t.id === 'table_1')!;
-    table1.wreckedTimer = VAN_RYDER_WRECK_DURATION_SEC;
-    const rosie = injectWaitingParty(s, 'rosie', ['red', 'red']);
+    table1.wreckedTimer = BARON_CRUMB_WRECK_DURATION_SEC;
+    const poppy = injectWaitingParty(s, 'poppy', ['red', 'red']);
     s = consumeEvents(s).state;
-    s = dispatchAction(s, { type: 'SEAT_PARTY', partyId: rosie.id, tableId: 'table_1' });
+    s = dispatchAction(s, { type: 'SEAT_PARTY', partyId: poppy.id, tableId: 'table_1' });
     const seatRej = consumeEvents(s).events.find((e) => e.type === 'ACTION_REJECTED');
     expect(seatRej?.type === 'ACTION_REJECTED' && seatRej.reason).toBe('table_wrecked');
     expect(s.tables.find((t) => t.id === 'table_1')!.occupiedByPartyId).toBeNull();
 
-    // 2. Double-tap Check+Bus on VIP Van Ryder while his booth is wrecked collects check,
+    // 2. Double-tap Check+Bus on VIP Baron Von Crumb while his booth is wrecked collects check,
     //    emits table_wrecked, and leaves booth dirty until repaired after 8s
-    let sVan = makeState('rocket_diner_5');
+    let sVan = makeState('moonbase_malt_5');
     sVan.nextWaveIndex = sVan.totalPlannedParties;
     sVan.nextSpillAtSec = 0;
     sVan.nextRocketAtSec = 0;
     const table2 = sVan.tables.find((t) => t.id === 'table_2')!;
     const table3 = sVan.tables.find((t) => t.id === 'table_3')!;
-    const anchorGuest = injectWaitingParty(sVan, 'rosie', ['red', 'red']);
+    const anchorGuest = injectWaitingParty(sVan, 'poppy', ['red', 'red']);
     sVan.waitingQueueIds = [];
     anchorGuest.queueSlot = null;
     anchorGuest.assignedTableId = table3.id;
@@ -636,7 +636,7 @@ describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 12 
     anchorGuest.stateDuration = 60;
     table3.occupiedByPartyId = anchorGuest.id;
 
-    const van = injectWaitingParty(sVan, 'vip_van_ryder', ['purple', 'purple']);
+    const van = injectWaitingParty(sVan, 'vip_baron_crumb', ['purple', 'purple']);
     sVan.waitingQueueIds = [];
     van.queueSlot = null;
     van.assignedTableId = table2.id;
@@ -645,10 +645,10 @@ describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 12 
     van.state = 'READY_FOR_CHECK';
     van.hearts = 1.0;
     table2.occupiedByPartyId = van.id;
-    triggerVanRyderTableWreck(sVan, van, table2);
-    expect(table2.wreckedTimer).toBe(VAN_RYDER_WRECK_DURATION_SEC);
+    triggerBaronCrumbTableWreck(sVan, van, table2);
+    expect(table2.wreckedTimer).toBe(BARON_CRUMB_WRECK_DURATION_SEC);
 
-    sVan.flo.pos = { ...table2.servicePos };
+    sVan.waitress.pos = { ...table2.servicePos };
     sVan = consumeEvents(sVan).state;
     sVan = dispatchAction(sVan, { type: 'TAP_TABLE', tableId: 'table_2', doubleTap: true });
     sVan = stepSimulation(sVan, 0.05);
@@ -666,7 +666,7 @@ describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 12 
     const dirtyRej = consumeEvents(sVan).events.find((e) => e.type === 'ACTION_REJECTED');
     expect(dirtyRej?.type === 'ACTION_REJECTED' && dirtyRej.reason).toBe('table_wrecked');
 
-    sVan = stepSimulation(sVan, VAN_RYDER_WRECK_DURATION_SEC);
+    sVan = stepSimulation(sVan, BARON_CRUMB_WRECK_DURATION_SEC);
     expect(sVan.tables.find((t) => t.id === 'table_2')!.wreckedTimer).toBe(0);
     sVan = consumeEvents(sVan).state;
     sVan = dispatchAction(sVan, { type: 'TAP_TABLE', tableId: 'table_2' });
@@ -675,15 +675,15 @@ describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 12 
     expect(consumeEvents(sVan).events.some((e) => e.type === 'DISHES_CLEARED')).toBe(true);
   });
 
-  it('Shakes McGee walkout leaves booth clean before Coffee #1 and dirty after Coffee #1, and Maddie earns full +150 tip at 3.0 hearts', () => {
-    // Subcase A: Shakes walkout BEFORE Coffee #1 (coursesRemaining === 2) -> booth stays CLEAN
-    let sBefore = makeState('greasy_spoon_4');
+  it('Fizz Malone walkout leaves booth clean before Coffee #1 and dirty after Coffee #1, and Dahlia earns full +150 tip at 3.0 hearts', () => {
+    // Subcase A: Fizz walkout BEFORE Coffee #1 (coursesRemaining === 2) -> booth stays CLEAN
+    let sBefore = makeState('hustle_hash_4');
     sBefore.nextWaveIndex = sBefore.totalPlannedParties;
     sBefore.nextSpillAtSec = 0;
-    const shakesA = injectWaitingParty(sBefore, 'shakes', ['red', 'red']);
-    sBefore = dispatchAction(sBefore, { type: 'SEAT_PARTY', partyId: shakesA.id, tableId: 'table_1' });
+    const fizzA = injectWaitingParty(sBefore, 'fizz', ['red', 'red']);
+    sBefore = dispatchAction(sBefore, { type: 'SEAT_PARTY', partyId: fizzA.id, tableId: 'table_1' });
     sBefore = stepSimulation(sBefore, 2.0);
-    const pA = sBefore.parties.find((p) => p.id === shakesA.id)!;
+    const pA = sBefore.parties.find((p) => p.id === fizzA.id)!;
     expect(pA.state).toBe('READY_TO_ORDER');
     expect(pA.coursesRemaining).toBe(2);
     pA.hearts = 0.001;
@@ -691,59 +691,59 @@ describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 12 
     expect(sBefore.walkouts).toBe(1);
     expect(sBefore.tables.find((t) => t.id === 'table_1')!.cleanState).toBe('clean');
 
-    // Subcase B: Shakes walkout AFTER Coffee #1 (coursesRemaining === 1) -> booth becomes DIRTY
-    let sAfter = makeState('greasy_spoon_4');
+    // Subcase B: Fizz walkout AFTER Coffee #1 (coursesRemaining === 1) -> booth becomes DIRTY
+    let sAfter = makeState('hustle_hash_4');
     sAfter.nextWaveIndex = sAfter.totalPlannedParties;
     sAfter.nextSpillAtSec = 0;
-    const shakesB = injectWaitingParty(sAfter, 'shakes', ['red', 'red']);
-    sAfter = dispatchAction(sAfter, { type: 'SEAT_PARTY', partyId: shakesB.id, tableId: 'table_1' });
+    const fizzB = injectWaitingParty(sAfter, 'fizz', ['red', 'red']);
+    sAfter = dispatchAction(sAfter, { type: 'SEAT_PARTY', partyId: fizzB.id, tableId: 'table_1' });
     sAfter = stepSimulation(sAfter, 2.0);
-    sAfter.flo.hands = [{ kind: 'COFFEE_CUP' }];
-    sAfter.flo.pos = { ...sAfter.tables.find((t) => t.id === 'table_1')!.servicePos };
+    sAfter.waitress.hands = [{ kind: 'COFFEE_CUP' }];
+    sAfter.waitress.pos = { ...sAfter.tables.find((t) => t.id === 'table_1')!.servicePos };
     sAfter = dispatchAction(sAfter, { type: 'TAP_TABLE', tableId: 'table_1' });
     sAfter = stepSimulation(sAfter, 0.1);
-    const pB = sAfter.parties.find((p) => p.id === shakesB.id)!;
+    const pB = sAfter.parties.find((p) => p.id === fizzB.id)!;
     expect(pB.state).toBe('EATING');
     expect(pB.coursesRemaining).toBe(1);
     // Finish Coffee #1 -> READY_TO_ORDER for Coffee #2, then walkout
-    sAfter = stepSimulation(sAfter, CUSTOMER_ARCHETYPES.shakes.eatDurationSec + 0.1);
-    const pB2 = sAfter.parties.find((p) => p.id === shakesB.id)!;
+    sAfter = stepSimulation(sAfter, CUSTOMER_ARCHETYPES.fizz.eatDurationSec + 0.1);
+    const pB2 = sAfter.parties.find((p) => p.id === fizzB.id)!;
     expect(pB2.state).toBe('READY_TO_ORDER');
     pB2.hearts = 0.001;
     sAfter = stepSimulation(sAfter, 0.5);
     expect(sAfter.walkouts).toBe(1);
     expect(sAfter.tables.find((t) => t.id === 'table_1')!.cleanState).toBe('dirty');
 
-    // Subcase C: Maddie end-to-end (starts 1.5 -> Podium menu -> seated Coffee soothe to 3.0 -> +150 full-heart tip bonus)
-    let sMad = makeState('deep_sea_1');
+    // Subcase C: Dahlia end-to-end (starts 1.5 -> Podium menu -> seated Coffee soothe to 3.0 -> +150 full-heart tip bonus)
+    let sMad = makeState('lagoon_luau_1');
     sMad.nextWaveIndex = sMad.totalPlannedParties;
     sMad.nextSpillAtSec = 0;
-    const maddie = injectWaitingParty(sMad, 'maddie', ['yellow', 'yellow']);
-    expect(maddie.hearts).toBe(MADDIE_START_HEARTS); // 1.5
+    const dahlia = injectWaitingParty(sMad, 'dahlia', ['yellow', 'yellow']);
+    expect(dahlia.hearts).toBe(DAHLIA_START_HEARTS); // 1.5
 
-    // Give Maddie a Podium menu in line (+1.5 -> 3.0)
-    sMad.flo.hands = [{ kind: 'MENU' }];
-    sMad.flo.pos = { x: VENUE_LAYOUTS.deep_sea.stations.queueServiceX, y: maddie.pos.y };
-    sMad = dispatchAction(sMad, { type: 'TAP_WAITING_PARTY', partyId: maddie.id });
+    // Give Dahlia a Podium menu in line (+1.5 -> 3.0)
+    sMad.waitress.hands = [{ kind: 'MENU' }];
+    sMad.waitress.pos = { x: VENUE_LAYOUTS.lagoon_luau.stations.queueServiceX, y: dahlia.pos.y };
+    sMad = dispatchAction(sMad, { type: 'TAP_WAITING_PARTY', partyId: dahlia.id });
     sMad = stepSimulation(sMad, 0.2);
-    expect(sMad.parties.find((p) => p.id === maddie.id)!.hearts).toBeGreaterThanOrEqual(2.9);
+    expect(sMad.parties.find((p) => p.id === dahlia.id)!.hearts).toBeGreaterThanOrEqual(2.9);
 
-    // Seat Maddie at table_1 -> take her order -> soothe with Coffee while WAITING_FOR_FOOD back to 3.0
-    sMad = dispatchAction(sMad, { type: 'SEAT_PARTY', partyId: maddie.id, tableId: 'table_1' });
+    // Seat Dahlia at table_1 -> take her order -> soothe with Coffee while WAITING_FOR_FOOD back to 3.0
+    sMad = dispatchAction(sMad, { type: 'SEAT_PARTY', partyId: dahlia.id, tableId: 'table_1' });
     sMad = stepSimulation(sMad, 4.0);
-    sMad.flo.pos = { ...sMad.tables.find((t) => t.id === 'table_1')!.servicePos };
+    sMad.waitress.pos = { ...sMad.tables.find((t) => t.id === 'table_1')!.servicePos };
     sMad = dispatchAction(sMad, { type: 'TAP_TABLE', tableId: 'table_1' });
     sMad = stepSimulation(sMad, 0.35);
-    const mWaiting = sMad.parties.find((p) => p.id === maddie.id)!;
+    const mWaiting = sMad.parties.find((p) => p.id === dahlia.id)!;
     expect(mWaiting.state).toBe('WAITING_FOR_FOOD');
     mWaiting.hearts = 2.0; // drop before coffee soothe
-    sMad.flo.hands = [{ kind: 'COFFEE_CUP' }];
+    sMad.waitress.hands = [{ kind: 'COFFEE_CUP' }];
     sMad = dispatchAction(sMad, { type: 'TAP_TABLE', tableId: 'table_1' });
     sMad = stepSimulation(sMad, 0.35);
-    const mSoothed = sMad.parties.find((p) => p.id === maddie.id)!;
+    const mSoothed = sMad.parties.find((p) => p.id === dahlia.id)!;
     expect(mSoothed.hearts).toBeGreaterThanOrEqual(2.95);
 
-    // Move Maddie directly to READY_FOR_CHECK at 3.0 hearts and verify exact +150 fullHeartTipBonus
+    // Move Dahlia directly to READY_FOR_CHECK at 3.0 hearts and verify exact +150 fullHeartTipBonus
     mSoothed.state = 'READY_FOR_CHECK';
     mSoothed.hearts = 3.0;
     sMad.actionChain.lastAction = null;
@@ -755,13 +755,13 @@ describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 12 
     const checkEv = consumeEvents(sMad).events.find((e) => e.type === 'CHECK_COLLECTED');
     expect(checkEv?.type).toBe('CHECK_COLLECTED');
     const expectedHeartTip = Math.round(
-      3.0 * HEART_TIP_POINTS_PER_HEART * CUSTOMER_ARCHETYPES.maddie.tipMultiplier * maddie.size,
+      3.0 * HEART_TIP_POINTS_PER_HEART * CUSTOMER_ARCHETYPES.dahlia.tipMultiplier * dahlia.size,
     );
     const expectedPoints =
       BASE_ACTION_POINTS.PICK_UP_CHECK +
       expectedHeartTip +
-      CUSTOMER_ARCHETYPES.maddie.fullHeartTipBonus;
-    expect(CUSTOMER_ARCHETYPES.maddie.fullHeartTipBonus).toBe(150);
+      CUSTOMER_ARCHETYPES.dahlia.fullHeartTipBonus;
+    expect(CUSTOMER_ARCHETYPES.dahlia.fullHeartTipBonus).toBe(150);
     if (checkEv?.type === 'CHECK_COLLECTED') {
       expect(checkEv.points).toBe(expectedPoints);
       expect(checkEv.points - (BASE_ACTION_POINTS.PICK_UP_CHECK + expectedHeartTip)).toBe(150);

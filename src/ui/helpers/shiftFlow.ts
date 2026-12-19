@@ -215,7 +215,7 @@ export interface NextCareerLevelInfo {
 
 /**
  * Resolves the next career shift after a shift finishes, explicitly honoring
- * `save.levels[nextLevel.id]?.unlocked` across Shift 5 -> Deep Sea and Shift 10 -> Rocket Diner
+ * `save.levels[nextLevel.id]?.unlocked` across Shift 5 -> Lagoon Luau and Shift 10 -> Moonbase Malt Shop
  * venue boundaries.
  */
 export function resolveNextCareerLevel(
@@ -347,9 +347,9 @@ export function formatReceiptStatus(result: ShiftResult): {
       headline: 'SHIFT COMPLETE!',
       subtext:
         result.starsEarned === 3
-          ? 'Three-star DinerTown legend! Cookie is beaming!'
+          ? 'Three-star Hashville legend! Chef Bram is beaming!'
           : result.starsEarned === 2
-            ? 'Great hustle, Flo! Bonus coins added to the till!'
+            ? 'Great hustle, Pip! Bonus coins added to the till!'
             : 'Shift cleared! Upgrade your diner for 3 stars!',
     };
   }

@@ -100,8 +100,8 @@ function deepFreeze<T>(value: T): T {
 
 function makeShiftResult(overrides: Partial<ShiftResult> = {}): ShiftResult {
   return {
-    levelId: 'greasy_spoon_1',
-    venueId: 'greasy_spoon',
+    levelId: 'hustle_hash_1',
+    venueId: 'hustle_hash',
     mode: 'career',
     won: true,
     failReason: null,
@@ -156,15 +156,15 @@ describe('1. Fresh default save & schema invariants', () => {
     expect(save.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
     expect(save.coins).toBe(STARTING_COINS);
     expect(save.totalStars).toBe(0);
-    expect(save.unlockedVenues).toEqual(['greasy_spoon']);
+    expect(save.unlockedVenues).toEqual(['hustle_hash']);
 
-    // All 15 canonical campaign levels present; ONLY greasy_spoon_1 unlocked
+    // All 15 canonical campaign levels present; ONLY hustle_hash_1 unlocked
     expect(Object.keys(save.levels)).toHaveLength(15);
     for (const lvl of LEVELS) {
       const progress = save.levels[lvl.id];
       expect(progress).toBeDefined();
       expect(progress.levelId).toBe(lvl.id);
-      expect(progress.unlocked).toBe(lvl.id === 'greasy_spoon_1');
+      expect(progress.unlocked).toBe(lvl.id === 'hustle_hash_1');
       expect(progress.completed).toBe(false);
       expect(progress.bestStars).toBe(0);
       expect(progress.bestScore).toBe(0);
@@ -205,12 +205,12 @@ describe('1. Fresh default save & schema invariants', () => {
     // Distinct calls allocate isolated objects
     const other = createDefaultSaveData();
     other.coins = 999;
-    other.unlockedVenues.push('deep_sea');
-    other.upgradesByVenue.greasy_spoon.flo_shoes = 2;
+    other.unlockedVenues.push('lagoon_luau');
+    other.upgradesByVenue.hustle_hash.waitress_shoes = 2;
     other.settings.seenTutorials.push('tip_1');
     expect(save.coins).toBe(0);
-    expect(save.unlockedVenues).toEqual(['greasy_spoon']);
-    expect(save.upgradesByVenue.greasy_spoon.flo_shoes).toBe(0);
+    expect(save.unlockedVenues).toEqual(['hustle_hash']);
+    expect(save.upgradesByVenue.hustle_hash.waitress_shoes).toBe(0);
     expect(save.settings.seenTutorials).toEqual([]);
   });
 });
@@ -225,13 +225,13 @@ describe('2. Round-trip persistence & storage fault resilience', () => {
     save = recordShiftResult(
       save,
       makeShiftResult({
-        levelId: 'greasy_spoon_1',
+        levelId: 'hustle_hash_1',
         starsEarned: 3,
         score: 5600,
         totalCoinsEarned: 405,
       }),
     );
-    save = purchaseUpgrade(save, 'greasy_spoon', 'flo_shoes');
+    save = purchaseUpgrade(save, 'hustle_hash', 'waitress_shoes');
     save = updateSettings(save, {
       sfxMuted: true,
       bgmVolume: 0.35,
@@ -247,7 +247,7 @@ describe('2. Round-trip persistence & storage fault resilience', () => {
     const reset = resetSaveData();
     expect(reset.coins).toBe(0);
     expect(reset.totalStars).toBe(0);
-    expect(reset.levels.greasy_spoon_1.completed).toBe(false);
+    expect(reset.levels.hustle_hash_1.completed).toBe(false);
     expect(loadSaveData()).toEqual(reset);
   });
 
@@ -327,8 +327,8 @@ describe('3. Corrupt & adversarial JSON sanitization', () => {
       const loaded = loadSaveData();
       expect(loaded.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
       expect(loaded.coins).toBe(0);
-      expect(loaded.unlockedVenues).toEqual(['greasy_spoon']);
-      expect(loaded.levels.greasy_spoon_1.unlocked).toBe(true);
+      expect(loaded.unlockedVenues).toEqual(['hustle_hash']);
+      expect(loaded.levels.hustle_hash_1.unlocked).toBe(true);
     }
   });
 
@@ -337,20 +337,20 @@ describe('3. Corrupt & adversarial JSON sanitization', () => {
       schemaVersion: 1,
       coins: -500,
       totalStars: 999,
-      unlockedVenues: ['greasy_spoon', 'greasy_spoon', 'hacked_venue', '__proto__'],
+      unlockedVenues: ['hustle_hash', 'hustle_hash', 'hacked_venue', '__proto__'],
       levels: {
         __proto__: { polluted: true },
         constructor: { hacked: true },
-        greasy_spoon_1: {
-          levelId: 'greasy_spoon_1',
+        hustle_hash_1: {
+          levelId: 'hustle_hash_1',
           unlocked: false,
           completed: false,
           bestStars: 3, // tampered: completed=false must force bestStars=0
           bestScore: -120,
           timesPlayed: 4.8,
         },
-        greasy_spoon_2: {
-          levelId: 'greasy_spoon_2',
+        hustle_hash_2: {
+          levelId: 'hustle_hash_2',
           unlocked: true,
           completed: true,
           bestStars: 99, // clamped to 3
@@ -360,25 +360,25 @@ describe('3. Corrupt & adversarial JSON sanitization', () => {
         evil_level: { unlocked: true, completed: true, bestStars: 3 },
       },
       upgradesByVenue: {
-        greasy_spoon: {
-          flo_shoes: 99, // clamped to maxTier 3
+        hustle_hash: {
+          waitress_shoes: 99, // clamped to maxTier 3
           coffee_machine: -4, // clamped to 0
           dish_bin: 1.9, // floored to 1
-          snack_counter: 2, // INVALID in greasy_spoon -> forced to 0!
+          snack_counter: 2, // INVALID in hustle_hash -> forced to 0!
           evil_upgrade: 5,
         },
-        deep_sea: {
-          snack_counter: 2, // valid in deep_sea
+        lagoon_luau: {
+          snack_counter: 2, // valid in lagoon_luau
         },
       },
       ownedDecor: ['floor_classic_mint', 'floor_classic_mint', 'fake_decor', 'floor_starlight'],
       decorByVenue: {
-        greasy_spoon: {
+        hustle_hash: {
           floor: 'sign_classic_neon', // wrong slot -> fallback to floor_classic_mint
           signage: 'sign_gold_marquee', // unowned -> fallback to sign_classic_neon
           counter: 'counter_chrome',
         },
-        deep_sea: {
+        lagoon_luau: {
           floor: 'floor_starlight', // owned + matching slot -> preserved!
           signage: 'sign_classic_neon',
           counter: 'counter_chrome',
@@ -387,8 +387,8 @@ describe('3. Corrupt & adversarial JSON sanitization', () => {
       unlockedHats: ['none', 'none', 'diner_visor', 'fake_hat'],
       equippedHat: 'golden_crown', // unowned -> fallback to 'none'
       endlessRecords: {
-        greasy_spoon: {
-          venueId: 'greasy_spoon',
+        hustle_hash: {
+          venueId: 'hustle_hash',
           highScore: -50,
           bestWave: 7.9,
           bestPartiesServed: 1e20,
@@ -422,22 +422,22 @@ describe('3. Corrupt & adversarial JSON sanitization', () => {
 
     // Numeric clamping & recomputed totals
     expect(loaded.coins).toBe(0);
-    expect(loaded.levels.greasy_spoon_1.unlocked).toBe(true);
-    expect(loaded.levels.greasy_spoon_1.bestStars).toBe(0);
-    expect(loaded.levels.greasy_spoon_1.bestScore).toBe(0);
-    expect(loaded.levels.greasy_spoon_1.timesPlayed).toBe(4);
-    expect(loaded.levels.greasy_spoon_2.bestStars).toBe(3);
-    expect(loaded.levels.greasy_spoon_2.bestScore).toBe(Number.MAX_SAFE_INTEGER);
-    expect(loaded.levels.greasy_spoon_2.timesPlayed).toBe(0);
-    expect(loaded.levels.greasy_spoon_3.unlocked).toBe(true); // unlocked by greasy_spoon_2 completion
+    expect(loaded.levels.hustle_hash_1.unlocked).toBe(true);
+    expect(loaded.levels.hustle_hash_1.bestStars).toBe(0);
+    expect(loaded.levels.hustle_hash_1.bestScore).toBe(0);
+    expect(loaded.levels.hustle_hash_1.timesPlayed).toBe(4);
+    expect(loaded.levels.hustle_hash_2.bestStars).toBe(3);
+    expect(loaded.levels.hustle_hash_2.bestScore).toBe(Number.MAX_SAFE_INTEGER);
+    expect(loaded.levels.hustle_hash_2.timesPlayed).toBe(0);
+    expect(loaded.levels.hustle_hash_3.unlocked).toBe(true); // unlocked by hustle_hash_2 completion
     expect(loaded.totalStars).toBe(3); // recomputed strictly from levels (NOT 999)
 
-    // Upgrades clamped + greasy_spoon.snack_counter forced to 0
-    expect(loaded.upgradesByVenue.greasy_spoon.flo_shoes).toBe(3);
-    expect(loaded.upgradesByVenue.greasy_spoon.coffee_machine).toBe(0);
-    expect(loaded.upgradesByVenue.greasy_spoon.dish_bin).toBe(1);
-    expect(loaded.upgradesByVenue.greasy_spoon.snack_counter).toBe(0);
-    expect(loaded.upgradesByVenue.deep_sea.snack_counter).toBe(2);
+    // Upgrades clamped + hustle_hash.snack_counter forced to 0
+    expect(loaded.upgradesByVenue.hustle_hash.waitress_shoes).toBe(3);
+    expect(loaded.upgradesByVenue.hustle_hash.coffee_machine).toBe(0);
+    expect(loaded.upgradesByVenue.hustle_hash.dish_bin).toBe(1);
+    expect(loaded.upgradesByVenue.hustle_hash.snack_counter).toBe(0);
+    expect(loaded.upgradesByVenue.lagoon_luau.snack_counter).toBe(2);
 
     // Decor & Hats sanitized
     expect(loaded.ownedDecor).toEqual([
@@ -446,15 +446,15 @@ describe('3. Corrupt & adversarial JSON sanitization', () => {
       'counter_chrome',
       'floor_starlight',
     ]);
-    expect(loaded.decorByVenue.greasy_spoon.floor).toBe('floor_classic_mint');
-    expect(loaded.decorByVenue.greasy_spoon.signage).toBe('sign_classic_neon');
-    expect(loaded.decorByVenue.deep_sea.floor).toBe('floor_starlight');
+    expect(loaded.decorByVenue.hustle_hash.floor).toBe('floor_classic_mint');
+    expect(loaded.decorByVenue.hustle_hash.signage).toBe('sign_classic_neon');
+    expect(loaded.decorByVenue.lagoon_luau.floor).toBe('floor_starlight');
     expect(loaded.unlockedHats).toEqual(['none', 'diner_visor']);
     expect(loaded.equippedHat).toBe('none');
 
     // Endless records & settings sanitized
-    expect(loaded.endlessRecords.greasy_spoon).toEqual({
-      venueId: 'greasy_spoon',
+    expect(loaded.endlessRecords.hustle_hash).toEqual({
+      venueId: 'hustle_hash',
       highScore: 0,
       bestWave: 7,
       bestPartiesServed: Number.MAX_SAFE_INTEGER,
@@ -489,30 +489,30 @@ describe('4. 15-shift / 3-venue campaign progression (OR venue unlock semantics)
   it('unlocks next venue via Path A: completing Shift 5 (even with < 10 stars)', () => {
     let save = createDefaultSaveData();
 
-    // Complete Greasy Spoon Shifts 1..4 at 1★ each (4★ total < 10★, Shift 5 incomplete)
+    // Complete Hustle & Hash Diner Shifts 1..4 at 1★ each (4★ total < 10★, Shift 5 incomplete)
     for (let i = 1; i <= 4; i += 1) {
       save = recordShiftResult(
         save,
         makeShiftResult({
-          levelId: `greasy_spoon_${i}`,
-          venueId: 'greasy_spoon',
+          levelId: `hustle_hash_${i}`,
+          venueId: 'hustle_hash',
           won: true,
           starsEarned: 1,
           score: 1800,
           totalCoinsEarned: 90,
         }),
       );
-      expect(save.levels[`greasy_spoon_${i + 1}`].unlocked).toBe(true);
-      expect(save.unlockedVenues).toEqual(['greasy_spoon']);
-      expect(save.levels.deep_sea_1.unlocked).toBe(false);
+      expect(save.levels[`hustle_hash_${i + 1}`].unlocked).toBe(true);
+      expect(save.unlockedVenues).toEqual(['hustle_hash']);
+      expect(save.levels.lagoon_luau_1.unlocked).toBe(false);
     }
 
-    // Complete Shift 5 (VIP Boss Gordon) with 1★ (5★ total < 10★) -> unlocks deep_sea + deep_sea_1!
+    // Complete Shift 5 (VIP Boss Marguerite) with 1★ (5★ total < 10★) -> unlocks lagoon_luau + lagoon_luau_1!
     save = recordShiftResult(
       save,
       makeShiftResult({
-        levelId: 'greasy_spoon_5',
-        venueId: 'greasy_spoon',
+        levelId: 'hustle_hash_5',
+        venueId: 'hustle_hash',
         won: true,
         starsEarned: 1,
         score: 2600,
@@ -520,17 +520,17 @@ describe('4. 15-shift / 3-venue campaign progression (OR venue unlock semantics)
       }),
     );
     expect(save.totalStars).toBe(5);
-    expect(save.unlockedVenues).toEqual(['greasy_spoon', 'deep_sea']);
-    expect(save.levels.deep_sea_1.unlocked).toBe(true);
-    expect(save.levels.deep_sea_2.unlocked).toBe(false);
+    expect(save.unlockedVenues).toEqual(['hustle_hash', 'lagoon_luau']);
+    expect(save.levels.lagoon_luau_1.unlocked).toBe(true);
+    expect(save.levels.lagoon_luau_2.unlocked).toBe(false);
 
-    // Complete Deep Sea Shifts 1..5 at 1★ each -> unlocks rocket_diner + rocket_diner_1!
+    // Complete Lagoon Luau Shifts 1..5 at 1★ each -> unlocks moonbase_malt + moonbase_malt_1!
     for (let i = 1; i <= 5; i += 1) {
       save = recordShiftResult(
         save,
         makeShiftResult({
-          levelId: `deep_sea_${i}`,
-          venueId: 'deep_sea',
+          levelId: `lagoon_luau_${i}`,
+          venueId: 'lagoon_luau',
           won: true,
           starsEarned: 1,
           score: 2800,
@@ -539,16 +539,16 @@ describe('4. 15-shift / 3-venue campaign progression (OR venue unlock semantics)
       );
     }
     expect(save.totalStars).toBe(10);
-    expect(save.unlockedVenues).toEqual(['greasy_spoon', 'deep_sea', 'rocket_diner']);
-    expect(save.levels.rocket_diner_1.unlocked).toBe(true);
+    expect(save.unlockedVenues).toEqual(['hustle_hash', 'lagoon_luau', 'moonbase_malt']);
+    expect(save.levels.moonbase_malt_1.unlocked).toBe(true);
 
-    // Complete all Rocket Diner Shifts 1..5 at 3★ without error after final shift
+    // Complete all Moonbase Malt Shop Shifts 1..5 at 3★ without error after final shift
     for (let i = 1; i <= 5; i += 1) {
       save = recordShiftResult(
         save,
         makeShiftResult({
-          levelId: `rocket_diner_${i}`,
-          venueId: 'rocket_diner',
+          levelId: `moonbase_malt_${i}`,
+          venueId: 'moonbase_malt',
           won: true,
           starsEarned: 3,
           score: 9000,
@@ -556,20 +556,20 @@ describe('4. 15-shift / 3-venue campaign progression (OR venue unlock semantics)
         }),
       );
     }
-    expect(save.levels.rocket_diner_5.completed).toBe(true);
-    expect(save.levels.rocket_diner_5.bestStars).toBe(3);
+    expect(save.levels.moonbase_malt_5.completed).toBe(true);
+    expect(save.levels.moonbase_malt_5.bestStars).toBe(3);
   });
 
   it('unlocks next venue via Path B: reaching >= 10 stars in previous venue without Shift 5', () => {
     let save = createDefaultSaveData();
 
-    // Shifts 1..3 at 3★ each = 9★ (< 10★) and Shift 5 NOT completed -> deep_sea stays LOCKED!
+    // Shifts 1..3 at 3★ each = 9★ (< 10★) and Shift 5 NOT completed -> lagoon_luau stays LOCKED!
     for (let i = 1; i <= 3; i += 1) {
       save = recordShiftResult(
         save,
         makeShiftResult({
-          levelId: `greasy_spoon_${i}`,
-          venueId: 'greasy_spoon',
+          levelId: `hustle_hash_${i}`,
+          venueId: 'hustle_hash',
           won: true,
           starsEarned: 3,
           score: 6000,
@@ -578,15 +578,15 @@ describe('4. 15-shift / 3-venue campaign progression (OR venue unlock semantics)
       );
     }
     expect(save.totalStars).toBe(9);
-    expect(save.unlockedVenues).toEqual(['greasy_spoon']);
-    expect(save.levels.deep_sea_1.unlocked).toBe(false);
+    expect(save.unlockedVenues).toEqual(['hustle_hash']);
+    expect(save.levels.lagoon_luau_1.unlocked).toBe(false);
 
-    // Shift 4 at 1★ brings Greasy Spoon stars to 10★ (Shift 5 still NOT completed) -> unlocks deep_sea + deep_sea_1!
+    // Shift 4 at 1★ brings Hustle & Hash Diner stars to 10★ (Shift 5 still NOT completed) -> unlocks lagoon_luau + lagoon_luau_1!
     save = recordShiftResult(
       save,
       makeShiftResult({
-        levelId: 'greasy_spoon_4',
-        venueId: 'greasy_spoon',
+        levelId: 'hustle_hash_4',
+        venueId: 'hustle_hash',
         won: true,
         starsEarned: 1,
         score: 2500,
@@ -594,10 +594,10 @@ describe('4. 15-shift / 3-venue campaign progression (OR venue unlock semantics)
       }),
     );
     expect(save.totalStars).toBe(10);
-    expect(save.levels.greasy_spoon_5.completed).toBe(false);
-    expect(save.levels.greasy_spoon_5.unlocked).toBe(true);
-    expect(save.unlockedVenues).toEqual(['greasy_spoon', 'deep_sea']);
-    expect(save.levels.deep_sea_1.unlocked).toBe(true);
+    expect(save.levels.hustle_hash_5.completed).toBe(false);
+    expect(save.levels.hustle_hash_5.unlocked).toBe(true);
+    expect(save.unlockedVenues).toEqual(['hustle_hash', 'lagoon_luau']);
+    expect(save.levels.lagoon_luau_1.unlocked).toBe(true);
   });
 
   it('keeps replays idempotent, never double-counts star bonus coins, and handles losses & bad inputs safely', () => {
@@ -607,7 +607,7 @@ describe('4. 15-shift / 3-venue campaign progression (OR venue unlock semantics)
     save = recordShiftResult(
       save,
       makeShiftResult({
-        levelId: 'greasy_spoon_1',
+        levelId: 'hustle_hash_1',
         won: false,
         failReason: 'too_many_walkouts',
         starsEarned: 3, // adversarial stars on a loss -> MUST be ignored
@@ -615,10 +615,10 @@ describe('4. 15-shift / 3-venue campaign progression (OR venue unlock semantics)
         totalCoinsEarned: 0,
       }),
     );
-    expect(save.levels.greasy_spoon_1.completed).toBe(false);
-    expect(save.levels.greasy_spoon_1.bestStars).toBe(0);
-    expect(save.levels.greasy_spoon_1.timesPlayed).toBe(1);
-    expect(save.levels.greasy_spoon_2.unlocked).toBe(false);
+    expect(save.levels.hustle_hash_1.completed).toBe(false);
+    expect(save.levels.hustle_hash_1.bestStars).toBe(0);
+    expect(save.levels.hustle_hash_1.timesPlayed).toBe(1);
+    expect(save.levels.hustle_hash_2.unlocked).toBe(false);
     expect(save.totalStars).toBe(0);
 
     // Win shift 1 with 3★ (totalCoinsEarned ALREADY includes STAR_3_BONUS_COINS)
@@ -626,7 +626,7 @@ describe('4. 15-shift / 3-venue campaign progression (OR venue unlock semantics)
     save = recordShiftResult(
       save,
       makeShiftResult({
-        levelId: 'greasy_spoon_1',
+        levelId: 'hustle_hash_1',
         won: true,
         starsEarned: 3,
         score: 5400,
@@ -636,8 +636,8 @@ describe('4. 15-shift / 3-venue campaign progression (OR venue unlock semantics)
       }),
     );
     expect(save.coins).toBe(exactCoins); // strictly NO double-adding STAR_3_BONUS_COINS!
-    expect(save.levels.greasy_spoon_1.bestStars).toBe(3);
-    expect(save.levels.greasy_spoon_1.bestScore).toBe(5400);
+    expect(save.levels.hustle_hash_1.bestStars).toBe(3);
+    expect(save.levels.hustle_hash_1.bestScore).toBe(5400);
     expect(save.totalStars).toBe(3);
 
     // Worse replay (2★ / 3600 pts): preserves 3★ / 5400, banks exact totalCoinsEarned (no double STAR_2_BONUS_COINS)
@@ -645,7 +645,7 @@ describe('4. 15-shift / 3-venue campaign progression (OR venue unlock semantics)
     save = recordShiftResult(
       save,
       makeShiftResult({
-        levelId: 'greasy_spoon_1',
+        levelId: 'hustle_hash_1',
         won: true,
         starsEarned: 2,
         score: 3600,
@@ -654,9 +654,9 @@ describe('4. 15-shift / 3-venue campaign progression (OR venue unlock semantics)
         totalCoinsEarned: replayCoins,
       }),
     );
-    expect(save.levels.greasy_spoon_1.bestStars).toBe(3);
-    expect(save.levels.greasy_spoon_1.bestScore).toBe(5400);
-    expect(save.levels.greasy_spoon_1.timesPlayed).toBe(3);
+    expect(save.levels.hustle_hash_1.bestStars).toBe(3);
+    expect(save.levels.hustle_hash_1.bestScore).toBe(5400);
+    expect(save.levels.hustle_hash_1.timesPlayed).toBe(3);
     expect(save.totalStars).toBe(3);
     expect(save.coins).toBe(exactCoins + replayCoins);
 
@@ -664,7 +664,7 @@ describe('4. 15-shift / 3-venue campaign progression (OR venue unlock semantics)
     save = recordShiftResult(
       save,
       makeShiftResult({
-        levelId: 'greasy_spoon_1',
+        levelId: 'hustle_hash_1',
         won: false,
         failReason: 'score_too_low',
         starsEarned: 0,
@@ -672,9 +672,9 @@ describe('4. 15-shift / 3-venue campaign progression (OR venue unlock semantics)
         totalCoinsEarned: 15,
       }),
     );
-    expect(save.levels.greasy_spoon_1.completed).toBe(true);
-    expect(save.levels.greasy_spoon_1.bestStars).toBe(3);
-    expect(save.levels.greasy_spoon_2.unlocked).toBe(true);
+    expect(save.levels.hustle_hash_1.completed).toBe(true);
+    expect(save.levels.hustle_hash_1.bestStars).toBe(3);
+    expect(save.levels.hustle_hash_2.unlocked).toBe(true);
     expect(save.coins).toBe(exactCoins + replayCoins + 15);
 
     // Adversarial ShiftResult: negative / NaN / Infinity values never corrupt coins or scores
@@ -682,7 +682,7 @@ describe('4. 15-shift / 3-venue campaign progression (OR venue unlock semantics)
     save = recordShiftResult(
       save,
       makeShiftResult({
-        levelId: 'greasy_spoon_1',
+        levelId: 'hustle_hash_1',
         won: true,
         starsEarned: 1,
         score: Number.NaN,
@@ -690,7 +690,7 @@ describe('4. 15-shift / 3-venue campaign progression (OR venue unlock semantics)
       }),
     );
     expect(save.coins).toBe(beforeBad.coins);
-    expect(save.levels.greasy_spoon_1.bestScore).toBe(5400);
+    expect(save.levels.hustle_hash_1.bestScore).toBe(5400);
 
     // Unknown levelId is a safe no-op
     const unchanged = recordShiftResult(save, makeShiftResult({ levelId: 'nonexistent_shift' }));
@@ -709,8 +709,8 @@ describe('5. Endless shift records', () => {
     save = recordShiftResult(
       save,
       makeShiftResult({
-        levelId: 'endless_greasy_spoon',
-        venueId: 'greasy_spoon',
+        levelId: 'endless_hustle_hash',
+        venueId: 'hustle_hash',
         mode: 'endless',
         won: false,
         failReason: 'endless_lives_depleted',
@@ -725,21 +725,21 @@ describe('5. Endless shift records', () => {
     expect(save.coins).toBe(420);
     expect(save.totalStars).toBe(0);
     expect(Object.keys(save.levels)).toHaveLength(15);
-    expect(Object.hasOwn(save.levels, 'endless_greasy_spoon')).toBe(false);
-    expect(save.endlessRecords.greasy_spoon).toEqual({
-      venueId: 'greasy_spoon',
+    expect(Object.hasOwn(save.levels, 'endless_hustle_hash')).toBe(false);
+    expect(save.endlessRecords.hustle_hash).toEqual({
+      venueId: 'hustle_hash',
       highScore: 8400,
       bestWave: 4,
       bestPartiesServed: 25,
     });
-    expect(save.endlessRecords.deep_sea.highScore).toBe(0);
+    expect(save.endlessRecords.lagoon_luau.highScore).toBe(0);
 
     // Second run with higher wave & parties but lower score -> Math.max per field!
     save = recordShiftResult(
       save,
       makeShiftResult({
-        levelId: 'endless_greasy_spoon',
-        venueId: 'greasy_spoon',
+        levelId: 'endless_hustle_hash',
+        venueId: 'hustle_hash',
         mode: 'endless',
         won: false,
         failReason: 'endless_lives_depleted',
@@ -751,8 +751,8 @@ describe('5. Endless shift records', () => {
       }),
     );
     expect(save.coins).toBe(775);
-    expect(save.endlessRecords.greasy_spoon).toEqual({
-      venueId: 'greasy_spoon',
+    expect(save.endlessRecords.hustle_hash).toEqual({
+      venueId: 'hustle_hash',
       highScore: 8400,
       bestWave: 6,
       bestPartiesServed: 34,
@@ -762,8 +762,8 @@ describe('5. Endless shift records', () => {
     save = recordShiftResult(
       save,
       makeShiftResult({
-        levelId: 'endless_deep_sea',
-        venueId: 'deep_sea',
+        levelId: 'endless_lagoon_luau',
+        venueId: 'lagoon_luau',
         mode: 'endless',
         won: false,
         failReason: 'endless_lives_depleted',
@@ -773,13 +773,13 @@ describe('5. Endless shift records', () => {
         totalCoinsEarned: 600,
       }),
     );
-    expect(save.endlessRecords.deep_sea).toEqual({
-      venueId: 'deep_sea',
+    expect(save.endlessRecords.lagoon_luau).toEqual({
+      venueId: 'lagoon_luau',
       highScore: 12000,
       bestWave: 5,
       bestPartiesServed: 31,
     });
-    expect(save.endlessRecords.greasy_spoon.highScore).toBe(8400);
+    expect(save.endlessRecords.hustle_hash.highScore).toBe(8400);
   });
 });
 
@@ -796,45 +796,45 @@ describe('6. Upgrades (purchaseUpgrade)', () => {
     const coffeeCosts = UPGRADES.coffee_machine.tiers.slice(1).map((t) => t.costCoins);
     let expectedCoins = save.coins;
     for (let tier = 1; tier <= UPGRADES.coffee_machine.maxTier; tier += 1) {
-      save = purchaseUpgrade(save, 'greasy_spoon', 'coffee_machine');
+      save = purchaseUpgrade(save, 'hustle_hash', 'coffee_machine');
       expectedCoins -= coffeeCosts[tier - 1];
-      expect(save.upgradesByVenue.greasy_spoon.coffee_machine).toBe(tier);
-      expect(save.upgradesByVenue.deep_sea.coffee_machine).toBe(0);
+      expect(save.upgradesByVenue.hustle_hash.coffee_machine).toBe(tier);
+      expect(save.upgradesByVenue.lagoon_luau.coffee_machine).toBe(0);
       expect(save.coins).toBe(expectedCoins);
     }
 
     // Beyond maxTier is a no-op
-    const maxed = purchaseUpgrade(save, 'greasy_spoon', 'coffee_machine');
+    const maxed = purchaseUpgrade(save, 'hustle_hash', 'coffee_machine');
     expect(maxed).toBe(save);
 
     // venue_helper maxTier 1 (300 coins)
-    save = purchaseUpgrade(save, 'greasy_spoon', 'venue_helper');
-    expect(save.upgradesByVenue.greasy_spoon.venue_helper).toBe(1);
-    expect(purchaseUpgrade(save, 'greasy_spoon', 'venue_helper')).toBe(save);
+    save = purchaseUpgrade(save, 'hustle_hash', 'venue_helper');
+    expect(save.upgradesByVenue.hustle_hash.venue_helper).toBe(1);
+    expect(purchaseUpgrade(save, 'hustle_hash', 'venue_helper')).toBe(save);
 
-    // snack_counter is NOT available in greasy_spoon -> MUST reject even with ample coins!
-    const snackRejected = purchaseUpgrade(save, 'greasy_spoon', 'snack_counter');
+    // snack_counter is NOT available in hustle_hash -> MUST reject even with ample coins!
+    const snackRejected = purchaseUpgrade(save, 'hustle_hash', 'snack_counter');
     expect(snackRejected).toBe(save);
-    expect(snackRejected.upgradesByVenue.greasy_spoon.snack_counter).toBe(0);
+    expect(snackRejected.upgradesByVenue.hustle_hash.snack_counter).toBe(0);
 
-    // Locked venue (deep_sea) rejected until unlocked
-    expect(purchaseUpgrade(save, 'deep_sea', 'coffee_machine')).toBe(save);
+    // Locked venue (lagoon_luau) rejected until unlocked
+    expect(purchaseUpgrade(save, 'lagoon_luau', 'coffee_machine')).toBe(save);
 
-    // Unlock deep_sea -> snack_counter now purchasable in deep_sea!
-    save = { ...save, unlockedVenues: ['greasy_spoon', 'deep_sea'] };
+    // Unlock lagoon_luau -> snack_counter now purchasable in lagoon_luau!
+    save = { ...save, unlockedVenues: ['hustle_hash', 'lagoon_luau'] };
     const coinsBeforeSnack = save.coins;
-    save = purchaseUpgrade(save, 'deep_sea', 'snack_counter');
-    expect(save.upgradesByVenue.deep_sea.snack_counter).toBe(1);
+    save = purchaseUpgrade(save, 'lagoon_luau', 'snack_counter');
+    expect(save.upgradesByVenue.lagoon_luau.snack_counter).toBe(1);
     expect(save.coins).toBe(coinsBeforeSnack - UPGRADES.snack_counter.tiers[1].costCoins);
 
     // Insufficient funds rejected (exact cost - 1)
-    const exactNextCost = UPGRADES.flo_shoes.tiers[1].costCoins;
+    const exactNextCost = UPGRADES.waitress_shoes.tiers[1].costCoins;
     const lowFunds = { ...save, coins: exactNextCost - 1 };
-    expect(purchaseUpgrade(lowFunds, 'greasy_spoon', 'flo_shoes')).toBe(lowFunds);
+    expect(purchaseUpgrade(lowFunds, 'hustle_hash', 'waitress_shoes')).toBe(lowFunds);
 
     // Invalid venueId / upgradeId rejected
-    expect(purchaseUpgrade(save, 'invalid' as VenueId, 'flo_shoes')).toBe(save);
-    expect(purchaseUpgrade(save, 'greasy_spoon', 'invalid' as UpgradeId)).toBe(save);
+    expect(purchaseUpgrade(save, 'invalid' as VenueId, 'waitress_shoes')).toBe(save);
+    expect(purchaseUpgrade(save, 'hustle_hash', 'invalid' as UpgradeId)).toBe(save);
 
     // Sanity check all 10 upgrades exist
     expect(UPGRADE_LIST).toHaveLength(10);
@@ -897,42 +897,42 @@ describe('8. Cosmetic decor (selectDecor)', () => {
     save = {
       ...save,
       coins: 400,
-      unlockedVenues: ['greasy_spoon', 'deep_sea'],
+      unlockedVenues: ['hustle_hash', 'lagoon_luau'],
     };
 
-    // Buy + equip paid floor decor in greasy_spoon
+    // Buy + equip paid floor decor in hustle_hash
     const cherryCost = DECORS.floor_cherry_check.costCoins;
-    save = selectDecor(save, 'greasy_spoon', 'floor_cherry_check');
+    save = selectDecor(save, 'hustle_hash', 'floor_cherry_check');
     expect(save.coins).toBe(400 - cherryCost);
     expect(save.ownedDecor).toContain('floor_cherry_check');
-    expect(save.decorByVenue.greasy_spoon.floor).toBe('floor_cherry_check');
-    expect(save.decorByVenue.greasy_spoon.signage).toBe('sign_classic_neon');
-    expect(save.decorByVenue.deep_sea.floor).toBe('floor_classic_mint');
+    expect(save.decorByVenue.hustle_hash.floor).toBe('floor_cherry_check');
+    expect(save.decorByVenue.hustle_hash.signage).toBe('sign_classic_neon');
+    expect(save.decorByVenue.lagoon_luau.floor).toBe('floor_classic_mint');
 
     // Cross-venue reuse of already-owned paid decor charges 0 coins and avoids duplicate ownedDecor
     const coinsAfterFirstBuy = save.coins;
     const ownedCount = save.ownedDecor.length;
-    save = selectDecor(save, 'deep_sea', 'floor_cherry_check');
+    save = selectDecor(save, 'lagoon_luau', 'floor_cherry_check');
     expect(save.coins).toBe(coinsAfterFirstBuy);
     expect(save.ownedDecor).toHaveLength(ownedCount);
-    expect(save.decorByVenue.deep_sea.floor).toBe('floor_cherry_check');
+    expect(save.decorByVenue.lagoon_luau.floor).toBe('floor_cherry_check');
 
     // Switching back to free default costs 0 coins
-    save = selectDecor(save, 'greasy_spoon', 'floor_classic_mint');
+    save = selectDecor(save, 'hustle_hash', 'floor_classic_mint');
     expect(save.coins).toBe(coinsAfterFirstBuy);
-    expect(save.decorByVenue.greasy_spoon.floor).toBe('floor_classic_mint');
+    expect(save.decorByVenue.hustle_hash.floor).toBe('floor_classic_mint');
 
     // Insufficient coins for unowned paid decor is an atomic no-op (neither buys nor equips)
-    const unaffordable = selectDecor(save, 'greasy_spoon', 'sign_atomic_glow'); // costs 300 > 240
+    const unaffordable = selectDecor(save, 'hustle_hash', 'sign_atomic_glow'); // costs 300 > 240
     expect(unaffordable).toBe(save);
     expect(unaffordable.ownedDecor).not.toContain('sign_atomic_glow');
-    expect(unaffordable.decorByVenue.greasy_spoon.signage).toBe('sign_classic_neon');
+    expect(unaffordable.decorByVenue.hustle_hash.signage).toBe('sign_classic_neon');
 
-    // Locked venue (rocket_diner) rejected
-    expect(selectDecor(save, 'rocket_diner', 'floor_cherry_check')).toBe(save);
+    // Locked venue (moonbase_malt) rejected
+    expect(selectDecor(save, 'moonbase_malt', 'floor_cherry_check')).toBe(save);
 
     // Unknown IDs rejected
-    expect(selectDecor(save, 'greasy_spoon', 'fake_decor' as DecorId)).toBe(save);
+    expect(selectDecor(save, 'hustle_hash', 'fake_decor' as DecorId)).toBe(save);
     expect(selectDecor(save, 'fake_venue' as VenueId, 'floor_classic_mint')).toBe(save);
   });
 });
@@ -950,28 +950,28 @@ describe('9. Pre-shift boosts (spendCoinsForBoosts)', () => {
 
     // 3 valid boosts: 75 + 90 + 110 = 275
     const threeCost =
-      BOOSTS.fast_flo.costCoins +
+      BOOSTS.fast_waitress.costCoins +
       BOOSTS.carry_four.costCoins +
       BOOSTS.order_slingshot.costCoins;
-    const afterThree = spendCoinsForBoosts(base, ['fast_flo', 'carry_four', 'order_slingshot']);
+    const afterThree = spendCoinsForBoosts(base, ['fast_waitress', 'carry_four', 'order_slingshot']);
     expect(afterThree.coins).toBe(300 - threeCost);
 
-    // Duplicate IDs deduplicated without double-charging (fast_flo charged once = 75)
-    const afterDup = spendCoinsForBoosts(base, ['fast_flo', 'fast_flo']);
-    expect(afterDup.coins).toBe(300 - BOOSTS.fast_flo.costCoins);
+    // Duplicate IDs deduplicated without double-charging (fast_waitress charged once = 75)
+    const afterDup = spendCoinsForBoosts(base, ['fast_waitress', 'fast_waitress']);
+    expect(afterDup.coins).toBe(300 - BOOSTS.fast_waitress.costCoins);
 
     // Insufficient funds (274 < 275) -> atomic no-op (0 deducted)
     const tight = { ...base, coins: threeCost - 1 };
-    expect(spendCoinsForBoosts(tight, ['fast_flo', 'carry_four', 'order_slingshot'])).toBe(tight);
+    expect(spendCoinsForBoosts(tight, ['fast_waitress', 'carry_four', 'order_slingshot'])).toBe(tight);
 
     // > MAX_PRE_SHIFT_BOOSTS (4 unique boosts) -> atomic no-op even with 10,000 coins
     const rich = { ...base, coins: 10_000 };
     expect(
-      spendCoinsForBoosts(rich, ['fast_flo', 'carry_four', 'order_slingshot', 'patient_people']),
+      spendCoinsForBoosts(rich, ['fast_waitress', 'carry_four', 'order_slingshot', 'patient_people']),
     ).toBe(rich);
 
     // Unknown boost ID -> atomic no-op
-    expect(spendCoinsForBoosts(rich, ['fast_flo', 'cheat_boost' as BoostId])).toBe(rich);
+    expect(spendCoinsForBoosts(rich, ['fast_waitress', 'cheat_boost' as BoostId])).toBe(rich);
   });
 });
 
@@ -1014,7 +1014,7 @@ describe('10. Settings merging, deep immutability across all transitions & reset
       ...createDefaultSaveData('2026-12-18T19:00:00.000Z'),
       coins: 1500,
       totalStars: 12,
-      unlockedVenues: ['greasy_spoon', 'deep_sea'],
+      unlockedVenues: ['hustle_hash', 'lagoon_luau'],
     });
 
     expect(() => saveSaveData(frozenBase)).not.toThrow();
@@ -1027,7 +1027,7 @@ describe('10. Settings merging, deep immutability across all transitions & reset
     const afterEndless = recordShiftResult(
       frozenBase,
       makeShiftResult({
-        levelId: 'endless_greasy_spoon',
+        levelId: 'endless_hustle_hash',
         mode: 'endless',
         won: false,
         score: 5000,
@@ -1036,12 +1036,12 @@ describe('10. Settings merging, deep immutability across all transitions & reset
         totalCoinsEarned: 250,
       }),
     );
-    expect(afterEndless.endlessRecords.greasy_spoon.highScore).toBe(5000);
-    expect(frozenBase.endlessRecords.greasy_spoon.highScore).toBe(0);
+    expect(afterEndless.endlessRecords.hustle_hash.highScore).toBe(5000);
+    expect(frozenBase.endlessRecords.hustle_hash.highScore).toBe(0);
 
-    const afterUpgrade = purchaseUpgrade(frozenBase, 'greasy_spoon', 'flo_shoes');
-    expect(afterUpgrade.upgradesByVenue.greasy_spoon.flo_shoes).toBe(1);
-    expect(frozenBase.upgradesByVenue.greasy_spoon.flo_shoes).toBe(0);
+    const afterUpgrade = purchaseUpgrade(frozenBase, 'hustle_hash', 'waitress_shoes');
+    expect(afterUpgrade.upgradesByVenue.hustle_hash.waitress_shoes).toBe(1);
+    expect(frozenBase.upgradesByVenue.hustle_hash.waitress_shoes).toBe(0);
 
     const afterHatBuy = deepFreeze(purchaseHat(frozenBase, 'diner_visor'));
     expect(afterHatBuy.unlockedHats).toContain('diner_visor');
@@ -1051,13 +1051,13 @@ describe('10. Settings merging, deep immutability across all transitions & reset
     expect(afterHatEquip.equippedHat).toBe('diner_visor');
     expect(afterHatBuy.equippedHat).toBe('none');
 
-    const afterDecor = selectDecor(frozenBase, 'greasy_spoon', 'floor_cherry_check');
-    expect(afterDecor.decorByVenue.greasy_spoon.floor).toBe('floor_cherry_check');
-    expect(frozenBase.decorByVenue.greasy_spoon.floor).toBe('floor_classic_mint');
+    const afterDecor = selectDecor(frozenBase, 'hustle_hash', 'floor_cherry_check');
+    expect(afterDecor.decorByVenue.hustle_hash.floor).toBe('floor_cherry_check');
+    expect(frozenBase.decorByVenue.hustle_hash.floor).toBe('floor_classic_mint');
 
-    const afterBoosts = spendCoinsForBoosts(frozenBase, ['fast_flo', 'patient_people']);
+    const afterBoosts = spendCoinsForBoosts(frozenBase, ['fast_waitress', 'patient_people']);
     expect(afterBoosts.coins).toBe(
-      1500 - BOOSTS.fast_flo.costCoins - BOOSTS.patient_people.costCoins,
+      1500 - BOOSTS.fast_waitress.costCoins - BOOSTS.patient_people.costCoins,
     );
     expect(frozenBase.coins).toBe(1500);
 
@@ -1071,22 +1071,22 @@ describe('10. Settings merging, deep immutability across all transitions & reset
   });
 
   it('enforces strict monotonic venue prefix order and zeroes tampered shifts inside locked venues', () => {
-    // Case A: tampered levels.deep_sea_5 & rocket_diner_5 completed with 3★ while deep_sea is NOT unlocked
+    // Case A: tampered levels.lagoon_luau_5 & moonbase_malt_5 completed with 3★ while lagoon_luau is NOT unlocked
     const tamperedByLevel = JSON.stringify({
       schemaVersion: SAVE_SCHEMA_VERSION,
       coins: 500,
-      unlockedVenues: ['greasy_spoon'],
+      unlockedVenues: ['hustle_hash'],
       levels: {
-        deep_sea_5: {
-          levelId: 'deep_sea_5',
+        lagoon_luau_5: {
+          levelId: 'lagoon_luau_5',
           unlocked: true,
           completed: true,
           bestStars: 3,
           bestScore: 15000,
           timesPlayed: 4,
         },
-        rocket_diner_5: {
-          levelId: 'rocket_diner_5',
+        moonbase_malt_5: {
+          levelId: 'moonbase_malt_5',
           unlocked: true,
           completed: true,
           bestStars: 3,
@@ -1097,19 +1097,19 @@ describe('10. Settings merging, deep immutability across all transitions & reset
     });
     mockStorage.setItem(SAVE_STORAGE_KEY, tamperedByLevel);
     const loadedA = loadSaveData();
-    expect(loadedA.unlockedVenues).toEqual(['greasy_spoon']);
-    expect(loadedA.levels.deep_sea_1.unlocked).toBe(false);
-    expect(loadedA.levels.deep_sea_5).toEqual({
-      levelId: 'deep_sea_5',
+    expect(loadedA.unlockedVenues).toEqual(['hustle_hash']);
+    expect(loadedA.levels.lagoon_luau_1.unlocked).toBe(false);
+    expect(loadedA.levels.lagoon_luau_5).toEqual({
+      levelId: 'lagoon_luau_5',
       unlocked: false,
       completed: false,
       bestStars: 0,
       bestScore: 0,
       timesPlayed: 0,
     });
-    expect(loadedA.levels.rocket_diner_1.unlocked).toBe(false);
-    expect(loadedA.levels.rocket_diner_5).toEqual({
-      levelId: 'rocket_diner_5',
+    expect(loadedA.levels.moonbase_malt_1.unlocked).toBe(false);
+    expect(loadedA.levels.moonbase_malt_5).toEqual({
+      levelId: 'moonbase_malt_5',
       unlocked: false,
       completed: false,
       bestStars: 0,
@@ -1120,35 +1120,35 @@ describe('10. Settings merging, deep immutability across all transitions & reset
     expect(loadedA.totalStars).toBe(0);
     expect(purchaseHat(loadedA, 'red_bandanna')).toBe(loadedA);
 
-    // Winning greasy_spoon_5 unlocks ONLY ['greasy_spoon', 'deep_sea'] (NO leapfrog to rocket_diner!)
+    // Winning hustle_hash_5 unlocks ONLY ['hustle_hash', 'lagoon_luau'] (NO leapfrog to moonbase_malt!)
     const afterGs5 = recordShiftResult(
       loadedA,
       makeShiftResult({
-        levelId: 'greasy_spoon_5',
+        levelId: 'hustle_hash_5',
         won: true,
         starsEarned: 1,
         score: 4200,
         totalCoinsEarned: 120,
       }),
     );
-    expect(afterGs5.unlockedVenues).toEqual(['greasy_spoon', 'deep_sea']);
-    expect(afterGs5.levels.deep_sea_1.unlocked).toBe(true);
-    expect(afterGs5.levels.deep_sea_5.completed).toBe(false);
-    expect(afterGs5.levels.rocket_diner_1.unlocked).toBe(false);
+    expect(afterGs5.unlockedVenues).toEqual(['hustle_hash', 'lagoon_luau']);
+    expect(afterGs5.levels.lagoon_luau_1.unlocked).toBe(true);
+    expect(afterGs5.levels.lagoon_luau_5.completed).toBe(false);
+    expect(afterGs5.levels.moonbase_malt_1.unlocked).toBe(false);
     expect(afterGs5.totalStars).toBe(1);
 
-    // Case B: tampered unlockedVenues skips deep_sea -> ['greasy_spoon', 'rocket_diner']
+    // Case B: tampered unlockedVenues skips lagoon_luau -> ['hustle_hash', 'moonbase_malt']
     const tamperedByVenueArray = JSON.stringify({
       schemaVersion: SAVE_SCHEMA_VERSION,
       coins: 500,
-      unlockedVenues: ['greasy_spoon', 'rocket_diner'],
+      unlockedVenues: ['hustle_hash', 'moonbase_malt'],
       levels: {},
     });
     mockStorage.setItem(SAVE_STORAGE_KEY, tamperedByVenueArray);
     const loadedB = loadSaveData();
-    expect(loadedB.unlockedVenues).toEqual(['greasy_spoon']);
-    expect(loadedB.levels.deep_sea_1.unlocked).toBe(false);
-    expect(loadedB.levels.rocket_diner_1.unlocked).toBe(false);
+    expect(loadedB.unlockedVenues).toEqual(['hustle_hash']);
+    expect(loadedB.levels.lagoon_luau_1.unlocked).toBe(false);
+    expect(loadedB.levels.moonbase_malt_1.unlocked).toBe(false);
     expect(loadedB.totalStars).toBe(0);
   });
 });

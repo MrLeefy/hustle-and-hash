@@ -31,7 +31,7 @@ export function HowToPlayModal({ onClose }: HowToPlayModalProps) {
       >
         <div className="modal-header">
           <h2 id="htp-heading" className="modal-title">
-            How to Run the Diner (2014 Classic)
+            How to Run the Diner
           </h2>
           <span className="vip-tag">100% Table-Side Service</span>
         </div>
@@ -74,8 +74,8 @@ export function HowToPlayModal({ onClose }: HowToPlayModalProps) {
                 <rect x="176" y="20" width="26" height="28" rx="5" fill="#FF7043" stroke="#2B1D17" strokeWidth="2.5" />
               </svg>
               <p>
-                Tap tables waving <strong>!</strong> to collect order tickets, then tap Cookie&apos;s{' '}
-                <strong>Chrome Order Wheel</strong> (or tap any ready plate to auto-drop tickets). Cookie cooks behind the pass with zero burning!
+                Tap tables waving <strong>!</strong> to collect order tickets, then tap Chef Bram&apos;s{' '}
+                <strong>Chrome Order Wheel</strong> (or tap any ready plate to auto-drop tickets). Chef Bram cooks behind the pass with zero burning!
               </p>
             </article>
 
@@ -95,7 +95,7 @@ export function HowToPlayModal({ onClose }: HowToPlayModalProps) {
                 <text x="172" y="39" textAnchor="middle" fill="#FFF" fontSize="13" fontWeight="900">T#1</text>
               </svg>
               <p>
-                When the service bell rings, tap the numbered plate on Cookie&apos;s pass and tap the matching booth — Flo carries hot dishes{' '}
+                When the service bell rings, tap the numbered plate on Chef Bram&apos;s pass and tap the matching booth — Pip carries hot dishes{' '}
                 <strong>directly out to seated guests</strong>.
               </p>
             </article>
@@ -121,9 +121,9 @@ export function HowToPlayModal({ onClose }: HowToPlayModalProps) {
           </div>
 
           <div className="htp-tips-bar">
-            <strong>Pro Shortcuts &amp; Helpers:</strong> Use <strong>Coffee</strong> for seated hearts (and Shakes McGee!),{' '}
-            <strong>Podium Menus</strong> for waiting guests (cures gloomy Hennui), <strong>Jukebox</strong> for the waiting line only
-            (watch out for Kingston!), and tap <strong>Skip / Paparazzi / Boss Attacks</strong> immediately without breaking your queue.
+            <strong>Pro Shortcuts &amp; Helpers:</strong> Use <strong>Coffee</strong> for seated hearts (and Fizz Malone!),{' '}
+            <strong>Podium Menus</strong> for waiting guests (cures gloomy Mopsy), <strong>Jukebox</strong> for the waiting line only
+            (watch out for Marlowe!), and tap <strong>Jinx / Paparazzi / Boss Attacks</strong> immediately without breaking your queue.
             Desktop keys: <code>1–5</code> select queue · <code>Space/Esc</code> pause · <code>Backspace</code> clear queue · <code>M</code> mute.
           </div>
         </div>

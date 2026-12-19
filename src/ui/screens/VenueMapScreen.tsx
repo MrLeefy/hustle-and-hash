@@ -81,7 +81,7 @@ export function VenueMapScreen({
             ← Title
           </button>
           <div className="map-title-group">
-            <h1 className="map-title">DinerTown Street Map</h1>
+            <h1 className="map-title">Hashville Street Map</h1>
             <span className="map-subtitle">15 Table-Service Shifts + Endless Arcade</span>
           </div>
         </div>
@@ -107,7 +107,7 @@ export function VenueMapScreen({
             type="button"
             className="btn-enamel btn-teal btn-sm"
             data-testid="btn-open-shop"
-            onClick={() => onOpenShop(venueUnlocked ? selectedVenueId : 'greasy_spoon')}
+            onClick={() => onOpenShop(venueUnlocked ? selectedVenueId : 'hustle_hash')}
           >
             {canAffordUpgrade && <span className="badge-dot" aria-hidden="true" />}
             Upgrade Shop
@@ -126,7 +126,7 @@ export function VenueMapScreen({
       <div className="diner-checker-strip" aria-hidden="true" />
 
       <div className="map-body">
-        <div className="venue-tabs" role="tablist" aria-label="DinerTown Venues">
+        <div className="venue-tabs" role="tablist" aria-label="Hashville Venues">
           {VENUE_LIST.map((venue) => {
             const unlocked = isVenueUnlocked(save, venue.id);
             const active = venue.id === selectedVenueId;

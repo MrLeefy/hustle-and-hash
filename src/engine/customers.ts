@@ -23,15 +23,15 @@ import {
   FLASH_HEART_THRESHOLD,
   FOOD_DELIVERED_HEART_RELIEF,
   HATS,
-  HENNUI_CURED_HEARTS,
+  MOPSY_CURED_HEARTS,
   MAIN_DISHES_BY_VENUE,
   MAX_QUEUE_SLOTS,
   ORDER_TAKEN_HEART_RELIEF,
   PATIENT_PEOPLE_DECAY_MULT,
-  SKIP_ESCAPE_DURATION_SEC,
+  JINX_ESCAPE_DURATION_SEC,
   TABLE_SIZE_MISMATCH_DECAY_MULT,
   TABLE_SIZE_MISMATCH_HEART_PENALTY,
-  VAN_RYDER_WRECK_HEART_THRESHOLD,
+  BARON_CRUMB_WRECK_HEART_THRESHOLD,
   VENUES,
   VENUE_LAYOUTS,
   VENUE_VIP_ARCHETYPE,
@@ -53,7 +53,7 @@ import {
   recordWalkoutForObjective,
   syncLiveObjectiveState,
 } from './scoring';
-import { spawnVipBossAttack, triggerVanRyderTableWreck } from './hazards';
+import { spawnVipBossAttack, triggerBaronCrumbTableWreck } from './hazards';
 import { cleanupOrphanedKitchenOrders } from './kitchen';
 
 export const PARTY_ARRIVE_SPEED_PX = 380;
@@ -61,7 +61,7 @@ export const PARTY_QUEUE_SLIDE_SPEED_PX = 240;
 export const PARTY_SEAT_WALK_SPEED_PX = 320;
 export const PARTY_LEAVE_SPEED_PX = 360;
 export const PARTY_WALKOUT_SPEED_PX = 420;
-export const WALKOUT_SKIP_LINGER_SEC = 0.2;
+export const WALKOUT_JINX_LINGER_SEC = 0.2;
 export const ARRIVAL_SNAP_RADIUS_PX = 4;
 export const EXIT_REMOVE_RADIUS_PX = 8;
 export const SOOTHE_SPARKLE_DURATION_SEC = 1.2;
@@ -150,7 +150,7 @@ export function computeMoodTier(
 }
 
 // ============================================================================
-// Waiting Queue Management (5 Slots + Hugo Furst Cutting)
+// Waiting Queue Management (5 Slots + Gus Gobble Cutting)
 // ============================================================================
 
 export function syncQueueSlotTargets(state: GameState): void {
@@ -177,12 +177,12 @@ export function insertPartyIntoWaitingQueue(state: GameState, party: CustomerPar
   if (arch.letsQueueCut) {
     state.waitingQueueIds.push(party.id);
   } else {
-    const firstHugoIdx = state.waitingQueueIds.findIndex((id) => {
+    const firstGusIdx = state.waitingQueueIds.findIndex((id) => {
       const queued = state.parties.find((p) => p.id === id);
       return queued !== undefined && CUSTOMER_ARCHETYPES[queued.archetype].letsQueueCut;
     });
-    if (firstHugoIdx >= 0) {
-      state.waitingQueueIds.splice(firstHugoIdx, 0, party.id);
+    if (firstGusIdx >= 0) {
+      state.waitingQueueIds.splice(firstGusIdx, 0, party.id);
     } else {
       state.waitingQueueIds.push(party.id);
     }
@@ -240,7 +240,7 @@ export function computeSeatedDecayRate(state: GameState, party: CustomerParty): 
 export function triggerAngryWalkout(
   state: GameState,
   party: CustomerParty,
-  pruneFloQueueTarget?: (state: GameState, predicate: (task: QueuedAction) => boolean) => void,
+  pruneWaitressQueueTarget?: (state: GameState, predicate: (task: QueuedAction) => boolean) => void,
 ): void {
   if (state.status !== 'active' && state.status !== 'last_call') {
     return;
@@ -248,7 +248,7 @@ export function triggerAngryWalkout(
   if (
     party.state === 'WALKOUT_ANGRY' ||
     party.state === 'PAID_LEAVING' ||
-    party.state === 'WALKOUT_SKIP'
+    party.state === 'WALKOUT_JINX'
   ) {
     return;
   }
@@ -284,10 +284,10 @@ export function triggerAngryWalkout(
       }
 
       if (arch.wrecksTableOnCritical) {
-        triggerVanRyderTableWreck(state, party, table);
+        triggerBaronCrumbTableWreck(state, party, table);
       }
 
-      cleanupOrphanedKitchenOrders(state, table.id, pruneFloQueueTarget);
+      cleanupOrphanedKitchenOrders(state, table.id, pruneWaitressQueueTarget);
       state.hazards.rocketWarnings = state.hazards.rocketWarnings.filter(
         (w) => w.tableId !== table.id,
       );
@@ -326,7 +326,7 @@ export function triggerAngryWalkout(
 
 /**
  * Unified heart mutation helper: updates hearts, flashing/flaming flags, moodTier,
- * edge-triggered PARTY_CRITICAL events, Van Ryder triggers, and 0-heart angry walkout.
+ * edge-triggered PARTY_CRITICAL events, Baron Von Crumb triggers, and 0-heart angry walkout.
  * Returns true if the party walked out.
  */
 export function applyPartyHeartDelta(
@@ -335,7 +335,7 @@ export function applyPartyHeartDelta(
   delta: number,
   options?: {
     suppressBossAttack?: boolean;
-    pruneFloQueueTarget?: (state: GameState, predicate: (task: QueuedAction) => boolean) => void;
+    pruneWaitressQueueTarget?: (state: GameState, predicate: (task: QueuedAction) => boolean) => void;
   },
 ): boolean {
   if (state.status !== 'active' && state.status !== 'last_call') {
@@ -344,7 +344,7 @@ export function applyPartyHeartDelta(
   if (
     party.state === 'WALKOUT_ANGRY' ||
     party.state === 'PAID_LEAVING' ||
-    party.state === 'WALKOUT_SKIP'
+    party.state === 'WALKOUT_JINX'
   ) {
     return false;
   }
@@ -378,7 +378,7 @@ export function applyPartyHeartDelta(
     }
   }
 
-  // VIP Van Ryder heart-loss triggers (only while seated)
+  // VIP Baron Von Crumb heart-loss triggers (only while seated)
   const arch = CUSTOMER_ARCHETYPES[party.archetype];
   if (delta < 0 && party.assignedTableId !== null) {
     if (
@@ -392,12 +392,12 @@ export function applyPartyHeartDelta(
 
     if (
       arch.wrecksTableOnCritical &&
-      prevHearts > VAN_RYDER_WRECK_HEART_THRESHOLD &&
-      party.hearts <= VAN_RYDER_WRECK_HEART_THRESHOLD
+      prevHearts > BARON_CRUMB_WRECK_HEART_THRESHOLD &&
+      party.hearts <= BARON_CRUMB_WRECK_HEART_THRESHOLD
     ) {
       const table = state.tables.find((t) => t.id === party.assignedTableId);
       if (table) {
-        triggerVanRyderTableWreck(state, party, table);
+        triggerBaronCrumbTableWreck(state, party, table);
       }
     }
   }
@@ -410,7 +410,7 @@ export function applyPartyHeartDelta(
       party.state === 'WALKING_TO_TABLE' ||
       isActivelySeated(party);
     if (canWalkOut) {
-      triggerAngryWalkout(state, party, options?.pruneFloQueueTarget);
+      triggerAngryWalkout(state, party, options?.pruneWaitressQueueTarget);
       return true;
     }
   }
@@ -643,7 +643,7 @@ export function evaluateSeatingPreview(
     return { canSeat: false, matchedSeats: 0 };
   }
   if (party.state === 'WAITING_BLUE_HEARTS' || party.blueHearts) {
-    return { canSeat: false, matchedSeats: 0, rejectReason: 'hennui_needs_menu' };
+    return { canSeat: false, matchedSeats: 0, rejectReason: 'mopsy_needs_menu' };
   }
   if (party.state !== 'WAITING_IN_LINE') {
     return { canSeat: false, matchedSeats: 0 };
@@ -672,8 +672,8 @@ export function evaluateSeatingPreview(
 
 function getSeatRejectMessage(reason: ActionRejectReason): string {
   switch (reason) {
-    case 'hennui_needs_menu':
-      return 'Bring Hennui a Menu from the Podium first!';
+    case 'mopsy_needs_menu':
+      return 'Bring Mopsy a Menu from the Podium first!';
     case 'table_wrecked':
       return 'This booth is wrecked — wait for repairs!';
     case 'table_occupied':
@@ -690,7 +690,7 @@ function getSeatRejectMessage(reason: ActionRejectReason): string {
 /**
  * Seats a waiting party at a booth (hand-free, non-chain-breaking!).
  * Handles validation, booth painting, mixed-color partial matches, color streak (1..5x),
- * +1.0 color-match heart relief, and Klaus/Agora table size preferences.
+ * +1.0 color-match heart relief, and Otto/Nook table size preferences.
  */
 export function seatParty(state: GameState, partyId: string, tableId: string): boolean {
   const party = state.parties.find((p) => p.id === partyId);
@@ -711,9 +711,9 @@ export function seatParty(state: GameState, partyId: string, tableId: string): b
       state.pendingEvents.push({
         type: 'ACTION_REJECTED',
         reason: preview.rejectReason,
-        targetId: preview.rejectReason === 'hennui_needs_menu' ? party.id : table.id,
+        targetId: preview.rejectReason === 'mopsy_needs_menu' ? party.id : table.id,
         pos:
-          preview.rejectReason === 'hennui_needs_menu'
+          preview.rejectReason === 'mopsy_needs_menu'
             ? { x: party.pos.x, y: party.pos.y }
             : { x: table.pos.x, y: table.pos.y },
         message: getSeatRejectMessage(preview.rejectReason),
@@ -778,7 +778,7 @@ export function seatParty(state: GameState, partyId: string, tableId: string): b
     color: eventColor,
   });
 
-  // 5. Klaus (dislikes 2-top) & Agora (dislikes 6-top) preference check (strictly after PARTY_SEATED!)
+  // 5. Otto (dislikes 2-top) & Nook (dislikes 6-top) preference check (strictly after PARTY_SEATED!)
   const arch = CUSTOMER_ARCHETYPES[party.archetype];
   if (arch.dislikedTableSizes?.includes(table.capacity)) {
     party.tableSizePenaltyActive = true;
@@ -791,26 +791,26 @@ export function seatParty(state: GameState, partyId: string, tableId: string): b
 }
 
 // ============================================================================
-// Flo Interactions With Customers & Tables
+// Pip Interactions With Customers & Tables
 // ============================================================================
 
-function applyHugoChatDelayIfNeeded(state: GameState, party: CustomerParty): void {
+function applyGusChatDelayIfNeeded(state: GameState, party: CustomerParty): void {
   const arch = CUSTOMER_ARCHETYPES[party.archetype];
   if (arch.chatDelaySec <= 0) return;
   if (
     state.activeBoosts.includes('patient_people') &&
-    BOOST_EFFECTS.patient_people.skipHugoChat
+    BOOST_EFFECTS.patient_people.jinxGusChat
   ) {
     return;
   }
-  state.flo.taskTimer = Math.max(state.flo.taskTimer, arch.chatDelaySec);
+  state.waitress.taskTimer = Math.max(state.waitress.taskTimer, arch.chatDelaySec);
   party.chatTimer = arch.chatDelaySec;
-  state.flo.animState = 'soothe';
-  state.flo.vel = { x: 0, y: 0 };
+  state.waitress.animState = 'soothe';
+  state.waitress.vel = { x: 0, y: 0 };
 }
 
 /**
- * Delivers a held Menu from Flo to a waiting guest (cures Hennui's blue hearts, rejected by Shakes).
+ * Delivers a held Menu from Pip to a waiting guest (cures Mopsy's blue hearts, rejected by Fizz).
  * 100% chain-safe (DELIVER_MENU is in NON_BREAKING_ACTIONS).
  */
 export function deliverMenuToWaitingParty(state: GameState, partyId: string): boolean {
@@ -819,7 +819,7 @@ export function deliverMenuToWaitingParty(state: GameState, partyId: string): bo
     return false;
   }
 
-  const menuIdx = state.flo.hands.findIndex((item) => item.kind === 'MENU');
+  const menuIdx = state.waitress.hands.findIndex((item) => item.kind === 'MENU');
   if (menuIdx < 0) {
     return false;
   }
@@ -828,26 +828,26 @@ export function deliverMenuToWaitingParty(state: GameState, partyId: string): bo
   if (arch.rejectsMenus) {
     state.pendingEvents.push({
       type: 'ACTION_REJECTED',
-      reason: 'shakes_rejects_menu',
+      reason: 'fizz_rejects_menu',
       targetId: party.id,
       pos: { x: party.pos.x, y: party.pos.y },
-      message: 'Shakes McGee refuses menus — seat him for coffee!',
+      message: 'Fizz Malone refuses menus — seat him for coffee!',
     });
     // Explicitly DO NOT consume the menu
     return false;
   }
 
-  state.flo.hands.splice(menuIdx, 1);
+  state.waitress.hands.splice(menuIdx, 1);
   const prevHearts = party.hearts;
-  let curedHennui = false;
+  let curedMopsy = false;
 
   if (party.blueHearts) {
-    curedHennui = true;
+    curedMopsy = true;
     party.blueHearts = false;
     party.state = 'WAITING_IN_LINE';
     party.sootheSparkleTimer = SOOTHE_SPARKLE_DURATION_SEC;
     const curedTarget = Math.max(
-      HENNUI_CURED_HEARTS,
+      MOPSY_CURED_HEARTS,
       Math.min(party.maxHearts, party.hearts + arch.menuSootheBonus),
     );
     applyPartyHeartDelta(state, party, curedTarget - prevHearts);
@@ -856,15 +856,15 @@ export function deliverMenuToWaitingParty(state: GameState, partyId: string): bo
     applyPartyHeartDelta(state, party, arch.menuSootheBonus);
   }
 
-  state.flo.animState = 'soothe';
-  state.flo.taskTimer = Math.max(state.flo.taskTimer, 0.25);
-  state.flo.vel = { x: 0, y: 0 };
+  state.waitress.animState = 'soothe';
+  state.waitress.taskTimer = Math.max(state.waitress.taskTimer, 0.25);
+  state.waitress.vel = { x: 0, y: 0 };
 
   state.pendingEvents.push({
     type: 'SOOTHE_MENU',
     partyId: party.id,
     pos: { x: party.pos.x, y: party.pos.y },
-    curedHennui,
+    curedMopsy,
     heartsRestored: Math.max(0, party.hearts - prevHearts),
   });
 
@@ -872,7 +872,7 @@ export function deliverMenuToWaitingParty(state: GameState, partyId: string): bo
 }
 
 /**
- * Delivers a cooked dish directly to a seated table (either carried by Flo or via Order Slingshot).
+ * Delivers a cooked dish directly to a seated table (either carried by Pip or via Order Slingshot).
  * Chainable DELIVER_FOOD (+50 * chain).
  */
 export function deliverDishToTable(
@@ -887,11 +887,11 @@ export function deliverDishToTable(
   }
 
   if (!viaSlingshot) {
-    const idx = state.flo.hands.findIndex(
+    const idx = state.waitress.hands.findIndex(
       (item) => item.kind === 'COOKED_DISH' && item.tableId === table.id,
     );
     if (idx < 0) return false;
-    state.flo.hands.splice(idx, 1);
+    state.waitress.hands.splice(idx, 1);
   }
 
   const arch = CUSTOMER_ARCHETYPES[party.archetype];
@@ -921,10 +921,10 @@ export function deliverDishToTable(
   }
 
   if (!viaSlingshot) {
-    state.flo.animState = 'serve';
-    state.flo.taskTimer = Math.max(state.flo.taskTimer, 0.25);
-    state.flo.vel = { x: 0, y: 0 };
-    applyHugoChatDelayIfNeeded(state, party);
+    state.waitress.animState = 'serve';
+    state.waitress.taskTimer = Math.max(state.waitress.taskTimer, 0.25);
+    state.waitress.vel = { x: 0, y: 0 };
+    applyGusChatDelayIfNeeded(state, party);
   }
 
   return true;
@@ -934,7 +934,7 @@ export function clearDirtyTable(state: GameState, table: TableState): boolean {
   if (table.cleanState !== 'dirty' || table.occupiedByPartyId !== null) {
     return false;
   }
-  if (state.flo.hands.length >= state.flo.maxHands) {
+  if (state.waitress.hands.length >= state.waitress.maxHands) {
     state.pendingEvents.push({
       type: 'ACTION_REJECTED',
       reason: 'hands_full',
@@ -945,7 +945,7 @@ export function clearDirtyTable(state: GameState, table: TableState): boolean {
     return false;
   }
 
-  state.flo.hands.push({
+  state.waitress.hands.push({
     kind: 'DIRTY_DISHES',
     tableId: table.id,
     dishCount: Math.max(1, table.dirtyDishCount),
@@ -954,9 +954,9 @@ export function clearDirtyTable(state: GameState, table: TableState): boolean {
   table.dirtyDishCount = 0;
 
   const award = awardChainableAction(state, 'CLEAR_DISHES');
-  state.flo.animState = 'serve';
-  state.flo.taskTimer = Math.max(state.flo.taskTimer, 0.25);
-  state.flo.vel = { x: 0, y: 0 };
+  state.waitress.animState = 'serve';
+  state.waitress.taskTimer = Math.max(state.waitress.taskTimer, 0.25);
+  state.waitress.vel = { x: 0, y: 0 };
 
   state.pendingEvents.push({
     type: 'DISHES_CLEARED',
@@ -970,7 +970,7 @@ export function clearDirtyTable(state: GameState, table: TableState): boolean {
 }
 
 /**
- * Executes Flo's interaction upon arriving at a booth.
+ * Executes Pip's interaction upon arriving at a booth.
  * Follows the exact harmonized priority order and supports double-tap Check+Bus gracefully.
  */
 export function interactWithTable(
@@ -981,7 +981,7 @@ export function interactWithTable(
   const table = state.tables.find((t) => t.id === tableId);
   if (!table) return false;
 
-  // 1. Unoccupied wrecked table rejects with table_wrecked (occupied wrecked table still allows serving Van Ryder!)
+  // 1. Unoccupied wrecked table rejects with table_wrecked (occupied wrecked table still allows serving Baron Von Crumb!)
   if (table.wreckedTimer > 0 && table.occupiedByPartyId === null) {
     state.pendingEvents.push({
       type: 'ACTION_REJECTED',
@@ -1027,9 +1027,9 @@ export function interactWithTable(
     party.stateDuration = 0;
     party.targetPos = { x: doorPos.x, y: doorPos.y };
 
-    state.flo.animState = 'serve';
-    state.flo.taskTimer = Math.max(state.flo.taskTimer, 0.25);
-    state.flo.vel = { x: 0, y: 0 };
+    state.waitress.animState = 'serve';
+    state.waitress.taskTimer = Math.max(state.waitress.taskTimer, 0.25);
+    state.waitress.vel = { x: 0, y: 0 };
 
     state.pendingEvents.push({
       type: 'CHECK_COLLECTED',
@@ -1041,7 +1041,7 @@ export function interactWithTable(
       chainStreak: award.chainStreak,
     });
 
-    applyHugoChatDelayIfNeeded(state, party);
+    applyGusChatDelayIfNeeded(state, party);
 
     if (doubleTapBus) {
       if (table.wreckedTimer > 0) {
@@ -1062,7 +1062,7 @@ export function interactWithTable(
 
   // 4. Food Delivery (WAITING_FOR_FOOD + matching COOKED_DISH)
   if (party.state === 'WAITING_FOR_FOOD' && !arch.coffeeOnly) {
-    const matchingDish = state.flo.hands.find(
+    const matchingDish = state.waitress.hands.find(
       (item): item is Extract<typeof item, { kind: 'COOKED_DISH' }> =>
         item.kind === 'COOKED_DISH' && item.tableId === table.id,
     );
@@ -1071,21 +1071,21 @@ export function interactWithTable(
     }
   }
 
-  // 5. Shakes McGee Coffee Order (READY_TO_ORDER + coffeeOnly)
+  // 5. Fizz Malone Coffee Order (READY_TO_ORDER + coffeeOnly)
   if (party.state === 'READY_TO_ORDER' && arch.coffeeOnly) {
-    const coffeeIdx = state.flo.hands.findIndex((item) => item.kind === 'COFFEE_CUP');
+    const coffeeIdx = state.waitress.hands.findIndex((item) => item.kind === 'COFFEE_CUP');
     if (coffeeIdx < 0) {
       state.pendingEvents.push({
         type: 'ACTION_REJECTED',
         reason: 'station_not_ready',
         targetId: table.id,
         pos: { x: table.pos.x, y: table.pos.y },
-        message: 'Shakes wants hot Coffee from the brewer!',
+        message: 'Fizz wants hot Coffee from the brewer!',
       });
       return false;
     }
 
-    state.flo.hands.splice(coffeeIdx, 1);
+    state.waitress.hands.splice(coffeeIdx, 1);
     party.coursesRemaining = Math.max(0, party.coursesRemaining - 1);
     party.state = 'EATING';
     party.stateTimer = 0;
@@ -1097,9 +1097,9 @@ export function interactWithTable(
     const award = awardChainableAction(state, 'DELIVER_DRINK_OR_DESSERT');
     recordCoffeeServedForObjective(state);
 
-    state.flo.animState = 'serve';
-    state.flo.taskTimer = Math.max(state.flo.taskTimer, 0.25);
-    state.flo.vel = { x: 0, y: 0 };
+    state.waitress.animState = 'serve';
+    state.waitress.taskTimer = Math.max(state.waitress.taskTimer, 0.25);
+    state.waitress.vel = { x: 0, y: 0 };
 
     state.pendingEvents.push({
       type: 'SNACK_OR_COFFEE_ORDER_SERVED',
@@ -1115,9 +1115,9 @@ export function interactWithTable(
 
   // 6. Snack / Dessert Delivery (snackRequested + SNACK_PLATE)
   if (party.snackRequested && !party.snackServed && isActivelySeated(party)) {
-    const snackIdx = state.flo.hands.findIndex((item) => item.kind === 'SNACK_PLATE');
+    const snackIdx = state.waitress.hands.findIndex((item) => item.kind === 'SNACK_PLATE');
     if (snackIdx >= 0) {
-      state.flo.hands.splice(snackIdx, 1);
+      state.waitress.hands.splice(snackIdx, 1);
       party.snackServed = true;
       party.snackRequested = false;
       table.snackRequestedDishId = null;
@@ -1127,9 +1127,9 @@ export function interactWithTable(
       const award = awardChainableAction(state, 'DELIVER_DRINK_OR_DESSERT');
       recordSnackServedForObjective(state);
 
-      state.flo.animState = 'serve';
-      state.flo.taskTimer = Math.max(state.flo.taskTimer, 0.25);
-      state.flo.vel = { x: 0, y: 0 };
+      state.waitress.animState = 'serve';
+      state.waitress.taskTimer = Math.max(state.waitress.taskTimer, 0.25);
+      state.waitress.vel = { x: 0, y: 0 };
 
       state.pendingEvents.push({
         type: 'SNACK_OR_COFFEE_ORDER_SERVED',
@@ -1144,14 +1144,14 @@ export function interactWithTable(
       if (arch.triggersBossAttacks) {
         spawnVipBossAttack(state, party);
       }
-      applyHugoChatDelayIfNeeded(state, party);
+      applyGusChatDelayIfNeeded(state, party);
       return true;
     }
   }
 
-  // 7. Take Order (READY_TO_ORDER + non-Shakes)
+  // 7. Take Order (READY_TO_ORDER + non-Fizz)
   if (party.state === 'READY_TO_ORDER' && !arch.coffeeOnly) {
-    if (state.flo.hands.length < state.flo.maxHands) {
+    if (state.waitress.hands.length < state.waitress.maxHands) {
       const venueDishes = MAIN_DISHES_BY_VENUE[state.venueId];
       const pick = pickOne(state.rngState, venueDishes);
       state.rngState = pick.nextState;
@@ -1163,7 +1163,7 @@ export function interactWithTable(
       party.stateDuration = 0;
       party.sootheSparkleTimer = SOOTHE_SPARKLE_DURATION_SEC;
 
-      state.flo.hands.push({
+      state.waitress.hands.push({
         kind: 'ORDER_TICKET',
         tableId: table.id,
         dishId: dish.id,
@@ -1173,9 +1173,9 @@ export function interactWithTable(
       applyPartyHeartDelta(state, party, ORDER_TAKEN_HEART_RELIEF);
       const award = awardChainableAction(state, 'TAKE_ORDER');
 
-      state.flo.animState = 'scribble';
-      state.flo.taskTimer = Math.max(state.flo.taskTimer, 0.25);
-      state.flo.vel = { x: 0, y: 0 };
+      state.waitress.animState = 'scribble';
+      state.waitress.taskTimer = Math.max(state.waitress.taskTimer, 0.25);
+      state.waitress.vel = { x: 0, y: 0 };
 
       state.pendingEvents.push({
         type: 'ORDER_TAKEN',
@@ -1187,37 +1187,37 @@ export function interactWithTable(
         chainStreak: award.streak,
       });
 
-      applyHugoChatDelayIfNeeded(state, party);
+      applyGusChatDelayIfNeeded(state, party);
       return true;
     }
 
     // If hands are full AND not holding coffee to soothe/free a hand, reject hands_full
-    if (!state.flo.hands.some((item) => item.kind === 'COFFEE_CUP')) {
+    if (!state.waitress.hands.some((item) => item.kind === 'COFFEE_CUP')) {
       state.pendingEvents.push({
         type: 'ACTION_REJECTED',
         reason: 'hands_full',
         targetId: table.id,
         pos: { x: table.pos.x, y: table.pos.y },
-        message: 'Flo’s hands are full!',
+        message: 'Pip’s hands are full!',
       });
       return false;
     }
     // Otherwise fall through to step 8 to deliver soothing coffee and free a hand!
   }
 
-  // 8. Soothing Coffee (non-Shakes seated party + COFFEE_CUP, chain-safe!)
+  // 8. Soothing Coffee (non-Fizz seated party + COFFEE_CUP, chain-safe!)
   if (!arch.coffeeOnly && isActivelySeated(party)) {
-    const coffeeIdx = state.flo.hands.findIndex((item) => item.kind === 'COFFEE_CUP');
+    const coffeeIdx = state.waitress.hands.findIndex((item) => item.kind === 'COFFEE_CUP');
     if (coffeeIdx >= 0) {
-      state.flo.hands.splice(coffeeIdx, 1);
+      state.waitress.hands.splice(coffeeIdx, 1);
       const prevHearts = party.hearts;
       party.sootheSparkleTimer = SOOTHE_SPARKLE_DURATION_SEC;
       applyPartyHeartDelta(state, party, arch.coffeeSootheBonus);
       recordCoffeeServedForObjective(state);
 
-      state.flo.animState = 'soothe';
-      state.flo.taskTimer = Math.max(state.flo.taskTimer, 0.25);
-      state.flo.vel = { x: 0, y: 0 };
+      state.waitress.animState = 'soothe';
+      state.waitress.taskTimer = Math.max(state.waitress.taskTimer, 0.25);
+      state.waitress.vel = { x: 0, y: 0 };
 
       state.pendingEvents.push({
         type: 'SOOTHE_COFFEE',
@@ -1230,13 +1230,13 @@ export function interactWithTable(
       if (arch.triggersBossAttacks) {
         spawnVipBossAttack(state, party);
       }
-      applyHugoChatDelayIfNeeded(state, party);
+      applyGusChatDelayIfNeeded(state, party);
       return true;
     }
   }
 
   // 9. Explicit mismatch rejection feedback
-  if (state.flo.hands.some((item) => item.kind === 'COOKED_DISH' && item.tableId !== table.id)) {
+  if (state.waitress.hands.some((item) => item.kind === 'COOKED_DISH' && item.tableId !== table.id)) {
     state.pendingEvents.push({
       type: 'ACTION_REJECTED',
       reason: 'wrong_table',
@@ -1247,7 +1247,7 @@ export function interactWithTable(
     return false;
   }
 
-  if (state.flo.hands.some((item) => item.kind === 'SNACK_PLATE') && !party.snackRequested) {
+  if (state.waitress.hands.some((item) => item.kind === 'SNACK_PLATE') && !party.snackRequested) {
     state.pendingEvents.push({
       type: 'ACTION_REJECTED',
       reason: 'no_snack_requested',
@@ -1262,11 +1262,11 @@ export function interactWithTable(
 }
 
 /**
- * Instant non-disruptive interrupt catching Skip mid-escape.
- * NEVER modifies Flo's queue/position or actionChain!
+ * Instant non-disruptive interrupt catching Jinx mid-escape.
+ * NEVER modifies Pip's queue/position or actionChain!
  */
 export function catchEscapingSkip(state: GameState, partyId: string): boolean {
-  const party = state.parties.find((p) => p.id === partyId && p.state === 'SKIP_ESCAPING');
+  const party = state.parties.find((p) => p.id === partyId && p.state === 'JINX_ESCAPING');
   if (!party) {
     return false;
   }
@@ -1282,7 +1282,7 @@ export function catchEscapingSkip(state: GameState, partyId: string): boolean {
   party.targetPos = { x: doorPos.x, y: doorPos.y };
 
   state.pendingEvents.push({
-    type: 'SKIP_CAUGHT',
+    type: 'JINX_CAUGHT',
     partyId: party.id,
     pos: { x: party.pos.x, y: party.pos.y },
     points: award.totalPoints,
@@ -1299,7 +1299,7 @@ export function catchEscapingSkip(state: GameState, partyId: string): boolean {
 export function stepCustomers(
   state: GameState,
   dt: number,
-  pruneFloQueueTarget?: (state: GameState, predicate: (task: QueuedAction) => boolean) => void,
+  pruneWaitressQueueTarget?: (state: GameState, predicate: (task: QueuedAction) => boolean) => void,
 ): void {
   const doorPos = VENUE_LAYOUTS[state.venueId].stations.doorPos;
   const toRemove = new Set<string>();
@@ -1347,7 +1347,7 @@ export function stepCustomers(
         party.facing = 'right';
         party.stateTimer += dt;
         const rate = computeLineDecayRate(state, party);
-        applyPartyHeartDelta(state, party, -rate * dt, { pruneFloQueueTarget });
+        applyPartyHeartDelta(state, party, -rate * dt, { pruneWaitressQueueTarget });
         break;
       }
 
@@ -1404,7 +1404,7 @@ export function stepCustomers(
       case 'READY_FOR_CHECK': {
         party.stateTimer += dt;
         const rate = computeSeatedDecayRate(state, party);
-        applyPartyHeartDelta(state, party, -rate * dt, { pruneFloQueueTarget });
+        applyPartyHeartDelta(state, party, -rate * dt, { pruneWaitressQueueTarget });
         break;
       }
 
@@ -1435,7 +1435,7 @@ export function stepCustomers(
               nextState: 'READY_TO_ORDER',
             });
           } else if (arch.escapesAfterEating) {
-            // Skip bolts toward the door!
+            // Jinx bolts toward the door!
             party.snackRequested = false;
             if (table) {
               table.occupiedByPartyId = null;
@@ -1444,8 +1444,8 @@ export function stepCustomers(
               table.snackRequestedDishId = null;
             }
             party.assignedTableId = null;
-            party.state = 'SKIP_ESCAPING';
-            party.stateDuration = SKIP_ESCAPE_DURATION_SEC;
+            party.state = 'JINX_ESCAPING';
+            party.stateDuration = JINX_ESCAPE_DURATION_SEC;
             party.escapeProgress = 0;
             party.targetPos = { x: doorPos.x, y: doorPos.y };
 
@@ -1454,7 +1454,7 @@ export function stepCustomers(
               partyId: party.id,
               tableId,
               pos: eventPos,
-              nextState: 'SKIP_ESCAPING',
+              nextState: 'JINX_ESCAPING',
             });
           } else {
             party.snackRequested = false;
@@ -1474,9 +1474,9 @@ export function stepCustomers(
         break;
       }
 
-      case 'SKIP_ESCAPING': {
+      case 'JINX_ESCAPING': {
         const prevTimer = party.stateTimer;
-        const duration = party.stateDuration > 0 ? party.stateDuration : SKIP_ESCAPE_DURATION_SEC;
+        const duration = party.stateDuration > 0 ? party.stateDuration : JINX_ESCAPE_DURATION_SEC;
         party.stateTimer += dt;
         const frac = Math.min(1, dt / Math.max(dt, duration - prevTimer));
         const dx = party.targetPos.x - party.pos.x;
@@ -1490,11 +1490,11 @@ export function stepCustomers(
           party.pos.x = doorPos.x;
           party.pos.y = doorPos.y;
           party.escapeProgress = 1;
-          party.state = 'WALKOUT_SKIP';
+          party.state = 'WALKOUT_JINX';
           party.stateTimer = 0;
-          party.stateDuration = WALKOUT_SKIP_LINGER_SEC;
+          party.stateDuration = WALKOUT_JINX_LINGER_SEC;
 
-          const { signedPenalty } = applyWalkoutPenalty(state, 'skip_escaped');
+          const { signedPenalty } = applyWalkoutPenalty(state, 'jinx_escaped');
           state.walkouts += 1;
           recordWalkoutForObjective(state, party);
 
@@ -1502,7 +1502,7 @@ export function stepCustomers(
             type: 'PARTY_WALKOUT',
             partyId: party.id,
             archetype: party.archetype,
-            reason: 'skip_escaped',
+            reason: 'jinx_escaped',
             pos: { x: party.pos.x, y: party.pos.y },
             penalty: signedPenalty,
             walkoutCount: state.walkouts,
@@ -1535,9 +1535,9 @@ export function stepCustomers(
         break;
       }
 
-      case 'WALKOUT_SKIP': {
+      case 'WALKOUT_JINX': {
         party.stateTimer += dt;
-        if (party.stateTimer + TIMER_EPS >= WALKOUT_SKIP_LINGER_SEC) {
+        if (party.stateTimer + TIMER_EPS >= WALKOUT_JINX_LINGER_SEC) {
           toRemove.add(party.id);
         }
         break;

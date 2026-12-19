@@ -1,4 +1,4 @@
-// Pure Headless Deterministic Simulation Orchestrator (100% Table-Side Diner Dash 2014).
+// Pure Headless Deterministic Simulation Orchestrator (100% Table-Side Hustle & Hash).
 
 import type {
   BoostId,
@@ -19,7 +19,7 @@ import {
   CUSTOMER_ARCHETYPES,
   DEFAULT_VENUE_UPGRADES,
   FIXED_STEP_MAX_DT,
-  MAX_FLO_ACTION_QUEUE,
+  MAX_WAITRESS_ACTION_QUEUE,
   MAX_PRE_SHIFT_BOOSTS,
   MAX_WALKOUTS,
   UPGRADE_LIST,
@@ -66,13 +66,13 @@ import {
   assignCurrentTaskWithPath,
   clearCurrentTaskSafely,
   countUncommittedMenusAtTail,
-  createInitialFloState,
-  enqueueFloTask,
+  createInitialWaitressState,
+  enqueueWaitressTask,
   hasFreeHand,
   hasPendingTicketAtTail,
-  pruneFloQueueTarget,
-  pruneInvalidFloTasks,
-  stepFlo,
+  pruneWaitressQueueTarget,
+  pruneInvalidWaitressTasks,
+  stepWaitress,
 } from './pathfinding';
 
 // ============================================================================
@@ -157,14 +157,14 @@ export function cloneGameState(state: GameState): GameState {
     nextRocketAtSec: state.nextRocketAtSec,
     objective: { ...state.objective },
     selectedPartyId: state.selectedPartyId,
-    flo: {
-      ...state.flo,
-      pos: cloneVec2(state.flo.pos),
-      vel: cloneVec2(state.flo.vel),
-      hands: state.flo.hands.map(cloneCarryItem),
-      queue: state.flo.queue.map(cloneQueuedAction),
-      currentTask: state.flo.currentTask ? cloneQueuedAction(state.flo.currentTask) : null,
-      waypoints: state.flo.waypoints.map(cloneVec2),
+    waitress: {
+      ...state.waitress,
+      pos: cloneVec2(state.waitress.pos),
+      vel: cloneVec2(state.waitress.vel),
+      hands: state.waitress.hands.map(cloneCarryItem),
+      queue: state.waitress.queue.map(cloneQueuedAction),
+      currentTask: state.waitress.currentTask ? cloneQueuedAction(state.waitress.currentTask) : null,
+      waypoints: state.waitress.waypoints.map(cloneVec2),
     },
     tables: state.tables.map((t) => ({
       ...t,
@@ -187,7 +187,7 @@ export function cloneGameState(state: GameState): GameState {
       orderWheel: state.kitchen.orderWheel.map((t) => ({ ...t })),
       stoveSlots: state.kitchen.stoveSlots.map((s) => ({ ...s })),
       passSlots: state.kitchen.passSlots.map((p) => ({ ...p, pos: cloneVec2(p.pos) })),
-      cookiePos: cloneVec2(state.kitchen.cookiePos),
+      chefPos: cloneVec2(state.kitchen.chefPos),
       slingshotProjectiles: state.kitchen.slingshotProjectiles.map((proj) => ({
         ...proj,
         fromPos: cloneVec2(proj.fromPos),
@@ -343,7 +343,7 @@ export function createInitialState(params: CreateInitialStateParams): GameState 
       endless: endlessLevel,
     }),
     selectedPartyId: null,
-    flo: createInitialFloState(layout.stations.floStartPos, upgrades, uniqueBoosts, params.equippedHat),
+    waitress: createInitialWaitressState(layout.stations.waitressStartPos, upgrades, uniqueBoosts, params.equippedHat),
     tables: createInitialTables(venueId, cfg.tableCount),
     parties: [],
     waitingQueueIds: [],
@@ -396,19 +396,19 @@ function updateRushHourFlag(state: GameState): void {
 // Player Action Dispatcher (All 21 GameAction Variants)
 // ============================================================================
 
-function isFloIdle(state: GameState): boolean {
+function isWaitressIdle(state: GameState): boolean {
   return (
-    state.flo.currentTask === null &&
-    state.flo.queue.length === 0 &&
-    state.flo.taskTimer <= TIMER_EPS
+    state.waitress.currentTask === null &&
+    state.waitress.queue.length === 0 &&
+    state.waitress.taskTimer <= TIMER_EPS
   );
 }
 
 function getTailQueuedTask(state: GameState): QueuedAction | null {
-  if (state.flo.queue.length > 0) {
-    return state.flo.queue[state.flo.queue.length - 1];
+  if (state.waitress.queue.length > 0) {
+    return state.waitress.queue[state.waitress.queue.length - 1];
   }
-  return state.flo.currentTask;
+  return state.waitress.currentTask;
 }
 
 function hasPendingTicketProducerBeforeDrop(state: GameState): boolean {
@@ -472,7 +472,7 @@ export function dispatchAction(state: GameState, action: GameAction): GameState 
 
     case 'SEAT_PARTY': {
       if (seatParty(next, action.partyId, action.tableId)) {
-        pruneInvalidFloTasks(next);
+        pruneInvalidWaitressTasks(next);
       }
       return next;
     }
@@ -480,7 +480,7 @@ export function dispatchAction(state: GameState, action: GameAction): GameState 
     case 'TAP_TABLE': {
       if (next.selectedPartyId !== null) {
         if (seatParty(next, next.selectedPartyId, action.tableId)) {
-          pruneInvalidFloTasks(next);
+          pruneInvalidWaitressTasks(next);
         }
         return next;
       }
@@ -488,7 +488,7 @@ export function dispatchAction(state: GameState, action: GameAction): GameState 
       const table = next.tables.find((t) => t.id === action.tableId);
       if (!table) return next;
 
-      // Reject unoccupied wrecked booth; allow interacting with occupied booth (Van Ryder rescue!)
+      // Reject unoccupied wrecked booth; allow interacting with occupied booth (Baron Von Crumb rescue!)
       if (table.wreckedTimer > 0 && table.occupiedByPartyId === null) {
         next.pendingEvents.push({
           type: 'ACTION_REJECTED',
@@ -500,7 +500,7 @@ export function dispatchAction(state: GameState, action: GameAction): GameState 
         return next;
       }
 
-      // Empty clean booth with no selected waiting party is always a silent no-op (even while Flo is busy or queue is full)
+      // Empty clean booth with no selected waiting party is always a silent no-op (even while Pip is busy or queue is full)
       if (table.occupiedByPartyId === null && table.cleanState === 'clean') {
         return next;
       }
@@ -508,16 +508,16 @@ export function dispatchAction(state: GameState, action: GameAction): GameState 
       // Double-tap upgrade on an already active/queued table task (avoids duplicate walk)
       if (action.doubleTap) {
         if (
-          next.flo.currentTask &&
-          next.flo.currentTask.targetId === table.id &&
-          (next.flo.currentTask.actionType === 'INTERACT_TABLE' ||
-            next.flo.currentTask.actionType === 'PICK_UP_CHECK') &&
-          !next.flo.currentTask.doubleTapBus
+          next.waitress.currentTask &&
+          next.waitress.currentTask.targetId === table.id &&
+          (next.waitress.currentTask.actionType === 'INTERACT_TABLE' ||
+            next.waitress.currentTask.actionType === 'PICK_UP_CHECK') &&
+          !next.waitress.currentTask.doubleTapBus
         ) {
-          next.flo.currentTask.doubleTapBus = true;
+          next.waitress.currentTask.doubleTapBus = true;
           return next;
         }
-        const existingQueued = next.flo.queue.find(
+        const existingQueued = next.waitress.queue.find(
           (q) =>
             q.targetId === table.id &&
             (q.actionType === 'INTERACT_TABLE' || q.actionType === 'PICK_UP_CHECK') &&
@@ -530,15 +530,15 @@ export function dispatchAction(state: GameState, action: GameAction): GameState 
       }
 
       // Idle fast-reject checks (never fast-reject READY_FOR_CHECK — check pickup is hand-free!)
-      if (isFloIdle(next)) {
+      if (isWaitressIdle(next)) {
         if (table.occupiedByPartyId === null) {
-          if (!hasFreeHand(next.flo)) {
+          if (!hasFreeHand(next.waitress)) {
             next.pendingEvents.push({
               type: 'ACTION_REJECTED',
               reason: 'hands_full',
               targetId: table.id,
               pos: cloneVec2(table.pos),
-              message: 'Flo’s hands are full!',
+              message: 'Pip’s hands are full!',
             });
             return next;
           }
@@ -546,18 +546,18 @@ export function dispatchAction(state: GameState, action: GameAction): GameState 
           const party = next.parties.find((p) => p.id === table.occupiedByPartyId);
           if (party && party.state === 'READY_TO_ORDER') {
             const arch = CUSTOMER_ARCHETYPES[party.archetype];
-            const holdsCoffee = next.flo.hands.some((h) => h.kind === 'COFFEE_CUP');
+            const holdsCoffee = next.waitress.hands.some((h) => h.kind === 'COFFEE_CUP');
             const canServeSnack =
               party.snackRequested &&
               !party.snackServed &&
-              next.flo.hands.some((h) => h.kind === 'SNACK_PLATE');
-            if (!arch.coffeeOnly && !hasFreeHand(next.flo) && !holdsCoffee && !canServeSnack) {
+              next.waitress.hands.some((h) => h.kind === 'SNACK_PLATE');
+            if (!arch.coffeeOnly && !hasFreeHand(next.waitress) && !holdsCoffee && !canServeSnack) {
               next.pendingEvents.push({
                 type: 'ACTION_REJECTED',
                 reason: 'hands_full',
                 targetId: table.id,
                 pos: cloneVec2(table.pos),
-                message: 'Flo’s hands are full!',
+                message: 'Pip’s hands are full!',
               });
               return next;
             }
@@ -565,7 +565,7 @@ export function dispatchAction(state: GameState, action: GameAction): GameState 
         }
       }
 
-      enqueueFloTask(next, {
+      enqueueWaitressTask(next, {
         id: allocateId(next, 'act'),
         actionType: 'INTERACT_TABLE',
         targetId: table.id,
@@ -583,7 +583,7 @@ export function dispatchAction(state: GameState, action: GameAction): GameState 
       if (tail?.actionType === 'DROP_ORDER_WHEEL') {
         return next;
       }
-      enqueueFloTask(next, {
+      enqueueWaitressTask(next, {
         id: allocateId(next, 'act'),
         actionType: 'DROP_ORDER_WHEEL',
         targetId: 'order_wheel',
@@ -607,23 +607,23 @@ export function dispatchAction(state: GameState, action: GameAction): GameState 
 
       // Deduplicate identical pass slot task
       const alreadyQueued =
-        (next.flo.currentTask?.actionType === 'PICK_UP_COOKED_DISH' &&
-          next.flo.currentTask.slotIndex === action.slotIndex) ||
-        next.flo.queue.some(
+        (next.waitress.currentTask?.actionType === 'PICK_UP_COOKED_DISH' &&
+          next.waitress.currentTask.slotIndex === action.slotIndex) ||
+        next.waitress.queue.some(
           (q) => q.actionType === 'PICK_UP_COOKED_DISH' && q.slotIndex === action.slotIndex,
         );
       if (alreadyQueued) return next;
 
       // Idle hands_full check counts ONLY non-ticket items (because tickets auto-drop on wheel!)
-      if (isFloIdle(next)) {
-        const nonTicketHands = next.flo.hands.filter((h) => h.kind !== 'ORDER_TICKET').length;
-        if (nonTicketHands >= next.flo.maxHands) {
+      if (isWaitressIdle(next)) {
+        const nonTicketHands = next.waitress.hands.filter((h) => h.kind !== 'ORDER_TICKET').length;
+        if (nonTicketHands >= next.waitress.maxHands) {
           next.pendingEvents.push({
             type: 'ACTION_REJECTED',
             reason: 'hands_full',
             targetId: `pass_${action.slotIndex}`,
             pos: cloneVec2(slot.pos),
-            message: 'Flo’s hands are full!',
+            message: 'Pip’s hands are full!',
           });
           return next;
         }
@@ -632,16 +632,16 @@ export function dispatchAction(state: GameState, action: GameAction): GameState 
       // Smart auto-ticket drop before picking up cooked plate when queue has room
       const tail = getTailQueuedTask(next);
       const canInsertBoth =
-        (next.flo.currentTask === null &&
-          next.flo.queue.length === 0 &&
-          next.flo.taskTimer <= 0) ||
-        next.flo.queue.length <= MAX_FLO_ACTION_QUEUE - 2;
+        (next.waitress.currentTask === null &&
+          next.waitress.queue.length === 0 &&
+          next.waitress.taskTimer <= 0) ||
+        next.waitress.queue.length <= MAX_WAITRESS_ACTION_QUEUE - 2;
       if (
         hasPendingTicketProducerBeforeDrop(next) &&
         tail?.actionType !== 'DROP_ORDER_WHEEL' &&
         canInsertBoth
       ) {
-        enqueueFloTask(next, {
+        enqueueWaitressTask(next, {
           id: allocateId(next, 'act'),
           actionType: 'DROP_ORDER_WHEEL',
           targetId: 'order_wheel',
@@ -649,7 +649,7 @@ export function dispatchAction(state: GameState, action: GameAction): GameState 
         });
       }
 
-      enqueueFloTask(next, {
+      enqueueWaitressTask(next, {
         id: allocateId(next, 'act'),
         actionType: 'PICK_UP_COOKED_DISH',
         targetId: `pass_${action.slotIndex}`,
@@ -671,7 +671,7 @@ export function dispatchAction(state: GameState, action: GameAction): GameState 
         });
         return next;
       }
-      if (isFloIdle(next)) {
+      if (isWaitressIdle(next)) {
         if (coffee.readyCups <= 0) {
           next.pendingEvents.push({
             type: 'ACTION_REJECTED',
@@ -682,18 +682,18 @@ export function dispatchAction(state: GameState, action: GameAction): GameState 
           });
           return next;
         }
-        if (!hasFreeHand(next.flo)) {
+        if (!hasFreeHand(next.waitress)) {
           next.pendingEvents.push({
             type: 'ACTION_REJECTED',
             reason: 'hands_full',
             targetId: 'coffee',
             pos: cloneVec2(coffee.pos),
-            message: 'Flo’s hands are full!',
+            message: 'Pip’s hands are full!',
           });
           return next;
         }
       }
-      enqueueFloTask(next, {
+      enqueueWaitressTask(next, {
         id: allocateId(next, 'act'),
         actionType: 'PICK_UP_COFFEE',
         targetId: 'coffee',
@@ -714,7 +714,7 @@ export function dispatchAction(state: GameState, action: GameAction): GameState 
         });
         return next;
       }
-      if (isFloIdle(next)) {
+      if (isWaitressIdle(next)) {
         if (podium.readyMenus <= 0) {
           next.pendingEvents.push({
             type: 'ACTION_REJECTED',
@@ -725,18 +725,18 @@ export function dispatchAction(state: GameState, action: GameAction): GameState 
           });
           return next;
         }
-        if (!hasFreeHand(next.flo)) {
+        if (!hasFreeHand(next.waitress)) {
           next.pendingEvents.push({
             type: 'ACTION_REJECTED',
             reason: 'hands_full',
             targetId: 'podium',
             pos: cloneVec2(podium.pos),
-            message: 'Flo’s hands are full!',
+            message: 'Pip’s hands are full!',
           });
           return next;
         }
       }
-      enqueueFloTask(next, {
+      enqueueWaitressTask(next, {
         id: allocateId(next, 'act'),
         actionType: 'PICK_UP_MENU',
         targetId: 'podium',
@@ -791,11 +791,11 @@ export function dispatchAction(state: GameState, action: GameAction): GameState 
         return next;
       }
       const alreadyQueued =
-        next.flo.currentTask?.actionType === 'ACTIVATE_JUKEBOX' ||
-        next.flo.queue.some((q) => q.actionType === 'ACTIVATE_JUKEBOX');
+        next.waitress.currentTask?.actionType === 'ACTIVATE_JUKEBOX' ||
+        next.waitress.queue.some((q) => q.actionType === 'ACTIVATE_JUKEBOX');
       if (alreadyQueued) return next;
 
-      enqueueFloTask(next, {
+      enqueueWaitressTask(next, {
         id: allocateId(next, 'act'),
         actionType: 'ACTIVATE_JUKEBOX',
         targetId: 'jukebox',
@@ -826,7 +826,7 @@ export function dispatchAction(state: GameState, action: GameAction): GameState 
         });
         return next;
       }
-      if (isFloIdle(next)) {
+      if (isWaitressIdle(next)) {
         if (snack.readySnacks <= 0) {
           next.pendingEvents.push({
             type: 'ACTION_REJECTED',
@@ -837,18 +837,18 @@ export function dispatchAction(state: GameState, action: GameAction): GameState 
           });
           return next;
         }
-        if (!hasFreeHand(next.flo)) {
+        if (!hasFreeHand(next.waitress)) {
           next.pendingEvents.push({
             type: 'ACTION_REJECTED',
             reason: 'hands_full',
             targetId: 'snack',
             pos: cloneVec2(snack.pos),
-            message: 'Flo’s hands are full!',
+            message: 'Pip’s hands are full!',
           });
           return next;
         }
       }
-      enqueueFloTask(next, {
+      enqueueWaitressTask(next, {
         id: allocateId(next, 'act'),
         actionType: 'PICK_UP_SNACK',
         targetId: 'snack',
@@ -858,10 +858,10 @@ export function dispatchAction(state: GameState, action: GameAction): GameState 
     }
 
     case 'TAP_DISH_BIN': {
-      if (isFloIdle(next) && next.flo.hands.length === 0) {
+      if (isWaitressIdle(next) && next.waitress.hands.length === 0) {
         return next;
       }
-      enqueueFloTask(next, {
+      enqueueWaitressTask(next, {
         id: allocateId(next, 'act'),
         actionType: 'DROP_DISH_BIN',
         targetId: 'dish_bin',
@@ -884,16 +884,16 @@ export function dispatchAction(state: GameState, action: GameAction): GameState 
         if (CUSTOMER_ARCHETYPES[party.archetype].rejectsMenus) {
           next.pendingEvents.push({
             type: 'ACTION_REJECTED',
-            reason: 'shakes_rejects_menu',
+            reason: 'fizz_rejects_menu',
             targetId: party.id,
             pos: cloneVec2(party.pos),
-            message: 'Shakes McGee refuses menus — seat him for coffee!',
+            message: 'Fizz Malone refuses menus — seat him for coffee!',
           });
           return next;
         }
         const wb = layout.walkableBounds;
         const targetY = Math.max(wb.y, Math.min(wb.y + wb.height, party.pos.y));
-        enqueueFloTask(next, {
+        enqueueWaitressTask(next, {
           id: allocateId(next, 'act'),
           actionType: 'DELIVER_MENU',
           targetId: party.id,
@@ -910,14 +910,14 @@ export function dispatchAction(state: GameState, action: GameAction): GameState 
       const spill = next.hazards.spills.find((s) => s.id === action.spillId);
       if (!spill) return next;
       const alreadyQueued =
-        (next.flo.currentTask?.actionType === 'CLEAN_SPILL' &&
-          next.flo.currentTask.targetId === spill.id) ||
-        next.flo.queue.some(
+        (next.waitress.currentTask?.actionType === 'CLEAN_SPILL' &&
+          next.waitress.currentTask.targetId === spill.id) ||
+        next.waitress.queue.some(
           (q) => q.actionType === 'CLEAN_SPILL' && q.targetId === spill.id,
         );
       if (alreadyQueued) return next;
 
-      enqueueFloTask(next, {
+      enqueueWaitressTask(next, {
         id: allocateId(next, 'act'),
         actionType: 'CLEAN_SPILL',
         targetId: spill.id,
@@ -926,7 +926,7 @@ export function dispatchAction(state: GameState, action: GameAction): GameState 
       return next;
     }
 
-    case 'TAP_SKIP_ESCAPING': {
+    case 'TAP_JINX_ESCAPING': {
       catchEscapingSkip(next, action.partyId);
       return next;
     }
@@ -947,9 +947,9 @@ export function dispatchAction(state: GameState, action: GameAction): GameState 
       );
       if (!warning) return next;
       const alreadyQueued =
-        (next.flo.currentTask?.actionType === 'SHIELD_ROCKET' &&
-          next.flo.currentTask.targetId === warning.id) ||
-        next.flo.queue.some(
+        (next.waitress.currentTask?.actionType === 'SHIELD_ROCKET' &&
+          next.waitress.currentTask.targetId === warning.id) ||
+        next.waitress.queue.some(
           (q) => q.actionType === 'SHIELD_ROCKET' && q.targetId === warning.id,
         );
       if (alreadyQueued) return next;
@@ -963,14 +963,14 @@ export function dispatchAction(state: GameState, action: GameAction): GameState 
         targetPos,
       };
 
-      const flo = next.flo;
+      const waitress = next.waitress;
       if (
-        flo.currentTask !== null &&
-        flo.currentTask.actionType !== 'SHIELD_ROCKET' &&
-        !flo.isVaulting &&
-        flo.taskTimer <= 0
+        waitress.currentTask !== null &&
+        waitress.currentTask.actionType !== 'SHIELD_ROCKET' &&
+        !waitress.isVaulting &&
+        waitress.taskTimer <= 0
       ) {
-        if (flo.queue.length >= MAX_FLO_ACTION_QUEUE) {
+        if (waitress.queue.length >= MAX_WAITRESS_ACTION_QUEUE) {
           next.pendingEvents.push({
             type: 'ACTION_REJECTED',
             reason: 'queue_full',
@@ -980,22 +980,22 @@ export function dispatchAction(state: GameState, action: GameAction): GameState 
           });
           return next;
         }
-        flo.queue.unshift(flo.currentTask);
+        waitress.queue.unshift(waitress.currentTask);
         assignCurrentTaskWithPath(next, shieldTask);
         return next;
       }
 
       if (
-        flo.currentTask === null &&
-        !flo.isVaulting &&
-        flo.taskTimer <= 0 &&
-        flo.queue[0]?.actionType !== 'SHIELD_ROCKET'
+        waitress.currentTask === null &&
+        !waitress.isVaulting &&
+        waitress.taskTimer <= 0 &&
+        waitress.queue[0]?.actionType !== 'SHIELD_ROCKET'
       ) {
         assignCurrentTaskWithPath(next, shieldTask);
         return next;
       }
 
-      if (flo.queue.length >= MAX_FLO_ACTION_QUEUE) {
+      if (waitress.queue.length >= MAX_WAITRESS_ACTION_QUEUE) {
         next.pendingEvents.push({
           type: 'ACTION_REJECTED',
           reason: 'queue_full',
@@ -1008,12 +1008,12 @@ export function dispatchAction(state: GameState, action: GameAction): GameState 
 
       let insertIdx = 0;
       while (
-        insertIdx < flo.queue.length &&
-        flo.queue[insertIdx].actionType === 'SHIELD_ROCKET'
+        insertIdx < waitress.queue.length &&
+        waitress.queue[insertIdx].actionType === 'SHIELD_ROCKET'
       ) {
         insertIdx += 1;
       }
-      flo.queue.splice(insertIdx, 0, shieldTask);
+      waitress.queue.splice(insertIdx, 0, shieldTask);
       return next;
     }
 
@@ -1021,24 +1021,24 @@ export function dispatchAction(state: GameState, action: GameAction): GameState 
       if (
         Number.isInteger(action.index) &&
         action.index >= 0 &&
-        action.index < next.flo.queue.length
+        action.index < next.waitress.queue.length
       ) {
-        next.flo.queue.splice(action.index, 1);
-        pruneInvalidFloTasks(next);
+        next.waitress.queue.splice(action.index, 1);
+        pruneInvalidWaitressTasks(next);
       }
       return next;
     }
 
     case 'CLEAR_QUEUE': {
-      next.flo.queue = [];
+      next.waitress.queue = [];
       clearCurrentTaskSafely(next);
       if (
-        next.flo.taskTimer <= 0 &&
-        !next.flo.isVaulting &&
-        next.flo.waypoints.length === 0
+        next.waitress.taskTimer <= 0 &&
+        !next.waitress.isVaulting &&
+        next.waitress.waypoints.length === 0
       ) {
-        next.flo.vel = { x: 0, y: 0 };
-        next.flo.animState = 'idle';
+        next.waitress.vel = { x: 0, y: 0 };
+        next.waitress.animState = 'idle';
       }
       return next;
     }
@@ -1075,11 +1075,11 @@ export function stepSimulation(state: GameState, dtSec: number): GameState {
     ) =>
       applyPartyHeartDelta(s, party, delta, {
         suppressBossAttack: options?.suppressBossAttack,
-        pruneFloQueueTarget,
+        pruneWaitressQueueTarget,
       }),
     cancelTableFoodInFlight: (s: GameState, tableId: string) =>
-      cleanupOrphanedKitchenOrders(s, tableId, pruneFloQueueTarget),
-    pruneFloQueueTarget,
+      cleanupOrphanedKitchenOrders(s, tableId, pruneWaitressQueueTarget),
+    pruneWaitressQueueTarget,
   };
 
   const kitchenHooks = {
@@ -1106,12 +1106,12 @@ export function stepSimulation(state: GameState, dtSec: number): GameState {
     // Phase 2: Wave Spawning (Career scheduled OR Endless escalating)
     stepWaveSpawner(next);
 
-    // Phase 3: Support Stations & Cookie Kitchen (zero-burn stoves, pass backpressure, slingshot)
+    // Phase 3: Support Stations & Chef Bram Kitchen (zero-burn stoves, pass backpressure, slingshot)
     stepStations(next, dt);
     stepKitchen(next, dt, kitchenHooks);
 
-    // Phase 4: Flo Movement, Vaulting, Auto-Spill Clean & Task Execution
-    stepFlo(next, dt);
+    // Phase 4: Pip Movement, Vaulting, Auto-Spill Clean & Task Execution
+    stepWaitress(next, dt);
     if (next.status !== 'active' && next.status !== 'last_call') {
       break;
     }
@@ -1123,12 +1123,12 @@ export function stepSimulation(state: GameState, dtSec: number): GameState {
     }
 
     // Phase 6: Customer 13-State FSM, Patience Decay & Walkouts
-    stepCustomers(next, dt, pruneFloQueueTarget);
+    stepCustomers(next, dt, pruneWaitressQueueTarget);
     if (next.status !== 'active' && next.status !== 'last_call') {
       break;
     }
     // Re-prune causally so same-tick station bombs / walkouts clear orphaned queue badges immediately
-    pruneInvalidFloTasks(next);
+    pruneInvalidWaitressTasks(next);
 
     // Phase 7: Stars, Rush Hour, Last Call & Career Shift Completion
     syncStarsAndEmitCrossings(next);
@@ -1221,7 +1221,7 @@ export function buildDebugSnapshot(state: GameState): Readonly<DebugSnapshot> {
   }
 
   const escapingParties: DebugPartySummary[] = state.parties
-    .filter((p) => p.state === 'SKIP_ESCAPING')
+    .filter((p) => p.state === 'JINX_ESCAPING')
     .map(summarizeParty);
 
   const tables: DebugTableSummary[] = state.tables.map((t) => {
@@ -1273,19 +1273,19 @@ export function buildDebugSnapshot(state: GameState): Readonly<DebugSnapshot> {
     isRushHour: state.isRushHour,
     powerOutageActive: state.hazards.powerOutageActive,
     selectedPartyId: state.selectedPartyId,
-    flo: {
-      pos: cloneVec2(state.flo.pos),
-      facing: state.flo.facing,
-      speed: state.flo.speed,
-      maxHands: state.flo.maxHands,
-      hands: state.flo.hands.map(cloneCarryItem),
-      queueLength: state.flo.queue.length,
-      queue: state.flo.queue.map(cloneQueuedAction),
-      currentTask: state.flo.currentTask ? cloneQueuedAction(state.flo.currentTask) : null,
-      animState: state.flo.animState,
-      isVaulting: state.flo.isVaulting,
-      shoeTier: state.flo.shoeTier,
-      equippedHat: state.flo.equippedHat,
+    waitress: {
+      pos: cloneVec2(state.waitress.pos),
+      facing: state.waitress.facing,
+      speed: state.waitress.speed,
+      maxHands: state.waitress.maxHands,
+      hands: state.waitress.hands.map(cloneCarryItem),
+      queueLength: state.waitress.queue.length,
+      queue: state.waitress.queue.map(cloneQueuedAction),
+      currentTask: state.waitress.currentTask ? cloneQueuedAction(state.waitress.currentTask) : null,
+      animState: state.waitress.animState,
+      isVaulting: state.waitress.isVaulting,
+      shoeTier: state.waitress.shoeTier,
+      equippedHat: state.waitress.equippedHat,
     },
     waitingParties,
     escapingParties,
