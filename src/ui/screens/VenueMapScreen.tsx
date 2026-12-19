@@ -1,0 +1,276 @@
+import { useEffect, useState } from 'react';
+import {
+  CUSTOMER_ARCHETYPES,
+  ENDLESS_LEVELS,
+  HATS,
+  VENUE_LIST,
+  VENUES,
+  VENUE_VIP_ARCHETYPE,
+  getLevelsForVenue,
+} from '../../data';
+import type { SaveData, VenueId } from '../../types';
+import {
+  canAffordAnyVenueUpgrade,
+  getVenueEarnedStars,
+  getVenueUnlockHint,
+  isVenueUnlocked,
+} from '../helpers/shiftFlow';
+
+export interface VenueMapScreenProps {
+  save: SaveData;
+  selectedVenueId: VenueId;
+  onSelectVenue: (venueId: VenueId) => void;
+  onSelectLevel: (levelId: string) => void;
+  onStartEndless: (venueId: VenueId) => void;
+  onOpenShop: (venueId: VenueId) => void;
+  onOpenHats: () => void;
+  onBackToTitle: () => void;
+  onToggleColorblind: () => void;
+  onResetSave: () => void;
+}
+
+export function VenueMapScreen({
+  save,
+  selectedVenueId,
+  onSelectVenue,
+  onSelectLevel,
+  onStartEndless,
+  onOpenShop,
+  onOpenHats,
+  onBackToTitle,
+  onToggleColorblind,
+  onResetSave,
+}: VenueMapScreenProps) {
+  const [confirmReset, setConfirmReset] = useState(false);
+
+  useEffect(() => {
+    if (!confirmReset) return;
+    const timer = window.setTimeout(() => setConfirmReset(false), 4000);
+    return () => window.clearTimeout(timer);
+  }, [confirmReset]);
+
+  const activeVenue = VENUES[selectedVenueId];
+  const venueLevels = getLevelsForVenue(selectedVenueId);
+  const venueUnlocked = isVenueUnlocked(save, selectedVenueId);
+  const lockHint = getVenueUnlockHint(save, selectedVenueId);
+  const endlessRecord = save.endlessRecords[selectedVenueId];
+  const endlessCfg = ENDLESS_LEVELS[selectedVenueId];
+  const vipArchetype = CUSTOMER_ARCHETYPES[VENUE_VIP_ARCHETYPE[selectedVenueId]];
+  const canAffordUpgrade = canAffordAnyVenueUpgrade(save, selectedVenueId);
+  const equippedHat = HATS[save.equippedHat];
+
+  const handleResetClick = () => {
+    if (!confirmReset) {
+      setConfirmReset(true);
+      return;
+    }
+    setConfirmReset(false);
+    onResetSave();
+  };
+
+  return (
+    <section className="screen-shell map-screen" data-testid="screen-venue-map">
+      <header className="map-topbar">
+        <div className="map-topbar-left">
+          <button
+            type="button"
+            className="btn-enamel btn-wood btn-sm"
+            data-testid="btn-back-title"
+            onClick={onBackToTitle}
+          >
+            ← Title
+          </button>
+          <div className="map-title-group">
+            <h1 className="map-title">DinerTown Street Map</h1>
+            <span className="map-subtitle">15 Table-Service Shifts + Endless Arcade</span>
+          </div>
+        </div>
+
+        <div className="map-topbar-right">
+          <div
+            className="bank-pill bank-pill-stars"
+            data-testid="map-star-total"
+            data-stars={save.totalStars}
+          >
+            <span>★</span>
+            <span>{save.totalStars} / 45</span>
+          </div>
+          <div
+            className="bank-pill"
+            data-testid="map-coin-bank"
+            data-coins={save.coins}
+          >
+            <span>🪙</span>
+            <span>{save.coins.toLocaleString()}</span>
+          </div>
+          <button
+            type="button"
+            className="btn-enamel btn-teal btn-sm"
+            data-testid="btn-open-shop"
+            onClick={() => onOpenShop(venueUnlocked ? selectedVenueId : 'greasy_spoon')}
+          >
+            {canAffordUpgrade && <span className="badge-dot" aria-hidden="true" />}
+            Upgrade Shop
+          </button>
+          <button
+            type="button"
+            className="btn-enamel btn-gold btn-sm"
+            data-testid="btn-open-hats"
+            onClick={onOpenHats}
+          >
+            🎩 Hats ({equippedHat.id === 'none' ? 'Default' : equippedHat.name})
+          </button>
+        </div>
+      </header>
+
+      <div className="diner-checker-strip" aria-hidden="true" />
+
+      <div className="map-body">
+        <div className="venue-tabs" role="tablist" aria-label="DinerTown Venues">
+          {VENUE_LIST.map((venue) => {
+            const unlocked = isVenueUnlocked(save, venue.id);
+            const active = venue.id === selectedVenueId;
+            const venueStars = getVenueEarnedStars(save, venue.id);
+            return (
+              <button
+                key={venue.id}
+                type="button"
+                role="tab"
+                className={`venue-tab ${active ? 'venue-tab-active' : ''} ${!unlocked ? 'venue-tab-locked' : ''}`}
+                data-testid={`venue-tab-${venue.id}`}
+                aria-selected={active}
+                data-unlocked={String(unlocked)}
+                onClick={() => onSelectVenue(venue.id)}
+              >
+                <span className="venue-tab-name">
+                  {!unlocked && <span aria-hidden="true">🔒</span>}
+                  {venue.name}
+                </span>
+                <span className="venue-tab-meta">
+                  ★ {venueStars}/15 · Helper: {venue.helperName}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="map-venue-stage" data-theme={activeVenue.themeTag}>
+          <div className="map-venue-banner">
+            <div className="map-venue-heading">
+              <h2>{activeVenue.name}</h2>
+              <p>
+                {activeVenue.subtitle} · Venue Boss: <strong>{vipArchetype.name}</strong>
+              </p>
+            </div>
+            <span className="vip-tag">
+              ★ {getVenueEarnedStars(save, selectedVenueId)}/15 Venue Stars
+            </span>
+          </div>
+
+          {lockHint && <div className="map-lock-notice">🔒 {lockHint}</div>}
+
+          <div className="shift-grid">
+            {venueLevels.map((lvl, idx) => {
+              const prog = save.levels[lvl.id] ?? {
+                levelId: lvl.id,
+                unlocked: false,
+                completed: false,
+                bestStars: 0,
+                bestScore: 0,
+                timesPlayed: 0,
+              };
+              const prevShiftLabel = idx > 0 ? `Complete Shift ${idx}` : 'Unlock Venue';
+
+              return (
+                <button
+                  key={lvl.id}
+                  type="button"
+                  className={`level-card ${lvl.isVipBossShift ? 'level-card-boss' : ''}`}
+                  data-testid={`level-card-${lvl.id}`}
+                  data-level-id={lvl.id}
+                  data-unlocked={String(prog.unlocked)}
+                  data-completed={String(prog.completed)}
+                  data-stars={prog.bestStars}
+                  disabled={!prog.unlocked}
+                  title={prog.unlocked ? `${lvl.title} — ${lvl.objective.label}` : prevShiftLabel}
+                  onClick={() => onSelectLevel(lvl.id)}
+                >
+                  <div className="level-card-head">
+                    <span className="level-num-badge">Shift {lvl.shiftNumber}</span>
+                    {lvl.isVipBossShift && <span className="vip-tag">VIP BOSS</span>}
+                    {lvl.isPowerOutageShift && <span className="vip-tag">BLACKOUT</span>}
+                  </div>
+
+                  <div className="level-card-title">{lvl.title}</div>
+                  <div className="level-card-goal">{lvl.objective.label}</div>
+
+                  <div className="star-row" aria-label={`Best stars: ${prog.bestStars} of 3`}>
+                    {[1, 2, 3].map((s) => (
+                      <span key={s} className={prog.bestStars >= s ? 'star-lit' : 'star-empty'}>
+                        ★
+                      </span>
+                    ))}
+                  </div>
+
+                  <div className="level-card-foot">
+                    {prog.unlocked ? (
+                      <>
+                        <span>Best: ${prog.bestScore.toLocaleString()}</span>
+                        <span>{prog.completed ? '✓' : 'Play →'}</span>
+                      </>
+                    ) : (
+                      <span>🔒 {prevShiftLabel}</span>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="map-endless-bar">
+            <div className="map-endless-info">
+              <strong>{endlessCfg.title}</strong>
+              <span>
+                5 Walkout Lives · Best Score: ${endlessRecord.highScore.toLocaleString()} · Best
+                Wave: {endlessRecord.bestWave} · Most Served: {endlessRecord.bestPartiesServed}
+              </span>
+            </div>
+            <button
+              type="button"
+              className="btn-enamel btn-cherry btn-sm"
+              data-testid="btn-start-endless"
+              disabled={!venueUnlocked}
+              onClick={() => onStartEndless(selectedVenueId)}
+            >
+              {venueUnlocked ? 'Play Endless Shift →' : '🔒 Venue Locked'}
+            </button>
+          </div>
+        </div>
+
+        <div className="map-settings-strip">
+          <span>Accessibility &amp; Save Profile</span>
+          <div className="map-settings-actions">
+            <button
+              type="button"
+              className={`btn-enamel btn-sm ${save.settings.colorblindPatterns ? 'btn-green' : 'btn-chrome'}`}
+              aria-pressed={save.settings.colorblindPatterns}
+              onClick={onToggleColorblind}
+            >
+              {save.settings.colorblindPatterns
+                ? 'Colorblind Shapes ◆●▲★■: ON'
+                : 'Colorblind Shapes: OFF'}
+            </button>
+
+            <button
+              type="button"
+              className={`btn-enamel btn-sm ${confirmReset ? 'btn-cherry' : 'btn-chrome'}`}
+              onClick={handleResetClick}
+            >
+              {confirmReset ? 'Click Again to Wipe Save!' : 'Reset Save'}
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

@@ -1,0 +1,496 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { getAudioController } from '../audio';
+import { DECORS, ENDLESS_LEVELS, getEndlessById, getLevelById } from '../data';
+import { persistence } from '../storage';
+import type {
+  BgmPhase,
+  BoostId,
+  DecorId,
+  HatId,
+  PlaySfxOptions,
+  SaveData,
+  ShiftResult,
+  SoundEffectId,
+  UpgradeId,
+  VenueId,
+} from '../types';
+import { GameCanvas } from './components/GameCanvas';
+import { HowToPlayModal } from './components/HowToPlayModal';
+import { resolveShiftSeed } from './helpers/seed';
+import {
+  createPreShiftLaunchLatch,
+  createShiftRecorder,
+  isDocumentHidden,
+  isVenueUnlocked,
+  type AppScreen,
+  type PreShiftLaunchLatch,
+  type ShiftRecorder,
+} from './helpers/shiftFlow';
+import { HatWardrobeModal } from './screens/HatWardrobeModal';
+import { PreShiftModal } from './screens/PreShiftModal';
+import { TitleScreen } from './screens/TitleScreen';
+import { UpgradeShopModal } from './screens/UpgradeShopModal';
+import { VenueMapScreen } from './screens/VenueMapScreen';
+
+interface ActiveShiftSession {
+  readonly instanceId: number;
+  readonly levelId: string;
+  readonly seed: number;
+  readonly activeBoosts: readonly BoostId[];
+}
+
+function getVenueIdForLevelId(levelId: string): VenueId {
+  const career = getLevelById(levelId);
+  if (career) return career.venueId;
+  const endless = getEndlessById(levelId);
+  if (endless) return endless.venueId;
+  return 'greasy_spoon';
+}
+
+export function App() {
+  const [save, setSave] = useState<SaveData>(() => persistence.loadSaveData());
+  const saveRef = useRef<SaveData>(save);
+  saveRef.current = save;
+
+  const audio = getAudioController();
+  const audioHydratedRef = useRef(false);
+  if (!audioHydratedRef.current) {
+    // CRITICAL: Hydrate AudioController with saved settings BEFORE any gesture unlocks AudioContext.
+    audio.setSfxMuted(save.settings.sfxMuted);
+    audio.setBgmMuted(save.settings.bgmMuted);
+    audio.setSfxVolume(save.settings.sfxVolume);
+    audio.setBgmVolume(save.settings.bgmVolume);
+    audio.setBgmContext('menu');
+    audioHydratedRef.current = true;
+  }
+
+  const [screen, setScreen] = useState<AppScreen>('title');
+  const [selectedVenueId, setSelectedVenueId] = useState<VenueId>('greasy_spoon');
+  const [showHowToPlay, setShowHowToPlay] = useState<boolean>(false);
+  const [preShiftLevelId, setPreShiftLevelId] = useState<string | null>(null);
+  const [selectedBoosts, setSelectedBoosts] = useState<BoostId[]>([]);
+  const [shopVenueId, setShopVenueId] = useState<VenueId | null>(null);
+  const [showHats, setShowHats] = useState<boolean>(false);
+  const [activeShift, setActiveShift] = useState<ActiveShiftSession | null>(null);
+
+  const shiftCounterRef = useRef<number>(0);
+  const shiftRecorderRef = useRef<ShiftRecorder>(createShiftRecorder());
+  const preShiftLaunchLatchRef = useRef<PreShiftLaunchLatch>(createPreShiftLaunchLatch());
+
+  const commitSave = useCallback((next: SaveData): boolean => {
+    if (next === saveRef.current) return false;
+    saveRef.current = next;
+    persistence.saveSaveData(next);
+    setSave(next);
+    return true;
+  }, []);
+
+  const playUiSfx = useCallback(
+    (cue: SoundEffectId, opts?: PlaySfxOptions) => {
+      audio.unlock();
+      audio.playSfx(cue, opts);
+    },
+    [audio],
+  );
+
+  const setBgmPhase = useCallback(
+    (phase: BgmPhase) => {
+      if (audio.getBgmContext() !== phase) {
+        audio.setBgmContext(phase);
+      }
+    },
+    [audio],
+  );
+
+  // First-gesture Web Audio unlock & app-wide tab-hide suspend/resume
+  // NOTE: Never call audio.dispose() on unmount (React 19 StrictMode safe singleton).
+  useEffect(() => {
+    const unlockOnce = () => {
+      audio.unlock();
+    };
+    const handleVisibility = () => {
+      if (isDocumentHidden(document)) {
+        audio.suspend();
+      } else {
+        audio.resume();
+      }
+    };
+    window.addEventListener('pointerdown', unlockOnce, { capture: true, passive: true });
+    window.addEventListener('keydown', unlockOnce, { capture: true, passive: true });
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.removeEventListener('pointerdown', unlockOnce, { capture: true });
+      window.removeEventListener('keydown', unlockOnce, { capture: true });
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [audio]);
+
+  // Keep menu BGM active outside gameplay
+  useEffect(() => {
+    if (screen !== 'gameplay') {
+      setBgmPhase('menu');
+    }
+  }, [screen, setBgmPhase]);
+
+  const handleToggleSfx = useCallback(() => {
+    const nextMuted = !saveRef.current.settings.sfxMuted;
+    const next = persistence.updateSettings(saveRef.current, { sfxMuted: nextMuted });
+    commitSave(next);
+    audio.setSfxMuted(nextMuted);
+    if (!nextMuted) {
+      playUiSfx('seat_pop', { volumeScale: 0.65 });
+    }
+  }, [audio, commitSave, playUiSfx]);
+
+  const handleToggleBgm = useCallback(() => {
+    const nextMuted = !saveRef.current.settings.bgmMuted;
+    const next = persistence.updateSettings(saveRef.current, { bgmMuted: nextMuted });
+    commitSave(next);
+    audio.setBgmMuted(nextMuted);
+    playUiSfx('seat_pop', { volumeScale: 0.65 });
+  }, [audio, commitSave, playUiSfx]);
+
+  const handleToggleAllAudio = useCallback(() => {
+    const currentlyAnyActive = !saveRef.current.settings.sfxMuted || !saveRef.current.settings.bgmMuted;
+    const nextMuted = currentlyAnyActive;
+    const next = persistence.updateSettings(saveRef.current, {
+      sfxMuted: nextMuted,
+      bgmMuted: nextMuted,
+    });
+    commitSave(next);
+    audio.setSfxMuted(nextMuted);
+    audio.setBgmMuted(nextMuted);
+    if (!nextMuted) {
+      playUiSfx('seat_pop', { volumeScale: 0.65 });
+    }
+  }, [audio, commitSave, playUiSfx]);
+
+  const handleToggleColorblind = useCallback(() => {
+    const nextVal = !saveRef.current.settings.colorblindPatterns;
+    const next = persistence.updateSettings(saveRef.current, { colorblindPatterns: nextVal });
+    commitSave(next);
+    playUiSfx('seat_pop', { volumeScale: 0.65 });
+  }, [commitSave, playUiSfx]);
+
+  const handleSeenTutorials = useCallback(
+    (keys: readonly string[]) => {
+      if (keys.length === 0) return;
+      const merged = Array.from(new Set([...saveRef.current.settings.seenTutorials, ...keys]));
+      const next = persistence.updateSettings(saveRef.current, { seenTutorials: merged });
+      commitSave(next);
+    },
+    [commitSave],
+  );
+
+  const handleResetSave = useCallback(() => {
+    const fresh = persistence.resetSaveData();
+    saveRef.current = fresh;
+    setSave(fresh);
+    preShiftLaunchLatchRef.current.release();
+    setSelectedVenueId('greasy_spoon');
+    setSelectedBoosts([]);
+    setPreShiftLevelId(null);
+    setShopVenueId(null);
+    setShowHats(false);
+    audio.setSfxMuted(fresh.settings.sfxMuted);
+    audio.setBgmMuted(fresh.settings.bgmMuted);
+    audio.setSfxVolume(fresh.settings.sfxVolume);
+    audio.setBgmVolume(fresh.settings.bgmVolume);
+    playUiSfx('seat_pop', { volumeScale: 0.65 });
+  }, [audio, playUiSfx]);
+
+  const openPreShift = useCallback(
+    (levelId: string) => {
+      playUiSfx('seat_pop', { volumeScale: 0.65 });
+      preShiftLaunchLatchRef.current.release();
+      setSelectedBoosts([]);
+      setPreShiftLevelId(levelId);
+    },
+    [playUiSfx],
+  );
+
+  const handleChangeBoosts = useCallback(
+    (next: BoostId[], opts?: { silent?: boolean }) => {
+      if (!opts?.silent) {
+        playUiSfx('seat_pop', { volumeScale: 0.55 });
+      }
+      setSelectedBoosts(next);
+    },
+    [playUiSfx],
+  );
+
+  const handleStartShiftFromBriefing = useCallback(() => {
+    if (!preShiftLevelId || !preShiftLaunchLatchRef.current.tryAcquire()) return;
+
+    if (selectedBoosts.length > 0) {
+      const charged = persistence.spendCoinsForBoosts(saveRef.current, selectedBoosts);
+      if (charged === saveRef.current) {
+        preShiftLaunchLatchRef.current.release();
+        playUiSfx('angry_steam_buzz', { volumeScale: 0.6 });
+        return;
+      }
+      commitSave(charged);
+      playUiSfx('cash_register');
+    } else {
+      playUiSfx('door_chime', { volumeScale: 0.7 });
+    }
+
+    const instanceId = ++shiftCounterRef.current;
+    const seed = resolveShiftSeed(window.location.search, instanceId);
+    const levelId = preShiftLevelId;
+    const boostsToLaunch = [...selectedBoosts];
+
+    setPreShiftLevelId(null);
+    setSelectedBoosts([]);
+    setShopVenueId(null);
+    setShowHats(false);
+    setSelectedVenueId(getVenueIdForLevelId(levelId));
+    setActiveShift({
+      instanceId,
+      levelId,
+      seed,
+      activeBoosts: boostsToLaunch,
+    });
+    setScreen('gameplay');
+  }, [commitSave, playUiSfx, preShiftLevelId, selectedBoosts]);
+
+  const handleShiftEnded = useCallback(
+    (instanceId: number, result: ShiftResult) => {
+      const recorded = shiftRecorderRef.current.recordOnce(
+        instanceId,
+        saveRef.current,
+        result,
+        persistence.recordShiftResult,
+        persistence.saveSaveData,
+      );
+      if (recorded.recorded && recorded.nextSave !== saveRef.current) {
+        saveRef.current = recorded.nextSave;
+        setSave(recorded.nextSave);
+      }
+    },
+    [],
+  );
+
+  const handleRestartShift = useCallback(() => {
+    if (!activeShift) return;
+    playUiSfx('seat_pop', { volumeScale: 0.65 });
+    const instanceId = ++shiftCounterRef.current;
+    const seed = resolveShiftSeed(window.location.search, instanceId);
+    // Single-shift boosts are NOT double-charged or granted free on instant restart/replay
+    setActiveShift({
+      instanceId,
+      levelId: activeShift.levelId,
+      seed,
+      activeBoosts: [],
+    });
+  }, [activeShift, playUiSfx]);
+
+  const handleNextShift = useCallback(
+    (nextLevelId: string) => {
+      playUiSfx('seat_pop', { volumeScale: 0.65 });
+      preShiftLaunchLatchRef.current.release();
+      setActiveShift(null);
+      setScreen('map');
+      setSelectedVenueId(getVenueIdForLevelId(nextLevelId));
+      setSelectedBoosts([]);
+      setPreShiftLevelId(nextLevelId);
+    },
+    [playUiSfx],
+  );
+
+  const handleQuitToMap = useCallback(() => {
+    playUiSfx('seat_pop', { volumeScale: 0.65 });
+    setActiveShift(null);
+    setShopVenueId(null);
+    setScreen('map');
+  }, [playUiSfx]);
+
+  const handleBuyUpgrade = useCallback(
+    (venueId: VenueId, upgradeId: UpgradeId) => {
+      const next = persistence.purchaseUpgrade(saveRef.current, venueId, upgradeId);
+      if (commitSave(next)) {
+        playUiSfx('cash_register');
+      } else {
+        playUiSfx('angry_steam_buzz', { volumeScale: 0.6 });
+      }
+    },
+    [commitSave, playUiSfx],
+  );
+
+  const handleSelectDecor = useCallback(
+    (venueId: VenueId, decorId: DecorId) => {
+      const cfg = DECORS[decorId];
+      if (!cfg) return;
+      const wasOwned = saveRef.current.ownedDecor.includes(decorId) || cfg.costCoins === 0;
+      const wasEquipped = saveRef.current.decorByVenue[venueId][cfg.slot] === decorId;
+      if (wasOwned && wasEquipped) return;
+
+      const next = persistence.selectDecor(saveRef.current, venueId, decorId);
+      if (commitSave(next)) {
+        playUiSfx(wasOwned ? 'seat_pop' : 'cash_register', wasOwned ? { volumeScale: 0.65 } : undefined);
+      } else {
+        playUiSfx('angry_steam_buzz', { volumeScale: 0.6 });
+      }
+    },
+    [commitSave, playUiSfx],
+  );
+
+  const handleBuyHat = useCallback(
+    (hatId: HatId) => {
+      const bought = persistence.purchaseHat(saveRef.current, hatId);
+      if (bought === saveRef.current) {
+        playUiSfx('angry_steam_buzz', { volumeScale: 0.6 });
+        return;
+      }
+      const equipped = persistence.equipHat(bought, hatId);
+      commitSave(equipped);
+      playUiSfx('cash_register');
+    },
+    [commitSave, playUiSfx],
+  );
+
+  const handleEquipHat = useCallback(
+    (hatId: HatId) => {
+      const next = persistence.equipHat(saveRef.current, hatId);
+      if (commitSave(next)) {
+        playUiSfx('seat_pop', { volumeScale: 0.65 });
+      }
+    },
+    [commitSave, playUiSfx],
+  );
+
+  return (
+    <>
+      {screen === 'title' && (
+        <TitleScreen
+          save={save}
+          onPlayCareer={() => {
+            playUiSfx('seat_pop', { volumeScale: 0.65 });
+            setScreen('map');
+          }}
+          onStartEndless={() => {
+            const targetVenue = isVenueUnlocked(save, selectedVenueId)
+              ? selectedVenueId
+              : 'greasy_spoon';
+            openPreShift(ENDLESS_LEVELS[targetVenue].id);
+          }}
+          onOpenHowToPlay={() => {
+            playUiSfx('seat_pop', { volumeScale: 0.65 });
+            setShowHowToPlay(true);
+          }}
+          onToggleSfx={handleToggleSfx}
+          onToggleBgm={handleToggleBgm}
+        />
+      )}
+
+      {screen === 'map' && (
+        <VenueMapScreen
+          save={save}
+          selectedVenueId={selectedVenueId}
+          onSelectVenue={(venueId) => {
+            playUiSfx('seat_pop', { volumeScale: 0.55 });
+            setSelectedVenueId(venueId);
+          }}
+          onSelectLevel={(levelId) => openPreShift(levelId)}
+          onStartEndless={(venueId) => openPreShift(ENDLESS_LEVELS[venueId].id)}
+          onOpenShop={(venueId) => {
+            playUiSfx('seat_pop', { volumeScale: 0.65 });
+            setShopVenueId(venueId);
+          }}
+          onOpenHats={() => {
+            playUiSfx('seat_pop', { volumeScale: 0.65 });
+            setShowHats(true);
+          }}
+          onBackToTitle={() => {
+            playUiSfx('seat_pop', { volumeScale: 0.65 });
+            setScreen('title');
+          }}
+          onToggleColorblind={handleToggleColorblind}
+          onResetSave={handleResetSave}
+        />
+      )}
+
+      {screen === 'gameplay' && activeShift && (
+        <GameCanvas
+          key={activeShift.instanceId}
+          shiftInstanceId={activeShift.instanceId}
+          levelId={activeShift.levelId}
+          seed={activeShift.seed}
+          activeBoosts={activeShift.activeBoosts}
+          save={save}
+          audio={audio}
+          externalModalOpen={shopVenueId !== null || showHats || showHowToPlay}
+          onShiftEnded={handleShiftEnded}
+          onToggleSfx={handleToggleSfx}
+          onToggleBgm={handleToggleBgm}
+          onToggleAllAudio={handleToggleAllAudio}
+          onToggleColorblind={handleToggleColorblind}
+          onSeenTutorials={handleSeenTutorials}
+          onRestartShift={handleRestartShift}
+          onNextShift={handleNextShift}
+          onOpenShopFromResult={() => {
+            playUiSfx('seat_pop', { volumeScale: 0.65 });
+            setShopVenueId(getVenueIdForLevelId(activeShift.levelId));
+          }}
+          onQuitToMap={handleQuitToMap}
+          onBgmPhaseChange={setBgmPhase}
+        />
+      )}
+
+      {showHowToPlay && (
+        <HowToPlayModal
+          onClose={() => {
+            playUiSfx('seat_pop', { volumeScale: 0.65 });
+            setShowHowToPlay(false);
+          }}
+        />
+      )}
+
+      {preShiftLevelId && (
+        <PreShiftModal
+          levelId={preShiftLevelId}
+          save={save}
+          selectedBoosts={selectedBoosts}
+          suppressEscape={shopVenueId !== null}
+          onChangeBoosts={handleChangeBoosts}
+          onStartShift={handleStartShiftFromBriefing}
+          onOpenShop={(venueId) => {
+            playUiSfx('seat_pop', { volumeScale: 0.65 });
+            setShopVenueId(venueId);
+          }}
+          onBack={() => {
+            playUiSfx('seat_pop', { volumeScale: 0.65 });
+            preShiftLaunchLatchRef.current.release();
+            setSelectedBoosts([]);
+            setPreShiftLevelId(null);
+          }}
+        />
+      )}
+
+      {shopVenueId && (
+        <UpgradeShopModal
+          save={save}
+          initialVenueId={shopVenueId}
+          onBuyUpgrade={handleBuyUpgrade}
+          onSelectDecor={handleSelectDecor}
+          onClose={() => {
+            playUiSfx('seat_pop', { volumeScale: 0.65 });
+            setShopVenueId(null);
+          }}
+        />
+      )}
+
+      {showHats && (
+        <HatWardrobeModal
+          save={save}
+          onBuyHat={handleBuyHat}
+          onEquipHat={handleEquipHat}
+          onClose={() => {
+            playUiSfx('seat_pop', { volumeScale: 0.65 });
+            setShowHats(false);
+          }}
+        />
+      )}
+    </>
+  );
+}

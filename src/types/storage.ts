@@ -1,0 +1,72 @@
+// Wave-0 Frozen Contract — Layer 3 (imports from ./entities, ./levels, ./game only, 100% pure types).
+
+import type { BoostId, HatId, VenueId } from './entities';
+import type {
+  DecorId,
+  UpgradeId,
+  VenueDecorSelection,
+  VenueUpgrades,
+} from './levels';
+import type { ShiftResult } from './game';
+
+export type { VenueUpgrades } from './levels';
+
+export interface LevelProgress {
+  levelId: string;
+  unlocked: boolean;
+  completed: boolean;
+  bestStars: 0 | 1 | 2 | 3;
+  bestScore: number;
+  timesPlayed: number;
+}
+
+export interface EndlessRecord {
+  venueId: VenueId;
+  highScore: number;
+  bestWave: number;
+  bestPartiesServed: number;
+}
+
+export interface UserSettings {
+  sfxMuted: boolean;
+  bgmMuted: boolean;
+  /** 0..1 linear gain (default 0.85). */
+  sfxVolume: number;
+  /** 0..1 linear gain (default 0.55). */
+  bgmVolume: number;
+  /** Show geometric colorblind pattern badges on outfits & booths (default true). */
+  colorblindPatterns: boolean;
+  /** Dismissed first-time contextual tutorial tip keys. */
+  seenTutorials: string[];
+}
+
+export interface SaveData {
+  schemaVersion: number;
+  coins: number;
+  totalStars: number;
+  unlockedVenues: VenueId[];
+  levels: Record<string, LevelProgress>;
+  upgradesByVenue: Record<VenueId, VenueUpgrades>;
+  decorByVenue: Record<VenueId, VenueDecorSelection>;
+  ownedDecor: DecorId[];
+  unlockedHats: HatId[];
+  equippedHat: HatId;
+  endlessRecords: Record<VenueId, EndlessRecord>;
+  settings: UserSettings;
+  updatedAtIso: string;
+}
+
+export interface PersistenceApi {
+  loadSaveData(): SaveData;
+  saveSaveData(data: SaveData): void;
+  resetSaveData(): SaveData;
+  recordShiftResult(data: SaveData, result: ShiftResult): SaveData;
+  purchaseUpgrade(data: SaveData, venueId: VenueId, upgradeId: UpgradeId): SaveData;
+  purchaseHat(data: SaveData, hatId: HatId): SaveData;
+  equipHat(data: SaveData, hatId: HatId): SaveData;
+  /** Atomically buys (if unowned and affordable) and equips decor into its slot for venueId. */
+  selectDecor(data: SaveData, venueId: VenueId, decorId: DecorId): SaveData;
+  /** Deducts Coin cost for selected pre-shift boosts (no-op if insufficient coins). */
+  spendCoinsForBoosts(data: SaveData, boostIds: readonly BoostId[]): SaveData;
+  updateSettings(data: SaveData, patch: Partial<UserSettings>): SaveData;
+}

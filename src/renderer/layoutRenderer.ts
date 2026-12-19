@@ -1,0 +1,2705 @@
+import {
+  INK_PRIMARY,
+  SPILL_STINK_DELAY_SEC,
+  VAN_RYDER_WRECK_DURATION_SEC,
+  VENUES,
+  VENUE_LAYOUTS,
+  WORLD_HEIGHT,
+  WORLD_WIDTH,
+} from '../data';
+import type {
+  BombableStationId,
+  CustomerParty,
+  DishBinState,
+  GameState,
+  HelperBotState,
+  JukeboxStationState,
+  PartyState,
+  PodiumStationState,
+  RocketWarningHazard,
+  SpillHazard,
+  TableState,
+  Vec2,
+} from '../types';
+import {
+  drawCookie,
+  drawCookieUpperBody,
+  drawFlo,
+  drawSeatedPartyMembers,
+} from './characterRenderer';
+import {
+  clamp,
+  clampAlpha,
+  drawChromeBevel,
+  drawCoffeeMug,
+  drawColorblindBadge,
+  drawDishIllustration,
+  drawInkedRoundedRect,
+  drawNeonGlow,
+  drawRadialTimerRing,
+  drawShadowEllipse,
+  drawSteamWisps,
+  getSeatColorVisual,
+  posMod1,
+  type ResolvedVenuePalette,
+  safeNum,
+  type SeatVisualToken,
+  setLineDashSafe,
+  traceEllipsePath,
+  traceRoundedRectPath,
+  traceStarPath,
+} from './palette';
+
+export type BoothSeatVisualMap = ReadonlyMap<string, readonly SeatVisualToken[]>;
+
+const SEATED_PARTY_STATES: ReadonlySet<PartyState> = new Set<PartyState>([
+  'READING_MENU',
+  'READY_TO_ORDER',
+  'WAITING_FOR_FOOD',
+  'EATING',
+  'READY_FOR_CHECK',
+]);
+
+export function isPartySeatedAtBooth(party: CustomerParty): boolean {
+  return party.assignedTableId !== null && SEATED_PARTY_STATES.has(party.state);
+}
+
+// ============================================================================
+// 1. Background Architecture, Kitchen Pass, Stove Burners & Counter Stations
+// ============================================================================
+
+function drawFloorTiles(
+  ctx: CanvasRenderingContext2D,
+  palette: ResolvedVenuePalette,
+): void {
+  const tile = palette.floor.tileSize;
+  const startY = 185;
+  const cols = Math.ceil(WORLD_WIDTH / tile);
+  const rows = Math.ceil((WORLD_HEIGHT - startY) / tile);
+
+  ctx.save();
+  try {
+    for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const tx = c * tile;
+      const ty = startY + r * tile;
+      const isAlt = (r + c) % 2 === 1;
+      ctx.fillStyle = isAlt ? palette.floor.tileB : palette.floor.tileA;
+      ctx.fillRect(tx, ty, tile, tile);
+
+      if (palette.floor.pattern === 'starlight_terrazzo' && isAlt) {
+        // Sparkling Googie starbursts on alternate tiles
+        const cx = tx + tile * 0.5;
+        const cy = ty + tile * 0.5;
+        traceStarPath(ctx, cx, cy, 5.5, 2, 4);
+        ctx.fillStyle = (r + c) % 4 === 1 ? '#FFD166' : '#FFFFFF';
+        ctx.fill();
+        ctx.fillStyle = 'rgba(155, 77, 202, 0.32)';
+        ctx.fillRect(tx + 9, ty + 11, 2.5, 2.5);
+        ctx.fillRect(tx + 34, ty + 32, 2.5, 2.5);
+      }
+    }
+  }
+
+  // Subtle tile grout lines
+  ctx.strokeStyle = palette.floor.grout;
+  ctx.lineWidth = 1.25;
+  for (let c = 0; c <= cols; c++) {
+    ctx.beginPath();
+    ctx.moveTo(c * tile, startY);
+    ctx.lineTo(c * tile, WORLD_HEIGHT);
+    ctx.stroke();
+  }
+  for (let r = 0; r <= rows; r++) {
+    ctx.beginPath();
+    ctx.moveTo(0, startY + r * tile);
+    ctx.lineTo(WORLD_WIDTH, startY + r * tile);
+    ctx.stroke();
+  }
+
+  // Cherry soda check diamond accents & glossy diagonal sheen
+  if (palette.floor.pattern === 'cherry_diamond') {
+    ctx.fillStyle = palette.floor.accent;
+    for (let r = 1; r < rows; r++) {
+      for (let c = 1; c < cols; c++) {
+        const ix = c * tile;
+        const iy = startY + r * tile;
+        ctx.beginPath();
+        ctx.moveTo(ix, iy - 4.5);
+        ctx.lineTo(ix + 4.5, iy);
+        ctx.lineTo(ix, iy + 4.5);
+        ctx.lineTo(ix - 4.5, iy);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.beginPath();
+    ctx.moveTo(190, startY);
+    ctx.lineTo(270, startY);
+    ctx.lineTo(90, WORLD_HEIGHT);
+    ctx.lineTo(10, WORLD_HEIGHT);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Soft cast shadow under back counter & wall
+  const wallGrad = ctx.createLinearGradient(0, startY, 0, startY + 26);
+  wallGrad.addColorStop(0, 'rgba(31, 20, 16, 0.24)');
+  wallGrad.addColorStop(1, 'rgba(31, 20, 16, 0)');
+  ctx.fillStyle = wallGrad;
+  ctx.fillRect(0, startY, WORLD_WIDTH, 26);
+
+  } finally {
+    ctx.restore();
+  }
+}
+
+function drawEntranceRunnerAndDoor(
+  ctx: CanvasRenderingContext2D,
+  state: GameState,
+  palette: ResolvedVenuePalette,
+): void {
+  const layout = VENUE_LAYOUTS[state.venueId] ?? VENUE_LAYOUTS.greasy_spoon;
+
+  ctx.save();
+  try {
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+  // Carpet runner behind 5 waiting slots
+  drawInkedRoundedRect(ctx, 56, 218, 78, 450, 8, {
+    fill: palette.runner.fill,
+    shadow: palette.runner.fillDark,
+    lineWidth: 2.2,
+  });
+
+  // Inner runner decorative border
+  traceRoundedRectPath(ctx, 63, 225, 64, 436, 5);
+  ctx.strokeStyle = palette.runner.border;
+  ctx.lineWidth = 2.4;
+  if (palette.runner.style === 'pier_rope') {
+    setLineDashSafe(ctx, [7, 5]);
+  } else if (palette.runner.style === 'launch_stripe') {
+    setLineDashSafe(ctx, [12, 5]);
+  }
+  ctx.stroke();
+  setLineDashSafe(ctx, []);
+
+  // Subtle waiting spot floor chevrons at queueSlots[0..4]
+  ctx.strokeStyle = palette.runner.trim;
+  ctx.lineWidth = 2;
+  ctx.globalAlpha = 0.55;
+  for (const slotPos of layout.stations.queueSlots) {
+    ctx.beginPath();
+    ctx.moveTo(slotPos.x - 14, slotPos.y + 8);
+    ctx.lineTo(slotPos.x, slotPos.y - 2);
+    ctx.lineTo(slotPos.x + 14, slotPos.y + 8);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
+  // Welcome mat near doorway
+  drawInkedRoundedRect(ctx, 42, 650, 76, 40, 6, {
+    fill: '#8B5A2B',
+    highlight: '#B07B46',
+    shadow: '#633D1A',
+    lineWidth: 2,
+  });
+  ctx.fillStyle = '#FFF3D1';
+  ctx.font = 'bold 9px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('WELCOME', 80, 670);
+
+  // Check if any party is passing through the doorway for subtle open-swing highlight
+  const doorActive = state.parties.some(
+    (p) =>
+      (p.state === 'ARRIVING' ||
+        p.state === 'PAID_LEAVING' ||
+        p.state === 'WALKOUT_ANGRY' ||
+        p.state === 'WALKOUT_SKIP') &&
+      p.pos.x < 145 &&
+      p.pos.y > 555,
+  );
+
+  // Retro glass diner door on left flank (anchored around doorPos = (45, 635))
+  drawChromeBevel(ctx, 4, 588, 46, 104, 5, {
+    base: '#C6D4DA',
+    ribs: 0,
+    lineWidth: 2.4,
+  });
+  // Sky-blue glass window pane
+  drawInkedRoundedRect(ctx, 11, 597, 32, 56, 3, {
+    fill: doorActive ? '#BAE6FD' : '#7DD3FC',
+    highlight: '#E0F2FE',
+    lineWidth: 1.8,
+  });
+  // White diagonal glass reflection
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.moveTo(15, 638);
+  ctx.lineTo(36, 608);
+  ctx.stroke();
+  // Chrome push-bar + tiny OPEN sign
+  drawInkedRoundedRect(ctx, 10, 657, 34, 6, 2, {
+    fill: '#E6EEF2',
+    lineWidth: 1.5,
+  });
+  drawInkedRoundedRect(ctx, 14, 616, 26, 14, 2.5, {
+    fill: '#E63946',
+    lineWidth: 1.4,
+  });
+  ctx.fillStyle = '#FFFDF7';
+  ctx.font = 'bold 8px sans-serif';
+  ctx.fillText('OPEN', 27, 623.5);
+
+  if (doorActive) {
+    ctx.strokeStyle = '#FFE066';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.arc(46, 640, 18, -Math.PI * 0.35, Math.PI * 0.35);
+    ctx.stroke();
+  }
+
+  } finally {
+    ctx.restore();
+  }
+}
+
+function drawBackWallAndAmbientArt(
+  ctx: CanvasRenderingContext2D,
+  venueId: GameState['venueId'],
+  palette: ResolvedVenuePalette,
+  timeMs: number,
+): void {
+  const timeSec = timeMs / 1000;
+  ctx.save();
+  try {
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+  // Upper wall + subtle retro stripes (y: 0..150, keeping HUD bar crisp)
+  ctx.fillStyle = palette.wall.upper;
+  ctx.fillRect(0, 0, WORLD_WIDTH, 150);
+  ctx.fillStyle = palette.wall.upperStripe;
+  for (let x = 0; x < WORLD_WIDTH; x += 36) {
+    ctx.fillRect(x, 64, 14, 86);
+  }
+
+  // Lower wainscoting (y: 148..198)
+  ctx.fillStyle = palette.wall.wainscot;
+  ctx.fillRect(0, 148, WORLD_WIDTH, 50);
+  ctx.fillStyle = palette.wall.wainscotDark;
+  ctx.fillRect(0, 184, WORLD_WIDTH, 14);
+  ctx.strokeStyle = palette.wall.wainscotLine;
+  ctx.lineWidth = 1.4;
+  for (let x = 24; x < WORLD_WIDTH; x += 32) {
+    ctx.beginPath();
+    ctx.moveTo(x, 150);
+    ctx.lineTo(x, 196);
+    ctx.stroke();
+  }
+
+  // Chair rail / trim bar
+  drawInkedRoundedRect(ctx, 0, 145, WORLD_WIDTH, 8, 2, {
+    fill: palette.wall.trimBar,
+    highlight: '#FFFFFF',
+    lineWidth: 1.8,
+  });
+
+  // Cosmic & woodgrain wall accents
+  if (palette.counter.style === 'cosmic') {
+    ctx.fillStyle = '#FFD166';
+    for (let x = 40; x < WORLD_WIDTH; x += 64) {
+      ctx.beginPath();
+      ctx.arc(x, 166, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (palette.counter.style === 'woodgrain') {
+    ctx.strokeStyle = 'rgba(92, 50, 22, 0.35)';
+    ctx.lineWidth = 1.2;
+    for (let x = 18; x < WORLD_WIDTH; x += 96) {
+      ctx.beginPath();
+      ctx.moveTo(x, 155);
+      ctx.quadraticCurveTo(x + 25, 168, x + 55, 157);
+      ctx.stroke();
+    }
+  }
+
+  // Venue-Specific Ambient Wall Art (Left flank x:24..275, Right flank x:1085..1258)
+  if (venueId === 'greasy_spoon') {
+    // Left: Retro framed SPECIALS menu board
+    drawInkedRoundedRect(ctx, 34, 80, 128, 60, 6, {
+      fill: '#261C1A',
+      stroke: '#D9E2E6',
+      lineWidth: 3.5,
+    });
+    ctx.strokeStyle = INK_PRIMARY;
+    ctx.lineWidth = 1.8;
+    traceRoundedRectPath(ctx, 34, 80, 128, 60, 6);
+    ctx.stroke();
+    ctx.fillStyle = '#FFE066';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('DAILY SPECIALS', 98, 94);
+    ctx.fillStyle = '#FFFDF7';
+    ctx.font = 'bold 9px sans-serif';
+    ctx.fillText('BURGER & FRIES  $4', 98, 110);
+    ctx.fillText('HOT PANCAKES    $3', 98, 124);
+
+    // Right: Iconic 1950s Sunburst Chrome Wall Clock with sweeping hands
+    const clockX = 1172;
+    const clockY = 112;
+    ctx.strokeStyle = '#FFB703';
+    ctx.lineWidth = 2.6;
+    for (let i = 0; i < 12; i++) {
+      const a = (i * Math.PI) / 6;
+      const len = i % 2 === 0 ? 31 : 24;
+      ctx.beginPath();
+      ctx.moveTo(clockX + Math.cos(a) * 16, clockY + Math.sin(a) * 16);
+      ctx.lineTo(clockX + Math.cos(a) * len, clockY + Math.sin(a) * len);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(clockX, clockY, 17, 0, Math.PI * 2);
+    ctx.fillStyle = '#FFFDF7';
+    ctx.fill();
+    ctx.strokeStyle = INK_PRIMARY;
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+    const minAngle = timeSec * 0.4 - Math.PI / 2;
+    const hrAngle = timeSec * 0.05 - Math.PI / 2;
+    ctx.strokeStyle = INK_PRIMARY;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(clockX, clockY);
+    ctx.lineTo(clockX + Math.cos(hrAngle) * 8, clockY + Math.sin(hrAngle) * 8);
+    ctx.moveTo(clockX, clockY);
+    ctx.lineTo(clockX + Math.cos(minAngle) * 12, clockY + Math.sin(minAngle) * 12);
+    ctx.stroke();
+  } else if (venueId === 'deep_sea') {
+    // Left & Right Brass Portholes showing ocean & swimming cartoon fish
+    for (const [px, fishDir] of [
+      [104, 1],
+      [1172, -1],
+    ]) {
+      const py = 112;
+      ctx.beginPath();
+      ctx.arc(px, py, 29, 0, Math.PI * 2);
+      ctx.fillStyle = '#D49B38';
+      ctx.fill();
+      ctx.strokeStyle = INK_PRIMARY;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      ctx.save();
+      try {
+        ctx.beginPath();
+        ctx.arc(px, py, 22, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.fillStyle = '#1D6A8A';
+        ctx.fillRect(px - 24, py - 24, 48, 48);
+        ctx.fillStyle = '#2A9D8F';
+        ctx.fillRect(px - 24, py + 2, 48, 22);
+        // Swimming cartoon silhouette fish
+        const fx = px + Math.sin(timeSec * 1.4) * 9 * fishDir;
+        const fy = py - 2 + Math.cos(timeSec * 2.3) * 3;
+        traceEllipsePath(ctx, fx, fy, 7, 4);
+        ctx.fillStyle = '#FFB703';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(fx - 6 * fishDir, fy);
+        ctx.lineTo(fx - 11 * fishDir, fy - 4);
+        ctx.lineTo(fx - 11 * fishDir, fy + 4);
+        ctx.closePath();
+        ctx.fill();
+      } finally {
+        ctx.restore();
+      }
+
+      // Brass rivets around porthole
+      ctx.fillStyle = '#FFF3B0';
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3;
+        ctx.beginPath();
+        ctx.arc(px + Math.cos(a) * 25.5, py + Math.sin(a) * 25.5, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  } else {
+    // Rocket Diner: Panoramic Googie Space Viewports with Saturn & Orbiting Rocket
+    for (const [vx, isLeft] of [
+      [104, true],
+      [1172, false],
+    ] as const) {
+      ctx.save();
+      try {
+        ctx.beginPath();
+        ctx.moveTo(vx - 54, 82);
+        ctx.lineTo(vx + 54, 82);
+        ctx.lineTo(vx + 44, 138);
+        ctx.lineTo(vx - 44, 138);
+        ctx.closePath();
+        ctx.fillStyle = '#14112B';
+        ctx.fill();
+        ctx.strokeStyle = '#2EC4B6';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        ctx.clip();
+        // Twinkling stars
+        ctx.fillStyle = '#FFF8E7';
+        for (const [sx, sy] of [
+          [-36, 94],
+          [-14, 122],
+          [18, 92],
+          [34, 118],
+          [0, 102],
+        ]) {
+          ctx.beginPath();
+          ctx.arc(vx + sx, sy, 1.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        if (isLeft) {
+          // Ringed Saturn planet
+          ctx.beginPath();
+          ctx.arc(vx - 6, 110, 12, 0, Math.PI * 2);
+          ctx.fillStyle = '#FF9F1C';
+          ctx.fill();
+          ctx.save();
+          try {
+            ctx.translate(vx - 6, 110);
+            ctx.rotate(-0.32);
+            traceEllipsePath(ctx, 0, 0, 22, 5);
+            ctx.strokeStyle = '#FFD166';
+            ctx.lineWidth = 2.6;
+            ctx.stroke();
+          } finally {
+            ctx.restore();
+          }
+        } else {
+          // Orbiting retro rocket
+          const rx = vx + Math.sin(timeSec * 1.2) * 18;
+          const ry = 108 + Math.cos(timeSec * 1.8) * 6;
+          traceEllipsePath(ctx, rx, ry, 10, 4.5);
+          ctx.fillStyle = '#E6EEF2';
+          ctx.fill();
+          ctx.fillStyle = '#E63946';
+          ctx.beginPath();
+          ctx.moveTo(rx + 8, ry - 3.5);
+          ctx.lineTo(rx + 15, ry);
+          ctx.lineTo(rx + 8, ry + 3.5);
+          ctx.closePath();
+          ctx.fill();
+        }
+      } finally {
+        ctx.restore();
+      }
+    }
+  }
+
+  } finally {
+    ctx.restore();
+  }
+}
+
+function drawVenueMarqueeSign(
+  ctx: CanvasRenderingContext2D,
+  palette: ResolvedVenuePalette,
+  timeMs: number,
+): void {
+  const pulse = 0.88 + 0.12 * Math.sin(timeMs * 0.005);
+  const mx = 460;
+  const my = 68;
+  const mw = 360;
+  const mh = 30;
+
+  ctx.save();
+  try {
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+    // Flanking side emblems depending on signage style
+    if (palette.signage.style === 'gold_marquee') {
+      // Route 66 Golden Wall Sconces flanking the marquee
+      for (const sx of [424, 856]) {
+        ctx.beginPath();
+        ctx.arc(sx, 84, 11, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 224, 102, 0.35)';
+        ctx.fill();
+        drawInkedRoundedRect(ctx, sx - 6, 77, 12, 14, 4, {
+          fill: '#FFB703',
+          highlight: '#FFF3B0',
+          lineWidth: 1.8,
+        });
+      }
+    } else if (palette.signage.style === 'atomic_glow') {
+      // Mid-century rotating 8-point atomic starbursts
+      const rot = posMod1((timeMs * 0.0008) / (Math.PI * 2)) * Math.PI * 2;
+      for (const sx of [430, 850]) {
+        ctx.save();
+        try {
+          ctx.translate(sx, 83);
+          ctx.rotate(rot);
+          traceStarPath(ctx, 0, 0, 15, 5, 8);
+          ctx.fillStyle = '#72F5E8';
+          ctx.fill();
+          ctx.strokeStyle = '#9B4DCA';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        } finally {
+          ctx.restore();
+        }
+      }
+    } else {
+      // Classic 50s chrome side wings
+      for (const dir of [-1, 1]) {
+        const baseX = dir < 0 ? mx : mx + mw;
+        ctx.fillStyle = palette.signage.accentColor;
+        ctx.strokeStyle = INK_PRIMARY;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(baseX, my + 5);
+        ctx.lineTo(baseX + dir * 22, my + 9);
+        ctx.lineTo(baseX + dir * 14, my + 24);
+        ctx.lineTo(baseX, my + 25);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
+    // Outer marquee casing
+    drawInkedRoundedRect(ctx, mx, my, mw, mh, 10, {
+      fill: palette.signage.frameFill,
+      shadow: palette.signage.frameShadow,
+      lineWidth: 2.6,
+    });
+    // Dark enamel sign face
+    drawInkedRoundedRect(ctx, mx + 5, my + 4, mw - 10, mh - 8, 6, {
+      fill: palette.signage.faceFill,
+      lineWidth: 1.6,
+    });
+
+    // Neon tube border glow
+    drawNeonGlow(
+      ctx,
+      (c) => traceRoundedRectPath(c, mx + 5, my + 4, mw - 10, mh - 8, 6),
+      {
+        glowColor: palette.signage.neonGlow,
+        coreColor: palette.signage.neonColor,
+        outerWidth: 7,
+        innerWidth: 2.2,
+        pulseAlpha: 0.36 * pulse,
+      },
+    );
+
+    // Chasing Route 66 incandescent bulbs on gold_marquee
+    if (palette.signage.style === 'gold_marquee') {
+      const chasePhase = Math.floor(Math.max(0, safeNum(timeMs)) / 160);
+      for (let i = 0; i < 12; i++) {
+        const bx = mx + 14 + i * 30;
+        const litTop = (i + chasePhase) % 3 === 0;
+        const litBot = (i + chasePhase + 1) % 3 === 0;
+        ctx.fillStyle = litTop ? '#FFF3B0' : '#D97706';
+        ctx.beginPath();
+        ctx.arc(bx, my + 2.5, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = litBot ? '#FFF3B0' : '#D97706';
+        ctx.beginPath();
+        ctx.arc(bx, my + mh - 2.5, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Venue Sign Title Typography
+    ctx.fillStyle = palette.signage.textColor;
+    ctx.font = 'bold 14px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(palette.signTitle, mx + mw / 2, my + mh / 2 + 1);
+  } finally {
+    ctx.restore();
+  }
+}
+
+function drawKitchenInteriorAndGrills(
+  ctx: CanvasRenderingContext2D,
+  state: GameState,
+  palette: ResolvedVenuePalette,
+  timeMs: number,
+): void {
+  const layout = VENUE_LAYOUTS[state.venueId] ?? VENUE_LAYOUTS.greasy_spoon;
+  const timeSec = timeMs / 1000;
+  const stoveTier = clamp(Math.floor(state.upgrades.stove_grill), 0, 3);
+
+  ctx.save();
+  try {
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+    // Recessed kitchen interior frame (x: 390..890, y: 100..158)
+    drawInkedRoundedRect(ctx, 390, 100, 500, 58, 6, {
+      fill: palette.kitchen.backTile,
+      stroke: INK_PRIMARY,
+      lineWidth: 2.6,
+    });
+
+    // Subway backsplash tiles inside kitchen
+    ctx.strokeStyle = 'rgba(43, 29, 23, 0.14)';
+    ctx.lineWidth = 1;
+    for (let y = 114; y < 156; y += 12) {
+      ctx.beginPath();
+      ctx.moveTo(392, y);
+      ctx.lineTo(888, y);
+      ctx.stroke();
+    }
+
+    // Cookie rendered STRICTLY BEFORE overhead exhaust hood, heat lamps & grill deck!
+    drawCookie(ctx, state.kitchen, state.venueId, timeSec);
+
+    // Stainless overhead exhaust hood (y: 100..113)
+    drawChromeBevel(ctx, 394, 100, 492, 13, 3, {
+      base: palette.kitchen.backSteel,
+      shadow: palette.kitchen.backSteelDark,
+      ribs: 1,
+      lineWidth: 1.8,
+    });
+
+    // Pass Heat Lamps (4, 5, or 6 matching state.kitchen.maxPassSlots)
+    const activeLamps = clamp(state.kitchen.maxPassSlots, 4, 6);
+    for (let i = 0; i < activeLamps; i++) {
+      const slotPos = layout.stations.passSlotPositions[i];
+      if (!slotPos) continue;
+      const lx = slotPos.x;
+      // Soft trapezoidal warm light cone onto pass slot
+      ctx.save();
+      try {
+        ctx.globalAlpha = 0.16;
+        ctx.beginPath();
+        ctx.moveTo(lx - 8, 114);
+        ctx.lineTo(lx + 8, 114);
+        ctx.lineTo(lx + 28, 178);
+        ctx.lineTo(lx - 28, 178);
+        ctx.closePath();
+        ctx.fillStyle = palette.kitchen.heatLampGlow;
+        ctx.fill();
+      } finally {
+        ctx.restore();
+      }
+
+      // Hanging chrome/brass lamp dome
+      ctx.beginPath();
+      ctx.arc(lx, 112, 8.5, Math.PI, 0);
+      ctx.closePath();
+      ctx.fillStyle = state.upgrades.pass_heat_lamp >= 2 ? '#FFB703' : '#D9E2E6';
+      ctx.fill();
+      ctx.strokeStyle = INK_PRIMARY;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    }
+
+  // Sizzling Grill / Stove Deck (tier 0..3 visual upgrade progression)
+  const grillColor =
+    stoveTier === 0
+      ? palette.kitchen.grillIron
+      : stoveTier === 1
+        ? '#556068'
+        : stoveTier === 2
+          ? '#6E7D86'
+          : '#8B5A3C'; // Master Chef copper-accented line!
+  drawInkedRoundedRect(ctx, 434, 141, 412, 16, 4, {
+    fill: grillColor,
+    highlight: stoveTier >= 2 ? '#D9E2E6' : '#585250',
+    lineWidth: 2,
+  });
+  if (stoveTier >= 2) {
+    // Commercial red stove control knobs
+    ctx.fillStyle = '#E63946';
+    for (let k = 0; k < 4; k++) {
+      ctx.beginPath();
+      ctx.arc(460 + k * 118, 152, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Stove Slots (2..4 burners) with live radial cook progress rings & holding_ready shimmer
+  const slots = state.kitchen.stoveSlots;
+  const slotCount = Math.max(1, slots.length);
+  for (let i = 0; i < slots.length; i++) {
+    const slot = slots[i];
+    const burnerX = 640 + (i - (slotCount - 1) / 2) * 84;
+    const burnerY = 148;
+
+    // Cast-iron burner ring
+    traceEllipsePath(ctx, burnerX, burnerY, 20, 5.8);
+    ctx.fillStyle = '#252120';
+    ctx.fill();
+    ctx.strokeStyle = INK_PRIMARY;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    if (slot.status === 'empty') {
+      // Subtle blue pilot light dot
+      ctx.beginPath();
+      ctx.arc(burnerX, burnerY, 2.2, 0, Math.PI * 2);
+      ctx.fillStyle = stoveTier >= 3 ? '#38BDF8' : '#60A5FA';
+      ctx.fill();
+    } else if (slot.status === 'cooking') {
+      // Flickering flame halo
+      const flamePulse = 0.8 + 0.2 * Math.sin(timeSec * 22 + i * 2);
+      traceEllipsePath(ctx, burnerX, burnerY, 17 * flamePulse, 4.5);
+      ctx.fillStyle = stoveTier >= 3 ? '#38BDF8' : palette.kitchen.flameGlow;
+      ctx.fill();
+      traceEllipsePath(ctx, burnerX, burnerY - 1, 11 * flamePulse, 3);
+      ctx.fillStyle = '#FFE066';
+      ctx.fill();
+
+      // Miniature dish silhouette cooking in skillet + steam
+      if (slot.dishId) {
+        drawDishIllustration(ctx, slot.dishId, burnerX, burnerY - 5, 0.56, {
+          steam: true,
+          timeMs,
+        });
+      }
+
+      // Crisp radial cook progress ring
+      const prog = clamp(slot.progress, 0, 1);
+      drawRadialTimerRing(ctx, burnerX, 131, 13, prog, {
+        fillColor: prog > 0.75 ? '#FFB703' : '#4ADE80',
+        lineWidth: 3.4,
+      });
+      if (slot.tableNumber !== null) {
+        ctx.fillStyle = '#FFFDF7';
+        ctx.font = 'bold 8.5px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`#${slot.tableNumber}`, burnerX, 131.5);
+      }
+    } else if (slot.status === 'holding_ready') {
+      // Authentic 2014 Zero-Burn Backpressure: warm golden shimmer + HOT pill!
+      const glowAlpha = clampAlpha(0.45 + 0.28 * Math.sin(timeSec * 7 + i));
+      ctx.save();
+      try {
+        ctx.globalAlpha = glowAlpha;
+        ctx.beginPath();
+        ctx.arc(burnerX, 134, 20, 0, Math.PI * 2);
+        ctx.fillStyle = '#FFE082';
+        ctx.fill();
+      } finally {
+        ctx.restore();
+      }
+
+      if (slot.dishId) {
+        drawDishIllustration(ctx, slot.dishId, burnerX, burnerY - 6, 0.65, {
+          withPlate: true,
+          steam: true,
+          timeMs,
+        });
+      }
+      drawRadialTimerRing(ctx, burnerX, 131, 13, 1, {
+        fillColor: '#FFB703',
+        lineWidth: 3.4,
+      });
+      drawInkedRoundedRect(ctx, burnerX - 15, 116, 30, 12, 4, {
+        fill: '#FFB703',
+        highlight: '#FFE066',
+        lineWidth: 1.4,
+      });
+      ctx.fillStyle = INK_PRIMARY;
+      ctx.font = 'bold 8px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(
+        slot.tableNumber !== null ? `#${slot.tableNumber}` : 'HOT',
+        burnerX,
+        122.5,
+      );
+    }
+  }
+
+  } finally {
+    ctx.restore();
+  }
+}
+
+function drawPassCounterAndBackStations(
+  ctx: CanvasRenderingContext2D,
+  state: GameState,
+  palette: ResolvedVenuePalette,
+  timeMs: number,
+  bellPulseTimer: number,
+): void {
+  ctx.save();
+  try {
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+  // Full Kitchen Pass Counter Body (x: 295..1068, y: 152..202)
+  drawInkedRoundedRect(ctx, 295, 174, 773, 28, 6, {
+    fill: palette.counter.frontFace,
+    shadow: palette.counter.frontShadow,
+    lineWidth: 2.5,
+  });
+  // Countertop ledge
+  drawInkedRoundedRect(ctx, 292, 152, 779, 25, 6, {
+    fill: palette.counter.topFill,
+    highlight: palette.counter.topHighlight,
+    lineWidth: 2.5,
+  });
+
+  // Counter style details (chrome ribs / woodgrain brass rails / cosmic cyan strip + rivets)
+  if (palette.counter.style === 'chrome') {
+    ctx.strokeStyle = palette.counter.frontShadow;
+    ctx.lineWidth = 1.6;
+    for (const ry of [183, 190, 196]) {
+      ctx.beginPath();
+      ctx.moveTo(304, ry);
+      ctx.lineTo(1058, ry);
+      ctx.stroke();
+    }
+    ctx.fillStyle = palette.counter.trimStripe;
+    ctx.fillRect(298, 176, 767, 4);
+  } else if (palette.counter.style === 'woodgrain') {
+    ctx.strokeStyle = '#6B3E1C';
+    ctx.lineWidth = 1.5;
+    for (let x = 320; x < 1050; x += 72) {
+      ctx.beginPath();
+      ctx.moveTo(x, 184);
+      ctx.quadraticCurveTo(x + 28, 192, x + 56, 184);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#E8B84B';
+    ctx.fillRect(296, 175, 771, 4.5);
+  } else {
+    // Cosmic enamel with golden rivets & glowing cyan edge strip
+    ctx.fillStyle = '#48CAE4';
+    ctx.fillRect(296, 175, 771, 4);
+    ctx.fillStyle = palette.counter.rivetColor;
+    for (let x = 315; x < 1055; x += 48) {
+      ctx.beginPath();
+      ctx.arc(x, 190, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // ---- Chrome Order Wheel at kitchen.orderWheelPos (340, 168) ----
+  {
+    const wx = safeNum(state.kitchen.orderWheelPos.x, 340);
+    const wy = safeNum(state.kitchen.orderWheelPos.y, 168);
+
+    // Chrome pedestal stand
+    drawInkedRoundedRect(ctx, wx - 4, wy, 8, 26, 2, {
+      fill: '#D9E2E6',
+      shadow: '#8E9DA6',
+      lineWidth: 2,
+    });
+    traceEllipsePath(ctx, wx, wy + 25, 14, 4.5);
+    ctx.fillStyle = '#B8C7CE';
+    ctx.fill();
+    ctx.strokeStyle = INK_PRIMARY;
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    // Rotating spoked chrome wheel
+    const spinAngle = safeNum(state.kitchen.orderWheelSpinTimer) * 10;
+    const wheelCy = wy - 10;
+    ctx.save();
+    try {
+      ctx.translate(wx, wheelCy);
+      ctx.rotate(spinAngle);
+      ctx.beginPath();
+      ctx.arc(0, 0, 21, 0, Math.PI * 2);
+      ctx.strokeStyle = INK_PRIMARY;
+      ctx.lineWidth = 5.4;
+      ctx.stroke();
+      ctx.strokeStyle = '#E6EEF2';
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+      for (let s = 0; s < 6; s++) {
+        const a = (s * Math.PI) / 3;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(a) * 20, Math.sin(a) * 20);
+        ctx.strokeStyle = '#9FB0B8';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#E63946';
+      ctx.fill();
+      ctx.strokeStyle = INK_PRIMARY;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    } finally {
+      ctx.restore();
+    }
+
+    // Clipped paper order tickets fanned around wheel rim
+    const tickets = state.kitchen.orderWheel.slice(0, 6);
+    for (let i = 0; i < tickets.length; i++) {
+      const ticket = tickets[i];
+      const a = -Math.PI * 0.8 + i * 0.52 + spinAngle * 0.25;
+      const tx = wx + Math.cos(a) * 19;
+      const ty = wheelCy + Math.sin(a) * 16;
+      drawInkedRoundedRect(ctx, tx - 6.5, ty - 8, 13, 16, 2, {
+        fill: '#FFFDF7',
+        lineWidth: 1.5,
+      });
+      ctx.fillStyle = '#E63946';
+      ctx.fillRect(tx - 5, ty - 6.5, 10, 2.2);
+      ctx.fillStyle = INK_PRIMARY;
+      ctx.font = 'bold 8px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`#${ticket.tableNumber}`, tx, ty + 2);
+    }
+  }
+
+  // ---- Chrome Service Bell at (392, 166) with DING! ripple ----
+  {
+    const bx = 392;
+    const by = 166;
+    const bellTilt =
+      bellPulseTimer > 0 ? Math.sin(bellPulseTimer * 40) * 0.14 : 0;
+
+    if (bellPulseTimer > 0) {
+      const p = 1 - clamp(bellPulseTimer / 0.55, 0, 1);
+      ctx.save();
+      try {
+        ctx.strokeStyle = '#FFE066';
+        ctx.lineWidth = 2.4;
+        ctx.globalAlpha = clampAlpha(1 - p);
+        ctx.beginPath();
+        ctx.arc(bx, by - 4, 12 + p * 22, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(bx, by - 4, 6 + p * 14, 0, Math.PI * 2);
+        ctx.stroke();
+      } finally {
+        ctx.restore();
+      }
+    }
+
+    ctx.save();
+    try {
+      ctx.translate(bx, by);
+      ctx.rotate(bellTilt);
+      ctx.beginPath();
+      ctx.arc(0, 0, 8.5, Math.PI, 0);
+      ctx.closePath();
+      ctx.fillStyle = '#E6EEF2';
+      ctx.fill();
+      ctx.strokeStyle = INK_PRIMARY;
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.fillStyle = '#2B1D17';
+      ctx.fillRect(-9.5, 0, 19, 3);
+      ctx.beginPath();
+      ctx.arc(0, -9.5, 2.2, 0, Math.PI * 2);
+      ctx.fillStyle = '#FFB703';
+      ctx.fill();
+      ctx.stroke();
+    } finally {
+      ctx.restore();
+    }
+  }
+
+  // ---- Kitchen Pass Slots (0..5) ----
+  for (const slot of state.kitchen.passSlots) {
+    const sx = safeNum(slot.pos.x);
+    const sy = safeNum(slot.pos.y, 174);
+    const active = slot.slotIndex < state.kitchen.maxPassSlots;
+
+    if (!active) {
+      // Riveted brushed-metal cover plate (unlocks via pass_heat_lamp upgrade!)
+      drawChromeBevel(ctx, sx - 25, sy - 14, 50, 26, 4, {
+        base: '#9AA8B0',
+        shadow: '#6C7A82',
+        ribs: 1,
+        lineWidth: 1.8,
+      });
+      ctx.fillStyle = '#536068';
+      for (const [rx, ry] of [
+        [-20, -9],
+        [20, -9],
+        [-20, 7],
+        [20, 7],
+      ]) {
+        ctx.beginPath();
+        ctx.arc(sx + rx, sy + ry, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      continue;
+    }
+
+    // Active warming pad with subtle warm glow
+    drawInkedRoundedRect(ctx, sx - 26, sy - 14, 52, 26, 5, {
+      fill: '#3A3230',
+      stroke: INK_PRIMARY,
+      lineWidth: 1.8,
+    });
+    traceRoundedRectPath(ctx, sx - 23, sy - 11, 46, 20, 3);
+    ctx.strokeStyle = 'rgba(255, 224, 130, 0.45)';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    // Occupied ready dish + #tableNumber front placard!
+    if (slot.dishId !== null) {
+      drawDishIllustration(ctx, slot.dishId, sx, sy - 4, 0.95, {
+        withPlate: true,
+        steam: true,
+        timeMs,
+      });
+      if (slot.tableNumber !== null) {
+        drawInkedRoundedRect(ctx, sx - 15, sy + 10, 30, 15, 5, {
+          fill: '#FFFDF7',
+          highlight: '#FFE066',
+          lineWidth: 1.8,
+        });
+        ctx.fillStyle = INK_PRIMARY;
+        ctx.font = 'bold 10.5px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`#${slot.tableNumber}`, sx, sy + 18);
+      }
+    }
+  }
+
+  // ---- Coffee Machine at stations.coffee.pos (920, 172), Tier 0..3 ----
+  {
+    const coffee = state.stations.coffee;
+    const cx = safeNum(coffee.pos.x, 920);
+    const cy = safeNum(coffee.pos.y, 172);
+    const tier = clamp(Math.floor(coffee.tier), 0, 3);
+
+    // Brewer chassis scales in richness across tiers 0..3
+    const bodyFill =
+      tier === 3 ? '#B87333' : tier === 2 ? '#2D3748' : tier === 1 ? '#B8C7CE' : '#9AA8B0';
+    drawInkedRoundedRect(ctx, cx - 28, cy - 30, 56, 38, 6, {
+      fill: bodyFill,
+      highlight: tier === 3 ? '#F4C07A' : '#E6EEF2',
+      shadow: '#4A5568',
+      lineWidth: 2.3,
+    });
+    // Top espresso header & brass pressure gauge at tier 3
+    drawInkedRoundedRect(ctx, cx - 24, cy - 27, 48, 10, 3, {
+      fill: tier >= 2 ? '#E63946' : '#1FA2A8',
+      lineWidth: 1.6,
+    });
+    if (tier >= 3) {
+      ctx.beginPath();
+      ctx.arc(cx, cy - 22, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#FFFDF7';
+      ctx.fill();
+      ctx.strokeStyle = '#FFB703';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    }
+
+    // Carafes / Cups (1..3 matching coffee.maxCups)
+    const maxCups = clamp(coffee.maxCups, 1, 3);
+    for (let i = 0; i < maxCups; i++) {
+      const mx = cx + (i - (maxCups - 1) / 2) * 16;
+      const isReady = i < coffee.readyCups;
+      drawCoffeeMug(ctx, mx, cy - 4, 0.78, {
+        empty: !isReady,
+        steam: isReady,
+        timeMs,
+      });
+    }
+
+    // Brew progress ring when brewing next cup
+    if (
+      coffee.readyCups < coffee.maxCups &&
+      coffee.brewDuration > 0 &&
+      coffee.disabledTimer <= 0 &&
+      (state.hazards.disabledStations.coffee ?? 0) <= 0
+    ) {
+      const prog = clamp(coffee.brewTimer / coffee.brewDuration, 0, 1);
+      drawRadialTimerRing(ctx, cx, cy + 16, 10, prog, {
+        fillColor: '#C87D32',
+        lineWidth: 3,
+      });
+    }
+  }
+
+  // ---- Snack Counter at stations.snack.pos (1020, 172) ----
+  {
+    const snack = state.stations.snack;
+    const sx = safeNum(snack.pos.x, 1020);
+    const sy = safeNum(snack.pos.y, 172);
+
+    if (!snack.unlocked) {
+      // Venue 1 Greasy Spoon: non-interactive retro diner condiments (napkin dispenser + ketchup/mustard)
+      drawChromeBevel(ctx, sx - 20, sy - 18, 16, 22, 3, { ribs: 1, lineWidth: 1.8 });
+      drawInkedRoundedRect(ctx, sx + 2, sy - 20, 10, 24, 3, {
+        fill: '#E63946',
+        highlight: '#FF7580',
+        lineWidth: 1.8,
+      });
+      drawInkedRoundedRect(ctx, sx + 14, sy - 18, 10, 22, 3, {
+        fill: '#FFB703',
+        highlight: '#FFE066',
+        lineWidth: 1.8,
+      });
+    } else {
+      const tier = clamp(Math.floor(snack.tier), 0, 2);
+      // Display pedestal
+      drawInkedRoundedRect(ctx, sx - 28, sy - 4, 56, 14, 4, {
+        fill: tier >= 2 ? '#FFB703' : '#D9E2E6',
+        highlight: '#FFFFFF',
+        lineWidth: 2,
+      });
+      // Glass pastry showcase dome/case
+      drawInkedRoundedRect(ctx, sx - 26, sy - 30, 52, 28, tier === 0 ? 12 : 6, {
+        fill: 'rgba(218, 244, 255, 0.62)',
+        highlight: 'rgba(255, 255, 255, 0.72)',
+        lineWidth: 2.2,
+      });
+      if (tier >= 2) {
+        // Neon pastry topper bar
+        drawInkedRoundedRect(ctx, sx - 20, sy - 36, 40, 8, 3, {
+          fill: '#9B4DCA',
+          highlight: '#C98AF0',
+          lineWidth: 1.5,
+        });
+      }
+      // Ready snack dishes displayed inside case
+      const maxSnacks = clamp(snack.maxSnacks, 1, 3);
+      for (let i = 0; i < Math.min(snack.readySnacks, maxSnacks); i++) {
+        const dx = sx + (i - (maxSnacks - 1) / 2) * 15;
+        drawDishIllustration(
+          ctx,
+          snack.snackDishId ?? 'ds_key_lime_tart',
+          dx,
+          sy - 14,
+          0.68,
+          { timeMs },
+        );
+      }
+      if (
+        snack.readySnacks < snack.maxSnacks &&
+        snack.restockDuration > 0 &&
+        snack.disabledTimer <= 0 &&
+        (state.hazards.disabledStations.snack ?? 0) <= 0
+      ) {
+        const prog = clamp(snack.restockTimer / snack.restockDuration, 0, 1);
+        drawRadialTimerRing(ctx, sx, sy + 17, 10, prog, {
+          fillColor: '#FF758F',
+          lineWidth: 3,
+        });
+      }
+    }
+  }
+
+  // ---- Helper Dock Floor Pad at helperDockPos (1145, 585) ----
+  {
+    const layout = VENUE_LAYOUTS[state.venueId] ?? VENUE_LAYOUTS.greasy_spoon;
+    const hx = layout.stations.helperDockPos.x;
+    const hy = layout.stations.helperDockPos.y;
+    const helperOwned = state.stations.helper?.owned === true;
+    const helperName = (VENUES[state.venueId]?.helperName ?? 'HELPER').toUpperCase();
+
+    drawInkedRoundedRect(ctx, hx - 32, hy - 26, 64, 52, 8, {
+      fill: helperOwned ? '#B8C7CE' : '#9AA4AC',
+      highlight: '#E6EEF2',
+      shadow: '#6C7A82',
+      lineWidth: 2.2,
+    });
+    // Hazard stripes along bottom edge
+    ctx.fillStyle = '#FFB703';
+    for (let i = 0; i < 4; i++) {
+      ctx.fillRect(hx - 24 + i * 13, hy + 16, 7, 5);
+    }
+    // Status LED + nameplate
+    ctx.beginPath();
+    ctx.arc(hx + 22, hy - 16, 4, 0, Math.PI * 2);
+    ctx.fillStyle = helperOwned ? '#2EB85C' : '#6B7280';
+    ctx.fill();
+    ctx.strokeStyle = INK_PRIMARY;
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    ctx.fillStyle = INK_PRIMARY;
+    ctx.font = 'bold 8.5px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(helperName, hx, hy + 6);
+  }
+
+  } finally {
+    ctx.restore();
+  }
+}
+
+export function drawDinerBackLayer(
+  ctx: CanvasRenderingContext2D,
+  state: GameState,
+  palette: ResolvedVenuePalette,
+  timeMs: number,
+  bellPulseTimer: number,
+): void {
+  drawFloorTiles(ctx, palette);
+  drawEntranceRunnerAndDoor(ctx, state, palette);
+  drawBackWallAndAmbientArt(ctx, state.venueId, palette, timeMs);
+  drawVenueMarqueeSign(ctx, palette, timeMs);
+  drawKitchenInteriorAndGrills(ctx, state, palette, timeMs);
+  drawPassCounterAndBackStations(ctx, state, palette, timeMs, bellPulseTimer);
+}
+
+// ============================================================================
+// 2. Floor Spills (Layer 1 — strictly below Y-sorted characters & booths)
+// ============================================================================
+
+export function drawFloorSpills(
+  ctx: CanvasRenderingContext2D,
+  spills: readonly SpillHazard[],
+  palette: ResolvedVenuePalette,
+  timeMs: number,
+): void {
+  const timeSec = timeMs / 1000;
+  for (const spill of spills) {
+    const sx = safeNum(spill.pos.x);
+    const sy = safeNum(spill.pos.y);
+    const r = Math.max(18, safeNum(spill.radius, 28));
+    const stinking = spill.isStinking || spill.ageSec >= SPILL_STINK_DELAY_SEC;
+
+    ctx.save();
+    try {
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+
+      if (stinking) {
+        const pulse = clampAlpha(0.14 + 0.08 * Math.sin(timeSec * 5));
+        ctx.save();
+        try {
+          ctx.globalAlpha = pulse;
+          traceEllipsePath(ctx, sx, sy, r * 1.45, r * 1.05);
+          ctx.fillStyle = '#8AC926';
+          ctx.fill();
+        } finally {
+          ctx.restore();
+        }
+      }
+
+      // Organic 3-lobe glossy puddle
+      ctx.beginPath();
+      ctx.moveTo(sx - r * 0.9, sy);
+      ctx.bezierCurveTo(sx - r, sy - r * 0.72, sx - r * 0.1, sy - r * 0.85, sx + r * 0.25, sy - r * 0.55);
+      ctx.bezierCurveTo(sx + r * 0.95, sy - r * 0.65, sx + r * 1.08, sy + r * 0.28, sx + r * 0.55, sy + r * 0.62);
+      ctx.bezierCurveTo(sx + r * 0.1, sy + r * 0.88, sx - r * 0.82, sy + r * 0.68, sx - r * 0.9, sy);
+      ctx.closePath();
+      ctx.fillStyle = palette.spill.fill;
+      ctx.fill();
+      ctx.strokeStyle = INK_PRIMARY;
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+
+      // Glossy top-left crescent highlight
+      traceEllipsePath(ctx, sx - r * 0.28, sy - r * 0.18, r * 0.34, r * 0.16, -0.3);
+      ctx.fillStyle = palette.spill.highlight;
+      ctx.fill();
+
+      // Animated bobbing micro-bubbles
+      for (let i = 0; i < 3; i++) {
+        const bx = sx + (i - 1) * r * 0.35;
+        const by = sy + Math.sin(timeSec * 4 + i * 2) * 2.5;
+        const br = 2.2 + ((((i + Math.floor(timeSec * 3)) % 2) + 2) % 2);
+        ctx.beginPath();
+        ctx.arc(bx, by, br, 0, Math.PI * 2);
+        ctx.fillStyle = palette.spill.bubble;
+        ctx.fill();
+      }
+
+      // Sinuous rising olive-green stink fumes once >= 6.0s
+      if (stinking) {
+        ctx.strokeStyle = '#8AC926';
+        ctx.lineWidth = 2.6;
+        for (let i = 0; i < 3; i++) {
+          const phase = posMod1(timeSec * 0.9 + i * 0.33);
+          const fx = sx + (i - 1) * 14;
+          const fy = sy - 6 - phase * 26;
+          ctx.save();
+          try {
+            ctx.globalAlpha = clampAlpha(Math.sin(phase * Math.PI) * 0.92);
+            ctx.beginPath();
+            ctx.moveTo(fx, fy + 10);
+            ctx.quadraticCurveTo(fx + Math.sin(timeSec * 5 + i) * 6, fy + 4, fx, fy - 5);
+            ctx.stroke();
+          } finally {
+            ctx.restore();
+          }
+        }
+      }
+    } finally {
+      ctx.restore();
+    }
+  }
+}
+
+// ============================================================================
+// 3. Y-Sorted Stations & Helper Bots (Jukebox, Podium, Dish Bin, Helper)
+// ============================================================================
+
+export function drawJukeboxStation(
+  ctx: CanvasRenderingContext2D,
+  jukebox: JukeboxStationState,
+  _palette: ResolvedVenuePalette,
+  timeMs: number,
+): void {
+  const jx = safeNum(jukebox.pos.x, 185);
+  const jy = safeNum(jukebox.pos.y, 195);
+  const tier = clamp(Math.floor(jukebox.tier), 0, 3);
+  const timeSec = timeMs / 1000;
+
+  ctx.save();
+  try {
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+    drawShadowEllipse(ctx, jx, jy + 26, 28, 9, 0.25);
+
+    if (!jukebox.unlocked) {
+      ctx.globalAlpha = 0.52;
+    }
+
+    // Playing glow halo + leftward musical notes toward waiting queue!
+    if (jukebox.playingTimer > 0) {
+      ctx.save();
+      try {
+        ctx.globalAlpha = clampAlpha(0.32 + 0.15 * Math.sin(timeSec * 10));
+        ctx.beginPath();
+        ctx.arc(jx, jy, 38, 0, Math.PI * 2);
+        ctx.fillStyle = '#FFD166';
+        ctx.fill();
+      } finally {
+        ctx.restore();
+      }
+
+      for (let i = 0; i < 3; i++) {
+        const p = posMod1(timeSec * 1.1 + i * 0.33);
+        const nx = jx - 24 - p * 68; // Strictly leftward toward queue line!
+        const ny = jy - 12 - Math.sin(p * Math.PI) * 18 + (i - 1) * 10;
+        ctx.save();
+        try {
+          ctx.globalAlpha = clampAlpha(Math.sin(p * Math.PI));
+          ctx.fillStyle = i % 2 === 0 ? '#FFE066' : '#4BCAD0';
+          ctx.strokeStyle = INK_PRIMARY;
+          ctx.lineWidth = 2.5;
+          ctx.font = 'bold 16px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.strokeText(i % 2 === 0 ? '♪' : '♫', nx, ny);
+          ctx.fillText(i % 2 === 0 ? '♪' : '♫', nx, ny);
+        } finally {
+          ctx.restore();
+        }
+      }
+    }
+
+  if (tier === 0) {
+    // Tier 0: Vintage Cathedral Radio on Diner Pedestal
+    drawInkedRoundedRect(ctx, jx - 20, jy + 2, 40, 24, 4, {
+      fill: '#7C4A24',
+      shadow: '#523016',
+      lineWidth: 2.2,
+    });
+    ctx.beginPath();
+    ctx.arc(jx, jy - 8, 22, Math.PI, 0);
+    ctx.lineTo(jx + 22, jy + 6);
+    ctx.lineTo(jx - 22, jy + 6);
+    ctx.closePath();
+    ctx.fillStyle = '#A66838';
+    ctx.fill();
+    ctx.strokeStyle = INK_PRIMARY;
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+    // Cream speaker cloth + glowing amber dial
+    drawInkedRoundedRect(ctx, jx - 13, jy - 16, 26, 13, 4, {
+      fill: '#F6EAD5',
+      lineWidth: 1.6,
+    });
+    drawInkedRoundedRect(ctx, jx - 10, jy - 1, 20, 6, 2, {
+      fill: '#FFB703',
+      lineWidth: 1.4,
+    });
+  } else {
+    // Tiers 1..3: Iconic Arched Wurlitzer Jukebox -> Neon -> Super Hi-Fi Stereo
+    const archColor =
+      tier === 1 ? '#E63946' : tier === 2 ? '#2EC4B6' : '#9B4DCA';
+    const tubeColor =
+      tier === 1 ? '#FFB703' : tier === 2 ? '#FF6B9D' : '#72F5E8';
+
+    // Wide chrome wing fins at tier 3
+    if (tier >= 3) {
+      drawChromeBevel(ctx, jx - 32, jy - 10, 64, 24, 6, { ribs: 2, lineWidth: 2 });
+    }
+
+    // Outer neon arch silhouette
+    ctx.beginPath();
+    ctx.arc(jx, jy - 6, 24, Math.PI, 0);
+    ctx.lineTo(jx + 24, jy + 26);
+    ctx.lineTo(jx - 24, jy + 26);
+    ctx.closePath();
+    ctx.fillStyle = archColor;
+    ctx.fill();
+    ctx.strokeStyle = INK_PRIMARY;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    // Glowing bubble-tube inner arch
+    ctx.beginPath();
+    ctx.arc(jx, jy - 5, 18.5, Math.PI, 0);
+    ctx.strokeStyle = tubeColor;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    // Chrome speaker grille & record window
+    drawInkedRoundedRect(ctx, jx - 15, jy - 14, 30, 18, 4, {
+      fill: '#1E1B24',
+      lineWidth: 1.8,
+    });
+    if (tier >= 3) {
+      // Spinning vinyl + 5-bar graphic EQ lights
+      ctx.beginPath();
+      ctx.arc(jx - 5, jy - 5, 6.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#3B3442';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(jx - 5, jy - 5, 2.2, 0, Math.PI * 2);
+      ctx.fillStyle = '#E63946';
+      ctx.fill();
+      for (let b = 0; b < 4; b++) {
+        const bh = 4 + Math.abs(Math.sin(timeSec * 8 + b * 1.4)) * 9;
+        ctx.fillStyle = b % 2 === 0 ? '#4ADE80' : '#FFD166';
+        ctx.fillRect(jx + 3 + b * 3, jy + 2 - bh, 2, bh);
+      }
+      // Golden crown crest
+      traceStarPath(ctx, jx, jy - 30, 6, 2.6, 5);
+      ctx.fillStyle = '#FFD166';
+      ctx.fill();
+      ctx.strokeStyle = INK_PRIMARY;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = '#FFB703';
+      ctx.fillRect(jx - 11, jy - 9, 22, 8);
+    }
+
+    drawChromeBevel(ctx, jx - 16, jy + 8, 32, 14, 3, { ribs: 2, lineWidth: 1.6 });
+  }
+
+  // Cooldown radial recharge ring
+  if (
+    jukebox.unlocked &&
+    jukebox.playingTimer <= 0 &&
+    jukebox.cooldownTimer > 0 &&
+    jukebox.cooldownDuration > 0
+  ) {
+    const prog = clamp(1 - jukebox.cooldownTimer / jukebox.cooldownDuration, 0, 1);
+    drawRadialTimerRing(ctx, jx, jy + 12, 11, prog, {
+      fillColor: '#FFB703',
+      lineWidth: 3.2,
+    });
+  }
+
+  } finally {
+    ctx.restore();
+  }
+}
+
+export function drawPodiumStation(
+  ctx: CanvasRenderingContext2D,
+  podium: PodiumStationState,
+  _palette: ResolvedVenuePalette,
+  _timeMs: number,
+): void {
+  const px = safeNum(podium.pos.x, 215);
+  const py = safeNum(podium.pos.y, 330);
+  const tier = clamp(Math.floor(podium.tier), 0, 2);
+
+  ctx.save();
+  try {
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+  drawShadowEllipse(ctx, px, py + 26, 24, 8, 0.24);
+
+  // Pedestal body (tier 0 Wood Stand -> tier 1 Chrome Podium -> tier 2 Neon Host Stand)
+  if (tier === 0) {
+    drawInkedRoundedRect(ctx, px - 18, py - 10, 36, 36, 4, {
+      fill: '#A66838',
+      highlight: '#C88D55',
+      shadow: '#734420',
+      lineWidth: 2.3,
+    });
+  } else {
+    drawChromeBevel(ctx, px - 20, py - 12, 40, 38, 5, {
+      ribs: 2,
+      lineWidth: 2.3,
+    });
+    drawInkedRoundedRect(ctx, px - 12, py - 2, 24, 22, 3, {
+      fill: tier >= 2 ? '#1FA2A8' : '#E63946',
+      lineWidth: 1.6,
+    });
+  }
+
+  // Slanted lectern top desk
+  drawInkedRoundedRect(ctx, px - 24, py - 22, 48, 16, 4, {
+    fill: tier === 0 ? '#C88D55' : '#E6EEF2',
+    highlight: '#FFFFFF',
+    lineWidth: 2.2,
+  });
+
+  // Neon MENUS topper at tier 2
+  if (tier >= 2) {
+    drawInkedRoundedRect(ctx, px - 22, py - 35, 44, 12, 4, {
+      fill: '#1D1433',
+      stroke: '#2EC4B6',
+      lineWidth: 2,
+    });
+    ctx.fillStyle = '#FFE066';
+    ctx.font = 'bold 8px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('MENUS', px, py - 28.5);
+  }
+
+  // Ready folded diner menus fanned on slanted desk (0..3)
+  const ready = clamp(podium.readyMenus, 0, 3);
+  for (let i = 0; i < ready; i++) {
+    const mx = px - 11 + i * 11;
+    const my = py - 18;
+    drawInkedRoundedRect(ctx, mx - 6, my - 7, 12, 14, 2, {
+      fill: '#C93B3B',
+      highlight: '#E85D5D',
+      lineWidth: 1.6,
+    });
+    ctx.fillStyle = '#FFE066';
+    ctx.font = 'bold 7.5px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('M', mx, my + 0.5);
+  }
+
+  // Restock progress radial ring
+  if (
+    podium.readyMenus < podium.maxMenus &&
+    podium.restockDuration > 0 &&
+    podium.disabledTimer <= 0
+  ) {
+    const prog = clamp(podium.restockTimer / podium.restockDuration, 0, 1);
+    drawRadialTimerRing(ctx, px, py + 12, 10, prog, {
+      fillColor: '#1FA2A8',
+      lineWidth: 3,
+    });
+  }
+
+  } finally {
+    ctx.restore();
+  }
+}
+
+export function drawDishBinStation(
+  ctx: CanvasRenderingContext2D,
+  dishBin: DishBinState,
+  _palette: ResolvedVenuePalette,
+  timeMs: number,
+): void {
+  const dx = safeNum(dishBin.pos.x, 1145);
+  const dy = safeNum(dishBin.pos.y, 450);
+  const tier = clamp(Math.floor(dishBin.tier), 0, 2);
+
+  ctx.save();
+  try {
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+  drawShadowEllipse(ctx, dx, dy + 28, 28, 9, 0.25);
+
+  if (tier === 0) {
+    // Basic Bus Tub on wooden bussing stand
+    drawInkedRoundedRect(ctx, dx - 24, dy + 4, 48, 24, 4, {
+      fill: '#A66838',
+      shadow: '#734420',
+      lineWidth: 2.2,
+    });
+    drawInkedRoundedRect(ctx, dx - 28, dy - 18, 56, 26, 6, {
+      fill: '#475569',
+      highlight: '#64748B',
+      shadow: '#334155',
+      lineWidth: 2.4,
+    });
+  } else if (tier === 1) {
+    // Stainless Chute with hinged flap & bumper rail
+    drawChromeBevel(ctx, dx - 28, dy - 22, 56, 50, 7, {
+      ribs: 2,
+      lineWidth: 2.4,
+    });
+    drawInkedRoundedRect(ctx, dx - 20, dy - 14, 40, 18, 4, {
+      fill: '#334155',
+      lineWidth: 1.8,
+    });
+  } else {
+    // Turbo Conveyor Bin with animated rolling cylinders & green neon ready light
+    drawChromeBevel(ctx, dx - 30, dy - 24, 60, 52, 8, {
+      ribs: 1,
+      lineWidth: 2.4,
+    });
+    drawInkedRoundedRect(ctx, dx - 24, dy - 14, 48, 20, 4, {
+      fill: '#1E293B',
+      lineWidth: 1.8,
+    });
+    const rollShift = posMod1((safeNum(timeMs) * 0.04) / 10) * 10;
+    ctx.strokeStyle = '#94A3B8';
+    ctx.lineWidth = 2;
+    for (let x = dx - 20 + rollShift; x < dx + 22; x += 10) {
+      ctx.beginPath();
+      ctx.moveTo(x, dy - 12);
+      ctx.lineTo(x, dy + 4);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(dx + 21, dy - 19, 3.8, 0, Math.PI * 2);
+    ctx.fillStyle = '#4ADE80';
+    ctx.fill();
+    ctx.strokeStyle = INK_PRIMARY;
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+  }
+
+  // Stacked dirty plates peeking out of bin
+  const plates = clamp(dishBin.stackedCount, 0, 6);
+  for (let i = 0; i < plates; i++) {
+    const py = dy - 14 - i * 3.2;
+    const tilt = i % 2 === 0 ? -2 : 2;
+    traceEllipsePath(ctx, dx + tilt, py, 14, 5);
+    ctx.fillStyle = i % 2 === 0 ? '#E5E0D5' : '#D4CEC0';
+    ctx.fill();
+    ctx.strokeStyle = INK_PRIMARY;
+    ctx.lineWidth = 1.7;
+    ctx.stroke();
+  }
+
+  } finally {
+    ctx.restore();
+  }
+}
+
+export function drawHelperBot(
+  ctx: CanvasRenderingContext2D,
+  helper: HelperBotState,
+  timeMs: number,
+): void {
+  if (!helper.owned) return;
+  const hx = safeNum(helper.pos.x);
+  const hy = safeNum(helper.pos.y);
+  const timeSec = timeMs / 1000;
+  const bob =
+    helper.state === 'docked'
+      ? Math.sin(timeSec * 2.5) * 1.2
+      : Math.sin(timeSec * 12) * 2.5;
+
+  ctx.save();
+  try {
+    ctx.translate(hx, hy + bob);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+  drawShadowEllipse(ctx, 0, 14 - bob, 18, 6.5, 0.25);
+
+  if (helper.kind === 'moppo') {
+    // Moppo: Cute wheeled chrome-and-teal retro dome bot with swinging yarn mop
+    drawInkedRoundedRect(ctx, -15, -14, 30, 26, 12, {
+      fill: '#1FA2A8',
+      highlight: '#4BCAD0',
+      shadow: '#14757A',
+      lineWidth: 2.3,
+    });
+    // Expressive eyes
+    drawInkedRoundedRect(ctx, -11, -9, 22, 10, 4, {
+      fill: '#1E1B24',
+      lineWidth: 1.6,
+    });
+    ctx.fillStyle = '#FFE066';
+    ctx.beginPath();
+    ctx.arc(-4.5, -4, 2.3, 0, Math.PI * 2);
+    ctx.arc(4.5, -4, 2.3, 0, Math.PI * 2);
+    ctx.fill();
+    // Red beacon antenna
+    ctx.strokeStyle = INK_PRIMARY;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, -14);
+    ctx.lineTo(0, -22);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, -23.5, 3.2, 0, Math.PI * 2);
+    ctx.fillStyle = '#E63946';
+    ctx.fill();
+    ctx.stroke();
+
+    // Swinging yarn mop & bubbles when working
+    const sweep = helper.state === 'working' ? Math.sin(timeSec * 18) * 10 : 0;
+    traceEllipsePath(ctx, sweep, 13, 14, 5.5);
+    ctx.fillStyle = '#FFF8EB';
+    ctx.fill();
+    ctx.strokeStyle = INK_PRIMARY;
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+  } else if (helper.kind === 'swabbo') {
+    // Swabbo: Aqua-and-brass nautical scrub-bot with sailor cap & sponge
+    drawInkedRoundedRect(ctx, -15, -14, 30, 26, 11, {
+      fill: '#206A82',
+      highlight: '#56CFE1',
+      shadow: '#134052',
+      lineWidth: 2.3,
+    });
+    // Brass porthole eyes
+    for (const ex of [-6, 6]) {
+      ctx.beginPath();
+      ctx.arc(ex, -4, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#D49B38';
+      ctx.fill();
+      ctx.strokeStyle = INK_PRIMARY;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(ex, -4, 2.2, 0, Math.PI * 2);
+      ctx.fillStyle = '#FFFDF7';
+      ctx.fill();
+    }
+    // White sailor cap
+    drawInkedRoundedRect(ctx, -10, -22, 20, 8, 3, {
+      fill: '#FFFFFF',
+      lineWidth: 1.8,
+    });
+    // Rotating yellow sea-sponge when working
+    const spin = helper.state === 'working' ? Math.sin(timeSec * 16) * 8 : 0;
+    drawInkedRoundedRect(ctx, -11 + spin, 8, 22, 9, 3, {
+      fill: '#FFD166',
+      lineWidth: 1.8,
+    });
+  } else {
+    // Divert-O: Hovering Googie saucer-bot with glowing cyan plasma deflector shield
+    traceEllipsePath(ctx, 0, 8, 17, 5.5);
+    ctx.fillStyle = '#72F5E8';
+    ctx.fill();
+    ctx.strokeStyle = INK_PRIMARY;
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    drawInkedRoundedRect(ctx, -16, -12, 32, 18, 9, {
+      fill: '#B9BDD6',
+      highlight: '#FFFFFF',
+      shadow: '#717499',
+      lineWidth: 2.2,
+    });
+    ctx.beginPath();
+    ctx.arc(0, -10, 10, Math.PI, 0);
+    ctx.closePath();
+    ctx.fillStyle = '#2EC4B6';
+    ctx.fill();
+    ctx.strokeStyle = INK_PRIMARY;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    if (helper.state === 'working') {
+      // Expanding energy deflector shield cone!
+      ctx.beginPath();
+      ctx.arc(0, -4, 26 + Math.sin(timeSec * 14) * 3, Math.PI * 1.1, Math.PI * 1.9);
+      ctx.strokeStyle = '#72F5E8';
+      ctx.lineWidth = 3.5;
+      ctx.stroke();
+    }
+  }
+
+  } finally {
+    ctx.restore();
+  }
+}
+
+// ============================================================================
+// 4. Booth Composite (2/4/6-Top Cushions, Upgrades, Seated Party, Tabletop, Wrecked, Shield)
+// ============================================================================
+
+export function drawBoothComposite(
+  ctx: CanvasRenderingContext2D,
+  table: TableState,
+  seatedParty: CustomerParty | null,
+  palette: ResolvedVenuePalette,
+  upgradeTier: number,
+  interpolatedSeatColors: readonly SeatVisualToken[] | undefined,
+  showColorBadges: boolean,
+  powerOutage: boolean,
+  shakeOffset: Vec2,
+  timeMs: number,
+): void {
+  const tx = safeNum(table.pos.x) + safeNum(shakeOffset.x);
+  const ty = safeNum(table.pos.y) + safeNum(shakeOffset.y);
+  const w = safeNum(table.size.width, 108);
+  const h = safeNum(table.size.height, 84);
+  const tier = clamp(Math.floor(upgradeTier), 0, 3);
+  const timeSec = timeMs / 1000;
+
+  const tableW = table.capacity === 6 ? 64 : table.capacity === 4 ? 58 : 50;
+  const tableH = table.capacity === 6 ? 76 : table.capacity === 4 ? 68 : 56;
+  const seatCount = table.seatOffsets.length;
+  const cushionH = table.capacity === 6 ? 22 : table.capacity === 4 ? 31 : 46;
+  const cushionW = table.capacity === 6 ? 26 : table.capacity === 4 ? 26 : 24;
+
+  ctx.save();
+  try {
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+    // 1. Grounded booth shadow ellipse
+    drawShadowEllipse(ctx, tx, ty + h * 0.36, w * 0.52, h * 0.28, 0.24);
+
+    // Color-match streak warm golden glow under cushions when colorStreak >= 2
+    if (table.colorStreak >= 2) {
+      ctx.save();
+      try {
+        ctx.globalAlpha = clampAlpha(0.28 + 0.1 * Math.sin(timeSec * 6));
+        traceRoundedRectPath(ctx, tx - w / 2 - 4, ty - h / 2 - 4, w + 8, h + 8, 14);
+        ctx.fillStyle = '#FFD166';
+        ctx.fill();
+      } finally {
+        ctx.restore();
+      }
+    }
+
+  // 2. Left & right per-seat vinyl cushions (smoothly cross-faded!)
+  for (let i = 0; i < seatCount; i++) {
+    const off = table.seatOffsets[i];
+    const visual =
+      interpolatedSeatColors?.[i] ??
+      getSeatColorVisual(table.tableColors[i] ?? null);
+    const isLeft = off.x < 0;
+    const cx = tx + off.x + (isLeft ? -2 : 2);
+    const cy = ty + off.y;
+
+    // Backrest bolster
+    const backX = isLeft ? cx - cushionW * 0.56 : cx + cushionW * 0.14;
+    drawInkedRoundedRect(
+      ctx,
+      backX,
+      cy - cushionH / 2 - (tier >= 3 ? 4 : 0),
+      cushionW * 0.44,
+      cushionH + (tier >= 3 ? 4 : 0),
+      tier >= 1 ? 6 : 3,
+      {
+        fill: visual.shadow,
+        highlight: visual.fill,
+        lineWidth: 2.1,
+      },
+    );
+
+    // Seat cushion pad
+    drawInkedRoundedRect(
+      ctx,
+      cx - cushionW / 2,
+      cy - cushionH / 2 + 2,
+      cushionW,
+      cushionH - 4,
+      tier >= 1 ? 6 : 3,
+      {
+        fill: visual.fill,
+        highlight: visual.highlight,
+        shadow: visual.shadow,
+        lineWidth: 2.2,
+      },
+    );
+
+    // Plush tier vinyl details
+    if (tier >= 1) {
+      // Stitched vinyl pleat crease
+      ctx.strokeStyle = visual.shadow;
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.moveTo(cx - cushionW * 0.28, cy);
+      ctx.lineTo(cx + cushionW * 0.28, cy);
+      ctx.stroke();
+    }
+    if (tier >= 3) {
+      // Gold/chrome Art Deco diamond button tuft
+      ctx.beginPath();
+      ctx.arc(cx, cy, 2.2, 0, Math.PI * 2);
+      ctx.fillStyle = '#FFE066';
+      ctx.fill();
+    }
+
+    // Colorblind geometric badge on painted seats
+    const seatColor = table.tableColors[i] ?? null;
+    if (seatColor !== null) {
+      const badgeX = isLeft ? cx - cushionW * 0.34 : cx + cushionW * 0.34;
+      drawColorblindBadge(ctx, badgeX, cy, seatColor, showColorBadges ? 6.2 : 5, {
+        style: showColorBadges ? 'full' : 'subtle',
+        monochrome: powerOutage,
+      });
+    }
+  }
+
+  // 3. Seated Party Members (strictly between cushions and tabletop, locked to booth shake!)
+  if (seatedParty && isPartySeatedAtBooth(seatedParty)) {
+    ctx.save();
+    try {
+      ctx.translate(safeNum(shakeOffset.x), safeNum(shakeOffset.y));
+      drawSeatedPartyMembers(ctx, seatedParty, table, timeSec, {
+        showColorBadges,
+        monochrome: powerOutage,
+      });
+    } finally {
+      ctx.restore();
+    }
+  }
+
+  // 4. Central Tabletop Laminate, Skirt, Placard & Tabletop Items
+  const isWrecked = table.wreckedTimer > 0;
+  ctx.save();
+  try {
+    if (isWrecked) {
+      ctx.translate(tx, ty);
+      ctx.rotate(0.08);
+      ctx.translate(-tx, -ty);
+    }
+
+  // Front table skirt
+  drawInkedRoundedRect(
+    ctx,
+    tx - tableW / 2 + 2,
+    ty - tableH / 2 + 8,
+    tableW - 4,
+    tableH,
+    8,
+    {
+      fill: palette.tableTop.skirt,
+      lineWidth: 2.2,
+    },
+  );
+
+  // Tabletop laminate surface
+  drawInkedRoundedRect(
+    ctx,
+    tx - tableW / 2,
+    ty - tableH / 2,
+    tableW,
+    tableH,
+    8,
+    {
+      fill: palette.tableTop.laminate,
+      highlight: palette.tableTop.laminateHighlight,
+      shadow: '#E6DCCB',
+      stroke: tier >= 2 ? palette.tableTop.chromeTrim : INK_PRIMARY,
+      lineWidth: tier >= 2 ? 3.4 : 2.5,
+    },
+  );
+  if (tier >= 2) {
+    // Crisp dark ink outer contour around chrome wrap-around trim
+    traceRoundedRectPath(ctx, tx - tableW / 2, ty - tableH / 2, tableW, tableH, 8);
+    ctx.strokeStyle = INK_PRIMARY;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Checkered table runner strip + miniature condiment caddies
+    ctx.fillStyle = palette.tableTop.runnerAccent;
+    ctx.globalAlpha = 0.24;
+    ctx.fillRect(tx - 7, ty - tableH / 2 + 4, 14, tableH - 8);
+    ctx.globalAlpha = 1;
+
+    ctx.fillStyle = '#E63946';
+    ctx.fillRect(tx - 6, ty - tableH / 2 + 6, 4.5, 6);
+    ctx.fillStyle = '#FFB703';
+    ctx.fillRect(tx + 1.5, ty - tableH / 2 + 6, 4.5, 6);
+  }
+  if (tier >= 3) {
+    // VIP bud vase centerpiece with tiny flower
+    ctx.beginPath();
+    ctx.arc(tx, ty - tableH / 2 + 10, 4.5, 0, Math.PI * 2);
+    ctx.fillStyle = '#FF758F';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(tx, ty - tableH / 2 + 10, 2, 0, Math.PI * 2);
+    ctx.fillStyle = '#FFE066';
+    ctx.fill();
+  }
+
+  // Tabletop State Content (Eating Plates / Check / Dirty Dishes / Wrecked)
+  if (isWrecked) {
+    // Jagged crack lines + splintered wood + yellow/black caution tape + repair timer
+    ctx.strokeStyle = INK_PRIMARY;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(tx - 18, ty - 14);
+    ctx.lineTo(tx - 4, ty - 2);
+    ctx.lineTo(tx + 6, ty - 10);
+    ctx.lineTo(tx + 18, ty + 10);
+    ctx.moveTo(tx - 4, ty - 2);
+    ctx.lineTo(tx - 12, ty + 15);
+    ctx.stroke();
+
+    // Diagonal caution tape
+    ctx.strokeStyle = '#FFB703';
+    ctx.lineWidth = 5.5;
+    ctx.beginPath();
+    ctx.moveTo(tx - tableW * 0.42, ty - tableH * 0.32);
+    ctx.lineTo(tx + tableW * 0.42, ty + tableH * 0.32);
+    ctx.stroke();
+    ctx.strokeStyle = INK_PRIMARY;
+    ctx.lineWidth = 2;
+    setLineDashSafe(ctx, [5, 5]);
+    ctx.stroke();
+    setLineDashSafe(ctx, []);
+
+    const repairProg = clamp(
+      table.wreckedTimer / VAN_RYDER_WRECK_DURATION_SEC,
+      0,
+      1,
+    );
+    drawRadialTimerRing(ctx, tx, ty, 12, repairProg, {
+      fillColor: '#E63946',
+      lineWidth: 3.2,
+    });
+  } else if (seatedParty && seatedParty.state === 'EATING') {
+    // Served plates on tabletop shrinking bite-by-bite via eatProgress!
+    const biteStage = Math.min(
+      3,
+      Math.floor(clamp(seatedParty.eatProgress, 0, 0.999) * 4),
+    ) as 0 | 1 | 2 | 3;
+    const dishId =
+      seatedParty.archetype === 'shakes'
+        ? 'diner_coffee'
+        : seatedParty.orderedDishId ?? 'gs_cheeseburger';
+    const platePositions: Vec2[] =
+      seatedParty.size <= 1
+        ? [{ x: tx, y: ty }]
+        : seatedParty.size === 2
+          ? [
+              { x: tx - 11, y: ty },
+              { x: tx + 11, y: ty },
+            ]
+          : [
+              { x: tx - 11, y: ty - 11 },
+              { x: tx + 11, y: ty - 11 },
+              { x: tx - 11, y: ty + 11 },
+              { x: tx + 11, y: ty + 11 },
+            ];
+    for (const pp of platePositions) {
+      drawDishIllustration(ctx, dishId, pp.x, pp.y, 0.62, {
+        withPlate: true,
+        biteStage,
+        steam: biteStage === 0,
+        timeMs,
+      });
+    }
+    const snackDish =
+      table.snackRequestedDishId ?? seatedParty.snackRequestedDishId;
+    if (seatedParty.snackServed && snackDish) {
+      drawDishIllustration(
+        ctx,
+        snackDish,
+        tx,
+        ty + (seatedParty.size <= 2 ? 14 : 0),
+        0.52,
+        { withPlate: true, biteStage, timeMs },
+      );
+    }
+  } else if (seatedParty && seatedParty.state === 'READY_FOR_CHECK') {
+    // Classic green-and-cream diner paper guest check + gleaming coin stack
+    drawInkedRoundedRect(ctx, tx - 13, ty - 10, 16, 20, 2, {
+      fill: '#E9F7EF',
+      lineWidth: 1.8,
+    });
+    ctx.fillStyle = '#2EB85C';
+    ctx.fillRect(tx - 11, ty - 8, 12, 3.5);
+    ctx.fillStyle = INK_PRIMARY;
+    ctx.font = 'bold 9px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('$', tx - 5, ty + 3);
+
+    // Coin stack
+    for (let c = 0; c < 3; c++) {
+      traceEllipsePath(ctx, tx + 10, ty + 5 - c * 3.5, 6.5, 3);
+      ctx.fillStyle = '#FFD166';
+      ctx.fill();
+      ctx.strokeStyle = INK_PRIMARY;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    }
+  } else if (table.cleanState === 'dirty' || table.dirtyDishCount > 0) {
+    // Stacked crooked dirty dishes awaiting bussing
+    const count = clamp(Math.max(1, table.dirtyDishCount), 1, 4);
+    for (let i = 0; i < count; i++) {
+      const py = ty + 6 - i * 4.5;
+      const dxOff = i % 2 === 0 ? -2.5 : 2.5;
+      traceEllipsePath(ctx, tx + dxOff, py, 13.5, 6);
+      ctx.fillStyle = i % 2 === 0 ? '#E0DCD3' : '#CFC9BC';
+      ctx.fill();
+      ctx.strokeStyle = INK_PRIMARY;
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.fillStyle = '#8B6F47';
+      ctx.beginPath();
+      ctx.arc(tx + dxOff - 3, py, 2.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Crumpled napkin & askew fork
+    ctx.strokeStyle = '#9FB0B8';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(tx + 5, ty - count * 2);
+    ctx.lineTo(tx + 15, ty - count * 2 - 7);
+    ctx.stroke();
+
+    // Subtle animated blue-teal bus-me sparkle/curl wisps above dirty plates
+    ctx.save();
+    try {
+      ctx.strokeStyle = '#38BDF8';
+      ctx.lineWidth = 1.6;
+      for (let wIdx = 0; wIdx < 2; wIdx++) {
+        const wPhase = posMod1(timeSec * 1.15 + wIdx * 0.5);
+        const wx = tx + (wIdx === 0 ? -7 : 7);
+        const wy = ty - count * 4 - 2 - wPhase * 12;
+        ctx.globalAlpha = clampAlpha(Math.sin(wPhase * Math.PI) * 0.78);
+        ctx.beginPath();
+        ctx.moveTo(wx, wy + 5);
+        ctx.quadraticCurveTo(wx + (wIdx === 0 ? -3.5 : 3.5), wy, wx, wy - 4.5);
+        ctx.stroke();
+      }
+    } finally {
+      ctx.restore();
+    }
+  }
+
+  // #tableNumber enamel front placard
+  drawInkedRoundedRect(ctx, tx - 14, ty + tableH / 2 - 4, 28, 15, 5, {
+    fill: tier >= 3 ? '#FFE066' : '#FFFDF7',
+    stroke: INK_PRIMARY,
+    lineWidth: 1.8,
+  });
+  ctx.fillStyle = INK_PRIMARY;
+  ctx.font = 'bold 10px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(`#${table.tableNumber}`, tx, ty + tableH / 2 + 4);
+
+  // Color streak badge (x2..x5) at top-right of tabletop
+  if (table.colorStreak >= 2) {
+    drawInkedRoundedRect(ctx, tx + tableW / 2 - 14, ty - tableH / 2 - 8, 24, 15, 6, {
+      fill: '#FFB703',
+      highlight: '#FFE066',
+      lineWidth: 1.8,
+    });
+    ctx.fillStyle = INK_PRIMARY;
+    ctx.font = 'bold 9.5px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`x${table.colorStreak}`, tx + tableW / 2 - 2, ty - tableH / 2);
+  }
+
+  } finally {
+    ctx.restore(); // end wrecked tilt
+  }
+
+  // 5. Translucent cyan energy shield dome when table.rocketShielded
+  if (table.rocketShielded) {
+    ctx.save();
+    try {
+      traceEllipsePath(ctx, tx, ty - 4, w * 0.56, h * 0.56);
+      ctx.fillStyle = 'rgba(46, 196, 182, 0.26)';
+      ctx.fill();
+      ctx.strokeStyle = '#72F5E8';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    } finally {
+      ctx.restore();
+    }
+  }
+
+  } finally {
+    ctx.restore();
+  }
+}
+
+// ============================================================================
+// 5. Rocket Exhaust Warnings & Station Bomb Lockdown Overlays
+// ============================================================================
+
+export function drawRocketWarnings(
+  ctx: CanvasRenderingContext2D,
+  warnings: readonly RocketWarningHazard[],
+  timeMs: number,
+): void {
+  const timeSec = timeMs / 1000;
+  for (const rw of warnings) {
+    const rx = safeNum(rw.pos.x);
+    const ry = safeNum(rw.pos.y);
+    const shielded = rw.shieldedBy !== 'none';
+    const prog =
+      rw.totalDuration > 0
+        ? clamp(rw.timeRemaining / rw.totalDuration, 0, 1)
+        : 0;
+
+    ctx.save();
+    try {
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+
+      const pulse = 1 + 0.08 * Math.sin(timeSec * 14);
+      const accent = shielded ? '#2EC4B6' : '#E63946';
+
+      // Pulsing target reticle
+      ctx.beginPath();
+      ctx.arc(rx, ry, 44 * pulse, 0, Math.PI * 2);
+      ctx.fillStyle = shielded
+        ? 'rgba(46, 196, 182, 0.16)'
+        : 'rgba(230, 57, 70, 0.18)';
+      ctx.fill();
+
+      // Rotating dashed outer warning ring
+      ctx.save();
+      try {
+        ctx.translate(rx, ry);
+        ctx.rotate(timeSec * 2.5);
+        ctx.beginPath();
+        ctx.arc(0, 0, 44, 0, Math.PI * 2);
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 3.2;
+        setLineDashSafe(ctx, [10, 8]);
+        ctx.stroke();
+        setLineDashSafe(ctx, []);
+      } finally {
+        ctx.restore();
+      }
+
+      // Radial countdown ring
+      drawRadialTimerRing(ctx, rx, ry, 22, prog, {
+        fillColor: shielded ? '#72F5E8' : '#FFB703',
+        lineWidth: 4.5,
+      });
+
+      // Descending flame-cone icon at top
+      if (!shielded) {
+        ctx.beginPath();
+        ctx.moveTo(rx - 9, ry - 48);
+        ctx.lineTo(rx + 9, ry - 48);
+        ctx.lineTo(rx, ry - 26);
+        ctx.closePath();
+        ctx.fillStyle = '#FF5722';
+        ctx.fill();
+        ctx.strokeStyle = INK_PRIMARY;
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+      }
+
+      // Comic SHIELD! / SHIELDED badge
+      drawInkedRoundedRect(ctx, rx - 30, ry + 18, 60, 17, 6, {
+        fill: shielded ? '#2EC4B6' : '#E63946',
+        highlight: shielded ? '#72F5E8' : '#FF7580',
+        lineWidth: 2,
+      });
+      ctx.fillStyle = '#FFFDF7';
+      ctx.font = 'bold 9.5px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(shielded ? 'SHIELDED' : 'SHIELD!', rx, ry + 27);
+    } finally {
+      ctx.restore();
+    }
+  }
+}
+
+export function drawDisabledStationOverlays(
+  ctx: CanvasRenderingContext2D,
+  state: GameState,
+  timeMs: number,
+): void {
+  const timeSec = timeMs / 1000;
+  const targets: Array<{
+    id: BombableStationId;
+    pos: Vec2;
+    stationTimer: number;
+    visible: boolean;
+  }> = [
+    {
+      id: 'coffee',
+      pos: state.stations.coffee.pos,
+      stationTimer: state.stations.coffee.disabledTimer,
+      visible: true,
+    },
+    {
+      id: 'podium',
+      pos: state.stations.podium.pos,
+      stationTimer: state.stations.podium.disabledTimer,
+      visible: true,
+    },
+    {
+      id: 'jukebox',
+      pos: state.stations.jukebox.pos,
+      stationTimer: state.stations.jukebox.disabledTimer,
+      visible: state.stations.jukebox.unlocked,
+    },
+    {
+      id: 'snack',
+      pos: state.stations.snack.pos,
+      stationTimer: state.stations.snack.disabledTimer,
+      visible: state.stations.snack.unlocked,
+    },
+  ];
+
+  for (const t of targets) {
+    if (!t.visible) continue;
+    const remaining = Math.max(
+      state.hazards.disabledStations[t.id] ?? 0,
+      t.stationTimer,
+    );
+    if (remaining <= 0) continue;
+
+    const sx = safeNum(t.pos.x);
+    const sy = safeNum(t.pos.y);
+
+    ctx.save();
+    try {
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+
+      // Dark charred lockdown veil
+      drawInkedRoundedRect(ctx, sx - 32, sy - 32, 64, 64, 8, {
+        fill: 'rgba(31, 20, 16, 0.56)',
+        stroke: '#E63946',
+        lineWidth: 2.4,
+      });
+
+      // Crossed yellow/black hazard tape X
+      ctx.strokeStyle = '#FFB703';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(sx - 24, sy - 22);
+      ctx.lineTo(sx + 24, sy + 22);
+      ctx.moveTo(sx + 24, sy - 22);
+      ctx.lineTo(sx - 24, sy + 22);
+      ctx.stroke();
+
+      ctx.strokeStyle = INK_PRIMARY;
+      ctx.lineWidth = 2;
+      setLineDashSafe(ctx, [6, 6]);
+      ctx.stroke();
+      setLineDashSafe(ctx, []);
+
+      // Crackling electric spark
+      const sparkX = sx + Math.sin(timeSec * 18) * 14;
+      const sparkY = sy - 16 + Math.cos(timeSec * 14) * 6;
+      traceStarPath(ctx, sparkX, sparkY, 6, 2.2, 5, timeSec * 10);
+      ctx.fillStyle = '#72F5E8';
+      ctx.fill();
+
+      // Countdown pill
+      drawInkedRoundedRect(ctx, sx - 20, sy - 9, 40, 18, 6, {
+        fill: '#E63946',
+        highlight: '#FF7580',
+        lineWidth: 1.8,
+      });
+      ctx.fillStyle = '#FFFDF7';
+      ctx.font = 'bold 10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`${Math.ceil(remaining)}s`, sx, sy + 0.5);
+    } finally {
+      ctx.restore();
+    }
+  }
+}
+
+// ============================================================================
+// 6. Storefront Backdrop Helper for M5 Title Screen (renderStorefrontBackdrop)
+// ============================================================================
+
+export function renderStorefrontBackdrop(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  timeMs: number,
+): void {
+  if (
+    !Number.isFinite(width) ||
+    !Number.isFinite(height) ||
+    width <= 0 ||
+    height <= 0
+  ) {
+    return;
+  }
+
+  const safeTimeMs = Number.isFinite(timeMs) ? Math.max(0, timeMs) : 0;
+  const timeSec = safeTimeMs / 1000;
+  const scale = Math.max(width / WORLD_WIDTH, height / WORLD_HEIGHT);
+  const offX = (width - WORLD_WIDTH * scale) / 2;
+  const offY = (height - WORLD_HEIGHT * scale) / 2;
+
+  ctx.save();
+  try {
+    ctx.translate(offX, offY);
+    ctx.scale(scale, scale);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+    // 1. Golden-hour DinerTown sunset sky
+    const sky = ctx.createLinearGradient(0, 0, 0, 420);
+    sky.addColorStop(0, '#FF9E64');
+    sky.addColorStop(0.55, '#FFD28C');
+    sky.addColorStop(1, '#FFF2C9');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, WORLD_WIDTH, 460);
+
+    // Subtle twilight stars near top corners
+    ctx.fillStyle = '#FFFDF7';
+    for (const [sx, sy, sr] of [
+      [90, 62, 4.5],
+      [190, 96, 3.2],
+      [1110, 74, 4.5],
+      [1210, 112, 3.5],
+    ]) {
+      traceStarPath(ctx, sx, sy, sr, sr * 0.4, 4);
+      ctx.fill();
+    }
+
+    // Soft illustrated clouds drifting gently
+    const cloudShift = posMod1((timeSec * 12) / 1400) * 1400;
+    ctx.fillStyle = 'rgba(255, 251, 240, 0.78)';
+    for (const [cx0, cy0, sc] of [
+      [180, 135, 1.0],
+      [620, 105, 0.85],
+      [1040, 145, 1.1],
+    ]) {
+      const cx = posMod1((cx0 + cloudShift) / 1420) * 1420 - 70;
+      ctx.beginPath();
+      ctx.arc(cx, cy0, 26 * sc, 0, Math.PI * 2);
+      ctx.arc(cx + 26 * sc, cy0 - 8 * sc, 30 * sc, 0, Math.PI * 2);
+      ctx.arc(cx + 54 * sc, cy0, 24 * sc, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Distant DinerTown town roofline silhouettes
+    ctx.fillStyle = '#E09A6B';
+    ctx.fillRect(0, 315, 260, 150);
+    ctx.fillRect(1020, 300, 260, 165);
+    ctx.fillRect(110, 275, 110, 190);
+    ctx.fillRect(1065, 262, 120, 200);
+
+    // 2. Retro Stainless-Steel 1950s Greasy Spoon Exterior Facade
+    drawChromeBevel(ctx, 130, 230, 1020, 360, 16, {
+      base: '#D9E2E6',
+      highlight: '#FFFFFF',
+      shadow: '#8E9DA6',
+      ribs: 5,
+      lineWidth: 3,
+    });
+    // Teal enamel lower skirt
+    drawInkedRoundedRect(ctx, 134, 492, 1012, 94, 4, {
+      fill: '#1FA2A8',
+      highlight: '#4BCAD0',
+      shadow: '#14757A',
+      lineWidth: 2.6,
+    });
+    // Checkered red/cream tile kickplate
+    for (let x = 140; x < 1140; x += 28) {
+      ctx.fillStyle = ((x / 28) | 0) % 2 === 0 ? '#E63946' : '#FFF8E7';
+      ctx.fillRect(x, 560, 28, 24);
+    }
+
+    // 3. Panoramic Warm Golden Diner Windows
+    for (const [wx, ww] of [
+      [176, 360],
+      [744, 360],
+    ]) {
+      drawInkedRoundedRect(ctx, wx, 325, ww, 162, 10, {
+        fill: '#FFE599',
+        highlight: '#FFF6D1',
+        lineWidth: 3,
+      });
+      // Silhouetted cozy red booths inside windows
+      drawInkedRoundedRect(ctx, wx + 28, 412, 90, 70, 8, {
+        fill: '#C93B3B',
+        lineWidth: 2,
+      });
+      drawInkedRoundedRect(ctx, wx + ww - 118, 412, 90, 70, 8, {
+        fill: '#C93B3B',
+        lineWidth: 2,
+      });
+      // Crisp diagonal white glass reflections
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(wx + 35, 468);
+      ctx.lineTo(wx + 115, 355);
+      ctx.moveTo(wx + 150, 468);
+      ctx.lineTo(wx + 215, 375);
+      ctx.stroke();
+    }
+
+    // Authentic 2014 Cookie waving in pleated white toque inside right diner window!
+    ctx.save();
+    try {
+      ctx.beginPath();
+      ctx.rect(747, 328, 354, 156);
+      ctx.clip();
+
+      const cx = 925;
+      const cy = 432;
+      const wave = Math.sin(timeSec * 5) * 9;
+
+      // Waving right arm (cuffed chef sleeve + warm peach hand) behind/beside coat
+      ctx.strokeStyle = INK_PRIMARY;
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(cx + 20, cy + 20);
+      ctx.lineTo(cx + 42 + wave * 0.45, cy - 6 + wave * 0.25);
+      ctx.stroke();
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 6.2;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(cx + 44 + wave * 0.45, cy - 9 + wave * 0.25, 5.2, 0, Math.PI * 2);
+      ctx.fillStyle = '#F3C29F';
+      ctx.fill();
+      ctx.strokeStyle = INK_PRIMARY;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Authentic Cookie face, eyes+catchlights, cheeks, separate hair tufts, mustache,
+      // smile, red neckerchief, double-breasted chef coat, and closed pleated white toque!
+      ctx.translate(cx, cy);
+      ctx.scale(1.16, 1.16);
+      drawCookieUpperBody(ctx, '#E63946');
+    } finally {
+      ctx.restore();
+    }
+
+    // Center Double Glass Diner Doorway
+    drawInkedRoundedRect(ctx, 566, 330, 148, 254, 8, {
+      fill: '#7DD3FC',
+      highlight: '#E0F2FE',
+      lineWidth: 3,
+    });
+    ctx.strokeStyle = INK_PRIMARY;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(640, 330);
+    ctx.lineTo(640, 584);
+    ctx.stroke();
+
+    // 4. Scalloped Cherry-Red-and-Cream Striped Canvas Awning
+    const stripeW = 48;
+    const awningLeft = 148;
+    const awningTop = 278;
+    const stripeCount = 20;
+    for (let i = 0; i < stripeCount; i++) {
+      const sx = awningLeft + i * stripeW;
+      const isRed = i % 2 === 0;
+      ctx.fillStyle = isRed ? '#E63946' : '#FFF8E7';
+      ctx.fillRect(sx, awningTop, stripeW, 44);
+      ctx.beginPath();
+      ctx.arc(sx + stripeW / 2, awningTop + 44, stripeW / 2, 0, Math.PI);
+      ctx.fill();
+      ctx.strokeStyle = INK_PRIMARY;
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+    }
+    ctx.strokeStyle = INK_PRIMARY;
+    ctx.lineWidth = 2.6;
+    ctx.strokeRect(awningLeft, awningTop, stripeCount * stripeW, 44);
+
+    // 5. Roof-Mounted Animated Neon Marquee ("THE GREASY SPOON")
+    drawInkedRoundedRect(ctx, 355, 166, 570, 74, 16, {
+      fill: '#1FA2A8',
+      shadow: '#14757A',
+      lineWidth: 3.4,
+    });
+    drawInkedRoundedRect(ctx, 368, 178, 544, 50, 10, {
+      fill: '#261C1A',
+      lineWidth: 2.2,
+    });
+    drawNeonGlow(
+      ctx,
+      (c) => traceRoundedRectPath(c, 368, 178, 544, 50, 10),
+      {
+        glowColor: '#FF7580',
+        coreColor: '#E63946',
+        outerWidth: 10,
+        innerWidth: 3,
+        pulseAlpha: 0.36 + 0.12 * Math.sin(timeSec * 4),
+      },
+    );
+    const bulbTick = Math.floor(safeTimeMs / 180) % 2;
+    for (let i = 0; i < 16; i++) {
+      const bx = 376 + i * 35;
+      const lit = (i + bulbTick) % 2 === 0;
+      ctx.fillStyle = lit ? '#FFF3B0' : '#D97706';
+      ctx.beginPath();
+      ctx.arc(bx, 172, 3.6, 0, Math.PI * 2);
+      ctx.arc(bx, 234, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#FFF8E7';
+    ctx.font = 'bold 28px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('THE GREASY SPOON', 640, 204);
+
+    // 6. Warm Terrazzo Sidewalk & Red Welcome Mat
+    ctx.fillStyle = '#E8D9C5';
+    ctx.fillRect(0, 586, WORLD_WIDTH, 134);
+    ctx.strokeStyle = INK_PRIMARY;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(0, 586);
+    ctx.lineTo(WORLD_WIDTH, 586);
+    ctx.stroke();
+
+    drawInkedRoundedRect(ctx, 560, 594, 160, 44, 8, {
+      fill: '#C93B3B',
+      highlight: '#E85D5D',
+      lineWidth: 2.4,
+    });
+
+    // Flo smiling beside the open doorway holding a steaming cheeseburger plate!
+    ctx.save();
+    try {
+      ctx.translate(505, 598);
+      ctx.scale(1.45, 1.45);
+      drawFlo(
+        ctx,
+        {
+          pos: { x: 0, y: 0 },
+          vel: { x: 0, y: 0 },
+          facing: 'right',
+          speed: 240,
+          maxHands: 2,
+          hands: [{ kind: 'COOKED_DISH', tableId: 'table_1', dishId: 'gs_cheeseburger' }],
+          queue: [],
+          currentTask: null,
+          waypoints: [],
+          taskTimer: 0,
+          isVaulting: false,
+          vaultProgress: 0,
+          animState: 'serve',
+          animTimer: timeSec,
+          shoeTier: 0,
+          equippedHat: 'none',
+        },
+        timeSec,
+      );
+    } finally {
+      ctx.restore();
+    }
+    drawSteamWisps(ctx, 536, 535, safeTimeMs, 2, 0.9);
+  } finally {
+    ctx.restore();
+  }
+}

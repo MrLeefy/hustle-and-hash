@@ -1,0 +1,2403 @@
+import {
+  HUD_SAFE_TOP_Y,
+  INK_DEEP,
+  INK_PRIMARY,
+  SEAT_COLOR_TOKENS,
+  WORLD_HEIGHT,
+  WORLD_WIDTH,
+} from '../data';
+import type {
+  ActionRejectReason,
+  GameEvent,
+  GameState,
+  PartyState,
+  RendererOverlayState,
+  TableState,
+  Vec2,
+} from '../types';
+import {
+  drawDragPartyGhost,
+  resolvePartyMoodFlags,
+} from './characterRenderer';
+import {
+  getStaticAvoidCenters,
+  resolveQueueBadgePositions,
+} from './hitTest';
+import {
+  clamp,
+  clampAlpha,
+  drawCoffeeMug,
+  drawDishIllustration,
+  drawInkedRoundedRect,
+  safeNum,
+  setLineDashSafe,
+  traceEllipsePath,
+  traceRoundedRectPath,
+  traceStarPath,
+} from './palette';
+
+// ============================================================================
+// Strictly Capped Pooled VFX System (Zero Unbounded Allocation)
+// ============================================================================
+
+export const MAX_PARTICLES = 96;
+export const MAX_POPUPS = 24;
+export const MAX_FLYING_COINS = 32;
+export const MAX_SHOCKWAVES = 16;
+export const MAX_BANNERS = 3;
+
+const HUD_COIN_TARGET: Vec2 = { x: 180, y: 32 };
+
+export type ParticleKind =
+  | 'star'
+  | 'heart'
+  | 'spark'
+  | 'smoke'
+  | 'bubble'
+  | 'note'
+  | 'paper'
+  | 'droplet'
+  | 'splinter';
+
+export interface PooledParticle {
+  active: boolean;
+  kind: ParticleKind;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  gravity: number;
+  size: number;
+  color: string;
+  life: number;
+  maxLife: number;
+  rotation: number;
+  vRot: number;
+}
+
+export interface PooledPopup {
+  active: boolean;
+  text: string;
+  x: number;
+  y: number;
+  vy: number;
+  color: string;
+  bgColor: string | null;
+  scale: number;
+  life: number;
+  maxLife: number;
+}
+
+export interface PooledFlyingCoin {
+  active: boolean;
+  startX: number;
+  startY: number;
+  ctrlX: number;
+  ctrlY: number;
+  endX: number;
+  endY: number;
+  elapsed: number;
+  duration: number;
+  delay: number;
+}
+
+export interface PooledShockwave {
+  active: boolean;
+  x: number;
+  y: number;
+  startRadius: number;
+  endRadius: number;
+  color: string;
+  lineWidth: number;
+  life: number;
+  maxLife: number;
+}
+
+export interface PooledBanner {
+  active: boolean;
+  text: string;
+  subtext: string;
+  bgColor: string;
+  borderColor: string;
+  textColor: string;
+  priority: number;
+  life: number;
+  maxLife: number;
+}
+
+export interface TableShakeEntry {
+  remaining: number;
+  duration: number;
+  intensity: number;
+}
+
+export interface EffectsPool {
+  particles: PooledParticle[];
+  popups: PooledPopup[];
+  flyingCoins: PooledFlyingCoin[];
+  shockwaves: PooledShockwave[];
+  banners: PooledBanner[];
+  tableShakes: Map<string, TableShakeEntry>;
+  bellPulseTimer: number;
+  /** Deterministic visual-only PRNG cursor so VFX never touch Math.random or GameState.rngState. */
+  visualSeq: number;
+}
+
+export interface EffectsPoolCounts {
+  particles: number;
+  popups: number;
+  flyingCoins: number;
+  shockwaves: number;
+  banners: number;
+  tableShakes: number;
+}
+
+function nextVisualUnit(pool: EffectsPool): number {
+  pool.visualSeq = (pool.visualSeq * 1664525 + 1013904223) >>> 0;
+  return pool.visualSeq / 0x100000000;
+}
+
+export function createEffectsPool(): EffectsPool {
+  const particles: PooledParticle[] = Array.from({ length: MAX_PARTICLES }, () => ({
+    active: false,
+    kind: 'star',
+    x: 0,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    gravity: 0,
+    size: 5,
+    color: '#FFE066',
+    life: 0,
+    maxLife: 1,
+    rotation: 0,
+    vRot: 0,
+  }));
+
+  const popups: PooledPopup[] = Array.from({ length: MAX_POPUPS }, () => ({
+    active: false,
+    text: '',
+    x: 0,
+    y: 0,
+    vy: -40,
+    color: '#FFE066',
+    bgColor: null,
+    scale: 1,
+    life: 0,
+    maxLife: 1,
+  }));
+
+  const flyingCoins: PooledFlyingCoin[] = Array.from(
+    { length: MAX_FLYING_COINS },
+    () => ({
+      active: false,
+      startX: 0,
+      startY: 0,
+      ctrlX: 0,
+      ctrlY: 0,
+      endX: HUD_COIN_TARGET.x,
+      endY: HUD_COIN_TARGET.y,
+      elapsed: 0,
+      duration: 0.65,
+      delay: 0,
+    }),
+  );
+
+  const shockwaves: PooledShockwave[] = Array.from(
+    { length: MAX_SHOCKWAVES },
+    () => ({
+      active: false,
+      x: 0,
+      y: 0,
+      startRadius: 8,
+      endRadius: 48,
+      color: '#FFE066',
+      lineWidth: 3,
+      life: 0,
+      maxLife: 0.45,
+    }),
+  );
+
+  const banners: PooledBanner[] = Array.from({ length: MAX_BANNERS }, () => ({
+    active: false,
+    text: '',
+    subtext: '',
+    bgColor: '#FFB703',
+    borderColor: '#FFFDF7',
+    textColor: INK_PRIMARY,
+    priority: 1,
+    life: 0,
+    maxLife: 1.4,
+  }));
+
+  return {
+    particles,
+    popups,
+    flyingCoins,
+    shockwaves,
+    banners,
+    tableShakes: new Map<string, TableShakeEntry>(),
+    bellPulseTimer: 0,
+    visualSeq: 0x51a7c3d9,
+  };
+}
+
+export function resetEffectsPool(pool: EffectsPool): void {
+  for (const p of pool.particles) p.active = false;
+  for (const p of pool.popups) p.active = false;
+  for (const c of pool.flyingCoins) c.active = false;
+  for (const s of pool.shockwaves) s.active = false;
+  for (const b of pool.banners) b.active = false;
+  pool.tableShakes.clear();
+  pool.bellPulseTimer = 0;
+}
+
+export function getEffectsPoolCounts(pool: EffectsPool): EffectsPoolCounts {
+  let particles = 0;
+  for (const p of pool.particles) if (p.active) particles++;
+  let popups = 0;
+  for (const p of pool.popups) if (p.active) popups++;
+  let flyingCoins = 0;
+  for (const c of pool.flyingCoins) if (c.active) flyingCoins++;
+  let shockwaves = 0;
+  for (const s of pool.shockwaves) if (s.active) shockwaves++;
+  let banners = 0;
+  for (const b of pool.banners) if (b.active) banners++;
+  return {
+    particles,
+    popups,
+    flyingCoins,
+    shockwaves,
+    banners,
+    tableShakes: pool.tableShakes.size,
+  };
+}
+
+function allocParticle(pool: EffectsPool): PooledParticle {
+  let victim = pool.particles[0];
+  let lowestRatio = Number.POSITIVE_INFINITY;
+  for (const slot of pool.particles) {
+    if (!slot.active) return slot;
+    const ratio = slot.maxLife > 0 ? slot.life / slot.maxLife : 0;
+    if (ratio < lowestRatio) {
+      lowestRatio = ratio;
+      victim = slot;
+    }
+  }
+  return victim;
+}
+
+function spawnParticleBurst(
+  pool: EffectsPool,
+  x: number,
+  y: number,
+  count: number,
+  kind: ParticleKind,
+  colors: readonly string[],
+  opts?: {
+    speedMin?: number;
+    speedMax?: number;
+    gravity?: number;
+    size?: number;
+    life?: number;
+    upwardBias?: number;
+  },
+): void {
+  const sx = safeNum(x, WORLD_WIDTH / 2);
+  const sy = safeNum(y, WORLD_HEIGHT / 2);
+  const speedMin = opts?.speedMin ?? 32;
+  const speedMax = opts?.speedMax ?? 105;
+  const gravity = opts?.gravity ?? 120;
+  const size = opts?.size ?? 5.5;
+  const maxLife = opts?.life ?? 0.65;
+  const upwardBias = opts?.upwardBias ?? -55;
+
+  for (let i = 0; i < count; i++) {
+    const slot = allocParticle(pool);
+    const angle = (i / Math.max(1, count)) * Math.PI * 2 + nextVisualUnit(pool) * 0.7;
+    const speed = speedMin + nextVisualUnit(pool) * (speedMax - speedMin);
+    slot.active = true;
+    slot.kind = kind;
+    slot.x = sx + (nextVisualUnit(pool) - 0.5) * 14;
+    slot.y = sy + (nextVisualUnit(pool) - 0.5) * 10;
+    slot.vx = Math.cos(angle) * speed;
+    slot.vy = Math.sin(angle) * speed + upwardBias;
+    slot.gravity = gravity;
+    slot.size = size * (0.8 + nextVisualUnit(pool) * 0.45);
+    slot.color = colors[i % colors.length];
+    slot.maxLife = maxLife * (0.8 + nextVisualUnit(pool) * 0.35);
+    slot.life = slot.maxLife;
+    slot.rotation = nextVisualUnit(pool) * Math.PI * 2;
+    slot.vRot = (nextVisualUnit(pool) - 0.5) * 8;
+  }
+}
+
+function spawnPopup(
+  pool: EffectsPool,
+  text: string,
+  x: number,
+  y: number,
+  color: string,
+  opts?: { bgColor?: string | null; scale?: number; life?: number },
+): void {
+  let victim = pool.popups[0];
+  let lowestLife = Number.POSITIVE_INFINITY;
+  for (const slot of pool.popups) {
+    if (!slot.active) {
+      victim = slot;
+      break;
+    }
+    if (slot.life < lowestLife) {
+      lowestLife = slot.life;
+      victim = slot;
+    }
+  }
+  victim.active = true;
+  victim.text = text;
+  victim.x = clamp(safeNum(x, WORLD_WIDTH / 2), 68, WORLD_WIDTH - 68);
+  victim.y = clamp(safeNum(y, WORLD_HEIGHT / 2), HUD_SAFE_TOP_Y + 24, WORLD_HEIGHT - 24);
+  victim.vy = -44;
+  victim.color = color;
+  victim.bgColor = opts?.bgColor ?? null;
+  victim.scale = opts?.scale ?? 1;
+  victim.maxLife = opts?.life ?? 1.05;
+  victim.life = victim.maxLife;
+}
+
+function spawnFlyingCoins(
+  pool: EffectsPool,
+  fromX: number,
+  fromY: number,
+  count: number,
+): void {
+  const sx = safeNum(fromX, WORLD_WIDTH / 2);
+  const sy = safeNum(fromY, WORLD_HEIGHT / 2);
+  const clampedCount = clamp(Math.round(count), 1, 8);
+  for (let i = 0; i < clampedCount; i++) {
+    let victim = pool.flyingCoins[0];
+    let highestElapsed = -1;
+    for (const slot of pool.flyingCoins) {
+      if (!slot.active) {
+        victim = slot;
+        break;
+      }
+      if (slot.elapsed > highestElapsed) {
+        highestElapsed = slot.elapsed;
+        victim = slot;
+      }
+    }
+    victim.active = true;
+    victim.startX = sx + (i - (clampedCount - 1) / 2) * 8;
+    victim.startY = sy;
+    victim.ctrlX = (sx + HUD_COIN_TARGET.x) * 0.5 + (nextVisualUnit(pool) - 0.5) * 140;
+    victim.ctrlY = Math.min(sy, HUD_COIN_TARGET.y) - 80 - nextVisualUnit(pool) * 60;
+    victim.endX = HUD_COIN_TARGET.x;
+    victim.endY = HUD_COIN_TARGET.y;
+    victim.elapsed = 0;
+    victim.duration = 0.62 + nextVisualUnit(pool) * 0.14;
+    victim.delay = i * 0.055;
+  }
+}
+
+function spawnShockwave(
+  pool: EffectsPool,
+  x: number,
+  y: number,
+  color: string,
+  opts?: { startRadius?: number; endRadius?: number; lineWidth?: number; life?: number },
+): void {
+  let victim = pool.shockwaves[0];
+  let lowestLife = Number.POSITIVE_INFINITY;
+  for (const slot of pool.shockwaves) {
+    if (!slot.active) {
+      victim = slot;
+      break;
+    }
+    if (slot.life < lowestLife) {
+      lowestLife = slot.life;
+      victim = slot;
+    }
+  }
+  victim.active = true;
+  victim.x = safeNum(x, WORLD_WIDTH / 2);
+  victim.y = safeNum(y, WORLD_HEIGHT / 2);
+  victim.startRadius = opts?.startRadius ?? 10;
+  victim.endRadius = opts?.endRadius ?? 54;
+  victim.color = color;
+  victim.lineWidth = opts?.lineWidth ?? 3.5;
+  victim.maxLife = opts?.life ?? 0.42;
+  victim.life = victim.maxLife;
+}
+
+function spawnBanner(
+  pool: EffectsPool,
+  text: string,
+  subtext: string,
+  bgColor: string,
+  borderColor: string,
+  textColor: string,
+  priority = 1,
+  life = 1.45,
+): void {
+  let victim = pool.banners[0];
+  let worstScore = Number.POSITIVE_INFINITY;
+  for (const slot of pool.banners) {
+    if (!slot.active) {
+      victim = slot;
+      break;
+    }
+    const score = slot.priority * 10 + slot.life;
+    if (score < worstScore) {
+      worstScore = score;
+      victim = slot;
+    }
+  }
+  victim.active = true;
+  victim.text = text;
+  victim.subtext = subtext;
+  victim.bgColor = bgColor;
+  victim.borderColor = borderColor;
+  victim.textColor = textColor;
+  victim.priority = priority;
+  victim.maxLife = life;
+  victim.life = life;
+}
+
+function triggerTableShake(
+  pool: EffectsPool,
+  tableId: string,
+  duration = 0.28,
+  intensity = 6,
+): void {
+  if (!tableId) return;
+  if (pool.tableShakes.size >= 12 && !pool.tableShakes.has(tableId)) {
+    const firstKey = pool.tableShakes.keys().next().value;
+    if (firstKey !== undefined) pool.tableShakes.delete(firstKey);
+  }
+  pool.tableShakes.set(tableId, { remaining: duration, duration, intensity });
+}
+
+/**
+ * Exhaustive 34/34 GameEvent handler driving strictly capped pooled VFX.
+ */
+export function ingestGameEvents(
+  pool: EffectsPool,
+  events: readonly GameEvent[],
+): void {
+  for (const ev of events) {
+    switch (ev.type) {
+      case 'PARTY_ARRIVED': {
+        spawnParticleBurst(pool, ev.pos.x, ev.pos.y - 16, 4, 'star', [
+          '#FFF8E7',
+          '#FFE066',
+        ], { speedMax: 55, gravity: 40, size: 4.5, life: 0.45 });
+        break;
+      }
+
+      case 'PARTY_SEATED': {
+        const tok = SEAT_COLOR_TOKENS[ev.color];
+        if (ev.matchedSeats > 0) {
+          spawnParticleBurst(pool, ev.pos.x, ev.pos.y - 12, 10, 'star', [
+            tok.fill,
+            tok.highlight,
+            '#FFE066',
+          ], { speedMax: 130, gravity: 150, size: 6.5, life: 0.72 });
+          spawnShockwave(pool, ev.pos.x, ev.pos.y, tok.fill, {
+            endRadius: 72,
+            lineWidth: 4.5,
+          });
+          spawnPopup(
+            pool,
+            `COLOR x${ev.colorStreak}! +$${ev.colorBonus}`,
+            ev.pos.x,
+            ev.pos.y - 34,
+            '#FFE066',
+            { bgColor: tok.fill, scale: 1.05, life: 1.15 },
+          );
+          if (ev.colorStreak >= 2) {
+            spawnBanner(
+              pool,
+              `COLOR CHAIN x${ev.colorStreak}!`,
+              `+$${ev.colorBonus} BONUS`,
+              tok.fill,
+              '#FFE066',
+              '#FFFDF7',
+              2,
+            );
+          }
+        } else {
+          spawnParticleBurst(pool, ev.pos.x, ev.pos.y, 4, 'smoke', [
+            '#FFF8E7',
+            '#E8D9C5',
+          ], { speedMax: 50, gravity: 20, size: 4.5, life: 0.4 });
+        }
+        break;
+      }
+
+      case 'ORDER_TAKEN': {
+        spawnParticleBurst(pool, ev.pos.x, ev.pos.y - 18, 4, 'paper', [
+          '#FFFDF7',
+          '#60A5FA',
+        ], { speedMax: 70, gravity: 90, size: 4.5, life: 0.5 });
+        spawnPopup(
+          pool,
+          `+$${ev.points}`,
+          ev.pos.x,
+          ev.pos.y - 26,
+          ev.chainStreak >= 2 ? '#FFE066' : '#FFFDF7',
+        );
+        if (ev.chainStreak >= 2) {
+          spawnBanner(
+            pool,
+            `ORDER CHAIN x${ev.chainStreak}!`,
+            `+$${ev.points}`,
+            '#2577E8',
+            '#FFE066',
+            '#FFFDF7',
+            2,
+          );
+        }
+        break;
+      }
+
+      case 'TICKETS_DROPPED': {
+        spawnParticleBurst(pool, ev.pos.x, ev.pos.y - 8, 5, 'paper', [
+          '#FFFDF7',
+          '#FFE066',
+        ], { speedMax: 85, gravity: 110, size: 5, life: 0.52 });
+        spawnShockwave(pool, ev.pos.x, ev.pos.y - 8, '#D9E2E6', {
+          endRadius: 36,
+          life: 0.35,
+        });
+        break;
+      }
+
+      case 'COOK_STARTED': {
+        spawnParticleBurst(pool, ev.pos.x, ev.pos.y - 8, 5, 'smoke', [
+          '#FFFDF7',
+          '#FF7043',
+          '#FFE066',
+        ], { speedMax: 55, gravity: -45, size: 5.2, life: 0.62 });
+        break;
+      }
+
+      case 'DISH_READY': {
+        pool.bellPulseTimer = 0.55;
+        spawnShockwave(pool, 392, 164, '#FFE066', {
+          startRadius: 8,
+          endRadius: 44,
+          life: 0.45,
+        });
+        spawnParticleBurst(pool, ev.pos.x, ev.pos.y - 8, 4, 'star', [
+          '#FFE066',
+          '#FFFDF7',
+        ], { speedMax: 65, gravity: -30, size: 5, life: 0.52 });
+        break;
+      }
+
+      case 'SLINGSHOT_LAUNCH': {
+        spawnShockwave(pool, ev.fromPos.x, ev.fromPos.y, '#FFB703', {
+          endRadius: 48,
+          life: 0.35,
+        });
+        spawnParticleBurst(pool, ev.fromPos.x, ev.fromPos.y, 6, 'star', [
+          '#FFE066',
+          '#E63946',
+          '#FFFDF7',
+        ], { speedMax: 115, gravity: 80, size: 5.5, life: 0.5 });
+        break;
+      }
+
+      case 'DISH_SERVED': {
+        spawnParticleBurst(pool, ev.pos.x, ev.pos.y - 16, 6, 'star', [
+          '#FFE066',
+          '#FFFDF7',
+          '#4ADE80',
+        ], { speedMax: 90, gravity: 60, size: 5.5, life: 0.6 });
+        spawnPopup(pool, `+$${ev.points}`, ev.pos.x, ev.pos.y - 26, '#FFE066');
+        if (ev.chainStreak >= 2) {
+          spawnBanner(
+            pool,
+            `SERVE COMBO x${ev.chainStreak}!`,
+            `+$${ev.points}`,
+            '#2EB85C',
+            '#FFE066',
+            '#FFFDF7',
+            2,
+          );
+        }
+        break;
+      }
+
+      case 'SNACK_OR_COFFEE_ORDER_SERVED': {
+        spawnParticleBurst(pool, ev.pos.x, ev.pos.y - 16, 6, 'heart', [
+          '#FF758F',
+          '#FFE066',
+        ], { speedMax: 85, gravity: -20, size: 6, life: 0.65 });
+        spawnPopup(pool, `+$${ev.points}`, ev.pos.x, ev.pos.y - 28, '#FFE066');
+        if (ev.chainStreak >= 2) {
+          spawnBanner(
+            pool,
+            `DRINK COMBO x${ev.chainStreak}!`,
+            `+$${ev.points}`,
+            '#9B4DCA',
+            '#FFE066',
+            '#FFFDF7',
+            2,
+          );
+        }
+        break;
+      }
+
+      case 'PARTY_FINISHED_EATING': {
+        if (ev.nextState === 'SKIP_ESCAPING') {
+          spawnShockwave(pool, ev.pos.x, ev.pos.y, '#E63946', {
+            endRadius: 68,
+            lineWidth: 4.5,
+          });
+          spawnPopup(pool, 'CATCH SKIP!', ev.pos.x, ev.pos.y - 34, '#FFFDF7', {
+            bgColor: '#E63946',
+            scale: 1.08,
+            life: 1.1,
+          });
+        } else {
+          spawnParticleBurst(pool, ev.pos.x, ev.pos.y - 14, 4, 'star', [
+            '#FFE066',
+            '#4ADE80',
+          ], { speedMax: 60, gravity: 40, size: 5, life: 0.5 });
+        }
+        break;
+      }
+
+      case 'CHECK_COLLECTED': {
+        const coinCount = clamp(Math.ceil(ev.tipCoins / 4), 3, 6);
+        spawnFlyingCoins(pool, ev.pos.x, ev.pos.y - 10, coinCount);
+        spawnShockwave(pool, ev.pos.x, ev.pos.y, '#2EB85C', { endRadius: 56 });
+        spawnPopup(
+          pool,
+          `+$${ev.points}`,
+          ev.pos.x,
+          ev.pos.y - 28,
+          '#4ADE80',
+          { scale: 1.08 },
+        );
+        if (ev.chainStreak >= 2) {
+          spawnBanner(
+            pool,
+            `CHECK COMBO x${ev.chainStreak}!`,
+            `+$${ev.points}`,
+            '#FFB703',
+            '#FFFDF7',
+            INK_PRIMARY,
+            2,
+          );
+        }
+        break;
+      }
+
+      case 'DISHES_CLEARED': {
+        spawnParticleBurst(pool, ev.pos.x, ev.pos.y - 10, 5, 'star', [
+          '#72F5E8',
+          '#FFFDF7',
+        ], { speedMax: 85, gravity: 40, size: 5.5, life: 0.58 });
+        spawnPopup(pool, `+$${ev.points}`, ev.pos.x, ev.pos.y - 24, '#72F5E8');
+        if (ev.chainStreak >= 2) {
+          spawnBanner(
+            pool,
+            `BUS COMBO x${ev.chainStreak}!`,
+            `+$${ev.points}`,
+            '#1FA2A8',
+            '#FFE066',
+            '#FFFDF7',
+            2,
+          );
+        }
+        break;
+      }
+
+      case 'DISHES_BINNED': {
+        spawnParticleBurst(pool, ev.pos.x, ev.pos.y - 10, 5, 'spark', [
+          '#E6EEF2',
+          '#FFFDF7',
+        ], { speedMax: 90, gravity: 150, size: 4.5, life: 0.45 });
+        spawnShockwave(pool, ev.pos.x, ev.pos.y - 10, '#D9E2E6', {
+          endRadius: 38,
+          life: 0.32,
+        });
+        break;
+      }
+
+      case 'SOOTHE_COFFEE': {
+        spawnParticleBurst(pool, ev.pos.x, ev.pos.y - 18, 6, 'heart', [
+          '#FF4D6D',
+          '#FF758F',
+          '#FFE066',
+        ], { speedMax: 75, gravity: -35, size: 6.5, life: 0.72 });
+        spawnPopup(
+          pool,
+          `+${ev.heartsRestored} ♥`,
+          ev.pos.x,
+          ev.pos.y - 34,
+          '#FF758F',
+        );
+        break;
+      }
+
+      case 'SOOTHE_MENU': {
+        if (ev.curedHennui) {
+          spawnParticleBurst(pool, ev.pos.x, ev.pos.y - 20, 8, 'heart', [
+            '#FF4D6D',
+            '#60A5FA',
+            '#FFE066',
+          ], { speedMax: 95, gravity: -35, size: 7, life: 0.78 });
+          spawnShockwave(pool, ev.pos.x, ev.pos.y - 14, '#60A5FA', {
+            endRadius: 58,
+          });
+          spawnPopup(pool, 'CHEERED UP!', ev.pos.x, ev.pos.y - 38, '#FFFDF7', {
+            bgColor: '#2577E8',
+            life: 1.15,
+          });
+        } else {
+          spawnParticleBurst(pool, ev.pos.x, ev.pos.y - 18, 5, 'heart', [
+            '#FF4D6D',
+            '#FF758F',
+          ], { speedMax: 70, gravity: -30, size: 6, life: 0.65 });
+          spawnPopup(
+            pool,
+            `+${ev.heartsRestored} ♥`,
+            ev.pos.x,
+            ev.pos.y - 32,
+            '#FF758F',
+          );
+        }
+        break;
+      }
+
+      case 'JUKEBOX_PLAYED': {
+        spawnShockwave(pool, ev.pos.x, ev.pos.y, '#FFB703', {
+          endRadius: 95,
+          lineWidth: 4,
+          life: 0.65,
+        });
+        spawnParticleBurst(pool, ev.pos.x, ev.pos.y - 12, 8, 'note', [
+          '#FFE066',
+          '#4BCAD0',
+          '#FF758F',
+        ], { speedMax: 110, gravity: -20, size: 7, life: 0.82 });
+        if (ev.annoyedPartyIds.length > 0) {
+          spawnParticleBurst(pool, ev.pos.x - 45, ev.pos.y + 40, 4, 'spark', [
+            '#9B4DCA',
+            '#C98AF0',
+          ], { speedMax: 65, gravity: 20, size: 5.5, life: 0.55 });
+        }
+        break;
+      }
+
+      case 'PARTY_CRITICAL': {
+        spawnShockwave(pool, ev.pos.x, ev.pos.y - 12, '#E63946', {
+          endRadius: ev.flamingEyes ? 58 : 42,
+          lineWidth: 3.5,
+        });
+        if (ev.flamingEyes) {
+          spawnParticleBurst(pool, ev.pos.x, ev.pos.y - 24, 6, 'smoke', [
+            '#FF5722',
+            '#FFE066',
+            '#FFFDF7',
+          ], { speedMax: 85, gravity: -55, size: 6, life: 0.6 });
+        }
+        break;
+      }
+
+      case 'PARTY_WALKOUT': {
+        spawnParticleBurst(pool, ev.pos.x, ev.pos.y - 14, 8, 'smoke', [
+          '#E63946',
+          '#4A3B38',
+          '#2B1D17',
+        ], { speedMax: 95, gravity: 30, size: 7, life: 0.75 });
+        spawnShockwave(pool, ev.pos.x, ev.pos.y - 10, '#E63946', {
+          endRadius: 64,
+          lineWidth: 4,
+        });
+        const label =
+          ev.reason === 'skip_escaped'
+            ? `ESCAPED! -$${Math.abs(ev.penalty)}`
+            : `WALKOUT! -$${Math.abs(ev.penalty)}`;
+        spawnPopup(pool, label, ev.pos.x, ev.pos.y - 36, '#FFFDF7', {
+          bgColor: '#E63946',
+          scale: 1.06,
+          life: 1.25,
+        });
+        break;
+      }
+
+      case 'SKIP_CAUGHT': {
+        spawnShockwave(pool, ev.pos.x, ev.pos.y, '#2EB85C', {
+          endRadius: 68,
+          lineWidth: 4.5,
+        });
+        spawnParticleBurst(pool, ev.pos.x, ev.pos.y - 12, 8, 'star', [
+          '#FFE066',
+          '#2EB85C',
+          '#FFFDF7',
+        ], { speedMax: 120, gravity: 110, size: 6.5, life: 0.72 });
+        spawnFlyingCoins(pool, ev.pos.x, ev.pos.y - 8, Math.max(3, Math.min(5, Math.ceil(ev.tipCoins / 3))));
+        spawnPopup(pool, `CAUGHT! +$${ev.points}`, ev.pos.x, ev.pos.y - 34, '#FFFDF7', {
+          bgColor: '#2EB85C',
+          scale: 1.08,
+          life: 1.15,
+        });
+        break;
+      }
+
+      case 'SPILL_SPAWNED': {
+        spawnParticleBurst(pool, ev.pos.x, ev.pos.y, 6, 'droplet', [
+          '#8B5A2B',
+          '#78D6C6',
+          '#C39BFF',
+        ], { speedMax: 85, gravity: 180, size: 5, life: 0.5 });
+        break;
+      }
+
+      case 'SPILL_CLEANED': {
+        spawnParticleBurst(pool, ev.pos.x, ev.pos.y - 4, 7, 'bubble', [
+          '#72F5E8',
+          '#BAE6FD',
+          '#FFFDF7',
+        ], { speedMax: 90, gravity: -35, size: 5.5, life: 0.65 });
+        spawnShockwave(pool, ev.pos.x, ev.pos.y, '#72F5E8', { endRadius: 48 });
+        spawnPopup(
+          pool,
+          ev.points > 0 ? `+$${ev.points}` : 'CLEANED!',
+          ev.pos.x,
+          ev.pos.y - 20,
+          '#72F5E8',
+        );
+        break;
+      }
+
+      case 'ROCKET_WARNING': {
+        spawnShockwave(pool, ev.pos.x, ev.pos.y, '#FF5722', {
+          startRadius: 16,
+          endRadius: 72,
+          lineWidth: 4.5,
+          life: 0.55,
+        });
+        break;
+      }
+
+      case 'ROCKET_SHIELDED': {
+        spawnShockwave(pool, ev.pos.x, ev.pos.y, '#72F5E8', {
+          endRadius: 76,
+          lineWidth: 4.5,
+        });
+        spawnParticleBurst(pool, ev.pos.x, ev.pos.y - 10, 8, 'star', [
+          '#72F5E8',
+          '#2EC4B6',
+          '#FFE066',
+        ], { speedMax: 120, gravity: 60, size: 6, life: 0.65 });
+        spawnPopup(
+          pool,
+          ev.points > 0 ? `SHIELDED! +$${ev.points}` : 'SHIELDED!',
+          ev.pos.x,
+          ev.pos.y - 32,
+          '#FFFDF7',
+          { bgColor: '#1FA2A8', life: 1.05 },
+        );
+        break;
+      }
+
+      case 'ROCKET_HIT': {
+        triggerTableShake(pool, ev.tableId, 0.34, 8);
+        spawnShockwave(pool, ev.pos.x, ev.pos.y, '#FF5722', {
+          endRadius: 86,
+          lineWidth: 5.5,
+          life: 0.55,
+        });
+        spawnParticleBurst(pool, ev.pos.x, ev.pos.y - 10, 12, 'smoke', [
+          '#FF5722',
+          '#FFB703',
+          '#3A3533',
+        ], { speedMax: 145, gravity: 40, size: 7.5, life: 0.78 });
+        spawnPopup(pool, 'BLASTED!', ev.pos.x, ev.pos.y - 34, '#FFFDF7', {
+          bgColor: '#E63946',
+          scale: 1.1,
+          life: 1.15,
+        });
+        break;
+      }
+
+      case 'PAPARAZZI_SPAWNED': {
+        spawnShockwave(pool, ev.pos.x, ev.pos.y - 16, '#FFFDF7', {
+          endRadius: 56,
+          lineWidth: 4,
+          life: 0.35,
+        });
+        spawnParticleBurst(pool, ev.pos.x, ev.pos.y - 16, 5, 'star', [
+          '#FFFFFF',
+          '#FFE066',
+        ], { speedMax: 95, gravity: 20, size: 6, life: 0.45 });
+        break;
+      }
+
+      case 'PAPARAZZI_SHOOED': {
+        spawnParticleBurst(pool, ev.pos.x, ev.pos.y - 14, 7, 'smoke', [
+          '#FFFDF7',
+          '#FFE066',
+          '#E2E8F0',
+        ], { speedMax: 105, gravity: 35, size: 6.5, life: 0.6 });
+        spawnPopup(pool, `SHOOED! +$${ev.points}`, ev.pos.x, ev.pos.y - 30, '#FFE066');
+        break;
+      }
+
+      case 'BOSS_ATTACK_SPAWNED': {
+        spawnShockwave(pool, ev.pos.x, ev.pos.y, '#9B4DCA', {
+          endRadius: 54,
+          lineWidth: 4,
+        });
+        spawnParticleBurst(pool, ev.pos.x, ev.pos.y, 5, 'spark', [
+          '#9B4DCA',
+          '#E63946',
+          '#FFE066',
+        ], { speedMax: 90, gravity: 30, size: 5.5, life: 0.5 });
+        break;
+      }
+
+      case 'BOSS_ATTACK_CANCELLED': {
+        spawnShockwave(pool, ev.pos.x, ev.pos.y, '#72F5E8', {
+          endRadius: 68,
+          lineWidth: 4.5,
+        });
+        spawnParticleBurst(pool, ev.pos.x, ev.pos.y, 8, 'star', [
+          '#FFE066',
+          '#72F5E8',
+          '#FFFDF7',
+        ], { speedMax: 130, gravity: 80, size: 6.5, life: 0.68 });
+        spawnPopup(pool, `BLOCKED! +$${ev.points}`, ev.pos.x, ev.pos.y - 26, '#FFFDF7', {
+          bgColor: '#2EB85C',
+          scale: 1.05,
+        });
+        break;
+      }
+
+      case 'BOSS_ATTACK_HIT': {
+        spawnShockwave(pool, ev.pos.x, ev.pos.y, '#E63946', {
+          endRadius: 72,
+          lineWidth: 5,
+        });
+        spawnParticleBurst(pool, ev.pos.x, ev.pos.y, 10, 'spark', [
+          '#E63946',
+          '#9B4DCA',
+          '#FFB703',
+        ], { speedMax: 130, gravity: 90, size: 6, life: 0.68 });
+        const hitText =
+          ev.kind === 'station_bomb'
+            ? 'BOMBED!'
+            : ev.kind === 'character_transform'
+              ? 'ZAPPED!'
+              : 'HEARTBREAK!';
+        spawnPopup(pool, hitText, ev.pos.x, ev.pos.y - 28, '#FFFDF7', {
+          bgColor: '#9B4DCA',
+          scale: 1.08,
+        });
+        break;
+      }
+
+      case 'TABLE_WRECKED': {
+        triggerTableShake(pool, ev.tableId, 0.4, 9);
+        spawnShockwave(pool, ev.pos.x, ev.pos.y, '#E63946', {
+          endRadius: 76,
+          lineWidth: 4.5,
+        });
+        spawnParticleBurst(pool, ev.pos.x, ev.pos.y - 6, 10, 'splinter', [
+          '#A66838',
+          '#D8B892',
+          '#FFB703',
+        ], { speedMax: 140, gravity: 240, size: 6, life: 0.72 });
+        spawnPopup(pool, 'WRECKED!', ev.pos.x, ev.pos.y - 34, '#FFFDF7', {
+          bgColor: '#E63946',
+          scale: 1.1,
+          life: 1.2,
+        });
+        break;
+      }
+
+      case 'STAR_THRESHOLD_REACHED': {
+        spawnBanner(
+          pool,
+          `★ ${ev.star}-STAR REACHED!`,
+          `SCORE $${ev.score}`,
+          '#FFB703',
+          '#FFFDF7',
+          INK_PRIMARY,
+          3,
+          1.75,
+        );
+        spawnShockwave(pool, 210, 96, '#FFE066', {
+          endRadius: 84,
+          lineWidth: 5,
+          life: 0.65,
+        });
+        spawnParticleBurst(pool, 210, 96, 14, 'star', [
+          '#FFE066',
+          '#FFB703',
+          '#FFFDF7',
+          '#E63946',
+        ], { speedMax: 155, gravity: 110, size: 7, life: 0.85 });
+        break;
+      }
+
+      case 'ACTION_REJECTED': {
+        if (ev.targetId) {
+          triggerTableShake(pool, ev.targetId, 0.24, 6);
+        }
+        spawnPopup(
+          pool,
+          ev.message || 'Cannot Do That!',
+          ev.pos.x,
+          ev.pos.y - 30,
+          '#FFFDF7',
+          { bgColor: '#E63946', scale: 0.96, life: 1.0 },
+        );
+        break;
+      }
+
+      case 'LAST_CALL_STARTED': {
+        spawnBanner(
+          pool,
+          'LAST CALL!',
+          'FINISH SERVING SEATED GUESTS!',
+          '#E85D04',
+          '#FFE066',
+          '#FFFDF7',
+          3,
+          1.8,
+        );
+        spawnParticleBurst(pool, 640, 118, 8, 'star', [
+          '#FFE066',
+          '#FFB703',
+        ], { speedMax: 120, gravity: 70, size: 6, life: 0.75 });
+        break;
+      }
+
+      case 'SHIFT_ENDED': {
+        if (ev.won) {
+          spawnBanner(
+            pool,
+            'SHIFT COMPLETE!',
+            `${'★'.repeat(ev.starsEarned)}${'☆'.repeat(3 - ev.starsEarned)}`,
+            '#2EB85C',
+            '#FFE066',
+            '#FFFDF7',
+            4,
+            2.2,
+          );
+          spawnParticleBurst(pool, 640, 220, 18, 'star', [
+            '#E63946',
+            '#2577E8',
+            '#2EB85C',
+            '#FFE066',
+            '#9B4DCA',
+          ], { speedMax: 185, gravity: 140, size: 7.5, life: 1.1 });
+        } else {
+          spawnBanner(
+            pool,
+            'SHIFT OVER!',
+            'TRY AGAIN!',
+            '#E63946',
+            '#FFFDF7',
+            '#FFFDF7',
+            4,
+            2.0,
+          );
+        }
+        break;
+      }
+
+      default: {
+        const _exhaustive: never = ev;
+        void _exhaustive;
+        break;
+      }
+    }
+  }
+}
+
+export function stepEffectsPool(pool: EffectsPool, dtSec: number): void {
+  const dt = clamp(dtSec, 0, 0.1);
+  if (dt <= 0) return;
+
+  if (pool.bellPulseTimer > 0) {
+    pool.bellPulseTimer = Math.max(0, pool.bellPulseTimer - dt);
+  }
+
+  for (const p of pool.particles) {
+    if (!p.active) continue;
+    p.life -= dt;
+    if (p.life <= 0) {
+      p.active = false;
+      continue;
+    }
+    p.vy += p.gravity * dt;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.rotation += p.vRot * dt;
+  }
+
+  for (const pop of pool.popups) {
+    if (!pop.active) continue;
+    pop.life -= dt;
+    if (pop.life <= 0) {
+      pop.active = false;
+      continue;
+    }
+    pop.y += pop.vy * dt;
+    pop.vy *= Math.pow(0.25, dt);
+  }
+
+  for (const coin of pool.flyingCoins) {
+    if (!coin.active) continue;
+    if (coin.delay > 0) {
+      coin.delay = Math.max(0, coin.delay - dt);
+      continue;
+    }
+    coin.elapsed += dt;
+    if (coin.elapsed >= coin.duration) {
+      coin.active = false;
+    }
+  }
+
+  for (const sw of pool.shockwaves) {
+    if (!sw.active) continue;
+    sw.life -= dt;
+    if (sw.life <= 0) {
+      sw.active = false;
+    }
+  }
+
+  for (const b of pool.banners) {
+    if (!b.active) continue;
+    b.life -= dt;
+    if (b.life <= 0) {
+      b.active = false;
+    }
+  }
+
+  for (const [id, shake] of pool.tableShakes.entries()) {
+    shake.remaining -= dt;
+    if (shake.remaining <= 0) {
+      pool.tableShakes.delete(id);
+    }
+  }
+}
+
+export function getTableShakeOffset(
+  pool: EffectsPool,
+  tableId: string,
+  timeSec: number,
+): Vec2 {
+  const shake = pool.tableShakes.get(tableId);
+  if (!shake || shake.remaining <= 0 || shake.duration <= 0) {
+    return { x: 0, y: 0 };
+  }
+  const damper = clamp(shake.remaining / shake.duration, 0, 1);
+  return {
+    x: Math.sin(timeSec * 58) * shake.intensity * damper,
+    y: Math.cos(timeSec * 44) * shake.intensity * 0.25 * damper,
+  };
+}
+
+// ============================================================================
+// 2. Action Queue Overlay (Marching-Ants Path + Active Ring + Numbered Badges 1..8)
+// ============================================================================
+
+export function drawActionQueueOverlay(
+  ctx: CanvasRenderingContext2D,
+  state: GameState,
+  timeSec: number,
+): void {
+  const { currentTask, queue, waypoints, pos: floPos } = state.flo;
+  if (!currentTask && queue.length === 0) return;
+
+  ctx.save();
+  try {
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+    const badgePositions =
+      queue.length > 0
+        ? resolveQueueBadgePositions(queue, getStaticAvoidCenters(state))
+        : [];
+
+    // Build marching-ants polyline: floPos -> waypoints -> currentTask -> queue[0..n-1]
+    const pathPoints: Vec2[] = [{ x: safeNum(floPos.x), y: safeNum(floPos.y) }];
+    for (const wp of waypoints) {
+      pathPoints.push({ x: safeNum(wp.x), y: safeNum(wp.y) });
+    }
+    if (currentTask) {
+      const last = pathPoints[pathPoints.length - 1];
+      if (
+        Math.hypot(
+          last.x - safeNum(currentTask.targetPos.x),
+          last.y - safeNum(currentTask.targetPos.y),
+        ) > 4
+      ) {
+        pathPoints.push({
+          x: safeNum(currentTask.targetPos.x),
+          y: safeNum(currentTask.targetPos.y),
+        });
+      }
+    }
+    for (let i = 0; i < badgePositions.length; i++) {
+      pathPoints.push(badgePositions[i]);
+    }
+
+    if (pathPoints.length >= 2) {
+      const tracePolyline = (): void => {
+        ctx.beginPath();
+        ctx.moveTo(pathPoints[0].x, pathPoints[0].y);
+        for (let i = 1; i < pathPoints.length; i++) {
+          ctx.lineTo(pathPoints[i].x, pathPoints[i].y);
+        }
+      };
+
+      // Espresso casing
+      setLineDashSafe(ctx, [9, 9]);
+      ctx.lineDashOffset = -(timeSec * 36);
+      ctx.strokeStyle = 'rgba(43, 29, 23, 0.50)';
+      ctx.lineWidth = 5.5;
+      tracePolyline();
+      ctx.stroke();
+
+      // Cream-gold inner marching dashes
+      ctx.strokeStyle = '#FFF8E7';
+      ctx.lineWidth = 3;
+      tracePolyline();
+      ctx.stroke();
+      setLineDashSafe(ctx, []);
+    }
+
+    // Distinct pulsing active-destination ring for state.flo.currentTask (non-cancelable!)
+    if (currentTask) {
+      const cx = safeNum(currentTask.targetPos.x);
+      const cy = safeNum(currentTask.targetPos.y);
+      const pulse = 1 + 0.12 * Math.sin(timeSec * 10);
+      ctx.beginPath();
+      ctx.arc(cx, cy, 15 * pulse, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(31, 162, 168, 0.25)';
+      ctx.fill();
+      ctx.strokeStyle = '#1FA2A8';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, 6.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#FFE066';
+      ctx.fill();
+      ctx.strokeStyle = INK_PRIMARY;
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+    }
+
+    // Numbered cancelable queue badges 1..n using SSOT resolveQueueBadgePositions!
+    for (let i = 0; i < queue.length; i++) {
+      const task = queue[i];
+      const bPos = badgePositions[i];
+      if (!bPos) continue;
+      const bx = bPos.x;
+      const by = bPos.y;
+      const label = `${i + 1}`;
+
+      if (task.doubleTapBus) {
+        // Expanded 48x26 dual-icon Check+Bus pill ($ + miniature ceramic plate)
+        drawInkedRoundedRect(ctx, bx - 24, by - 13, 48, 26, 12, {
+          fill: '#FFB703',
+          highlight: '#FFE066',
+          lineWidth: 2.3,
+        });
+        // Queue index circle on left
+        ctx.beginPath();
+        ctx.arc(bx - 12, by, 9, 0, Math.PI * 2);
+        ctx.fillStyle = '#FFFDF7';
+        ctx.fill();
+        ctx.strokeStyle = INK_PRIMARY;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.fillStyle = INK_PRIMARY;
+        ctx.font = 'bold 10.5px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, bx - 12, by + 0.5);
+
+        // Miniature emerald $ sign
+        ctx.fillStyle = '#1B7D3C';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.fillText('$', bx + 2, by + 0.5);
+
+        // Miniature ceramic plate icon
+        traceEllipsePath(ctx, bx + 14, by + 1, 6.5, 4.2);
+        ctx.fillStyle = '#FFFDF7';
+        ctx.fill();
+        ctx.strokeStyle = INK_PRIMARY;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      } else {
+        // Standard numbered circular gold-rimmed badge
+        ctx.beginPath();
+        ctx.arc(bx, by, 14, 0, Math.PI * 2);
+        ctx.fillStyle = '#FFB703';
+        ctx.fill();
+        ctx.strokeStyle = INK_PRIMARY;
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(bx, by, 10.2, 0, Math.PI * 2);
+        ctx.fillStyle = '#FFFDF7';
+        ctx.fill();
+
+        ctx.fillStyle = INK_PRIMARY;
+        ctx.font = 'bold 11.5px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, bx, by + 0.5);
+      }
+    }
+  } finally {
+    ctx.restore();
+  }
+}
+
+// ============================================================================
+// 3. Selection, Hover, Drag-to-Seat Outlines/Ghost & Tutorial Highlight
+// ============================================================================
+
+function formatRejectReason(reason?: ActionRejectReason): string {
+  switch (reason) {
+    case 'table_too_small':
+      return 'Needs More Seats!';
+    case 'table_dirty':
+      return 'Clean First!';
+    case 'table_occupied':
+      return 'Occupied!';
+    case 'table_wrecked':
+      return 'Wrecked!';
+    case 'hennui_needs_menu':
+      return 'Needs Menu!';
+    case 'shakes_rejects_menu':
+      return 'No Menu!';
+    case 'hands_full':
+      return 'Hands Full!';
+    case 'station_disabled':
+      return 'Bombed!';
+    case 'station_not_ready':
+      return 'Not Ready!';
+    case 'queue_full':
+      return 'Queue Full!';
+    default:
+      return 'Cannot Seat!';
+  }
+}
+
+export function drawSelectionAndDragOverlays(
+  ctx: CanvasRenderingContext2D,
+  state: GameState,
+  overlay: RendererOverlayState,
+  timeSec: number,
+  showColorBadges: boolean,
+): void {
+  const powerOutage = state.hazards.powerOutageActive;
+  const activePartyId = overlay.dragPreview?.partyId ?? overlay.selectedPartyId;
+  const activeParty = activePartyId
+    ? state.parties.find((p) => p.id === activePartyId) ?? null
+    : null;
+
+  ctx.save();
+  try {
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+    // Highlight selected waiting party with rotating dashed gold halo
+    if (activeParty) {
+      if (!overlay.dragPreview) {
+        ctx.save();
+        try {
+          ctx.translate(safeNum(activeParty.pos.x), safeNum(activeParty.pos.y));
+          ctx.rotate(timeSec * 1.6);
+          ctx.beginPath();
+          ctx.arc(0, 0, 30, 0, Math.PI * 2);
+          ctx.strokeStyle = '#FFB703';
+          ctx.lineWidth = 3.5;
+          setLineDashSafe(ctx, [8, 6]);
+          ctx.stroke();
+          setLineDashSafe(ctx, []);
+        } finally {
+          ctx.restore();
+        }
+      }
+
+      // Highlight valid candidate booths for seating
+      for (const table of state.tables) {
+        const isValid =
+          table.occupiedByPartyId === null &&
+          table.cleanState === 'clean' &&
+          table.wreckedTimer <= 0 &&
+          table.capacity >= activeParty.size &&
+          !activeParty.blueHearts;
+        const isHoveredInDrag = overlay.dragPreview?.hoveredTableId === table.id;
+        if (!isValid && !isHoveredInDrag) continue;
+
+        const tx = safeNum(table.pos.x);
+        const ty = safeNum(table.pos.y);
+        const tw = Math.max(0, safeNum(table.size.width, 108));
+        const th = Math.max(0, safeNum(table.size.height, 84));
+        const x = tx - tw / 2 - 5;
+        const y = ty - th / 2 - 5;
+        const w = tw + 10;
+        const h = th + 10;
+
+        if (isHoveredInDrag && overlay.dragPreview) {
+          const dp = overlay.dragPreview;
+          if (dp.canSeatAtHovered && dp.matchedSeatsAtHovered > 0) {
+            const seatColor = activeParty.seatColors[0] ?? 'yellow';
+            const tok = SEAT_COLOR_TOKENS[seatColor];
+            // Vibrant Color-Match Gold + SeatColor double border
+            traceRoundedRectPath(ctx, x - 3, y - 3, w + 6, h + 6, 14);
+            ctx.strokeStyle = '#FFE066';
+            ctx.lineWidth = 5;
+            ctx.stroke();
+            traceRoundedRectPath(ctx, x, y, w, h, 12);
+            ctx.strokeStyle = tok.fill;
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            drawInkedRoundedRect(ctx, tx - 48, y - 20, 96, 18, 8, {
+              fill: '#FFB703',
+              highlight: '#FFE066',
+              lineWidth: 2,
+            });
+            ctx.fillStyle = INK_PRIMARY;
+            ctx.font = 'bold 9.5px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('COLOR MATCH!', tx, y - 10.5);
+          } else if (dp.canSeatAtHovered) {
+            traceRoundedRectPath(ctx, x, y, w, h, 12);
+            ctx.strokeStyle = '#2EB85C';
+            ctx.lineWidth = 4;
+            ctx.stroke();
+            drawInkedRoundedRect(ctx, tx - 24, y - 19, 48, 17, 7, {
+              fill: '#2EB85C',
+              lineWidth: 1.8,
+            });
+            ctx.fillStyle = '#FFFDF7';
+            ctx.font = 'bold 9.5px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('SEAT', tx, y - 10);
+          } else {
+            // Invalid drop target crimson outline + bold red X + reason pill
+            traceRoundedRectPath(ctx, x, y, w, h, 12);
+            ctx.strokeStyle = '#E63946';
+            ctx.lineWidth = 4;
+            ctx.stroke();
+
+            ctx.strokeStyle = '#E63946';
+            ctx.lineWidth = 4.5;
+            ctx.beginPath();
+            ctx.moveTo(tx - 14, ty - 14);
+            ctx.lineTo(tx + 14, ty + 14);
+            ctx.moveTo(tx + 14, ty - 14);
+            ctx.lineTo(tx - 14, ty + 14);
+            ctx.stroke();
+
+            const reasonText = formatRejectReason(dp.rejectReason);
+            drawInkedRoundedRect(ctx, tx - 54, y - 20, 108, 18, 8, {
+              fill: '#E63946',
+              lineWidth: 1.8,
+            });
+            ctx.fillStyle = '#FFFDF7';
+            ctx.font = 'bold 9.5px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(reasonText, tx, y - 10.5);
+          }
+        } else if (isValid) {
+          // Soft invitation outline on valid booths
+          const hasColorMatch = activeParty.seatColors.some((c) =>
+            table.tableColors.includes(c),
+          );
+          ctx.save();
+          try {
+            ctx.globalAlpha = clampAlpha(0.65 + 0.25 * Math.sin(timeSec * 6));
+            traceRoundedRectPath(ctx, x, y, w, h, 12);
+            ctx.strokeStyle = hasColorMatch ? '#FFB703' : '#2EB85C';
+            ctx.lineWidth = hasColorMatch ? 3.5 : 2.6;
+            setLineDashSafe(ctx, [8, 6]);
+            ctx.stroke();
+            setLineDashSafe(ctx, []);
+          } finally {
+            ctx.restore();
+          }
+        }
+      }
+    }
+
+    // Hovered target subtle warm highlight ring
+    if (overlay.hoveredTarget && !overlay.dragPreview) {
+      const hx = safeNum(overlay.hoveredTarget.worldPos.x);
+      const hy = safeNum(overlay.hoveredTarget.worldPos.y);
+      ctx.save();
+      try {
+        ctx.globalAlpha = 0.72;
+        ctx.beginPath();
+        ctx.arc(hx, hy, 31, 0, Math.PI * 2);
+        ctx.strokeStyle = '#FFF8E7';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+        ctx.strokeStyle = '#FFB703';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      } finally {
+        ctx.restore();
+      }
+    }
+
+    // Floating translucent dragged party ghost
+    if (overlay.dragPreview && activeParty) {
+      drawDragPartyGhost(
+        ctx,
+        activeParty,
+        overlay.dragPreview.pointerWorldPos,
+        timeSec,
+        showColorBadges,
+        powerOutage,
+      );
+    }
+
+    // Tutorial spotlight ring + bouncing downward arrow
+    if (overlay.tutorialHighlightTargetId) {
+      const targetId = overlay.tutorialHighlightTargetId;
+      let tPos: Vec2 | null = null;
+      const tbl = state.tables.find((t) => t.id === targetId);
+      if (tbl) tPos = tbl.pos;
+      if (!tPos) {
+        const party = state.parties.find((p) => p.id === targetId);
+        if (party) tPos = party.pos;
+      }
+      if (!tPos) {
+        if (targetId === 'order_wheel') tPos = state.kitchen.orderWheelPos;
+        else if (targetId === 'coffee_station') tPos = state.stations.coffee.pos;
+        else if (targetId === 'podium') tPos = state.stations.podium.pos;
+        else if (targetId === 'jukebox') tPos = state.stations.jukebox.pos;
+        else if (targetId === 'snack_station') tPos = state.stations.snack.pos;
+        else if (targetId === 'dish_bin') tPos = state.stations.dishBin.pos;
+      }
+
+      if (tPos) {
+        const px = safeNum(tPos.x);
+        const py = safeNum(tPos.y);
+        const pulse = 1 + 0.1 * Math.sin(timeSec * 8);
+        ctx.beginPath();
+        ctx.arc(px, py, 38 * pulse, 0, Math.PI * 2);
+        ctx.strokeStyle = '#FFE066';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        const arrowY = Math.max(HUD_SAFE_TOP_Y + 18, py - 56 + Math.sin(timeSec * 8) * 6);
+        ctx.beginPath();
+        ctx.moveTo(px - 10, arrowY - 12);
+        ctx.lineTo(px + 10, arrowY - 12);
+        ctx.lineTo(px, arrowY + 2);
+        ctx.closePath();
+        ctx.fillStyle = '#FFB703';
+        ctx.fill();
+        ctx.strokeStyle = INK_PRIMARY;
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+      }
+    }
+  } finally {
+    ctx.restore();
+  }
+}
+
+// ============================================================================
+// 4. Heart Meters (Waiting Line Overhead vs. Seated Table-Edge, Half-Hearts!)
+// ============================================================================
+
+function traceHeartPath(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+): void {
+  ctx.beginPath();
+  ctx.moveTo(cx, cy + r * 0.85);
+  ctx.bezierCurveTo(
+    cx - r * 1.25,
+    cy + r * 0.1,
+    cx - r * 1.25,
+    cy - r * 0.9,
+    cx - r * 0.48,
+    cy - r * 0.9,
+  );
+  ctx.bezierCurveTo(
+    cx - r * 0.1,
+    cy - r * 0.9,
+    cx,
+    cy - r * 0.45,
+    cx,
+    cy - r * 0.32,
+  );
+  ctx.bezierCurveTo(
+    cx,
+    cy - r * 0.45,
+    cx + r * 0.1,
+    cy - r * 0.9,
+    cx + r * 0.48,
+    cy - r * 0.9,
+  );
+  ctx.bezierCurveTo(
+    cx + r * 1.25,
+    cy - r * 0.9,
+    cx + r * 1.25,
+    cy + r * 0.1,
+    cx,
+    cy + r * 0.85,
+  );
+  ctx.closePath();
+}
+
+const HEART_VISIBLE_SEATED_STATES: ReadonlySet<PartyState> = new Set<PartyState>([
+  'READING_MENU',
+  'READY_TO_ORDER',
+  'WAITING_FOR_FOOD',
+  'EATING',
+  'READY_FOR_CHECK',
+]);
+
+export function drawHeartMeters(
+  ctx: CanvasRenderingContext2D,
+  state: GameState,
+  timeSec: number,
+): void {
+  const tableById = new Map<string, TableState>();
+  for (const t of state.tables) tableById.set(t.id, t);
+
+  ctx.save();
+  try {
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+    for (const party of state.parties) {
+      const inLine =
+        party.state === 'WAITING_IN_LINE' || party.state === 'WAITING_BLUE_HEARTS';
+      const seated =
+        party.assignedTableId !== null && HEART_VISIBLE_SEATED_STATES.has(party.state);
+      if (!inLine && !seated) continue;
+
+      // Waiting-line pill (height=19) at py - 45 spans [py - 54.5 .. py - 35.5]:
+      // strictly ABOVE centered standing heads (<= py - 33) and BELOW queueSlot[i-1] feet (py - 60)!
+      let anchorX = safeNum(party.pos.x);
+      let anchorY = Math.max(HUD_SAFE_TOP_Y + 14, safeNum(party.pos.y) - 45);
+      if (seated && party.assignedTableId) {
+        const table = tableById.get(party.assignedTableId);
+        if (table) {
+          anchorX = safeNum(table.pos.x);
+          anchorY = Math.min(
+            WORLD_HEIGHT - 14,
+            safeNum(table.pos.y) + safeNum(table.size.height, 84) * 0.48 + 12,
+          );
+        }
+      }
+
+      const { isFlashing } = resolvePartyMoodFlags(party);
+      const heartCount = clamp(Math.ceil(Math.max(1, safeNum(party.maxHearts, 3))), 1, 5);
+      const spacing = 16.5;
+      const totalW = heartCount * spacing + 10;
+      const jitterX = isFlashing ? Math.sin(timeSec * 42) * 1.5 : 0;
+      const pulseScale = isFlashing ? 1 + 0.14 * Math.sin(timeSec * 18) : 1;
+
+      // Dark translucent backing pill for legibility across all floor decors
+      drawInkedRoundedRect(
+        ctx,
+        anchorX - totalW / 2 + jitterX,
+        anchorY - 9.5,
+        totalW,
+        19,
+        9,
+        {
+          fill: 'rgba(31, 20, 16, 0.56)',
+          stroke: isFlashing ? '#FF5722' : INK_PRIMARY,
+          lineWidth: 1.6,
+        },
+      );
+
+      const heartColor = party.blueHearts ? '#4A90E2' : '#FF4D6D';
+      const r = 6.8 * pulseScale;
+      const heartsSafe = Math.max(0, safeNum(party.hearts, 0));
+
+      for (let i = 0; i < heartCount; i++) {
+        const hx = anchorX + jitterX + (i - (heartCount - 1) / 2) * spacing;
+        const hy = anchorY + 0.5;
+        const fill = clamp(heartsSafe - i, 0, 1);
+
+        // Empty recessed heart base
+        traceHeartPath(ctx, hx, hy, r);
+        ctx.fillStyle = 'rgba(43, 29, 23, 0.42)';
+        ctx.fill();
+        ctx.strokeStyle = INK_PRIMARY;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        if (fill >= 0.75) {
+          // Full glossy heart
+          traceHeartPath(ctx, hx, hy, r);
+          ctx.fillStyle = heartColor;
+          ctx.fill();
+          ctx.strokeStyle = INK_PRIMARY;
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(hx - r * 0.34, hy - r * 0.34, r * 0.22, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+          ctx.fill();
+        } else if (fill >= 0.25 || (i === 0 && heartsSafe > 0)) {
+          // Clipped razor-sharp authentic HALF-HEART (including living 0 < hearts < 0.25 flaming-eyes range!)
+          ctx.save();
+          try {
+            ctx.beginPath();
+            ctx.rect(hx - r - 2, hy - r - 2, r + 2, r * 2 + 4);
+            ctx.clip();
+            traceHeartPath(ctx, hx, hy, r);
+            ctx.fillStyle = heartColor;
+            ctx.fill();
+          } finally {
+            ctx.restore();
+          }
+
+          traceHeartPath(ctx, hx, hy, r);
+          ctx.strokeStyle = INK_PRIMARY;
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+        }
+      }
+    }
+  } finally {
+    ctx.restore();
+  }
+}
+
+// ============================================================================
+// 5. Comic Speech Bubbles (ALL 13 PartyStates + Secondary Snack Bubble)
+// ============================================================================
+
+function springPop(stateTimer: number, duration = 0.18): number {
+  const t = clamp(stateTimer / Math.max(0.01, duration), 0, 1);
+  if (t >= 1) return 1;
+  return 1 - Math.pow(1 - t, 3) + Math.sin(t * Math.PI) * 0.15;
+}
+
+function drawBubbleShell(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  w: number,
+  h: number,
+  opts?: { fill?: string; stroke?: string },
+): void {
+  const fill = opts?.fill ?? '#FFFDF7';
+  const stroke = opts?.stroke ?? INK_PRIMARY;
+  const x = cx - w / 2;
+  const y = cy - h / 2;
+
+  // Soft comic drop shadow
+  ctx.save();
+  try {
+    ctx.globalAlpha = 0.2;
+    traceRoundedRectPath(ctx, x + 2, y + 3, w, h, 10);
+    ctx.fillStyle = INK_DEEP;
+    ctx.fill();
+  } finally {
+    ctx.restore();
+  }
+
+  // Bubble body
+  drawInkedRoundedRect(ctx, x, y, w, h, 10, {
+    fill,
+    stroke,
+    lineWidth: 2.3,
+  });
+
+  // Downward pointer tail
+  ctx.beginPath();
+  ctx.moveTo(cx - 5, y + h - 1);
+  ctx.lineTo(cx, y + h + 7);
+  ctx.lineTo(cx + 5, y + h - 1);
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+}
+
+export function drawSpeechBubbles(
+  ctx: CanvasRenderingContext2D,
+  state: GameState,
+  timeSec: number,
+): void {
+  const timeMs = timeSec * 1000;
+  const tableById = new Map<string, TableState>();
+  for (const t of state.tables) tableById.set(t.id, t);
+
+  const placedAnchors: Array<{ x: number; y: number }> = [];
+
+  const deconflictAnchor = (x: number, y: number): Vec2 => {
+    let bx = clamp(safeNum(x), 42, WORLD_WIDTH - 42);
+    let by = Math.max(HUD_SAFE_TOP_Y + 22, safeNum(y));
+    for (const prev of placedAnchors) {
+      if (Math.abs(prev.x - bx) < 48 && Math.abs(prev.y - by) < 30) {
+        by = Math.max(HUD_SAFE_TOP_Y + 22, prev.y - 24);
+      }
+    }
+    placedAnchors.push({ x: bx, y: by });
+    return { x: bx, y: by };
+  };
+
+  ctx.save();
+  try {
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+    for (const party of state.parties) {
+      const table =
+        party.assignedTableId !== null ? tableById.get(party.assignedTableId) ?? null : null;
+      const px = safeNum(party.pos.x);
+      const py = safeNum(party.pos.y);
+      const tx = table ? safeNum(table.pos.x) : px;
+      const ty = table ? safeNum(table.pos.y) : py;
+      const tw = table ? Math.max(0, safeNum(table.size.width, 108)) : 108;
+      const th = table ? Math.max(0, safeNum(table.size.height, 84)) : 84;
+
+      const baseAnchorX =
+        table && HEART_VISIBLE_SEATED_STATES.has(party.state) ? tx : px;
+      const baseAnchorY =
+        table && HEART_VISIBLE_SEATED_STATES.has(party.state)
+          ? ty - th * 0.5 - 24
+          : py - 52;
+      const bob = Math.sin(timeSec * 4.5 + baseAnchorX * 0.03) * 2.5;
+      const pop = springPop(party.stateTimer, 0.18);
+
+      switch (party.state) {
+        case 'ARRIVING':
+        case 'WALKING_TO_TABLE':
+        case 'PAID_LEAVING':
+          // Clean by design (no speech bubble clutter)
+          break;
+
+        case 'WAITING_IN_LINE': {
+          // Positioned cleanly to the right beside shoulder/torso (y = py - 10, x = px + 50..52):
+          // strictly below overhead heart pill ([py - 54.5 .. py - 35.5]) and clear of Podium (x >= 185)!
+          if (party.archetype === 'shakes') {
+            const pos = deconflictAnchor(px + 50, py - 10 + bob);
+            drawBubbleShell(ctx, pos.x, pos.y, 34, 28, { stroke: '#FFB703' });
+            drawCoffeeMug(ctx, pos.x, pos.y, 0.78, { steam: true, timeMs });
+          } else if (
+            party.archetype === 'kingston' &&
+            party.jukeboxAnnoyedTimer > 0
+          ) {
+            const pos = deconflictAnchor(px + 50, py - 10);
+            drawBubbleShell(ctx, pos.x, pos.y, 34, 28, {
+              fill: '#F3E8FF',
+              stroke: '#9B4DCA',
+            });
+            ctx.fillStyle = '#9B4DCA';
+            ctx.font = 'bold 14px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('♪', pos.x, pos.y);
+            ctx.strokeStyle = '#E63946';
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.moveTo(pos.x - 9, pos.y - 8);
+            ctx.lineTo(pos.x + 9, pos.y + 8);
+            ctx.stroke();
+          } else if (party.archetype === 'klaus' || party.archetype === 'agora') {
+            const tag = party.archetype === 'klaus' ? '4/6' : '2/4';
+            const tagCx = clamp(px + 48, 42, WORLD_WIDTH - 42);
+            const tagCy = Math.max(HUD_SAFE_TOP_Y + 12, py - 10);
+            drawInkedRoundedRect(ctx, tagCx - 13, tagCy - 7.5, 26, 15, 5, {
+              fill: '#FFFDF7',
+              lineWidth: 1.5,
+            });
+            ctx.fillStyle = INK_PRIMARY;
+            ctx.font = 'bold 8.5px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(tag, tagCx, tagCy + 0.5);
+          }
+          break;
+        }
+
+        case 'WAITING_BLUE_HEARTS': {
+          // Hennui Blue-Heart Menu Prompt — right beside shoulder/torso (x: 120..174 < 185, y: py-24..py+4 < py-35.5)
+          const pos = deconflictAnchor(px + 52, py - 10 + bob);
+          ctx.save();
+          try {
+            ctx.translate(pos.x, pos.y);
+            ctx.scale(pop, pop);
+            drawBubbleShell(ctx, 0, 0, 54, 28, {
+              fill: '#E6F2FF',
+              stroke: '#1D4E89',
+            });
+            drawInkedRoundedRect(ctx, -19, -7.5, 11.5, 15, 2, {
+              fill: '#C93B3B',
+              lineWidth: 1.5,
+            });
+            ctx.fillStyle = '#1D4E89';
+            ctx.font = 'bold 9px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('MENU', 10, 0.5);
+          } finally {
+            ctx.restore();
+          }
+          break;
+        }
+
+        case 'READING_MENU': {
+          const pos = deconflictAnchor(baseAnchorX, baseAnchorY + bob);
+          ctx.save();
+          try {
+            ctx.translate(pos.x, pos.y);
+            ctx.scale(pop, pop);
+            drawBubbleShell(ctx, 0, 0, 42, 32);
+            // Open diner menu booklet icon
+            drawInkedRoundedRect(ctx, -12, -10, 11, 15, 1.5, {
+              fill: '#C93B3B',
+              lineWidth: 1.4,
+            });
+            drawInkedRoundedRect(ctx, 1, -10, 11, 15, 1.5, {
+              fill: '#FFF8E7',
+              lineWidth: 1.4,
+            });
+            // Thin readProgress bar at bottom
+            const rp = clamp(party.readProgress, 0, 1);
+            ctx.fillStyle = '#E5DDD0';
+            ctx.fillRect(-14, 8, 28, 3.5);
+            ctx.fillStyle = '#1FA2A8';
+            ctx.fillRect(-14, 8, 28 * rp, 3.5);
+          } finally {
+            ctx.restore();
+          }
+          break;
+        }
+
+        case 'READY_TO_ORDER': {
+          const pos = deconflictAnchor(baseAnchorX, baseAnchorY + bob * 1.4);
+          ctx.save();
+          try {
+            ctx.translate(pos.x, pos.y);
+            ctx.scale(pop, pop);
+            if (party.archetype === 'shakes') {
+              drawBubbleShell(ctx, 0, 0, 38, 34, { stroke: '#FFB703' });
+              drawCoffeeMug(ctx, 0, 0, 0.88, { steam: true, timeMs });
+            } else {
+              const isSpecial = party.isVip || party.coursesRemaining > 1;
+              drawBubbleShell(ctx, 0, 0, 36, 34, {
+                fill: isSpecial ? '#FFF8D6' : '#FFFDF7',
+                stroke: isSpecial ? '#FFB703' : '#E63946',
+              });
+              ctx.fillStyle = '#E63946';
+              ctx.font = 'bold 21px sans-serif';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText('!', 0, 1);
+            }
+          } finally {
+            ctx.restore();
+          }
+          break;
+        }
+
+        case 'WAITING_FOR_FOOD': {
+          const pos = deconflictAnchor(baseAnchorX, baseAnchorY + bob);
+          ctx.save();
+          try {
+            ctx.translate(pos.x, pos.y);
+            ctx.scale(pop, pop);
+            drawBubbleShell(ctx, 0, 0, 44, 34);
+            if (party.archetype === 'shakes') {
+              drawCoffeeMug(ctx, 0, 0, 0.85, { steam: true, timeMs });
+            } else {
+              drawDishIllustration(
+                ctx,
+                party.orderedDishId ?? 'gs_cheeseburger',
+                0,
+                1,
+                0.82,
+                { withPlate: false, timeMs },
+              );
+            }
+          } finally {
+            ctx.restore();
+          }
+          break;
+        }
+
+        case 'EATING': {
+          const pos = deconflictAnchor(baseAnchorX, baseAnchorY + bob * 0.7);
+          ctx.save();
+          try {
+            ctx.translate(pos.x, pos.y);
+            ctx.scale(pop, pop);
+            drawBubbleShell(ctx, 0, 0, 34, 26, { fill: '#FFFDF7' });
+            // Crossed fork & knife icon
+            ctx.strokeStyle = INK_PRIMARY;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(-7, 6);
+            ctx.lineTo(7, -6);
+            ctx.moveTo(7, 6);
+            ctx.lineTo(-7, -6);
+            ctx.stroke();
+          } finally {
+            ctx.restore();
+          }
+          break;
+        }
+
+        case 'READY_FOR_CHECK': {
+          const pos = deconflictAnchor(baseAnchorX, baseAnchorY + bob * 1.4);
+          ctx.save();
+          try {
+            ctx.translate(pos.x, pos.y);
+            ctx.scale(
+              pop * (1 + 0.05 * Math.sin(timeSec * 8)),
+              pop * (1 + 0.05 * Math.sin(timeSec * 8)),
+            );
+            drawBubbleShell(ctx, 0, 0, 38, 34, {
+              fill: '#2EB85C',
+              stroke: INK_PRIMARY,
+            });
+            ctx.fillStyle = '#FFE066';
+            ctx.font = 'bold 19px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('$', 0, 1);
+          } finally {
+            ctx.restore();
+          }
+          break;
+        }
+
+        case 'SKIP_ESCAPING': {
+          const pos = deconflictAnchor(px, py - 52);
+          const flash = Math.sin(timeSec * 18) > 0;
+          drawBubbleShell(ctx, pos.x, pos.y, 68, 28, {
+            fill: flash ? '#E63946' : '#FFB703',
+            stroke: INK_PRIMARY,
+          });
+          ctx.fillStyle = flash ? '#FFFDF7' : INK_PRIMARY;
+          ctx.font = 'bold 11px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('CATCH!', pos.x, pos.y + 0.5);
+          break;
+        }
+
+        case 'WALKOUT_ANGRY': {
+          const pos = deconflictAnchor(px, py - 50);
+          drawBubbleShell(ctx, pos.x, pos.y, 46, 26, {
+            fill: '#3A3230',
+            stroke: '#E63946',
+          });
+          ctx.fillStyle = '#FFE066';
+          ctx.font = 'bold 11px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('#@!', pos.x, pos.y + 0.5);
+          break;
+        }
+
+        case 'WALKOUT_SKIP': {
+          const pos = deconflictAnchor(px, py - 48);
+          drawBubbleShell(ctx, pos.x, pos.y, 62, 24, {
+            fill: '#2B1D17',
+            stroke: '#FFB703',
+          });
+          ctx.fillStyle = '#FFE066';
+          ctx.font = 'bold 9.5px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('DASHED!', pos.x, pos.y + 0.5);
+          break;
+        }
+      }
+
+      // Secondary Snack Request Bubble (Venue 2+, offset cleanly on table top-right)
+      if (
+        table &&
+        party.snackRequested &&
+        !party.snackServed &&
+        party.snackRequestedDishId &&
+        HEART_VISIBLE_SEATED_STATES.has(party.state)
+      ) {
+        const sx = clamp(tx + tw * 0.44, 42, WORLD_WIDTH - 42);
+        const sy = Math.max(HUD_SAFE_TOP_Y + 22, ty - 46 + bob * 0.8);
+        drawBubbleShell(ctx, sx, sy, 34, 28, {
+          fill: '#FFF3D1',
+          stroke: '#FFB703',
+        });
+        drawDishIllustration(ctx, party.snackRequestedDishId, sx, sy, 0.72, {
+          withPlate: false,
+          timeMs,
+        });
+      }
+    }
+  } finally {
+    ctx.restore();
+  }
+}
+
+// ============================================================================
+// 6. Render Pooled VFX (Shockwaves, Particles, Flying Coins, Popups, Banners)
+// ============================================================================
+
+export function drawEffectsPool(
+  ctx: CanvasRenderingContext2D,
+  pool: EffectsPool,
+  timeSec: number,
+): void {
+  ctx.save();
+  try {
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+    // 1. Expanding concentric shockwaves
+    for (const sw of pool.shockwaves) {
+      if (!sw.active) continue;
+      const p = 1 - clamp(sw.life / Math.max(0.01, sw.maxLife), 0, 1);
+      const r = sw.startRadius + (sw.endRadius - sw.startRadius) * p;
+      ctx.save();
+      try {
+        ctx.globalAlpha = clampAlpha(1 - p);
+        ctx.beginPath();
+        ctx.arc(sw.x, sw.y, Math.max(1, r), 0, Math.PI * 2);
+        ctx.strokeStyle = sw.color;
+        ctx.lineWidth = Math.max(1, sw.lineWidth * (1 - p * 0.5));
+        ctx.stroke();
+      } finally {
+        ctx.restore();
+      }
+    }
+
+    // 2. Particles
+    for (const pt of pool.particles) {
+      if (!pt.active) continue;
+      const alpha = clampAlpha(pt.life / Math.max(0.01, pt.maxLife));
+      ctx.save();
+      try {
+        ctx.globalAlpha = alpha;
+        ctx.translate(pt.x, pt.y);
+        ctx.rotate(pt.rotation);
+
+        switch (pt.kind) {
+          case 'star': {
+            traceStarPath(ctx, 0, 0, pt.size, pt.size * 0.42, 4);
+            ctx.fillStyle = pt.color;
+            ctx.fill();
+            ctx.strokeStyle = INK_PRIMARY;
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+            break;
+          }
+          case 'heart': {
+            traceHeartPath(ctx, 0, 0, pt.size);
+            ctx.fillStyle = pt.color;
+            ctx.fill();
+            ctx.strokeStyle = INK_PRIMARY;
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+            break;
+          }
+          case 'bubble': {
+            ctx.beginPath();
+            ctx.arc(0, 0, pt.size, 0, Math.PI * 2);
+            ctx.fillStyle = pt.color;
+            ctx.fill();
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.lineWidth = 1.3;
+            ctx.stroke();
+            break;
+          }
+          case 'note': {
+            ctx.rotate(-pt.rotation);
+            ctx.fillStyle = pt.color;
+            ctx.strokeStyle = INK_PRIMARY;
+            ctx.lineWidth = 2;
+            ctx.font = `bold ${Math.round(pt.size * 2.2)}px sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.strokeText('♪', 0, 0);
+            ctx.fillText('♪', 0, 0);
+            break;
+          }
+          case 'paper':
+          case 'splinter': {
+            ctx.fillStyle = pt.color;
+            ctx.strokeStyle = INK_PRIMARY;
+            ctx.lineWidth = 1.2;
+            ctx.fillRect(-pt.size, -pt.size * 0.55, pt.size * 2, pt.size * 1.1);
+            ctx.strokeRect(-pt.size, -pt.size * 0.55, pt.size * 2, pt.size * 1.1);
+            break;
+          }
+          default: {
+            ctx.beginPath();
+            ctx.arc(0, 0, pt.size, 0, Math.PI * 2);
+            ctx.fillStyle = pt.color;
+            ctx.fill();
+            break;
+          }
+        }
+      } finally {
+        ctx.restore();
+      }
+    }
+
+    // 3. Flying Gold Coins arcing along quadratic Bézier toward top-left HUD
+    for (const coin of pool.flyingCoins) {
+      if (!coin.active || coin.delay > 0) continue;
+      const t = clamp(coin.elapsed / Math.max(0.01, coin.duration), 0, 1);
+      const inv = 1 - t;
+      const cx = inv * inv * coin.startX + 2 * inv * t * coin.ctrlX + t * t * coin.endX;
+      const cy = inv * inv * coin.startY + 2 * inv * t * coin.ctrlY + t * t * coin.endY;
+      const spinX = Math.max(0.3, Math.abs(Math.cos(timeSec * 16 + coin.startX)));
+
+      ctx.save();
+      try {
+        ctx.translate(cx, cy);
+        ctx.scale(spinX, 1);
+        ctx.beginPath();
+        ctx.arc(0, 0, 8, 0, Math.PI * 2);
+        ctx.fillStyle = '#FFD166';
+        ctx.fill();
+        ctx.strokeStyle = INK_PRIMARY;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = '#B87D00';
+        ctx.font = 'bold 9px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('$', 0, 0.5);
+      } finally {
+        ctx.restore();
+      }
+    }
+
+    // 4. Rising Score / Chain / Rejection Popups
+    for (const pop of pool.popups) {
+      if (!pop.active) continue;
+      const alpha = clampAlpha(pop.life / Math.max(0.01, pop.maxLife * 0.35));
+      ctx.save();
+      try {
+        ctx.globalAlpha = alpha;
+        ctx.translate(pop.x, pop.y);
+        ctx.scale(pop.scale, pop.scale);
+        ctx.font = 'bold 14px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        if (pop.bgColor) {
+          const pillW = Math.max(66, pop.text.length * 8.2 + 18);
+          drawInkedRoundedRect(ctx, -pillW / 2, -12, pillW, 24, 10, {
+            fill: pop.bgColor,
+            stroke: INK_PRIMARY,
+            lineWidth: 2.2,
+          });
+          ctx.fillStyle = pop.color;
+          ctx.fillText(pop.text, 0, 0.5);
+        } else {
+          ctx.strokeStyle = INK_PRIMARY;
+          ctx.lineWidth = 4;
+          ctx.strokeText(pop.text, 0, 0);
+          ctx.fillStyle = pop.color;
+          ctx.fillText(pop.text, 0, 0);
+        }
+      } finally {
+        ctx.restore();
+      }
+    }
+
+    // 5. Upper-Floor Comic Combo & Star Milestone Banners
+    let bannerSlot = 0;
+    for (const banner of pool.banners) {
+      if (!banner.active) continue;
+      const alpha = clampAlpha(banner.life / 0.35);
+      const by = 114 + bannerSlot * 42;
+      bannerSlot++;
+
+      ctx.save();
+      try {
+        ctx.globalAlpha = alpha;
+        const bw = Math.max(210, banner.text.length * 11.5 + 42);
+        drawInkedRoundedRect(ctx, 640 - bw / 2, by - 18, bw, 36, 12, {
+          fill: banner.bgColor,
+          stroke: banner.borderColor,
+          lineWidth: 3,
+        });
+        traceRoundedRectPath(ctx, 640 - bw / 2, by - 18, bw, 36, 12);
+        ctx.strokeStyle = INK_PRIMARY;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = banner.textColor;
+        ctx.font = 'bold 14px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(banner.text, 640, banner.subtext ? by - 5 : by);
+        if (banner.subtext) {
+          ctx.font = 'bold 10px sans-serif';
+          ctx.fillText(banner.subtext, 640, by + 9);
+        }
+      } finally {
+        ctx.restore();
+      }
+    }
+  } finally {
+    ctx.restore();
+  }
+}
+
+// ============================================================================
+// 7. Shift 14 Monochrome Power-Outage Atmospheric Vignette
+// ============================================================================
+
+export function drawPowerOutageVignette(
+  ctx: CanvasRenderingContext2D,
+  floPos: Vec2,
+): void {
+  const fx = clamp(safeNum(floPos.x, WORLD_WIDTH / 2), 0, WORLD_WIDTH);
+  const fy = clamp(safeNum(floPos.y, WORLD_HEIGHT / 2), 0, WORLD_HEIGHT);
+
+  ctx.save();
+  try {
+    // Moody outer dim vignette centered subtly on Flo's emergency lantern halo
+    const grad = ctx.createRadialGradient(
+      fx,
+      fy - 18,
+      95,
+      WORLD_WIDTH / 2,
+      WORLD_HEIGHT / 2,
+      760,
+    );
+    grad.addColorStop(0, 'rgba(255, 255, 255, 0.04)');
+    grad.addColorStop(0.55, 'rgba(16, 16, 16, 0.16)');
+    grad.addColorStop(1, 'rgba(14, 14, 14, 0.42)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+  } finally {
+    ctx.restore();
+  }
+}

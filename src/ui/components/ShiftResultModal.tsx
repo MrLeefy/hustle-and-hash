@@ -1,0 +1,194 @@
+import { useEffect, useRef } from 'react';
+import { VENUES } from '../../data';
+import type { SaveData, ShiftResult } from '../../types';
+import {
+  canAffordAnyVenueUpgrade,
+  computeReceiptRows,
+  formatReceiptStatus,
+  resolveNextCareerLevel,
+} from '../helpers/shiftFlow';
+
+export interface ShiftResultModalProps {
+  result: ShiftResult;
+  save: SaveData;
+  onNextShift: (nextLevelId: string) => void;
+  onReplayShift: () => void;
+  onOpenShop: () => void;
+  onReturnToMap: () => void;
+}
+
+export function ShiftResultModal({
+  result,
+  save,
+  onNextShift,
+  onReplayShift,
+  onOpenShop,
+  onReturnToMap,
+}: ShiftResultModalProps) {
+  const primaryActionBtnRef = useRef<HTMLButtonElement | null>(null);
+  const venue = VENUES[result.venueId];
+  const statusInfo = formatReceiptStatus(result);
+  const rows = computeReceiptRows(result);
+  const nextInfo = resolveNextCareerLevel(result, save);
+  const canProceedNext = result.won && nextInfo.nextLevel !== null && nextInfo.isUnlocked;
+  const shopAffordable = canAffordAnyVenueUpgrade(save, result.venueId);
+
+  useEffect(() => {
+    primaryActionBtnRef.current?.focus();
+  }, []);
+
+  return (
+    <div className="modal-backdrop" role="presentation">
+      <div
+        className="modal-panel receipt-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="receipt-heading"
+        data-testid="modal-shift-result"
+      >
+        <div className="receipt-serrated-top" aria-hidden="true" />
+
+        <div className="receipt-head">
+          <div className="receipt-diner-name">
+            ★ GUEST CHECK — {venue.name} ★
+          </div>
+          <h2
+            id="receipt-heading"
+            className="receipt-stamp"
+            data-testid="receipt-status"
+            data-won={String(result.won)}
+            data-fail-reason={result.failReason ?? ''}
+          >
+            {statusInfo.headline}
+          </h2>
+          <p className="receipt-subtext">{statusInfo.subtext}</p>
+        </div>
+
+        <div className="modal-body">
+          <div
+            className="receipt-stars-box"
+            data-testid="receipt-stars"
+            data-stars={result.starsEarned}
+            aria-label={`${result.starsEarned} of 3 stars earned`}
+          >
+            {[1, 2, 3].map((idx) => (
+              <span
+                key={idx}
+                className={result.starsEarned >= idx ? 'star-lit' : 'star-empty'}
+              >
+                ★
+              </span>
+            ))}
+            <span className="receipt-stars-count">{result.starsEarned}/3</span>
+          </div>
+
+          <div className="receipt-lines">
+            <div className="receipt-row">
+              <span>Service &amp; Meal Tips</span>
+              <span className="receipt-dots" />
+              <span>+${rows.mealTips.toLocaleString()}</span>
+            </div>
+            <div className="receipt-row">
+              <span>Color Chain Bonuses ({result.colorMatches})</span>
+              <span className="receipt-dots" />
+              <span>+${rows.colorBonuses.toLocaleString()}</span>
+            </div>
+            <div className="receipt-row">
+              <span>Action Combo Bonuses (Max ×{Math.max(1, result.maxActionChain)})</span>
+              <span className="receipt-dots" />
+              <span>+${rows.comboBonuses.toLocaleString()}</span>
+            </div>
+            {rows.hazardBonuses > 0 && (
+              <div className="receipt-row">
+                <span>Hazard &amp; Hero Bonuses</span>
+                <span className="receipt-dots" />
+                <span>+${rows.hazardBonuses.toLocaleString()}</span>
+              </div>
+            )}
+            <div className={`receipt-row ${rows.walkoutPenalties > 0 ? 'receipt-penalty' : ''}`}>
+              <span>Walkout Penalties ({result.walkouts})</span>
+              <span className="receipt-dots" />
+              <span>-${rows.walkoutPenalties.toLocaleString()}</span>
+            </div>
+          </div>
+
+          <div className="receipt-total-block">
+            <div className="receipt-total-row">
+              <span>TOTAL SCORE</span>
+              <span
+                data-testid="receipt-total-score"
+                data-score={result.score}
+              >
+                ${result.score.toLocaleString()}
+              </span>
+            </div>
+
+            <div className="receipt-coins-row">
+              <span>
+                COINS EARNED
+                {result.coinsFromStarBonus > 0 && (
+                  <small style={{ marginLeft: 6, fontSize: 11, fontWeight: 700 }}>
+                    (Tips +{result.coinsFromTips} · Star Bonus +{result.coinsFromStarBonus})
+                  </small>
+                )}
+              </span>
+              <span
+                data-testid="receipt-coins-earned"
+                data-coins={result.totalCoinsEarned}
+              >
+                +{result.totalCoinsEarned} 🪙
+              </span>
+            </div>
+          </div>
+
+          {result.won && nextInfo.nextLevel && !nextInfo.isUnlocked && nextInfo.lockedMessage && (
+            <div className="receipt-locked-hint">{nextInfo.lockedMessage}</div>
+          )}
+        </div>
+
+        <div className="modal-footer">
+          <button
+            type="button"
+            className="btn-enamel btn-wood btn-sm"
+            data-testid="btn-result-map"
+            onClick={onReturnToMap}
+          >
+            Map
+          </button>
+
+          <button
+            type="button"
+            className="btn-enamel btn-teal btn-sm"
+            data-testid="btn-result-shop"
+            onClick={onOpenShop}
+          >
+            {shopAffordable && <span className="badge-dot" aria-hidden="true" />}
+            Shop
+          </button>
+
+          <button
+            ref={!canProceedNext ? primaryActionBtnRef : undefined}
+            type="button"
+            className="btn-enamel btn-gold btn-sm"
+            data-testid="btn-replay-shift"
+            onClick={onReplayShift}
+          >
+            Replay
+          </button>
+
+          {canProceedNext && nextInfo.nextLevel && (
+            <button
+              ref={primaryActionBtnRef}
+              type="button"
+              className="btn-enamel btn-green"
+              data-testid="btn-next-shift"
+              onClick={() => onNextShift(nextInfo.nextLevel!.id)}
+            >
+              Next Shift →
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,1337 @@
+// Pure Headless Deterministic Simulation Orchestrator (100% Table-Side Diner Dash 2014).
+
+import type {
+  BoostId,
+  CarryItem,
+  ConsumeEventsResult,
+  CreateInitialStateParams,
+  DebugPartySummary,
+  DebugSnapshot,
+  DebugTableSummary,
+  GameAction,
+  GameState,
+  QueuedAction,
+  Vec2,
+  VenueId,
+  VenueUpgrades,
+} from '../types';
+import {
+  CUSTOMER_ARCHETYPES,
+  DEFAULT_VENUE_UPGRADES,
+  FIXED_STEP_MAX_DT,
+  MAX_FLO_ACTION_QUEUE,
+  MAX_PRE_SHIFT_BOOSTS,
+  MAX_WALKOUTS,
+  UPGRADE_LIST,
+  VENUE_LAYOUTS,
+  getEndlessById,
+  getLevelById,
+} from '../data';
+import { TIMER_EPS, allocateId, normalizeSeed } from './rng';
+import {
+  createEmptyScoreBreakdown,
+  createInitialActionChain,
+  createInitialColorChain,
+  createInitialObjective,
+  finalizeShift,
+  syncLiveObjectiveState,
+  syncStarsAndEmitCrossings,
+} from './scoring';
+import {
+  createInitialHazards,
+  getInitialHazardTimers,
+  handleTapBossAttack,
+  handleTapPaparazzi,
+  isStationDisabled,
+  stepHazards,
+} from './hazards';
+import {
+  cleanupOrphanedKitchenOrders,
+  createInitialKitchenState,
+  createInitialStationsState,
+  stepKitchen,
+  stepStations,
+} from './kitchen';
+import {
+  ENDLESS_FIRST_SPAWN_SEC,
+  applyPartyHeartDelta,
+  catchEscapingSkip,
+  createInitialTables,
+  deliverDishToTable,
+  seatParty,
+  stepCustomers,
+  stepWaveSpawner,
+} from './customers';
+import {
+  assignCurrentTaskWithPath,
+  clearCurrentTaskSafely,
+  countUncommittedMenusAtTail,
+  createInitialFloState,
+  enqueueFloTask,
+  hasFreeHand,
+  hasPendingTicketAtTail,
+  pruneFloQueueTarget,
+  pruneInvalidFloTasks,
+  stepFlo,
+} from './pathfinding';
+
+// ============================================================================
+// Fast Typed Structural Clone (Strict Immutability Without JSON/structuredClone)
+// ============================================================================
+
+function cloneVec2(v: Vec2): Vec2 {
+  return { x: v.x, y: v.y };
+}
+
+function cloneCarryItem(item: CarryItem): CarryItem {
+  switch (item.kind) {
+    case 'ORDER_TICKET':
+      return {
+        kind: 'ORDER_TICKET',
+        tableId: item.tableId,
+        dishId: item.dishId,
+        ...(item.tableNumber !== undefined ? { tableNumber: item.tableNumber } : {}),
+      };
+    case 'COOKED_DISH':
+      return {
+        kind: 'COOKED_DISH',
+        tableId: item.tableId,
+        dishId: item.dishId,
+        ...(item.tableNumber !== undefined ? { tableNumber: item.tableNumber } : {}),
+      };
+    case 'COFFEE_CUP':
+      return { kind: 'COFFEE_CUP' };
+    case 'MENU':
+      return { kind: 'MENU' };
+    case 'SNACK_PLATE':
+      return { kind: 'SNACK_PLATE', dishId: item.dishId };
+    case 'DIRTY_DISHES':
+      return {
+        kind: 'DIRTY_DISHES',
+        tableId: item.tableId,
+        ...(item.dishCount !== undefined ? { dishCount: item.dishCount } : {}),
+      };
+  }
+}
+
+function cloneQueuedAction(q: QueuedAction): QueuedAction {
+  return {
+    id: q.id,
+    actionType: q.actionType,
+    targetId: q.targetId,
+    targetPos: cloneVec2(q.targetPos),
+    ...(q.slotIndex !== undefined ? { slotIndex: q.slotIndex } : {}),
+    ...(q.doubleTapBus !== undefined ? { doubleTapBus: q.doubleTapBus } : {}),
+  };
+}
+
+export function cloneGameState(state: GameState): GameState {
+  return {
+    levelId: state.levelId,
+    venueId: state.venueId,
+    mode: state.mode,
+    status: state.status,
+    seed: state.seed,
+    rngState: state.rngState,
+    nextEntitySeq: state.nextEntitySeq,
+    elapsedSec: state.elapsedSec,
+    shiftDurationSec: state.shiftDurationSec,
+    speedMultiplier: state.speedMultiplier,
+    score: state.score,
+    breakdown: { ...state.breakdown },
+    starThresholds: [
+      state.starThresholds[0],
+      state.starThresholds[1],
+      state.starThresholds[2],
+    ],
+    starsEarned: state.starsEarned,
+    walkouts: state.walkouts,
+    maxWalkouts: state.maxWalkouts,
+    partiesServed: state.partiesServed,
+    totalPlannedParties: state.totalPlannedParties,
+    partiesSpawned: state.partiesSpawned,
+    nextWaveIndex: state.nextWaveIndex,
+    endlessWave: state.endlessWave,
+    endlessNextSpawnSec: state.endlessNextSpawnSec,
+    nextSpillAtSec: state.nextSpillAtSec,
+    nextRocketAtSec: state.nextRocketAtSec,
+    objective: { ...state.objective },
+    selectedPartyId: state.selectedPartyId,
+    flo: {
+      ...state.flo,
+      pos: cloneVec2(state.flo.pos),
+      vel: cloneVec2(state.flo.vel),
+      hands: state.flo.hands.map(cloneCarryItem),
+      queue: state.flo.queue.map(cloneQueuedAction),
+      currentTask: state.flo.currentTask ? cloneQueuedAction(state.flo.currentTask) : null,
+      waypoints: state.flo.waypoints.map(cloneVec2),
+    },
+    tables: state.tables.map((t) => ({
+      ...t,
+      pos: cloneVec2(t.pos),
+      size: { width: t.size.width, height: t.size.height },
+      servicePos: cloneVec2(t.servicePos),
+      seatOffsets: t.seatOffsets.map(cloneVec2),
+      tableColors: [...t.tableColors],
+    })),
+    parties: state.parties.map((p) => ({
+      ...p,
+      seatColors: [...p.seatColors],
+      pos: cloneVec2(p.pos),
+      targetPos: cloneVec2(p.targetPos),
+    })),
+    waitingQueueIds: [...state.waitingQueueIds],
+    kitchen: {
+      ...state.kitchen,
+      orderWheelPos: cloneVec2(state.kitchen.orderWheelPos),
+      orderWheel: state.kitchen.orderWheel.map((t) => ({ ...t })),
+      stoveSlots: state.kitchen.stoveSlots.map((s) => ({ ...s })),
+      passSlots: state.kitchen.passSlots.map((p) => ({ ...p, pos: cloneVec2(p.pos) })),
+      cookiePos: cloneVec2(state.kitchen.cookiePos),
+      slingshotProjectiles: state.kitchen.slingshotProjectiles.map((proj) => ({
+        ...proj,
+        fromPos: cloneVec2(proj.fromPos),
+        toPos: cloneVec2(proj.toPos),
+      })),
+    },
+    stations: {
+      coffee: {
+        ...state.stations.coffee,
+        pos: cloneVec2(state.stations.coffee.pos),
+        servicePos: cloneVec2(state.stations.coffee.servicePos),
+      },
+      podium: {
+        ...state.stations.podium,
+        pos: cloneVec2(state.stations.podium.pos),
+        servicePos: cloneVec2(state.stations.podium.servicePos),
+      },
+      jukebox: {
+        ...state.stations.jukebox,
+        pos: cloneVec2(state.stations.jukebox.pos),
+        servicePos: cloneVec2(state.stations.jukebox.servicePos),
+      },
+      snack: {
+        ...state.stations.snack,
+        pos: cloneVec2(state.stations.snack.pos),
+        servicePos: cloneVec2(state.stations.snack.servicePos),
+      },
+      dishBin: {
+        ...state.stations.dishBin,
+        pos: cloneVec2(state.stations.dishBin.pos),
+        servicePos: cloneVec2(state.stations.dishBin.servicePos),
+      },
+      helper: state.stations.helper
+        ? {
+            ...state.stations.helper,
+            dockPos: cloneVec2(state.stations.helper.dockPos),
+            pos: cloneVec2(state.stations.helper.pos),
+          }
+        : null,
+    },
+    hazards: {
+      spills: state.hazards.spills.map((s) => ({ ...s, pos: cloneVec2(s.pos) })),
+      rocketWarnings: state.hazards.rocketWarnings.map((r) => ({ ...r, pos: cloneVec2(r.pos) })),
+      paparazzi: state.hazards.paparazzi.map((p) => ({ ...p, pos: cloneVec2(p.pos) })),
+      bossAttacks: state.hazards.bossAttacks.map((a) => ({
+        ...a,
+        pos: cloneVec2(a.pos),
+        startPos: cloneVec2(a.startPos),
+        targetPos: cloneVec2(a.targetPos),
+      })),
+      powerOutageActive: state.hazards.powerOutageActive,
+      disabledStations: { ...state.hazards.disabledStations },
+    },
+    actionChain: { ...state.actionChain },
+    colorChain: {
+      ...state.colorChain,
+      colorWheelSegments: [...state.colorChain.colorWheelSegments],
+    },
+    upgrades: { ...state.upgrades },
+    decor: { ...state.decor },
+    activeBoosts: [...state.activeBoosts],
+    equippedHat: state.equippedHat,
+    isRushHour: state.isRushHour,
+    result: state.result
+      ? {
+          ...state.result,
+          breakdown: { ...state.result.breakdown },
+        }
+      : null,
+    pendingEvents: [...state.pendingEvents],
+  };
+}
+
+// ============================================================================
+// Initial State Construction
+// ============================================================================
+
+function sanitizeVenueUpgrades(raw: VenueUpgrades, venueId: VenueId): VenueUpgrades {
+  const sanitized: VenueUpgrades = { ...DEFAULT_VENUE_UPGRADES };
+  for (const cfg of UPGRADE_LIST) {
+    if (!cfg.availableVenues.includes(venueId)) {
+      sanitized[cfg.id] = 0;
+      continue;
+    }
+    const rawTier = raw[cfg.id];
+    const safeInt =
+      typeof rawTier === 'number' && !Number.isNaN(rawTier) ? Math.floor(rawTier) : 0;
+    sanitized[cfg.id] = Math.max(0, Math.min(cfg.maxTier, safeInt));
+  }
+  return sanitized;
+}
+
+export function createInitialState(params: CreateInitialStateParams): GameState {
+  const careerLevel = getLevelById(params.levelId);
+  const endlessLevel = careerLevel ? undefined : getEndlessById(params.levelId);
+
+  if (!careerLevel && !endlessLevel) {
+    throw new Error(`Unknown levelId: "${params.levelId}"`);
+  }
+
+  const mode = careerLevel ? 'career' : 'endless';
+  const cfg = (careerLevel ?? endlessLevel)!;
+  const venueId = cfg.venueId;
+  const layout = VENUE_LAYOUTS[venueId];
+
+  const seed = normalizeSeed(params.seed);
+  const upgrades = sanitizeVenueUpgrades(params.upgrades, venueId);
+  const decor = { ...params.decor };
+
+  // Deduplicate & cap pre-shift boosts to MAX_PRE_SHIFT_BOOSTS (3)
+  const uniqueBoosts: BoostId[] = [];
+  for (const b of params.activeBoosts) {
+    if (!uniqueBoosts.includes(b) && uniqueBoosts.length < MAX_PRE_SHIFT_BOOSTS) {
+      uniqueBoosts.push(b);
+    }
+  }
+
+  const hazardTimers = getInitialHazardTimers({
+    enableSpills: cfg.enableSpills,
+    spillIntervalSec: cfg.spillIntervalSec,
+    enableRocketBlasts: cfg.enableRocketBlasts,
+    rocketIntervalSec: cfg.rocketIntervalSec,
+  });
+
+  return {
+    levelId: cfg.id,
+    venueId,
+    mode,
+    status: 'active',
+    seed,
+    rngState: seed,
+    nextEntitySeq: 1,
+    elapsedSec: 0,
+    shiftDurationSec: careerLevel ? careerLevel.shiftDurationSec : 0,
+    speedMultiplier: 1,
+    score: 0,
+    breakdown: createEmptyScoreBreakdown(),
+    starThresholds: [cfg.starThresholds[0], cfg.starThresholds[1], cfg.starThresholds[2]],
+    starsEarned: 0,
+    walkouts: 0,
+    maxWalkouts: MAX_WALKOUTS,
+    partiesServed: 0,
+    totalPlannedParties: careerLevel ? careerLevel.waves.length : 0,
+    partiesSpawned: 0,
+    nextWaveIndex: 0,
+    endlessWave: careerLevel ? 0 : 1,
+    endlessNextSpawnSec: careerLevel ? 0 : ENDLESS_FIRST_SPAWN_SEC,
+    nextSpillAtSec: hazardTimers.nextSpillAtSec,
+    nextRocketAtSec: hazardTimers.nextRocketAtSec,
+    objective: createInitialObjective({
+      mode,
+      level: careerLevel,
+      endless: endlessLevel,
+    }),
+    selectedPartyId: null,
+    flo: createInitialFloState(layout.stations.floStartPos, upgrades, uniqueBoosts, params.equippedHat),
+    tables: createInitialTables(venueId, cfg.tableCount),
+    parties: [],
+    waitingQueueIds: [],
+    kitchen: createInitialKitchenState(venueId, upgrades, uniqueBoosts, params.equippedHat),
+    stations: createInitialStationsState(venueId, upgrades, mode, cfg),
+    hazards: createInitialHazards({
+      venueId,
+      isPowerOutageShift: careerLevel ? careerLevel.isPowerOutageShift : false,
+    }),
+    actionChain: createInitialActionChain(),
+    colorChain: createInitialColorChain(),
+    upgrades,
+    decor,
+    activeBoosts: uniqueBoosts,
+    equippedHat: params.equippedHat,
+    isRushHour: false,
+    result: null,
+    pendingEvents: [],
+  };
+}
+
+// ============================================================================
+// Last Call & Rush Hour Helpers
+// ============================================================================
+
+function shouldCareerEnterLastCall(state: GameState): boolean {
+  if (state.mode !== 'career') return false;
+  if (state.elapsedSec + TIMER_EPS >= state.shiftDurationSec) return true;
+  if (state.nextWaveIndex >= state.totalPlannedParties && state.parties.length === 0) {
+    return true;
+  }
+  return false;
+}
+
+function updateRushHourFlag(state: GameState): void {
+  const nearWalkoutCap = state.walkouts >= state.maxWalkouts - 1;
+  const anyFlashing = state.parties.some((p) => p.isFlashing);
+  if (state.mode === 'career') {
+    state.isRushHour =
+      state.status === 'last_call' ||
+      (state.shiftDurationSec > 0 && state.elapsedSec >= state.shiftDurationSec * 0.75) ||
+      nearWalkoutCap ||
+      anyFlashing;
+  } else {
+    state.isRushHour = state.endlessWave >= 3 || nearWalkoutCap || anyFlashing;
+  }
+}
+
+// ============================================================================
+// Player Action Dispatcher (All 21 GameAction Variants)
+// ============================================================================
+
+function isFloIdle(state: GameState): boolean {
+  return (
+    state.flo.currentTask === null &&
+    state.flo.queue.length === 0 &&
+    state.flo.taskTimer <= TIMER_EPS
+  );
+}
+
+function getTailQueuedTask(state: GameState): QueuedAction | null {
+  if (state.flo.queue.length > 0) {
+    return state.flo.queue[state.flo.queue.length - 1];
+  }
+  return state.flo.currentTask;
+}
+
+function hasPendingTicketProducerBeforeDrop(state: GameState): boolean {
+  return hasPendingTicketAtTail(state);
+}
+
+export function dispatchAction(state: GameState, action: GameAction): GameState {
+  // Control actions handled outside active gameplay gate
+  if (action.type === 'SET_SPEED') {
+    if (state.speedMultiplier === action.speed) return state;
+    const next = cloneGameState(state);
+    next.speedMultiplier = action.speed;
+    return next;
+  }
+
+  if (action.type === 'START_SHIFT') {
+    if (state.status !== 'intro') return state;
+    const next = cloneGameState(state);
+    next.status = 'active';
+    return next;
+  }
+
+  if (action.type === 'SET_PAUSED') {
+    if (action.paused) {
+      if (state.status !== 'active' && state.status !== 'last_call') return state;
+      const next = cloneGameState(state);
+      next.status = 'paused';
+      return next;
+    }
+    if (state.status !== 'paused') return state;
+    const next = cloneGameState(state);
+    next.status = shouldCareerEnterLastCall(next) ? 'last_call' : 'active';
+    return next;
+  }
+
+  // Gameplay actions only execute during 'active' or 'last_call'
+  if (state.status !== 'active' && state.status !== 'last_call') {
+    return state;
+  }
+
+  const next = cloneGameState(state);
+  const layout = VENUE_LAYOUTS[next.venueId];
+
+  switch (action.type) {
+    case 'SELECT_WAITING_PARTY': {
+      if (action.partyId !== null && next.waitingQueueIds.includes(action.partyId)) {
+        const party = next.parties.find((p) => p.id === action.partyId);
+        if (
+          party &&
+          (party.state === 'WAITING_IN_LINE' || party.state === 'WAITING_BLUE_HEARTS')
+        ) {
+          next.selectedPartyId = action.partyId;
+        } else {
+          next.selectedPartyId = null;
+        }
+      } else {
+        next.selectedPartyId = null;
+      }
+      return next;
+    }
+
+    case 'SEAT_PARTY': {
+      if (seatParty(next, action.partyId, action.tableId)) {
+        pruneInvalidFloTasks(next);
+      }
+      return next;
+    }
+
+    case 'TAP_TABLE': {
+      if (next.selectedPartyId !== null) {
+        if (seatParty(next, next.selectedPartyId, action.tableId)) {
+          pruneInvalidFloTasks(next);
+        }
+        return next;
+      }
+
+      const table = next.tables.find((t) => t.id === action.tableId);
+      if (!table) return next;
+
+      // Reject unoccupied wrecked booth; allow interacting with occupied booth (Van Ryder rescue!)
+      if (table.wreckedTimer > 0 && table.occupiedByPartyId === null) {
+        next.pendingEvents.push({
+          type: 'ACTION_REJECTED',
+          reason: 'table_wrecked',
+          targetId: table.id,
+          pos: cloneVec2(table.pos),
+          message: 'This booth is wrecked — wait for repairs!',
+        });
+        return next;
+      }
+
+      // Empty clean booth with no selected waiting party is always a silent no-op (even while Flo is busy or queue is full)
+      if (table.occupiedByPartyId === null && table.cleanState === 'clean') {
+        return next;
+      }
+
+      // Double-tap upgrade on an already active/queued table task (avoids duplicate walk)
+      if (action.doubleTap) {
+        if (
+          next.flo.currentTask &&
+          next.flo.currentTask.targetId === table.id &&
+          (next.flo.currentTask.actionType === 'INTERACT_TABLE' ||
+            next.flo.currentTask.actionType === 'PICK_UP_CHECK') &&
+          !next.flo.currentTask.doubleTapBus
+        ) {
+          next.flo.currentTask.doubleTapBus = true;
+          return next;
+        }
+        const existingQueued = next.flo.queue.find(
+          (q) =>
+            q.targetId === table.id &&
+            (q.actionType === 'INTERACT_TABLE' || q.actionType === 'PICK_UP_CHECK') &&
+            !q.doubleTapBus,
+        );
+        if (existingQueued) {
+          existingQueued.doubleTapBus = true;
+          return next;
+        }
+      }
+
+      // Idle fast-reject checks (never fast-reject READY_FOR_CHECK — check pickup is hand-free!)
+      if (isFloIdle(next)) {
+        if (table.occupiedByPartyId === null) {
+          if (!hasFreeHand(next.flo)) {
+            next.pendingEvents.push({
+              type: 'ACTION_REJECTED',
+              reason: 'hands_full',
+              targetId: table.id,
+              pos: cloneVec2(table.pos),
+              message: 'Flo’s hands are full!',
+            });
+            return next;
+          }
+        } else {
+          const party = next.parties.find((p) => p.id === table.occupiedByPartyId);
+          if (party && party.state === 'READY_TO_ORDER') {
+            const arch = CUSTOMER_ARCHETYPES[party.archetype];
+            const holdsCoffee = next.flo.hands.some((h) => h.kind === 'COFFEE_CUP');
+            const canServeSnack =
+              party.snackRequested &&
+              !party.snackServed &&
+              next.flo.hands.some((h) => h.kind === 'SNACK_PLATE');
+            if (!arch.coffeeOnly && !hasFreeHand(next.flo) && !holdsCoffee && !canServeSnack) {
+              next.pendingEvents.push({
+                type: 'ACTION_REJECTED',
+                reason: 'hands_full',
+                targetId: table.id,
+                pos: cloneVec2(table.pos),
+                message: 'Flo’s hands are full!',
+              });
+              return next;
+            }
+          }
+        }
+      }
+
+      enqueueFloTask(next, {
+        id: allocateId(next, 'act'),
+        actionType: 'INTERACT_TABLE',
+        targetId: table.id,
+        targetPos: cloneVec2(table.servicePos),
+        ...(action.doubleTap ? { doubleTapBus: true } : {}),
+      });
+      return next;
+    }
+
+    case 'TAP_ORDER_WHEEL': {
+      if (!hasPendingTicketProducerBeforeDrop(next)) {
+        return next;
+      }
+      const tail = getTailQueuedTask(next);
+      if (tail?.actionType === 'DROP_ORDER_WHEEL') {
+        return next;
+      }
+      enqueueFloTask(next, {
+        id: allocateId(next, 'act'),
+        actionType: 'DROP_ORDER_WHEEL',
+        targetId: 'order_wheel',
+        targetPos: cloneVec2(layout.stations.orderWheelServicePos),
+      });
+      return next;
+    }
+
+    case 'TAP_PASS_SLOT': {
+      const slot = next.kitchen.passSlots[action.slotIndex];
+      if (!slot || slot.dishId === null) {
+        next.pendingEvents.push({
+          type: 'ACTION_REJECTED',
+          reason: 'station_not_ready',
+          targetId: `pass_${action.slotIndex}`,
+          pos: slot ? cloneVec2(slot.pos) : cloneVec2(layout.stations.orderWheelPos),
+          message: 'No hot dish ready in that pass slot!',
+        });
+        return next;
+      }
+
+      // Deduplicate identical pass slot task
+      const alreadyQueued =
+        (next.flo.currentTask?.actionType === 'PICK_UP_COOKED_DISH' &&
+          next.flo.currentTask.slotIndex === action.slotIndex) ||
+        next.flo.queue.some(
+          (q) => q.actionType === 'PICK_UP_COOKED_DISH' && q.slotIndex === action.slotIndex,
+        );
+      if (alreadyQueued) return next;
+
+      // Idle hands_full check counts ONLY non-ticket items (because tickets auto-drop on wheel!)
+      if (isFloIdle(next)) {
+        const nonTicketHands = next.flo.hands.filter((h) => h.kind !== 'ORDER_TICKET').length;
+        if (nonTicketHands >= next.flo.maxHands) {
+          next.pendingEvents.push({
+            type: 'ACTION_REJECTED',
+            reason: 'hands_full',
+            targetId: `pass_${action.slotIndex}`,
+            pos: cloneVec2(slot.pos),
+            message: 'Flo’s hands are full!',
+          });
+          return next;
+        }
+      }
+
+      // Smart auto-ticket drop before picking up cooked plate when queue has room
+      const tail = getTailQueuedTask(next);
+      const canInsertBoth =
+        (next.flo.currentTask === null &&
+          next.flo.queue.length === 0 &&
+          next.flo.taskTimer <= 0) ||
+        next.flo.queue.length <= MAX_FLO_ACTION_QUEUE - 2;
+      if (
+        hasPendingTicketProducerBeforeDrop(next) &&
+        tail?.actionType !== 'DROP_ORDER_WHEEL' &&
+        canInsertBoth
+      ) {
+        enqueueFloTask(next, {
+          id: allocateId(next, 'act'),
+          actionType: 'DROP_ORDER_WHEEL',
+          targetId: 'order_wheel',
+          targetPos: cloneVec2(layout.stations.orderWheelServicePos),
+        });
+      }
+
+      enqueueFloTask(next, {
+        id: allocateId(next, 'act'),
+        actionType: 'PICK_UP_COOKED_DISH',
+        targetId: `pass_${action.slotIndex}`,
+        targetPos: { x: slot.pos.x, y: layout.stations.passServiceY },
+        slotIndex: action.slotIndex,
+      });
+      return next;
+    }
+
+    case 'TAP_COFFEE_STATION': {
+      const coffee = next.stations.coffee;
+      if (isStationDisabled(next, 'coffee')) {
+        next.pendingEvents.push({
+          type: 'ACTION_REJECTED',
+          reason: 'station_disabled',
+          targetId: 'coffee',
+          pos: cloneVec2(coffee.pos),
+          message: 'Coffee Brewer is temporarily bombed!',
+        });
+        return next;
+      }
+      if (isFloIdle(next)) {
+        if (coffee.readyCups <= 0) {
+          next.pendingEvents.push({
+            type: 'ACTION_REJECTED',
+            reason: 'station_not_ready',
+            targetId: 'coffee',
+            pos: cloneVec2(coffee.pos),
+            message: 'Coffee is still brewing!',
+          });
+          return next;
+        }
+        if (!hasFreeHand(next.flo)) {
+          next.pendingEvents.push({
+            type: 'ACTION_REJECTED',
+            reason: 'hands_full',
+            targetId: 'coffee',
+            pos: cloneVec2(coffee.pos),
+            message: 'Flo’s hands are full!',
+          });
+          return next;
+        }
+      }
+      enqueueFloTask(next, {
+        id: allocateId(next, 'act'),
+        actionType: 'PICK_UP_COFFEE',
+        targetId: 'coffee',
+        targetPos: cloneVec2(coffee.servicePos),
+      });
+      return next;
+    }
+
+    case 'TAP_PODIUM': {
+      const podium = next.stations.podium;
+      if (isStationDisabled(next, 'podium')) {
+        next.pendingEvents.push({
+          type: 'ACTION_REJECTED',
+          reason: 'station_disabled',
+          targetId: 'podium',
+          pos: cloneVec2(podium.pos),
+          message: 'Host Podium is temporarily bombed!',
+        });
+        return next;
+      }
+      if (isFloIdle(next)) {
+        if (podium.readyMenus <= 0) {
+          next.pendingEvents.push({
+            type: 'ACTION_REJECTED',
+            reason: 'station_not_ready',
+            targetId: 'podium',
+            pos: cloneVec2(podium.pos),
+            message: 'Menus are restocking!',
+          });
+          return next;
+        }
+        if (!hasFreeHand(next.flo)) {
+          next.pendingEvents.push({
+            type: 'ACTION_REJECTED',
+            reason: 'hands_full',
+            targetId: 'podium',
+            pos: cloneVec2(podium.pos),
+            message: 'Flo’s hands are full!',
+          });
+          return next;
+        }
+      }
+      enqueueFloTask(next, {
+        id: allocateId(next, 'act'),
+        actionType: 'PICK_UP_MENU',
+        targetId: 'podium',
+        targetPos: cloneVec2(podium.servicePos),
+      });
+      return next;
+    }
+
+    case 'TAP_JUKEBOX': {
+      const jukebox = next.stations.jukebox;
+      if (!jukebox.unlocked) {
+        next.pendingEvents.push({
+          type: 'ACTION_REJECTED',
+          reason: 'station_not_ready',
+          targetId: 'jukebox',
+          pos: cloneVec2(jukebox.pos),
+          message: 'Jukebox is locked!',
+        });
+        return next;
+      }
+      if (isStationDisabled(next, 'jukebox')) {
+        next.pendingEvents.push({
+          type: 'ACTION_REJECTED',
+          reason: 'station_disabled',
+          targetId: 'jukebox',
+          pos: cloneVec2(jukebox.pos),
+          message: 'Jukebox is temporarily bombed!',
+        });
+        return next;
+      }
+      if (jukebox.cooldownTimer > TIMER_EPS) {
+        next.pendingEvents.push({
+          type: 'ACTION_REJECTED',
+          reason: 'station_not_ready',
+          targetId: 'jukebox',
+          pos: cloneVec2(jukebox.pos),
+          message: 'Jukebox is cooling down!',
+        });
+        return next;
+      }
+      const hasWaiting = next.parties.some(
+        (p) => p.state === 'WAITING_IN_LINE' && !p.blueHearts,
+      );
+      if (!hasWaiting) {
+        next.pendingEvents.push({
+          type: 'ACTION_REJECTED',
+          reason: 'jukebox_empty_line',
+          targetId: 'jukebox',
+          pos: cloneVec2(jukebox.pos),
+          message: 'No guests waiting in line for the Jukebox!',
+        });
+        return next;
+      }
+      const alreadyQueued =
+        next.flo.currentTask?.actionType === 'ACTIVATE_JUKEBOX' ||
+        next.flo.queue.some((q) => q.actionType === 'ACTIVATE_JUKEBOX');
+      if (alreadyQueued) return next;
+
+      enqueueFloTask(next, {
+        id: allocateId(next, 'act'),
+        actionType: 'ACTIVATE_JUKEBOX',
+        targetId: 'jukebox',
+        targetPos: cloneVec2(jukebox.servicePos),
+      });
+      return next;
+    }
+
+    case 'TAP_SNACK_STATION': {
+      const snack = next.stations.snack;
+      if (!snack.unlocked) {
+        next.pendingEvents.push({
+          type: 'ACTION_REJECTED',
+          reason: 'station_not_ready',
+          targetId: 'snack',
+          pos: cloneVec2(snack.pos),
+          message: 'Snack Counter is not available here!',
+        });
+        return next;
+      }
+      if (isStationDisabled(next, 'snack')) {
+        next.pendingEvents.push({
+          type: 'ACTION_REJECTED',
+          reason: 'station_disabled',
+          targetId: 'snack',
+          pos: cloneVec2(snack.pos),
+          message: 'Snack Counter is temporarily bombed!',
+        });
+        return next;
+      }
+      if (isFloIdle(next)) {
+        if (snack.readySnacks <= 0) {
+          next.pendingEvents.push({
+            type: 'ACTION_REJECTED',
+            reason: 'station_not_ready',
+            targetId: 'snack',
+            pos: cloneVec2(snack.pos),
+            message: 'Snacks are restocking!',
+          });
+          return next;
+        }
+        if (!hasFreeHand(next.flo)) {
+          next.pendingEvents.push({
+            type: 'ACTION_REJECTED',
+            reason: 'hands_full',
+            targetId: 'snack',
+            pos: cloneVec2(snack.pos),
+            message: 'Flo’s hands are full!',
+          });
+          return next;
+        }
+      }
+      enqueueFloTask(next, {
+        id: allocateId(next, 'act'),
+        actionType: 'PICK_UP_SNACK',
+        targetId: 'snack',
+        targetPos: cloneVec2(snack.servicePos),
+      });
+      return next;
+    }
+
+    case 'TAP_DISH_BIN': {
+      if (isFloIdle(next) && next.flo.hands.length === 0) {
+        return next;
+      }
+      enqueueFloTask(next, {
+        id: allocateId(next, 'act'),
+        actionType: 'DROP_DISH_BIN',
+        targetId: 'dish_bin',
+        targetPos: cloneVec2(next.stations.dishBin.servicePos),
+      });
+      return next;
+    }
+
+    case 'TAP_WAITING_PARTY': {
+      const party = next.parties.find(
+        (p) =>
+          p.id === action.partyId &&
+          (p.state === 'WAITING_IN_LINE' || p.state === 'WAITING_BLUE_HEARTS'),
+      );
+      if (!party) return next;
+
+      const hasUncommittedMenu = countUncommittedMenusAtTail(next) > 0;
+
+      if (hasUncommittedMenu) {
+        if (CUSTOMER_ARCHETYPES[party.archetype].rejectsMenus) {
+          next.pendingEvents.push({
+            type: 'ACTION_REJECTED',
+            reason: 'shakes_rejects_menu',
+            targetId: party.id,
+            pos: cloneVec2(party.pos),
+            message: 'Shakes McGee refuses menus — seat him for coffee!',
+          });
+          return next;
+        }
+        const wb = layout.walkableBounds;
+        const targetY = Math.max(wb.y, Math.min(wb.y + wb.height, party.pos.y));
+        enqueueFloTask(next, {
+          id: allocateId(next, 'act'),
+          actionType: 'DELIVER_MENU',
+          targetId: party.id,
+          targetPos: { x: layout.stations.queueServiceX, y: targetY },
+        });
+        return next;
+      }
+
+      next.selectedPartyId = next.selectedPartyId === party.id ? null : party.id;
+      return next;
+    }
+
+    case 'TAP_SPILL': {
+      const spill = next.hazards.spills.find((s) => s.id === action.spillId);
+      if (!spill) return next;
+      const alreadyQueued =
+        (next.flo.currentTask?.actionType === 'CLEAN_SPILL' &&
+          next.flo.currentTask.targetId === spill.id) ||
+        next.flo.queue.some(
+          (q) => q.actionType === 'CLEAN_SPILL' && q.targetId === spill.id,
+        );
+      if (alreadyQueued) return next;
+
+      enqueueFloTask(next, {
+        id: allocateId(next, 'act'),
+        actionType: 'CLEAN_SPILL',
+        targetId: spill.id,
+        targetPos: cloneVec2(spill.pos),
+      });
+      return next;
+    }
+
+    case 'TAP_SKIP_ESCAPING': {
+      catchEscapingSkip(next, action.partyId);
+      return next;
+    }
+
+    case 'TAP_PAPARAZZI': {
+      handleTapPaparazzi(next, action.paparazziId);
+      return next;
+    }
+
+    case 'TAP_BOSS_ATTACK': {
+      handleTapBossAttack(next, action.attackId);
+      return next;
+    }
+
+    case 'TAP_ROCKET_WARNING': {
+      const warning = next.hazards.rocketWarnings.find(
+        (w) => w.id === action.rocketId && w.shieldedBy === 'none',
+      );
+      if (!warning) return next;
+      const alreadyQueued =
+        (next.flo.currentTask?.actionType === 'SHIELD_ROCKET' &&
+          next.flo.currentTask.targetId === warning.id) ||
+        next.flo.queue.some(
+          (q) => q.actionType === 'SHIELD_ROCKET' && q.targetId === warning.id,
+        );
+      if (alreadyQueued) return next;
+
+      const table = next.tables.find((t) => t.id === warning.tableId);
+      const targetPos = table ? cloneVec2(table.servicePos) : cloneVec2(warning.pos);
+      const shieldTask: QueuedAction = {
+        id: allocateId(next, 'act'),
+        actionType: 'SHIELD_ROCKET',
+        targetId: warning.id,
+        targetPos,
+      };
+
+      const flo = next.flo;
+      if (
+        flo.currentTask !== null &&
+        flo.currentTask.actionType !== 'SHIELD_ROCKET' &&
+        !flo.isVaulting &&
+        flo.taskTimer <= 0
+      ) {
+        if (flo.queue.length >= MAX_FLO_ACTION_QUEUE) {
+          next.pendingEvents.push({
+            type: 'ACTION_REJECTED',
+            reason: 'queue_full',
+            targetId: shieldTask.targetId,
+            pos: cloneVec2(shieldTask.targetPos),
+            message: 'Action queue is full (max 8)!',
+          });
+          return next;
+        }
+        flo.queue.unshift(flo.currentTask);
+        assignCurrentTaskWithPath(next, shieldTask);
+        return next;
+      }
+
+      if (
+        flo.currentTask === null &&
+        !flo.isVaulting &&
+        flo.taskTimer <= 0 &&
+        flo.queue[0]?.actionType !== 'SHIELD_ROCKET'
+      ) {
+        assignCurrentTaskWithPath(next, shieldTask);
+        return next;
+      }
+
+      if (flo.queue.length >= MAX_FLO_ACTION_QUEUE) {
+        next.pendingEvents.push({
+          type: 'ACTION_REJECTED',
+          reason: 'queue_full',
+          targetId: shieldTask.targetId,
+          pos: cloneVec2(shieldTask.targetPos),
+          message: 'Action queue is full (max 8)!',
+        });
+        return next;
+      }
+
+      let insertIdx = 0;
+      while (
+        insertIdx < flo.queue.length &&
+        flo.queue[insertIdx].actionType === 'SHIELD_ROCKET'
+      ) {
+        insertIdx += 1;
+      }
+      flo.queue.splice(insertIdx, 0, shieldTask);
+      return next;
+    }
+
+    case 'CANCEL_QUEUE_INDEX': {
+      if (
+        Number.isInteger(action.index) &&
+        action.index >= 0 &&
+        action.index < next.flo.queue.length
+      ) {
+        next.flo.queue.splice(action.index, 1);
+        pruneInvalidFloTasks(next);
+      }
+      return next;
+    }
+
+    case 'CLEAR_QUEUE': {
+      next.flo.queue = [];
+      clearCurrentTaskSafely(next);
+      if (
+        next.flo.taskTimer <= 0 &&
+        !next.flo.isVaulting &&
+        next.flo.waypoints.length === 0
+      ) {
+        next.flo.vel = { x: 0, y: 0 };
+        next.flo.animState = 'idle';
+      }
+      return next;
+    }
+
+    default: {
+      const _exhaustive: never = action;
+      void _exhaustive;
+      return next;
+    }
+  }
+}
+
+// ============================================================================
+// Fixed-Timestep Simulation Sub-Stepper
+// ============================================================================
+
+export function stepSimulation(state: GameState, dtSec: number): GameState {
+  if (!Number.isFinite(dtSec) || dtSec <= 0) {
+    return state;
+  }
+  if (state.status !== 'active' && state.status !== 'last_call') {
+    return state;
+  }
+
+  const next = cloneGameState(state);
+  let remaining = dtSec * next.speedMultiplier;
+
+  const hazardHooks = {
+    applyPartyHeartDelta: (
+      s: GameState,
+      party: GameState['parties'][number],
+      delta: number,
+      options?: { suppressBossAttack?: boolean },
+    ) =>
+      applyPartyHeartDelta(s, party, delta, {
+        suppressBossAttack: options?.suppressBossAttack,
+        pruneFloQueueTarget,
+      }),
+    cancelTableFoodInFlight: (s: GameState, tableId: string) =>
+      cleanupOrphanedKitchenOrders(s, tableId, pruneFloQueueTarget),
+    pruneFloQueueTarget,
+  };
+
+  const kitchenHooks = {
+    onSlingshotDeliver: (
+      s: GameState,
+      table: GameState['tables'][number],
+      party: GameState['parties'][number],
+      dishId: string,
+    ) => {
+      deliverDishToTable(s, table, party, dishId, true);
+    },
+  };
+
+  while (remaining > 1e-9 && (next.status === 'active' || next.status === 'last_call')) {
+    const dt = Math.min(remaining, FIXED_STEP_MAX_DT);
+    remaining -= dt;
+
+    const prevElapsedSec = next.elapsedSec;
+
+    // Phase 1: Clock & Rush Hour flag
+    next.elapsedSec += dt;
+    updateRushHourFlag(next);
+
+    // Phase 2: Wave Spawning (Career scheduled OR Endless escalating)
+    stepWaveSpawner(next);
+
+    // Phase 3: Support Stations & Cookie Kitchen (zero-burn stoves, pass backpressure, slingshot)
+    stepStations(next, dt);
+    stepKitchen(next, dt, kitchenHooks);
+
+    // Phase 4: Flo Movement, Vaulting, Auto-Spill Clean & Task Execution
+    stepFlo(next, dt);
+    if (next.status !== 'active' && next.status !== 'last_call') {
+      break;
+    }
+
+    // Phase 5: Hazards, VIP Paparazzi/Boss Attacks, Station Bombs & Helper Bots
+    stepHazards(next, dt, prevElapsedSec, hazardHooks);
+    if (next.status !== 'active' && next.status !== 'last_call') {
+      break;
+    }
+
+    // Phase 6: Customer 13-State FSM, Patience Decay & Walkouts
+    stepCustomers(next, dt, pruneFloQueueTarget);
+    if (next.status !== 'active' && next.status !== 'last_call') {
+      break;
+    }
+    // Re-prune causally so same-tick station bombs / walkouts clear orphaned queue badges immediately
+    pruneInvalidFloTasks(next);
+
+    // Phase 7: Stars, Rush Hour, Last Call & Career Shift Completion
+    syncStarsAndEmitCrossings(next);
+    syncLiveObjectiveState(next);
+    updateRushHourFlag(next);
+
+    if (next.walkouts >= next.maxWalkouts) {
+      finalizeShift(next, 'max_walkouts');
+      break;
+    }
+
+    if (next.mode === 'career') {
+      if (next.status === 'active' && shouldCareerEnterLastCall(next)) {
+        next.status = 'last_call';
+        next.isRushHour = true;
+        next.pendingEvents.push({ type: 'LAST_CALL_STARTED' });
+      }
+
+      if (next.status === 'last_call' && next.parties.length === 0) {
+        finalizeShift(next, 'completed_all_parties');
+        break;
+      }
+    }
+  }
+
+  return next;
+}
+
+// ============================================================================
+// Event Queue Consumer
+// ============================================================================
+
+export function consumeEvents(state: GameState): ConsumeEventsResult {
+  if (state.pendingEvents.length === 0) {
+    return { state, events: [] };
+  }
+  const events = [...state.pendingEvents];
+  const nextState: GameState = { ...state, pendingEvents: [] };
+  return { state: nextState, events };
+}
+
+// ============================================================================
+// Strictly Read-Only Deep-Frozen Debug Snapshot Builder (ZERO Mutators)
+// ============================================================================
+
+function deepFreeze<T>(obj: T): Readonly<T> {
+  if (obj === null || typeof obj !== 'object') {
+    return obj;
+  }
+  const propNames = Object.getOwnPropertyNames(obj);
+  for (const name of propNames) {
+    const value = (obj as Record<string, unknown>)[name];
+    if (value !== null && typeof value === 'object') {
+      deepFreeze(value);
+    }
+  }
+  return Object.freeze(obj);
+}
+
+function summarizeParty(party: GameState['parties'][number]): DebugPartySummary {
+  return {
+    id: party.id,
+    archetype: party.archetype,
+    isVip: party.isVip,
+    size: party.size,
+    seatColors: [...party.seatColors],
+    hearts: party.hearts,
+    maxHearts: party.maxHearts,
+    blueHearts: party.blueHearts,
+    moodTier: party.moodTier,
+    state: party.state,
+    queueSlot: party.queueSlot,
+    assignedTableId: party.assignedTableId,
+    isFlashing: party.isFlashing,
+    hasFlamingEyes: party.hasFlamingEyes,
+    coursesRemaining: party.coursesRemaining,
+    orderedDishId: party.orderedDishId,
+    snackRequested: party.snackRequested,
+    snackServed: party.snackServed,
+  };
+}
+
+export function buildDebugSnapshot(state: GameState): Readonly<DebugSnapshot> {
+  const partyById = new Map(state.parties.map((p) => [p.id, p]));
+
+  const waitingParties: DebugPartySummary[] = [];
+  for (const id of state.waitingQueueIds) {
+    const p = partyById.get(id);
+    if (p) waitingParties.push(summarizeParty(p));
+  }
+
+  const escapingParties: DebugPartySummary[] = state.parties
+    .filter((p) => p.state === 'SKIP_ESCAPING')
+    .map(summarizeParty);
+
+  const tables: DebugTableSummary[] = state.tables.map((t) => {
+    const seated = t.occupiedByPartyId ? partyById.get(t.occupiedByPartyId) : undefined;
+    return {
+      id: t.id,
+      tableNumber: t.tableNumber,
+      capacity: t.capacity,
+      tableColors: [...t.tableColors],
+      colorStreak: t.colorStreak,
+      cleanState: t.cleanState,
+      occupiedByPartyId: t.occupiedByPartyId,
+      dirtyDishCount: t.dirtyDishCount,
+      wreckedTimer: t.wreckedTimer,
+      rocketShielded: t.rocketShielded,
+      snackRequestedDishId: t.snackRequestedDishId,
+      partyState: seated?.state ?? null,
+      partyArchetype: seated?.archetype ?? null,
+      partyHearts: seated?.hearts ?? null,
+      partyOrderedDishId: seated?.orderedDishId ?? null,
+      partyIsFlashing: seated?.isFlashing ?? false,
+      partyHasFlamingEyes: seated?.hasFlamingEyes ?? false,
+    };
+  });
+
+  const snapshot: DebugSnapshot = {
+    levelId: state.levelId,
+    venueId: state.venueId,
+    mode: state.mode,
+    status: state.status,
+    seed: state.seed,
+    elapsedSec: state.elapsedSec,
+    speedMultiplier: state.speedMultiplier,
+    score: state.score,
+    starThresholds: [
+      state.starThresholds[0],
+      state.starThresholds[1],
+      state.starThresholds[2],
+    ],
+    stars: state.starsEarned,
+    walkouts: state.walkouts,
+    maxWalkouts: state.maxWalkouts,
+    partiesServed: state.partiesServed,
+    endlessWave: state.endlessWave,
+    combo: state.actionChain.streak,
+    comboAction: state.actionChain.lastAction,
+    colorMatches: state.colorChain.totalColorMatches,
+    objectiveProgress: { ...state.objective },
+    isRushHour: state.isRushHour,
+    powerOutageActive: state.hazards.powerOutageActive,
+    selectedPartyId: state.selectedPartyId,
+    flo: {
+      pos: cloneVec2(state.flo.pos),
+      facing: state.flo.facing,
+      speed: state.flo.speed,
+      maxHands: state.flo.maxHands,
+      hands: state.flo.hands.map(cloneCarryItem),
+      queueLength: state.flo.queue.length,
+      queue: state.flo.queue.map(cloneQueuedAction),
+      currentTask: state.flo.currentTask ? cloneQueuedAction(state.flo.currentTask) : null,
+      animState: state.flo.animState,
+      isVaulting: state.flo.isVaulting,
+      shoeTier: state.flo.shoeTier,
+      equippedHat: state.flo.equippedHat,
+    },
+    waitingParties,
+    escapingParties,
+    tables,
+    kitchen: {
+      orderWheelCount: state.kitchen.orderWheel.length,
+      stoveSlots: state.kitchen.stoveSlots.map((s) => ({ ...s })),
+      passSlots: state.kitchen.passSlots.map((p) => ({ ...p, pos: cloneVec2(p.pos) })),
+      slingshotActive: state.kitchen.slingshotActive,
+    },
+    stations: {
+      coffeeReadyCups: state.stations.coffee.readyCups,
+      coffeeMaxCups: state.stations.coffee.maxCups,
+      podiumReadyMenus: state.stations.podium.readyMenus,
+      podiumMaxMenus: state.stations.podium.maxMenus,
+      jukeboxUnlocked: state.stations.jukebox.unlocked,
+      jukeboxCooldown: state.stations.jukebox.cooldownTimer,
+      snackUnlocked: state.stations.snack.unlocked,
+      snackReady: state.stations.snack.readySnacks,
+      dishBinStacked: state.stations.dishBin.stackedCount,
+      helperKind: state.stations.helper?.kind ?? null,
+      helperState: state.stations.helper?.state ?? null,
+    },
+    hazards: {
+      spillCount: state.hazards.spills.length,
+      rocketWarningCount: state.hazards.rocketWarnings.length,
+      paparazziCount: state.hazards.paparazzi.length,
+      bossAttackCount: state.hazards.bossAttacks.length,
+      spills: state.hazards.spills.map((s) => ({ ...s, pos: cloneVec2(s.pos) })),
+      rocketWarnings: state.hazards.rocketWarnings.map((r) => ({ ...r, pos: cloneVec2(r.pos) })),
+      paparazzi: state.hazards.paparazzi.map((p) => ({ ...p, pos: cloneVec2(p.pos) })),
+      bossAttacks: state.hazards.bossAttacks.map((a) => ({
+        ...a,
+        pos: cloneVec2(a.pos),
+        startPos: cloneVec2(a.startPos),
+        targetPos: cloneVec2(a.targetPos),
+      })),
+      disabledStations: { ...state.hazards.disabledStations },
+    },
+    result: state.result
+      ? {
+          ...state.result,
+          breakdown: { ...state.result.breakdown },
+        }
+      : null,
+  };
+
+  return deepFreeze(snapshot);
+}

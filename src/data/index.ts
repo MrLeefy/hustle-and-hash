@@ -1,0 +1,8 @@
+// Static Game Data & Balance Barrel Re-Export (acyclic DAG).
+
+export * from './constants';
+export * from './customers';
+export * from './recipes';
+export * from './layout';
+export * from './upgrades';
+export * from './levels';

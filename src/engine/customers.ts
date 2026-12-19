@@ -1,0 +1,1555 @@
+// Customer 13-State FSM, Wave Spawners (Career & Endless), Color Matching, 12 Customers + 3 VIPs.
+
+import type {
+  ActionRejectReason,
+  CustomerArchetypeId,
+  CustomerParty,
+  FacingDir,
+  GameState,
+  MoodTier,
+  QueuedAction,
+  SeatColor,
+  TableState,
+  Vec2,
+  VenueId,
+} from '../types';
+import {
+  BOOST_EFFECTS,
+  COLOR_MATCH_HEART_RELIEF,
+  COOKING_PATIENCE_DECAY_MULT,
+  CUSTOMER_ARCHETYPES,
+  ENDLESS_LEVELS,
+  FLAMING_EYES_HEART_THRESHOLD,
+  FLASH_HEART_THRESHOLD,
+  FOOD_DELIVERED_HEART_RELIEF,
+  HATS,
+  HENNUI_CURED_HEARTS,
+  MAIN_DISHES_BY_VENUE,
+  MAX_QUEUE_SLOTS,
+  ORDER_TAKEN_HEART_RELIEF,
+  PATIENT_PEOPLE_DECAY_MULT,
+  SKIP_ESCAPE_DURATION_SEC,
+  TABLE_SIZE_MISMATCH_DECAY_MULT,
+  TABLE_SIZE_MISMATCH_HEART_PENALTY,
+  VAN_RYDER_WRECK_HEART_THRESHOLD,
+  VENUES,
+  VENUE_LAYOUTS,
+  VENUE_VIP_ARCHETYPE,
+  getLevelById,
+  getMaxTableCapacity,
+  getUpgradeTierEffect,
+} from '../data';
+import { TIMER_EPS, allocateId, nextFloat, pickOne, weightedPick } from './rng';
+import {
+  applyWalkoutPenalty,
+  awardChainableAction,
+  awardCheckCollected,
+  awardColorMatch,
+  awardSkipCaught,
+  finalizeShift,
+  recordCoffeeServedForObjective,
+  recordPartyServedForObjective,
+  recordSnackServedForObjective,
+  recordWalkoutForObjective,
+  syncLiveObjectiveState,
+} from './scoring';
+import { spawnVipBossAttack, triggerVanRyderTableWreck } from './hazards';
+import { cleanupOrphanedKitchenOrders } from './kitchen';
+
+export const PARTY_ARRIVE_SPEED_PX = 380;
+export const PARTY_QUEUE_SLIDE_SPEED_PX = 240;
+export const PARTY_SEAT_WALK_SPEED_PX = 320;
+export const PARTY_LEAVE_SPEED_PX = 360;
+export const PARTY_WALKOUT_SPEED_PX = 420;
+export const WALKOUT_SKIP_LINGER_SEC = 0.2;
+export const ARRIVAL_SNAP_RADIUS_PX = 4;
+export const EXIT_REMOVE_RADIUS_PX = 8;
+export const SOOTHE_SPARKLE_DURATION_SEC = 1.2;
+export const ENDLESS_FIRST_SPAWN_SEC = 1.5;
+export const ENDLESS_SNACK_REQUEST_PROB = 0.3;
+export const ENDLESS_MIXED_COLOR_PROB = 0.15;
+
+export interface SeatingPreviewResult {
+  readonly canSeat: boolean;
+  readonly matchedSeats: number;
+  readonly rejectReason?: ActionRejectReason;
+}
+
+function computeFacing(dx: number, dy: number, fallback: FacingDir): FacingDir {
+  if (Math.hypot(dx, dy) < 1e-4) return fallback;
+  if (Math.abs(dx) >= Math.abs(dy)) {
+    return dx >= 0 ? 'right' : 'left';
+  }
+  return dy >= 0 ? 'down' : 'up';
+}
+
+function moveToward(pos: Vec2, dest: Vec2, maxStep: number): { dist: number; dx: number; dy: number } {
+  const dx = dest.x - pos.x;
+  const dy = dest.y - pos.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist <= maxStep || dist < 1e-6) {
+    pos.x = dest.x;
+    pos.y = dest.y;
+    return { dist: 0, dx, dy };
+  }
+  const ratio = maxStep / dist;
+  pos.x += dx * ratio;
+  pos.y += dy * ratio;
+  return { dist: dist - maxStep, dx, dy };
+}
+
+function isActivelySeated(party: CustomerParty): boolean {
+  return (
+    party.state === 'READING_MENU' ||
+    party.state === 'READY_TO_ORDER' ||
+    party.state === 'WAITING_FOR_FOOD' ||
+    party.state === 'EATING' ||
+    party.state === 'READY_FOR_CHECK'
+  );
+}
+
+// ============================================================================
+// Tables Initialization & Mood Tier Calculation
+// ============================================================================
+
+export function createInitialTables(venueId: VenueId, tableCount: number): TableState[] {
+  const slots = VENUE_LAYOUTS[venueId].tables.slice(0, tableCount);
+  return slots.map((slot) => ({
+    id: slot.id,
+    tableNumber: slot.tableNumber,
+    capacity: slot.capacity,
+    pos: { x: slot.pos.x, y: slot.pos.y },
+    size: { width: slot.size.width, height: slot.size.height },
+    servicePos: { x: slot.servicePos.x, y: slot.servicePos.y },
+    seatOffsets: slot.seatOffsets.map((o) => ({ x: o.x, y: o.y })),
+    tableColors: Array<SeatColor | null>(slot.capacity).fill(slot.initialColor),
+    colorStreak: slot.initialColor !== null ? 1 : 0,
+    cleanState: 'clean',
+    occupiedByPartyId: null,
+    dirtyDishCount: 0,
+    wreckedTimer: 0,
+    rocketShielded: false,
+    snackRequestedDishId: null,
+  }));
+}
+
+export function computeMoodTier(
+  hearts: number,
+  blueHearts: boolean,
+  sootheSparkleTimer: number,
+): MoodTier {
+  if (blueHearts) {
+    return hearts <= FLASH_HEART_THRESHOLD ? 'critical' : 'annoyed';
+  }
+  if (hearts <= FLAMING_EYES_HEART_THRESHOLD) return 'flaming';
+  if (hearts <= FLASH_HEART_THRESHOLD) return 'critical';
+  if (hearts <= 1.6) return 'annoyed';
+  if (hearts <= 2.2) return 'neutral';
+  if (hearts >= 2.85 || (sootheSparkleTimer > 0 && hearts >= 2.0)) return 'ecstatic';
+  return 'happy';
+}
+
+// ============================================================================
+// Waiting Queue Management (5 Slots + Hugo Furst Cutting)
+// ============================================================================
+
+export function syncQueueSlotTargets(state: GameState): void {
+  const queueSlots = VENUE_LAYOUTS[state.venueId].stations.queueSlots;
+  for (let i = 0; i < state.waitingQueueIds.length; i++) {
+    const partyId = state.waitingQueueIds[i];
+    const party = state.parties.find((p) => p.id === partyId);
+    if (!party) continue;
+    const slotIdx = Math.min(i, queueSlots.length - 1);
+    party.queueSlot = slotIdx;
+    const slotPos = queueSlots[slotIdx];
+    party.targetPos = { x: slotPos.x, y: slotPos.y };
+    // Parties already waiting in line snap immediately to their reassigned queue slot so
+    // rendered sprite, interactive bounds, and tap hitboxes remain instantaneously aligned
+    // (zero mid-slide hitbox drift). ARRIVING parties continue walking in from the door.
+    if (party.state === 'WAITING_IN_LINE' || party.state === 'WAITING_BLUE_HEARTS') {
+      party.pos = { x: slotPos.x, y: slotPos.y };
+    }
+  }
+}
+
+export function insertPartyIntoWaitingQueue(state: GameState, party: CustomerParty): void {
+  const arch = CUSTOMER_ARCHETYPES[party.archetype];
+  if (arch.letsQueueCut) {
+    state.waitingQueueIds.push(party.id);
+  } else {
+    const firstHugoIdx = state.waitingQueueIds.findIndex((id) => {
+      const queued = state.parties.find((p) => p.id === id);
+      return queued !== undefined && CUSTOMER_ARCHETYPES[queued.archetype].letsQueueCut;
+    });
+    if (firstHugoIdx >= 0) {
+      state.waitingQueueIds.splice(firstHugoIdx, 0, party.id);
+    } else {
+      state.waitingQueueIds.push(party.id);
+    }
+  }
+  syncQueueSlotTargets(state);
+}
+
+export function removeFromWaitingQueue(state: GameState, partyId: string): void {
+  const idx = state.waitingQueueIds.indexOf(partyId);
+  if (idx >= 0) {
+    state.waitingQueueIds.splice(idx, 1);
+    syncQueueSlotTargets(state);
+  }
+  if (state.selectedPartyId === partyId) {
+    state.selectedPartyId = null;
+  }
+}
+
+// ============================================================================
+// Unified Heart Mutation, Patience Decay & Walkouts
+// ============================================================================
+
+export function computeLineDecayRate(state: GameState, party: CustomerParty): number {
+  const arch = CUSTOMER_ARCHETYPES[party.archetype];
+  let rate = arch.lineDecayPerSec;
+  if (state.activeBoosts.includes('patient_people')) {
+    rate *= BOOST_EFFECTS.patient_people.patienceDecayMult ?? PATIENT_PEOPLE_DECAY_MULT;
+  }
+  const hatRed = HATS[state.equippedHat]?.perk.patienceDecayReductionPct ?? 0;
+  rate *= 1 - hatRed / 100;
+  return rate;
+}
+
+export function computeSeatedDecayRate(state: GameState, party: CustomerParty): number {
+  const arch = CUSTOMER_ARCHETYPES[party.archetype];
+  let rate = arch.seatedDecayPerSec;
+  if (party.state === 'WAITING_FOR_FOOD') {
+    rate *= COOKING_PATIENCE_DECAY_MULT;
+  }
+  const boothMult =
+    getUpgradeTierEffect('plush_booths', state.upgrades.plush_booths).statDelta.seatedDecayMult ??
+    1.0;
+  rate *= boothMult;
+  if (state.activeBoosts.includes('patient_people')) {
+    rate *= BOOST_EFFECTS.patient_people.patienceDecayMult ?? PATIENT_PEOPLE_DECAY_MULT;
+  }
+  const hatRed = HATS[state.equippedHat]?.perk.patienceDecayReductionPct ?? 0;
+  rate *= 1 - hatRed / 100;
+  if (party.tableSizePenaltyActive) {
+    rate *= TABLE_SIZE_MISMATCH_DECAY_MULT;
+  }
+  return rate;
+}
+
+export function triggerAngryWalkout(
+  state: GameState,
+  party: CustomerParty,
+  pruneFloQueueTarget?: (state: GameState, predicate: (task: QueuedAction) => boolean) => void,
+): void {
+  if (state.status !== 'active' && state.status !== 'last_call') {
+    return;
+  }
+  if (
+    party.state === 'WALKOUT_ANGRY' ||
+    party.state === 'PAID_LEAVING' ||
+    party.state === 'WALKOUT_SKIP'
+  ) {
+    return;
+  }
+
+  const arch = CUSTOMER_ARCHETYPES[party.archetype];
+  const doorPos = VENUE_LAYOUTS[state.venueId].stations.doorPos;
+  const wasInLine =
+    party.state === 'WAITING_IN_LINE' ||
+    party.state === 'WAITING_BLUE_HEARTS' ||
+    party.state === 'ARRIVING';
+
+  const { signedPenalty } = applyWalkoutPenalty(state, wasInLine ? 'line' : 'seated');
+
+  if (wasInLine) {
+    removeFromWaitingQueue(state, party.id);
+  } else if (party.assignedTableId) {
+    const table = state.tables.find((t) => t.id === party.assignedTableId);
+    if (table) {
+      const hadFoodOnTable =
+        party.state === 'READY_FOR_CHECK' ||
+        party.state === 'EATING' ||
+        party.coursesRemaining < arch.defaultCourses;
+
+      table.occupiedByPartyId = null;
+      table.snackRequestedDishId = null;
+      table.rocketShielded = false;
+      if (hadFoodOnTable) {
+        table.cleanState = 'dirty';
+        table.dirtyDishCount = party.size;
+      } else {
+        table.cleanState = 'clean';
+        table.dirtyDishCount = 0;
+      }
+
+      if (arch.wrecksTableOnCritical) {
+        triggerVanRyderTableWreck(state, party, table);
+      }
+
+      cleanupOrphanedKitchenOrders(state, table.id, pruneFloQueueTarget);
+      state.hazards.rocketWarnings = state.hazards.rocketWarnings.filter(
+        (w) => w.tableId !== table.id,
+      );
+    }
+    state.hazards.paparazzi = state.hazards.paparazzi.filter((p) => p.targetPartyId !== party.id);
+  }
+
+  state.walkouts += 1;
+  recordWalkoutForObjective(state, party);
+
+  party.hearts = 0;
+  party.isFlashing = false;
+  party.hasFlamingEyes = !party.blueHearts;
+  party.moodTier = 'flaming';
+  party.state = 'WALKOUT_ANGRY';
+  party.assignedTableId = null;
+  party.queueSlot = null;
+  party.stateTimer = 0;
+  party.stateDuration = 0;
+  party.targetPos = { x: doorPos.x, y: doorPos.y };
+
+  state.pendingEvents.push({
+    type: 'PARTY_WALKOUT',
+    partyId: party.id,
+    archetype: party.archetype,
+    reason: 'angry',
+    pos: { x: party.pos.x, y: party.pos.y },
+    penalty: signedPenalty,
+    walkoutCount: state.walkouts,
+  });
+
+  if (state.walkouts >= state.maxWalkouts) {
+    finalizeShift(state, 'max_walkouts');
+  }
+}
+
+/**
+ * Unified heart mutation helper: updates hearts, flashing/flaming flags, moodTier,
+ * edge-triggered PARTY_CRITICAL events, Van Ryder triggers, and 0-heart angry walkout.
+ * Returns true if the party walked out.
+ */
+export function applyPartyHeartDelta(
+  state: GameState,
+  party: CustomerParty,
+  delta: number,
+  options?: {
+    suppressBossAttack?: boolean;
+    pruneFloQueueTarget?: (state: GameState, predicate: (task: QueuedAction) => boolean) => void;
+  },
+): boolean {
+  if (state.status !== 'active' && state.status !== 'last_call') {
+    return false;
+  }
+  if (
+    party.state === 'WALKOUT_ANGRY' ||
+    party.state === 'PAID_LEAVING' ||
+    party.state === 'WALKOUT_SKIP'
+  ) {
+    return false;
+  }
+
+  const prevHearts = party.hearts;
+  const prevFlashing = party.isFlashing;
+  const prevFlaming = party.hasFlamingEyes;
+
+  party.hearts = Math.max(0, Math.min(party.maxHearts, party.hearts + delta));
+  party.isFlashing = !party.blueHearts && party.hearts <= FLASH_HEART_THRESHOLD;
+  party.hasFlamingEyes = !party.blueHearts && party.hearts <= FLAMING_EYES_HEART_THRESHOLD;
+  party.moodTier = computeMoodTier(party.hearts, party.blueHearts, party.sootheSparkleTimer);
+
+  // Edge-triggered critical alerts (never per-tick spam)
+  if (!party.blueHearts && party.hearts > 0) {
+    if (!prevFlashing && party.isFlashing) {
+      state.pendingEvents.push({
+        type: 'PARTY_CRITICAL',
+        partyId: party.id,
+        pos: { x: party.pos.x, y: party.pos.y },
+        flamingEyes: false,
+      });
+    }
+    if (!prevFlaming && party.hasFlamingEyes) {
+      state.pendingEvents.push({
+        type: 'PARTY_CRITICAL',
+        partyId: party.id,
+        pos: { x: party.pos.x, y: party.pos.y },
+        flamingEyes: true,
+      });
+    }
+  }
+
+  // VIP Van Ryder heart-loss triggers (only while seated)
+  const arch = CUSTOMER_ARCHETYPES[party.archetype];
+  if (delta < 0 && party.assignedTableId !== null) {
+    if (
+      arch.triggersBossAttacks &&
+      !options?.suppressBossAttack &&
+      party.hearts > 0 &&
+      ((prevHearts > 2.0 && party.hearts <= 2.0) || (prevHearts > 1.0 && party.hearts <= 1.0))
+    ) {
+      spawnVipBossAttack(state, party);
+    }
+
+    if (
+      arch.wrecksTableOnCritical &&
+      prevHearts > VAN_RYDER_WRECK_HEART_THRESHOLD &&
+      party.hearts <= VAN_RYDER_WRECK_HEART_THRESHOLD
+    ) {
+      const table = state.tables.find((t) => t.id === party.assignedTableId);
+      if (table) {
+        triggerVanRyderTableWreck(state, party, table);
+      }
+    }
+  }
+
+  // Walkout at 0 hearts
+  if (party.hearts <= 0) {
+    const canWalkOut =
+      party.state === 'WAITING_IN_LINE' ||
+      party.state === 'WAITING_BLUE_HEARTS' ||
+      party.state === 'WALKING_TO_TABLE' ||
+      isActivelySeated(party);
+    if (canWalkOut) {
+      triggerAngryWalkout(state, party, options?.pruneFloQueueTarget);
+      return true;
+    }
+  }
+
+  return false;
+}
+
+// ============================================================================
+// Wave Spawning (Career & Endless)
+// ============================================================================
+
+function spawnPartyEntity(
+  state: GameState,
+  params: {
+    archetype: CustomerArchetypeId;
+    partySize: number;
+    colors: SeatColor[];
+    requestsSnack: boolean;
+  },
+): CustomerParty {
+  const arch = CUSTOMER_ARCHETYPES[params.archetype];
+  const venue = VENUES[state.venueId];
+  const doorPos = VENUE_LAYOUTS[state.venueId].stations.doorPos;
+
+  const snackEnabled =
+    state.mode === 'career'
+      ? Boolean(getLevelById(state.levelId)?.enableSnackOrders)
+      : ENDLESS_LEVELS[state.venueId].enableSnackOrders;
+  const wantsSnack = Boolean(
+    params.requestsSnack &&
+      snackEnabled &&
+      !arch.coffeeOnly &&
+      !arch.isVip &&
+      venue.snackDishId !== null,
+  );
+
+  const party: CustomerParty = {
+    id: allocateId(state, 'party'),
+    archetype: params.archetype,
+    isVip: arch.isVip,
+    size: params.partySize,
+    seatColors: [...params.colors],
+    hearts: arch.initialHearts,
+    maxHearts: arch.baseHearts,
+    blueHearts: arch.startsBlueHearts,
+    moodTier: computeMoodTier(arch.initialHearts, arch.startsBlueHearts, 0),
+    state: 'ARRIVING',
+    stateTimer: 0,
+    stateDuration: 0,
+    assignedTableId: null,
+    queueSlot: null,
+    pos: { x: doorPos.x, y: doorPos.y },
+    targetPos: { x: doorPos.x, y: doorPos.y },
+    facing: 'up',
+    coursesRemaining: arch.defaultCourses,
+    orderedDishId: null,
+    snackRequested: wantsSnack,
+    snackRequestedDishId: wantsSnack ? venue.snackDishId : null,
+    snackServed: false,
+    chatTimer: 0,
+    isFlashing: !arch.startsBlueHearts && arch.initialHearts <= FLASH_HEART_THRESHOLD,
+    hasFlamingEyes: !arch.startsBlueHearts && arch.initialHearts <= FLAMING_EYES_HEART_THRESHOLD,
+    escapeProgress: 0,
+    eatProgress: 0,
+    readProgress: 0,
+    tableSizePenaltyActive: false,
+    jukeboxAnnoyedTimer: 0,
+    sootheSparkleTimer: 0,
+    transformedFrom: null,
+    colorMatchedOnSeat: false,
+    spawnedAtSec: state.elapsedSec,
+  };
+
+  state.parties.push(party);
+  insertPartyIntoWaitingQueue(state, party);
+  state.partiesSpawned += 1;
+
+  state.pendingEvents.push({
+    type: 'PARTY_ARRIVED',
+    partyId: party.id,
+    archetype: party.archetype,
+    pos: { x: doorPos.x, y: doorPos.y },
+  });
+
+  return party;
+}
+
+export function stepWaveSpawner(state: GameState): void {
+  if (state.status !== 'active') {
+    return;
+  }
+
+  if (state.mode === 'career') {
+    const level = getLevelById(state.levelId);
+    if (!level) return;
+
+    while (state.nextWaveIndex < level.waves.length) {
+      const entry = level.waves[state.nextWaveIndex];
+      if (state.elapsedSec + TIMER_EPS < entry.delaySec) {
+        break;
+      }
+      if (state.waitingQueueIds.length >= MAX_QUEUE_SLOTS) {
+        break;
+      }
+
+      let colors: SeatColor[];
+      if (entry.colors && entry.colors.length === entry.partySize) {
+        colors = [...entry.colors];
+      } else {
+        const pick = pickOne(state.rngState, level.allowedColors);
+        state.rngState = pick.nextState;
+        colors = Array<SeatColor>(entry.partySize).fill(pick.value);
+      }
+
+      spawnPartyEntity(state, {
+        archetype: entry.archetype,
+        partySize: entry.partySize,
+        colors,
+        requestsSnack: Boolean(entry.requestsSnack),
+      });
+      state.nextWaveIndex += 1;
+    }
+    return;
+  }
+
+  // Endless Shift wave generator
+  const cfg = ENDLESS_LEVELS[state.venueId];
+  if (
+    state.elapsedSec + TIMER_EPS >= state.endlessNextSpawnSec &&
+    state.waitingQueueIds.length < MAX_QUEUE_SLOTS
+  ) {
+    const waveNum = Math.floor(state.partiesSpawned / cfg.partiesPerWave) + 1;
+    const posInWave = state.partiesSpawned % cfg.partiesPerWave;
+    state.endlessWave = waveNum;
+
+    let archetype: CustomerArchetypeId;
+    if (
+      waveNum % cfg.vipEveryNWaves === 0 &&
+      posInWave === Math.floor(cfg.partiesPerWave / 2)
+    ) {
+      archetype = VENUE_VIP_ARCHETYPE[state.venueId];
+    } else {
+      let selectedPool = cfg.archetypePoolByWave[0].archetypes;
+      for (const tier of cfg.archetypePoolByWave) {
+        if (tier.minWave <= waveNum) {
+          selectedPool = tier.archetypes;
+        }
+      }
+      const aPick = pickOne(state.rngState, selectedPool);
+      state.rngState = aPick.nextState;
+      archetype = aPick.value;
+    }
+
+    const arch = CUSTOMER_ARCHETYPES[archetype];
+    const maxCap = getMaxTableCapacity(state.venueId);
+    const validSizes = arch.allowedPartySizes.filter((s) => s <= maxCap);
+    let partySize: number;
+    if (arch.isVip || validSizes.length === 1) {
+      partySize = validSizes[0] ?? 2;
+    } else {
+      const sizeWeights = validSizes.map((s) => ({
+        item: s,
+        weight: s === 2 ? 55 : s === 4 ? 30 : s === 6 ? 10 : 5,
+      }));
+      const sPick = weightedPick(state.rngState, sizeWeights);
+      state.rngState = sPick.nextState;
+      partySize = sPick.value;
+    }
+
+    const primaryPick = pickOne(state.rngState, cfg.allowedColors);
+    state.rngState = primaryPick.nextState;
+    const primary = primaryPick.value;
+
+    let colors: SeatColor[];
+    const mixedRoll = nextFloat(state.rngState);
+    state.rngState = mixedRoll.nextState;
+    if (
+      waveNum >= 3 &&
+      partySize >= 2 &&
+      !arch.isVip &&
+      cfg.allowedColors.length > 1 &&
+      mixedRoll.value < ENDLESS_MIXED_COLOR_PROB
+    ) {
+      const otherColors = cfg.allowedColors.filter((c) => c !== primary);
+      const secPick = pickOne(state.rngState, otherColors);
+      state.rngState = secPick.nextState;
+      const split = Math.ceil(partySize / 2);
+      colors = Array.from({ length: partySize }, (_, idx) =>
+        idx < split ? primary : secPick.value,
+      );
+    } else {
+      colors = Array<SeatColor>(partySize).fill(primary);
+    }
+
+    const snackRoll = nextFloat(state.rngState);
+    state.rngState = snackRoll.nextState;
+    const requestsSnack =
+      cfg.enableSnackOrders &&
+      !arch.coffeeOnly &&
+      !arch.isVip &&
+      snackRoll.value < ENDLESS_SNACK_REQUEST_PROB;
+
+    spawnPartyEntity(state, {
+      archetype,
+      partySize,
+      colors,
+      requestsSnack,
+    });
+
+    const interval = Math.max(
+      cfg.minSpawnIntervalSec,
+      cfg.initialSpawnIntervalSec - (waveNum - 1) * cfg.spawnRampPerWaveSec,
+    );
+    state.endlessNextSpawnSec = state.elapsedSec + interval;
+  }
+}
+
+// ============================================================================
+// Seating Validation, Color Matching & Preview Helper (Single Source for M5 UI)
+// ============================================================================
+
+export function evaluateSeatingPreview(
+  state: GameState,
+  partyId: string,
+  tableId: string,
+): SeatingPreviewResult {
+  const party = state.parties.find((p) => p.id === partyId);
+  const table = state.tables.find((t) => t.id === tableId);
+  if (!party || !table) {
+    return { canSeat: false, matchedSeats: 0 };
+  }
+  if (party.state === 'WAITING_BLUE_HEARTS' || party.blueHearts) {
+    return { canSeat: false, matchedSeats: 0, rejectReason: 'hennui_needs_menu' };
+  }
+  if (party.state !== 'WAITING_IN_LINE') {
+    return { canSeat: false, matchedSeats: 0 };
+  }
+  if (table.wreckedTimer > 0) {
+    return { canSeat: false, matchedSeats: 0, rejectReason: 'table_wrecked' };
+  }
+  if (table.occupiedByPartyId !== null) {
+    return { canSeat: false, matchedSeats: 0, rejectReason: 'table_occupied' };
+  }
+  if (table.cleanState === 'dirty') {
+    return { canSeat: false, matchedSeats: 0, rejectReason: 'table_dirty' };
+  }
+  if (table.capacity < party.size) {
+    return { canSeat: false, matchedSeats: 0, rejectReason: 'table_too_small' };
+  }
+
+  let matchedSeats = 0;
+  for (let i = 0; i < party.seatColors.length; i++) {
+    if (table.tableColors[i] === party.seatColors[i]) {
+      matchedSeats += 1;
+    }
+  }
+  return { canSeat: true, matchedSeats };
+}
+
+function getSeatRejectMessage(reason: ActionRejectReason): string {
+  switch (reason) {
+    case 'hennui_needs_menu':
+      return 'Bring Hennui a Menu from the Podium first!';
+    case 'table_wrecked':
+      return 'This booth is wrecked — wait for repairs!';
+    case 'table_occupied':
+      return 'That booth is already occupied!';
+    case 'table_dirty':
+      return 'Clear the dirty dishes before seating!';
+    case 'table_too_small':
+      return 'This booth is too small for the party!';
+    default:
+      return 'Cannot seat party here!';
+  }
+}
+
+/**
+ * Seats a waiting party at a booth (hand-free, non-chain-breaking!).
+ * Handles validation, booth painting, mixed-color partial matches, color streak (1..5x),
+ * +1.0 color-match heart relief, and Klaus/Agora table size preferences.
+ */
+export function seatParty(state: GameState, partyId: string, tableId: string): boolean {
+  const party = state.parties.find((p) => p.id === partyId);
+  const table = state.tables.find((t) => t.id === tableId);
+  if (!party || !table) {
+    if (state.selectedPartyId === partyId) {
+      state.selectedPartyId = null;
+    }
+    return false;
+  }
+
+  const preview = evaluateSeatingPreview(state, partyId, tableId);
+  if (!preview.canSeat) {
+    if (state.selectedPartyId === partyId) {
+      state.selectedPartyId = null;
+    }
+    if (preview.rejectReason) {
+      state.pendingEvents.push({
+        type: 'ACTION_REJECTED',
+        reason: preview.rejectReason,
+        targetId: preview.rejectReason === 'hennui_needs_menu' ? party.id : table.id,
+        pos:
+          preview.rejectReason === 'hennui_needs_menu'
+            ? { x: party.pos.x, y: party.pos.y }
+            : { x: table.pos.x, y: table.pos.y },
+        message: getSeatRejectMessage(preview.rejectReason),
+      });
+    }
+    return false;
+  }
+
+  // 1. Positional seat color matching
+  let matchedSeats = 0;
+  let firstMatchedColor: SeatColor | null = null;
+  for (let i = 0; i < party.seatColors.length; i++) {
+    if (table.tableColors[i] === party.seatColors[i]) {
+      matchedSeats += 1;
+      if (firstMatchedColor === null) {
+        firstMatchedColor = party.seatColors[i];
+      }
+    }
+  }
+
+  // 2. Paint booth seats (clearing unseated residual slots ONLY on mismatch repaint)
+  for (let i = 0; i < table.capacity; i++) {
+    if (i < party.seatColors.length) {
+      table.tableColors[i] = party.seatColors[i];
+    } else if (matchedSeats === 0) {
+      table.tableColors[i] = null;
+    }
+  }
+
+  // 3. Award Color Match bonus & heart relief, OR reset streak to 1
+  const eventColor = firstMatchedColor ?? party.seatColors[0];
+  let colorBonus = 0;
+  if (matchedSeats >= 1) {
+    const res = awardColorMatch(state, table, matchedSeats, eventColor);
+    colorBonus = res.colorBonus;
+    party.colorMatchedOnSeat = true;
+    party.sootheSparkleTimer = SOOTHE_SPARKLE_DURATION_SEC;
+    applyPartyHeartDelta(state, party, COLOR_MATCH_HEART_RELIEF);
+  } else {
+    table.colorStreak = 1;
+    party.colorMatchedOnSeat = false;
+  }
+
+  // 4. Move party from waiting queue into WALKING_TO_TABLE
+  removeFromWaitingQueue(state, party.id);
+  table.occupiedByPartyId = party.id;
+  party.assignedTableId = table.id;
+  party.queueSlot = null;
+  party.state = 'WALKING_TO_TABLE';
+  party.stateTimer = 0;
+  party.stateDuration = 0;
+  party.targetPos = { x: table.pos.x, y: table.pos.y };
+
+  state.pendingEvents.push({
+    type: 'PARTY_SEATED',
+    partyId: party.id,
+    tableId: table.id,
+    pos: { x: table.pos.x, y: table.pos.y },
+    matchedSeats,
+    colorStreak: table.colorStreak,
+    colorBonus,
+    color: eventColor,
+  });
+
+  // 5. Klaus (dislikes 2-top) & Agora (dislikes 6-top) preference check (strictly after PARTY_SEATED!)
+  const arch = CUSTOMER_ARCHETYPES[party.archetype];
+  if (arch.dislikedTableSizes?.includes(table.capacity)) {
+    party.tableSizePenaltyActive = true;
+    applyPartyHeartDelta(state, party, -TABLE_SIZE_MISMATCH_HEART_PENALTY);
+  } else {
+    party.tableSizePenaltyActive = false;
+  }
+
+  return true;
+}
+
+// ============================================================================
+// Flo Interactions With Customers & Tables
+// ============================================================================
+
+function applyHugoChatDelayIfNeeded(state: GameState, party: CustomerParty): void {
+  const arch = CUSTOMER_ARCHETYPES[party.archetype];
+  if (arch.chatDelaySec <= 0) return;
+  if (
+    state.activeBoosts.includes('patient_people') &&
+    BOOST_EFFECTS.patient_people.skipHugoChat
+  ) {
+    return;
+  }
+  state.flo.taskTimer = Math.max(state.flo.taskTimer, arch.chatDelaySec);
+  party.chatTimer = arch.chatDelaySec;
+  state.flo.animState = 'soothe';
+  state.flo.vel = { x: 0, y: 0 };
+}
+
+/**
+ * Delivers a held Menu from Flo to a waiting guest (cures Hennui's blue hearts, rejected by Shakes).
+ * 100% chain-safe (DELIVER_MENU is in NON_BREAKING_ACTIONS).
+ */
+export function deliverMenuToWaitingParty(state: GameState, partyId: string): boolean {
+  const party = state.parties.find((p) => p.id === partyId);
+  if (!party || (party.state !== 'WAITING_IN_LINE' && party.state !== 'WAITING_BLUE_HEARTS')) {
+    return false;
+  }
+
+  const menuIdx = state.flo.hands.findIndex((item) => item.kind === 'MENU');
+  if (menuIdx < 0) {
+    return false;
+  }
+
+  const arch = CUSTOMER_ARCHETYPES[party.archetype];
+  if (arch.rejectsMenus) {
+    state.pendingEvents.push({
+      type: 'ACTION_REJECTED',
+      reason: 'shakes_rejects_menu',
+      targetId: party.id,
+      pos: { x: party.pos.x, y: party.pos.y },
+      message: 'Shakes McGee refuses menus — seat him for coffee!',
+    });
+    // Explicitly DO NOT consume the menu
+    return false;
+  }
+
+  state.flo.hands.splice(menuIdx, 1);
+  const prevHearts = party.hearts;
+  let curedHennui = false;
+
+  if (party.blueHearts) {
+    curedHennui = true;
+    party.blueHearts = false;
+    party.state = 'WAITING_IN_LINE';
+    party.sootheSparkleTimer = SOOTHE_SPARKLE_DURATION_SEC;
+    const curedTarget = Math.max(
+      HENNUI_CURED_HEARTS,
+      Math.min(party.maxHearts, party.hearts + arch.menuSootheBonus),
+    );
+    applyPartyHeartDelta(state, party, curedTarget - prevHearts);
+  } else {
+    party.sootheSparkleTimer = SOOTHE_SPARKLE_DURATION_SEC;
+    applyPartyHeartDelta(state, party, arch.menuSootheBonus);
+  }
+
+  state.flo.animState = 'soothe';
+  state.flo.taskTimer = Math.max(state.flo.taskTimer, 0.25);
+  state.flo.vel = { x: 0, y: 0 };
+
+  state.pendingEvents.push({
+    type: 'SOOTHE_MENU',
+    partyId: party.id,
+    pos: { x: party.pos.x, y: party.pos.y },
+    curedHennui,
+    heartsRestored: Math.max(0, party.hearts - prevHearts),
+  });
+
+  return true;
+}
+
+/**
+ * Delivers a cooked dish directly to a seated table (either carried by Flo or via Order Slingshot).
+ * Chainable DELIVER_FOOD (+50 * chain).
+ */
+export function deliverDishToTable(
+  state: GameState,
+  table: TableState,
+  party: CustomerParty,
+  dishId: string,
+  viaSlingshot: boolean,
+): boolean {
+  if (party.state !== 'WAITING_FOR_FOOD') {
+    return false;
+  }
+
+  if (!viaSlingshot) {
+    const idx = state.flo.hands.findIndex(
+      (item) => item.kind === 'COOKED_DISH' && item.tableId === table.id,
+    );
+    if (idx < 0) return false;
+    state.flo.hands.splice(idx, 1);
+  }
+
+  const arch = CUSTOMER_ARCHETYPES[party.archetype];
+  party.coursesRemaining = Math.max(0, party.coursesRemaining - 1);
+  party.orderedDishId = dishId;
+  party.state = 'EATING';
+  party.stateTimer = 0;
+  party.stateDuration = arch.eatDurationSec;
+  party.eatProgress = 0;
+  party.sootheSparkleTimer = SOOTHE_SPARKLE_DURATION_SEC;
+
+  applyPartyHeartDelta(state, party, FOOD_DELIVERED_HEART_RELIEF);
+  const award = awardChainableAction(state, 'DELIVER_FOOD');
+
+  state.pendingEvents.push({
+    type: 'DISH_SERVED',
+    partyId: party.id,
+    tableId: table.id,
+    dishId,
+    pos: { x: table.pos.x, y: table.pos.y },
+    points: award.totalPoints,
+    chainStreak: award.streak,
+  });
+
+  if (arch.triggersBossAttacks) {
+    spawnVipBossAttack(state, party);
+  }
+
+  if (!viaSlingshot) {
+    state.flo.animState = 'serve';
+    state.flo.taskTimer = Math.max(state.flo.taskTimer, 0.25);
+    state.flo.vel = { x: 0, y: 0 };
+    applyHugoChatDelayIfNeeded(state, party);
+  }
+
+  return true;
+}
+
+export function clearDirtyTable(state: GameState, table: TableState): boolean {
+  if (table.cleanState !== 'dirty' || table.occupiedByPartyId !== null) {
+    return false;
+  }
+  if (state.flo.hands.length >= state.flo.maxHands) {
+    state.pendingEvents.push({
+      type: 'ACTION_REJECTED',
+      reason: 'hands_full',
+      targetId: table.id,
+      pos: { x: table.pos.x, y: table.pos.y },
+      message: 'Hands full — clear dishes next!',
+    });
+    return false;
+  }
+
+  state.flo.hands.push({
+    kind: 'DIRTY_DISHES',
+    tableId: table.id,
+    dishCount: Math.max(1, table.dirtyDishCount),
+  });
+  table.cleanState = 'clean';
+  table.dirtyDishCount = 0;
+
+  const award = awardChainableAction(state, 'CLEAR_DISHES');
+  state.flo.animState = 'serve';
+  state.flo.taskTimer = Math.max(state.flo.taskTimer, 0.25);
+  state.flo.vel = { x: 0, y: 0 };
+
+  state.pendingEvents.push({
+    type: 'DISHES_CLEARED',
+    tableId: table.id,
+    pos: { x: table.pos.x, y: table.pos.y },
+    points: award.totalPoints,
+    chainStreak: award.streak,
+  });
+
+  return true;
+}
+
+/**
+ * Executes Flo's interaction upon arriving at a booth.
+ * Follows the exact harmonized priority order and supports double-tap Check+Bus gracefully.
+ */
+export function interactWithTable(
+  state: GameState,
+  tableId: string,
+  doubleTapBus: boolean = false,
+): boolean {
+  const table = state.tables.find((t) => t.id === tableId);
+  if (!table) return false;
+
+  // 1. Unoccupied wrecked table rejects with table_wrecked (occupied wrecked table still allows serving Van Ryder!)
+  if (table.wreckedTimer > 0 && table.occupiedByPartyId === null) {
+    state.pendingEvents.push({
+      type: 'ACTION_REJECTED',
+      reason: 'table_wrecked',
+      targetId: table.id,
+      pos: { x: table.pos.x, y: table.pos.y },
+      message: 'This booth is wrecked — wait for repairs!',
+    });
+    return false;
+  }
+
+  // 2. Unoccupied dirty table -> CLEAR_DISHES
+  if (table.occupiedByPartyId === null) {
+    if (table.cleanState === 'dirty') {
+      return clearDirtyTable(state, table);
+    }
+    return false;
+  }
+
+  const party = state.parties.find((p) => p.id === table.occupiedByPartyId);
+  if (!party) return false;
+
+  const arch = CUSTOMER_ARCHETYPES[party.archetype];
+  const doorPos = VENUE_LAYOUTS[state.venueId].stations.doorPos;
+
+  // 3. Check Ready -> PICK_UP_CHECK (hand-free!), plus optional double-tap CLEAR_DISHES
+  if (party.state === 'READY_FOR_CHECK') {
+    const award = awardCheckCollected(state, party);
+    state.partiesServed += 1;
+    recordPartyServedForObjective(state, party);
+
+    // Clear any lingering Paparazzi for this guest
+    state.hazards.paparazzi = state.hazards.paparazzi.filter((p) => p.targetPartyId !== party.id);
+
+    table.occupiedByPartyId = null;
+    table.cleanState = 'dirty';
+    table.dirtyDishCount = party.size;
+    table.snackRequestedDishId = null;
+
+    party.state = 'PAID_LEAVING';
+    party.assignedTableId = null;
+    party.stateTimer = 0;
+    party.stateDuration = 0;
+    party.targetPos = { x: doorPos.x, y: doorPos.y };
+
+    state.flo.animState = 'serve';
+    state.flo.taskTimer = Math.max(state.flo.taskTimer, 0.25);
+    state.flo.vel = { x: 0, y: 0 };
+
+    state.pendingEvents.push({
+      type: 'CHECK_COLLECTED',
+      partyId: party.id,
+      tableId: table.id,
+      pos: { x: table.pos.x, y: table.pos.y },
+      points: award.totalPoints,
+      tipCoins: award.tipCoins,
+      chainStreak: award.chainStreak,
+    });
+
+    applyHugoChatDelayIfNeeded(state, party);
+
+    if (doubleTapBus) {
+      if (table.wreckedTimer > 0) {
+        state.pendingEvents.push({
+          type: 'ACTION_REJECTED',
+          reason: 'table_wrecked',
+          targetId: table.id,
+          pos: { x: table.pos.x, y: table.pos.y },
+          message: 'Booth is wrecked — clear dishes once repaired!',
+        });
+      } else {
+        // Attempt immediate busing; emits 'hands_full' gracefully if full WITHOUT rolling back check!
+        clearDirtyTable(state, table);
+      }
+    }
+    return true;
+  }
+
+  // 4. Food Delivery (WAITING_FOR_FOOD + matching COOKED_DISH)
+  if (party.state === 'WAITING_FOR_FOOD' && !arch.coffeeOnly) {
+    const matchingDish = state.flo.hands.find(
+      (item): item is Extract<typeof item, { kind: 'COOKED_DISH' }> =>
+        item.kind === 'COOKED_DISH' && item.tableId === table.id,
+    );
+    if (matchingDish) {
+      return deliverDishToTable(state, table, party, matchingDish.dishId, false);
+    }
+  }
+
+  // 5. Shakes McGee Coffee Order (READY_TO_ORDER + coffeeOnly)
+  if (party.state === 'READY_TO_ORDER' && arch.coffeeOnly) {
+    const coffeeIdx = state.flo.hands.findIndex((item) => item.kind === 'COFFEE_CUP');
+    if (coffeeIdx < 0) {
+      state.pendingEvents.push({
+        type: 'ACTION_REJECTED',
+        reason: 'station_not_ready',
+        targetId: table.id,
+        pos: { x: table.pos.x, y: table.pos.y },
+        message: 'Shakes wants hot Coffee from the brewer!',
+      });
+      return false;
+    }
+
+    state.flo.hands.splice(coffeeIdx, 1);
+    party.coursesRemaining = Math.max(0, party.coursesRemaining - 1);
+    party.state = 'EATING';
+    party.stateTimer = 0;
+    party.stateDuration = arch.eatDurationSec;
+    party.eatProgress = 0;
+    party.sootheSparkleTimer = SOOTHE_SPARKLE_DURATION_SEC;
+
+    applyPartyHeartDelta(state, party, arch.coffeeSootheBonus);
+    const award = awardChainableAction(state, 'DELIVER_DRINK_OR_DESSERT');
+    recordCoffeeServedForObjective(state);
+
+    state.flo.animState = 'serve';
+    state.flo.taskTimer = Math.max(state.flo.taskTimer, 0.25);
+    state.flo.vel = { x: 0, y: 0 };
+
+    state.pendingEvents.push({
+      type: 'SNACK_OR_COFFEE_ORDER_SERVED',
+      partyId: party.id,
+      tableId: table.id,
+      kind: 'coffee',
+      pos: { x: table.pos.x, y: table.pos.y },
+      points: award.totalPoints,
+      chainStreak: award.streak,
+    });
+    return true;
+  }
+
+  // 6. Snack / Dessert Delivery (snackRequested + SNACK_PLATE)
+  if (party.snackRequested && !party.snackServed && isActivelySeated(party)) {
+    const snackIdx = state.flo.hands.findIndex((item) => item.kind === 'SNACK_PLATE');
+    if (snackIdx >= 0) {
+      state.flo.hands.splice(snackIdx, 1);
+      party.snackServed = true;
+      party.snackRequested = false;
+      table.snackRequestedDishId = null;
+      party.sootheSparkleTimer = SOOTHE_SPARKLE_DURATION_SEC;
+
+      applyPartyHeartDelta(state, party, FOOD_DELIVERED_HEART_RELIEF);
+      const award = awardChainableAction(state, 'DELIVER_DRINK_OR_DESSERT');
+      recordSnackServedForObjective(state);
+
+      state.flo.animState = 'serve';
+      state.flo.taskTimer = Math.max(state.flo.taskTimer, 0.25);
+      state.flo.vel = { x: 0, y: 0 };
+
+      state.pendingEvents.push({
+        type: 'SNACK_OR_COFFEE_ORDER_SERVED',
+        partyId: party.id,
+        tableId: table.id,
+        kind: 'snack',
+        pos: { x: table.pos.x, y: table.pos.y },
+        points: award.totalPoints,
+        chainStreak: award.streak,
+      });
+
+      if (arch.triggersBossAttacks) {
+        spawnVipBossAttack(state, party);
+      }
+      applyHugoChatDelayIfNeeded(state, party);
+      return true;
+    }
+  }
+
+  // 7. Take Order (READY_TO_ORDER + non-Shakes)
+  if (party.state === 'READY_TO_ORDER' && !arch.coffeeOnly) {
+    if (state.flo.hands.length < state.flo.maxHands) {
+      const venueDishes = MAIN_DISHES_BY_VENUE[state.venueId];
+      const pick = pickOne(state.rngState, venueDishes);
+      state.rngState = pick.nextState;
+      const dish = pick.value;
+
+      party.orderedDishId = dish.id;
+      party.state = 'WAITING_FOR_FOOD';
+      party.stateTimer = 0;
+      party.stateDuration = 0;
+      party.sootheSparkleTimer = SOOTHE_SPARKLE_DURATION_SEC;
+
+      state.flo.hands.push({
+        kind: 'ORDER_TICKET',
+        tableId: table.id,
+        dishId: dish.id,
+        tableNumber: table.tableNumber,
+      });
+
+      applyPartyHeartDelta(state, party, ORDER_TAKEN_HEART_RELIEF);
+      const award = awardChainableAction(state, 'TAKE_ORDER');
+
+      state.flo.animState = 'scribble';
+      state.flo.taskTimer = Math.max(state.flo.taskTimer, 0.25);
+      state.flo.vel = { x: 0, y: 0 };
+
+      state.pendingEvents.push({
+        type: 'ORDER_TAKEN',
+        partyId: party.id,
+        tableId: table.id,
+        dishId: dish.id,
+        pos: { x: table.pos.x, y: table.pos.y },
+        points: award.totalPoints,
+        chainStreak: award.streak,
+      });
+
+      applyHugoChatDelayIfNeeded(state, party);
+      return true;
+    }
+
+    // If hands are full AND not holding coffee to soothe/free a hand, reject hands_full
+    if (!state.flo.hands.some((item) => item.kind === 'COFFEE_CUP')) {
+      state.pendingEvents.push({
+        type: 'ACTION_REJECTED',
+        reason: 'hands_full',
+        targetId: table.id,
+        pos: { x: table.pos.x, y: table.pos.y },
+        message: 'Flo’s hands are full!',
+      });
+      return false;
+    }
+    // Otherwise fall through to step 8 to deliver soothing coffee and free a hand!
+  }
+
+  // 8. Soothing Coffee (non-Shakes seated party + COFFEE_CUP, chain-safe!)
+  if (!arch.coffeeOnly && isActivelySeated(party)) {
+    const coffeeIdx = state.flo.hands.findIndex((item) => item.kind === 'COFFEE_CUP');
+    if (coffeeIdx >= 0) {
+      state.flo.hands.splice(coffeeIdx, 1);
+      const prevHearts = party.hearts;
+      party.sootheSparkleTimer = SOOTHE_SPARKLE_DURATION_SEC;
+      applyPartyHeartDelta(state, party, arch.coffeeSootheBonus);
+      recordCoffeeServedForObjective(state);
+
+      state.flo.animState = 'soothe';
+      state.flo.taskTimer = Math.max(state.flo.taskTimer, 0.25);
+      state.flo.vel = { x: 0, y: 0 };
+
+      state.pendingEvents.push({
+        type: 'SOOTHE_COFFEE',
+        partyId: party.id,
+        tableId: table.id,
+        pos: { x: table.pos.x, y: table.pos.y },
+        heartsRestored: Math.max(0, party.hearts - prevHearts),
+      });
+
+      if (arch.triggersBossAttacks) {
+        spawnVipBossAttack(state, party);
+      }
+      applyHugoChatDelayIfNeeded(state, party);
+      return true;
+    }
+  }
+
+  // 9. Explicit mismatch rejection feedback
+  if (state.flo.hands.some((item) => item.kind === 'COOKED_DISH' && item.tableId !== table.id)) {
+    state.pendingEvents.push({
+      type: 'ACTION_REJECTED',
+      reason: 'wrong_table',
+      targetId: table.id,
+      pos: { x: table.pos.x, y: table.pos.y },
+      message: 'That dish belongs to another table!',
+    });
+    return false;
+  }
+
+  if (state.flo.hands.some((item) => item.kind === 'SNACK_PLATE') && !party.snackRequested) {
+    state.pendingEvents.push({
+      type: 'ACTION_REJECTED',
+      reason: 'no_snack_requested',
+      targetId: table.id,
+      pos: { x: table.pos.x, y: table.pos.y },
+      message: 'This booth did not request a snack!',
+    });
+    return false;
+  }
+
+  return false;
+}
+
+/**
+ * Instant non-disruptive interrupt catching Skip mid-escape.
+ * NEVER modifies Flo's queue/position or actionChain!
+ */
+export function catchEscapingSkip(state: GameState, partyId: string): boolean {
+  const party = state.parties.find((p) => p.id === partyId && p.state === 'SKIP_ESCAPING');
+  if (!party) {
+    return false;
+  }
+
+  const doorPos = VENUE_LAYOUTS[state.venueId].stations.doorPos;
+  const award = awardSkipCaught(state, party);
+  state.partiesServed += 1;
+  recordPartyServedForObjective(state, party);
+
+  party.state = 'PAID_LEAVING';
+  party.stateTimer = 0;
+  party.stateDuration = 0;
+  party.targetPos = { x: doorPos.x, y: doorPos.y };
+
+  state.pendingEvents.push({
+    type: 'SKIP_CAUGHT',
+    partyId: party.id,
+    pos: { x: party.pos.x, y: party.pos.y },
+    points: award.totalPoints,
+    tipCoins: award.tipCoins,
+  });
+
+  return true;
+}
+
+// ============================================================================
+// Per-Substep Customer FSM Tick (All 13 PartyStates)
+// ============================================================================
+
+export function stepCustomers(
+  state: GameState,
+  dt: number,
+  pruneFloQueueTarget?: (state: GameState, predicate: (task: QueuedAction) => boolean) => void,
+): void {
+  const doorPos = VENUE_LAYOUTS[state.venueId].stations.doorPos;
+  const toRemove = new Set<string>();
+
+  for (const party of state.parties) {
+    if (state.status !== 'active' && state.status !== 'last_call') {
+      break;
+    }
+
+    // Auxiliary timers
+    const nextAnnoyed = party.jukeboxAnnoyedTimer - dt;
+    party.jukeboxAnnoyedTimer = nextAnnoyed <= TIMER_EPS ? 0 : nextAnnoyed;
+    const prevSparkle = party.sootheSparkleTimer;
+    const nextSparkle = party.sootheSparkleTimer - dt;
+    party.sootheSparkleTimer = nextSparkle <= TIMER_EPS ? 0 : nextSparkle;
+    const nextChat = party.chatTimer - dt;
+    party.chatTimer = nextChat <= TIMER_EPS ? 0 : nextChat;
+    if (prevSparkle > 0 && party.sootheSparkleTimer === 0) {
+      party.moodTier = computeMoodTier(party.hearts, party.blueHearts, 0);
+    }
+
+    const arch = CUSTOMER_ARCHETYPES[party.archetype];
+
+    switch (party.state) {
+      case 'ARRIVING': {
+        const res = moveToward(party.pos, party.targetPos, PARTY_ARRIVE_SPEED_PX * dt);
+        party.facing = computeFacing(res.dx, res.dy, 'up');
+        party.stateTimer += dt;
+        if (res.dist <= ARRIVAL_SNAP_RADIUS_PX) {
+          party.pos.x = party.targetPos.x;
+          party.pos.y = party.targetPos.y;
+          party.facing = 'right';
+          party.stateTimer = 0;
+          party.stateDuration = 0;
+          party.state = party.blueHearts ? 'WAITING_BLUE_HEARTS' : 'WAITING_IN_LINE';
+        }
+        break;
+      }
+
+      case 'WAITING_BLUE_HEARTS':
+      case 'WAITING_IN_LINE': {
+        if (Math.hypot(party.pos.x - party.targetPos.x, party.pos.y - party.targetPos.y) > 0.5) {
+          moveToward(party.pos, party.targetPos, PARTY_QUEUE_SLIDE_SPEED_PX * dt);
+        }
+        party.facing = 'right';
+        party.stateTimer += dt;
+        const rate = computeLineDecayRate(state, party);
+        applyPartyHeartDelta(state, party, -rate * dt, { pruneFloQueueTarget });
+        break;
+      }
+
+      case 'WALKING_TO_TABLE': {
+        const res = moveToward(party.pos, party.targetPos, PARTY_SEAT_WALK_SPEED_PX * dt);
+        party.facing = computeFacing(res.dx, res.dy, 'right');
+        party.stateTimer += dt;
+        if (res.dist <= ARRIVAL_SNAP_RADIUS_PX) {
+          party.pos.x = party.targetPos.x;
+          party.pos.y = party.targetPos.y;
+          party.facing = 'down';
+          party.stateTimer = 0;
+
+          const table = party.assignedTableId
+            ? state.tables.find((t) => t.id === party.assignedTableId)
+            : undefined;
+          if (table && party.snackRequested && !party.snackServed) {
+            table.snackRequestedDishId = party.snackRequestedDishId;
+          }
+
+          if (arch.readDurationSec <= 0 || arch.coffeeOnly) {
+            party.state = 'READY_TO_ORDER';
+            party.stateDuration = 0;
+            party.readProgress = 1;
+          } else {
+            party.state = 'READING_MENU';
+            party.stateDuration = arch.readDurationSec;
+            party.readProgress = 0;
+          }
+        }
+        break;
+      }
+
+      case 'READING_MENU': {
+        party.stateTimer += dt;
+        party.readProgress = Math.min(1, party.stateTimer / Math.max(0.1, party.stateDuration));
+        if (party.stateTimer + TIMER_EPS >= party.stateDuration) {
+          party.state = 'READY_TO_ORDER';
+          party.stateTimer = 0;
+          party.stateDuration = 0;
+          party.readProgress = 1;
+          const table = party.assignedTableId
+            ? state.tables.find((t) => t.id === party.assignedTableId)
+            : undefined;
+          if (table && party.snackRequested && !party.snackServed) {
+            table.snackRequestedDishId = party.snackRequestedDishId;
+          }
+        }
+        break;
+      }
+
+      case 'READY_TO_ORDER':
+      case 'WAITING_FOR_FOOD':
+      case 'READY_FOR_CHECK': {
+        party.stateTimer += dt;
+        const rate = computeSeatedDecayRate(state, party);
+        applyPartyHeartDelta(state, party, -rate * dt, { pruneFloQueueTarget });
+        break;
+      }
+
+      case 'EATING': {
+        party.stateTimer += dt;
+        party.eatProgress = Math.min(1, party.stateTimer / Math.max(0.1, party.stateDuration));
+        if (party.stateTimer + TIMER_EPS >= party.stateDuration) {
+          party.eatProgress = 1;
+          party.orderedDishId = null;
+          party.stateTimer = 0;
+          party.stateDuration = 0;
+
+          const table = party.assignedTableId
+            ? state.tables.find((t) => t.id === party.assignedTableId)
+            : undefined;
+          const tableId = table?.id ?? party.assignedTableId ?? '';
+          const eventPos = table
+            ? { x: table.pos.x, y: table.pos.y }
+            : { x: party.pos.x, y: party.pos.y };
+
+          if (party.coursesRemaining > 0) {
+            party.state = 'READY_TO_ORDER';
+            state.pendingEvents.push({
+              type: 'PARTY_FINISHED_EATING',
+              partyId: party.id,
+              tableId,
+              pos: eventPos,
+              nextState: 'READY_TO_ORDER',
+            });
+          } else if (arch.escapesAfterEating) {
+            // Skip bolts toward the door!
+            party.snackRequested = false;
+            if (table) {
+              table.occupiedByPartyId = null;
+              table.cleanState = 'dirty';
+              table.dirtyDishCount = party.size;
+              table.snackRequestedDishId = null;
+            }
+            party.assignedTableId = null;
+            party.state = 'SKIP_ESCAPING';
+            party.stateDuration = SKIP_ESCAPE_DURATION_SEC;
+            party.escapeProgress = 0;
+            party.targetPos = { x: doorPos.x, y: doorPos.y };
+
+            state.pendingEvents.push({
+              type: 'PARTY_FINISHED_EATING',
+              partyId: party.id,
+              tableId,
+              pos: eventPos,
+              nextState: 'SKIP_ESCAPING',
+            });
+          } else {
+            party.snackRequested = false;
+            if (table) {
+              table.snackRequestedDishId = null;
+            }
+            party.state = 'READY_FOR_CHECK';
+            state.pendingEvents.push({
+              type: 'PARTY_FINISHED_EATING',
+              partyId: party.id,
+              tableId,
+              pos: eventPos,
+              nextState: 'READY_FOR_CHECK',
+            });
+          }
+        }
+        break;
+      }
+
+      case 'SKIP_ESCAPING': {
+        const prevTimer = party.stateTimer;
+        const duration = party.stateDuration > 0 ? party.stateDuration : SKIP_ESCAPE_DURATION_SEC;
+        party.stateTimer += dt;
+        const frac = Math.min(1, dt / Math.max(dt, duration - prevTimer));
+        const dx = party.targetPos.x - party.pos.x;
+        const dy = party.targetPos.y - party.pos.y;
+        party.pos.x += dx * frac;
+        party.pos.y += dy * frac;
+        party.facing = computeFacing(dx, dy, 'left');
+        party.escapeProgress = Math.min(1, party.stateTimer / duration);
+
+        if (party.stateTimer + TIMER_EPS >= duration) {
+          party.pos.x = doorPos.x;
+          party.pos.y = doorPos.y;
+          party.escapeProgress = 1;
+          party.state = 'WALKOUT_SKIP';
+          party.stateTimer = 0;
+          party.stateDuration = WALKOUT_SKIP_LINGER_SEC;
+
+          const { signedPenalty } = applyWalkoutPenalty(state, 'skip_escaped');
+          state.walkouts += 1;
+          recordWalkoutForObjective(state, party);
+
+          state.pendingEvents.push({
+            type: 'PARTY_WALKOUT',
+            partyId: party.id,
+            archetype: party.archetype,
+            reason: 'skip_escaped',
+            pos: { x: party.pos.x, y: party.pos.y },
+            penalty: signedPenalty,
+            walkoutCount: state.walkouts,
+          });
+
+          if (state.walkouts >= state.maxWalkouts) {
+            finalizeShift(state, 'max_walkouts');
+          }
+        }
+        break;
+      }
+
+      case 'PAID_LEAVING': {
+        party.stateTimer += dt;
+        const res = moveToward(party.pos, doorPos, PARTY_LEAVE_SPEED_PX * dt);
+        party.facing = computeFacing(res.dx, res.dy, 'left');
+        if (res.dist <= EXIT_REMOVE_RADIUS_PX || party.stateTimer + TIMER_EPS >= 5.0) {
+          toRemove.add(party.id);
+        }
+        break;
+      }
+
+      case 'WALKOUT_ANGRY': {
+        party.stateTimer += dt;
+        const res = moveToward(party.pos, doorPos, PARTY_WALKOUT_SPEED_PX * dt);
+        party.facing = computeFacing(res.dx, res.dy, 'left');
+        if (res.dist <= EXIT_REMOVE_RADIUS_PX || party.stateTimer + TIMER_EPS >= 5.0) {
+          toRemove.add(party.id);
+        }
+        break;
+      }
+
+      case 'WALKOUT_SKIP': {
+        party.stateTimer += dt;
+        if (party.stateTimer + TIMER_EPS >= WALKOUT_SKIP_LINGER_SEC) {
+          toRemove.add(party.id);
+        }
+        break;
+      }
+    }
+  }
+
+  if (toRemove.size > 0) {
+    state.parties = state.parties.filter((p) => !toRemove.has(p.id));
+  }
+
+  if (state.status === 'active' || state.status === 'last_call') {
+    syncLiveObjectiveState(state);
+  }
+}

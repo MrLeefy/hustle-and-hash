@@ -1,0 +1,232 @@
+import { useEffect, useState } from 'react';
+import {
+  DECOR_LIST,
+  UPGRADE_LIST,
+  VENUE_LIST,
+  VENUES,
+  getUpgradeDisplayName,
+} from '../../data';
+import type { DecorId, SaveData, UpgradeId, VenueId } from '../../types';
+import { hasShortcutModifierKey } from '../helpers/inputMapping';
+import { isVenueUnlocked } from '../helpers/shiftFlow';
+
+export interface UpgradeShopModalProps {
+  save: SaveData;
+  initialVenueId: VenueId;
+  onBuyUpgrade: (venueId: VenueId, upgradeId: UpgradeId) => void;
+  onSelectDecor: (venueId: VenueId, decorId: DecorId) => void;
+  onClose: () => void;
+}
+
+export function UpgradeShopModal({
+  save,
+  initialVenueId,
+  onBuyUpgrade,
+  onSelectDecor,
+  onClose,
+}: UpgradeShopModalProps) {
+  const safeInitial = isVenueUnlocked(save, initialVenueId) ? initialVenueId : 'greasy_spoon';
+  const [shopVenueId, setShopVenueId] = useState<VenueId>(safeInitial);
+
+  useEffect(() => {
+    if (!isVenueUnlocked(save, shopVenueId)) {
+      setShopVenueId('greasy_spoon');
+    }
+  }, [save, shopVenueId]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (hasShortcutModifierKey(event)) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
+  const activeUpgrades = UPGRADE_LIST.filter((cfg) => cfg.availableVenues.includes(shopVenueId));
+  const venueUpgradeTiers = save.upgradesByVenue[shopVenueId];
+  const venueDecor = save.decorByVenue[shopVenueId];
+
+  return (
+    <div className="modal-backdrop modal-backdrop-top" role="presentation" onClick={onClose}>
+      <div
+        className="modal-panel catalog-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="shop-heading"
+        data-testid="modal-upgrade-shop"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="modal-header">
+          <div>
+            <h2 id="shop-heading" className="modal-title">
+              Diner Supply &amp; Upgrade Shop
+            </h2>
+          </div>
+          <div
+            className="bank-pill"
+            data-testid="shop-coin-bank"
+            data-coins={save.coins}
+          >
+            <span>🪙</span>
+            <span>{save.coins.toLocaleString()}</span>
+          </div>
+        </div>
+
+        <div className="modal-body">
+          <div className="shop-venue-pills" role="tablist" aria-label="Shop venue selector">
+            {VENUE_LIST.map((venue) => {
+              const unlocked = isVenueUnlocked(save, venue.id);
+              const selected = venue.id === shopVenueId;
+              return (
+                <button
+                  key={venue.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  disabled={!unlocked}
+                  className={`btn-enamel btn-sm ${selected ? 'btn-gold' : 'btn-chrome'}`}
+                  onClick={() => setShopVenueId(venue.id)}
+                >
+                  {!unlocked ? '🔒 ' : ''}
+                  {venue.name}
+                </button>
+              );
+            })}
+          </div>
+
+          <h3 className="section-heading">
+            <span>{VENUES[shopVenueId].name} Equipment Upgrades</span>
+            <span style={{ fontSize: 12, color: '#5c4134' }}>
+              Visible live on the dining floor!
+            </span>
+          </h3>
+
+          <div className="upgrade-grid">
+            {activeUpgrades.map((cfg) => {
+              const currentTier = venueUpgradeTiers[cfg.id] ?? 0;
+              const isMaxed = currentTier >= cfg.maxTier;
+              const curEffect = cfg.tiers[Math.min(currentTier, cfg.tiers.length - 1)];
+              const nextEffect = !isMaxed ? cfg.tiers[currentTier + 1] : null;
+              const canAfford = nextEffect ? save.coins >= nextEffect.costCoins : false;
+              const displayName = getUpgradeDisplayName(cfg.id, shopVenueId);
+
+              return (
+                <article
+                  key={cfg.id}
+                  className="upgrade-card"
+                  data-testid={`upgrade-card-${cfg.id}`}
+                  data-tier={currentTier}
+                  data-max-tier={cfg.maxTier}
+                >
+                  <div className="upgrade-card-head">
+                    <span className="upgrade-card-name">{displayName}</span>
+                    <div className="tier-pips" aria-label={`Tier ${currentTier} of ${cfg.maxTier}`}>
+                      {Array.from({ length: cfg.maxTier }, (_, idx) => (
+                        <span
+                          key={idx}
+                          className={`tier-pip ${idx < currentTier ? 'tier-pip-filled' : ''}`}
+                        />
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="upgrade-summary">
+                    <strong>Current:</strong> {curEffect.title} — {curEffect.summary}
+                  </div>
+
+                  {nextEffect ? (
+                    <div className="upgrade-next">
+                      Next: {nextEffect.title} ({nextEffect.summary})
+                    </div>
+                  ) : (
+                    <div className="upgrade-next" style={{ color: '#1b7f3c' }}>
+                      ★ Fully Upgraded!
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    style={{ marginTop: 'auto' }}
+                    className={`btn-enamel btn-sm ${isMaxed ? 'btn-gold' : canAfford ? 'btn-green' : 'btn-chrome'}`}
+                    data-testid={`btn-buy-upgrade-${cfg.id}`}
+                    disabled={isMaxed || !canAfford}
+                    onClick={() => onBuyUpgrade(shopVenueId, cfg.id)}
+                  >
+                    {isMaxed
+                      ? 'MAXED!'
+                      : `Upgrade (${nextEffect?.costCoins ?? 0} 🪙)`}
+                  </button>
+                </article>
+              );
+            })}
+          </div>
+
+          <h3 className="section-heading">
+            <span>Cosmetic Diner Decor</span>
+            <span style={{ fontSize: 12, color: '#5c4134' }}>
+              Unlocked themes can be equipped across all venues!
+            </span>
+          </h3>
+
+          <div className="decor-grid">
+            {DECOR_LIST.map((decor) => {
+              const isOwned = save.ownedDecor.includes(decor.id) || decor.costCoins === 0;
+              const isEquipped = venueDecor[decor.slot] === decor.id;
+              const unaffordable = !isOwned && save.coins < decor.costCoins;
+
+              const actionLabel = isEquipped
+                ? '✓ Equipped'
+                : isOwned
+                  ? 'Equip (Free)'
+                  : `Buy & Equip (${decor.costCoins} 🪙)`;
+
+              return (
+                <button
+                  key={decor.id}
+                  type="button"
+                  className="decor-card"
+                  data-testid={`decor-card-${decor.id}`}
+                  data-slot={decor.slot}
+                  data-owned={String(isOwned)}
+                  data-equipped={String(isEquipped)}
+                  aria-pressed={isEquipped}
+                  disabled={unaffordable}
+                  onClick={() => {
+                    if (isOwned && isEquipped) return;
+                    onSelectDecor(shopVenueId, decor.id);
+                  }}
+                >
+                  <div className="decor-swatch-row">
+                    <span className="decor-swatch" aria-hidden="true">
+                      <span style={{ backgroundColor: decor.previewColors[0] }} />
+                      <span style={{ backgroundColor: decor.previewColors[1] }} />
+                    </span>
+                    <span className="decor-slot-tag">{decor.slot}</span>
+                  </div>
+                  <span className="decor-name">{decor.name}</span>
+                  <span className="upgrade-summary">{decor.description}</span>
+                  <span className="decor-action-label">{actionLabel}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="modal-footer" style={{ justifyContent: 'flex-end' }}>
+          <button
+            type="button"
+            className="btn-enamel btn-cherry"
+            data-testid="btn-close-shop"
+            onClick={onClose}
+          >
+            Done Shopping
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

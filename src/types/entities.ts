@@ -1,0 +1,508 @@
+// Wave-0 Frozen Contract — Layer 0 (zero internal imports, 100% pure types).
+
+export interface Vec2 {
+  x: number;
+  y: number;
+}
+
+export interface Size {
+  width: number;
+  height: number;
+}
+
+export interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export type FacingDir = 'left' | 'right' | 'up' | 'down';
+
+export type SeatColor = 'red' | 'blue' | 'green' | 'yellow' | 'purple';
+
+export type ColorblindShape = 'diamond' | 'circle' | 'triangle' | 'star' | 'square';
+
+export type VenueId = 'greasy_spoon' | 'deep_sea' | 'rocket_diner';
+
+/**
+ * Canonical 2014 Diner Dash table-service roster:
+ * 12 Tier-1 customers + 3 Venue Boss VIPs.
+ * Strictly 100% booth/table-side dining (zero pickup-counter service archetypes).
+ */
+export type CustomerArchetypeId =
+  | 'rosie'
+  | 'barb'
+  | 'bernie'
+  | 'shakes'
+  | 'skip'
+  | 'norbert'
+  | 'kingston'
+  | 'hennui'
+  | 'maddie'
+  | 'hugo'
+  | 'klaus'
+  | 'agora'
+  | 'vip_gordon'
+  | 'vip_lina'
+  | 'vip_van_ryder';
+
+/** Exact 13 customer party lifecycle states (PROJECT.md § Interface Contracts #2). */
+export type PartyState =
+  | 'ARRIVING'
+  | 'WAITING_IN_LINE'
+  | 'WAITING_BLUE_HEARTS'
+  | 'WALKING_TO_TABLE'
+  | 'READING_MENU'
+  | 'READY_TO_ORDER'
+  | 'WAITING_FOR_FOOD'
+  | 'EATING'
+  | 'READY_FOR_CHECK'
+  | 'SKIP_ESCAPING'
+  | 'PAID_LEAVING'
+  | 'WALKOUT_ANGRY'
+  | 'WALKOUT_SKIP';
+
+/** 6 expressive facial/patience tiers synchronized with heart meter. */
+export type MoodTier =
+  | 'ecstatic'
+  | 'happy'
+  | 'neutral'
+  | 'annoyed'
+  | 'critical'
+  | 'flaming';
+
+export interface CustomerParty {
+  id: string;
+  archetype: CustomerArchetypeId;
+  isVip: boolean;
+  /** Number of guests in party (1, 2, 4, or 6). */
+  size: number;
+  /** Per-member outfit colors (length === size; supports mixed-color parties). */
+  seatColors: SeatColor[];
+  /** Continuous patience hearts in [0.0, maxHearts]. */
+  hearts: number;
+  maxHearts: number;
+  /** True for Hennui while awaiting a Menu from the Podium before seating. */
+  blueHearts: boolean;
+  moodTier: MoodTier;
+  state: PartyState;
+  /** Seconds elapsed in current state. */
+  stateTimer: number;
+  /** Target duration in seconds for timed states (0 for open-ended wait states). */
+  stateDuration: number;
+  assignedTableId: string | null;
+  /** 0..4 while waiting in line, null once seated or leaving. */
+  queueSlot: number | null;
+  pos: Vec2;
+  targetPos: Vec2;
+  facing: FacingDir;
+  /** Courses left to order/receive (1 normal, 2 VIP Gordon, 2–3 coffee rounds for Shakes). */
+  coursesRemaining: number;
+  /** Cookie dish ID currently ordered (null for Shakes coffee-only or before ordering). */
+  orderedDishId: string | null;
+  /** Venue 2+ side snack/dessert request state. */
+  snackRequested: boolean;
+  snackRequestedDishId: string | null;
+  snackServed: boolean;
+  /** Hugo Furst table-chat hold timer in seconds (0 when not chatting). */
+  chatTimer: number;
+  /** True when hearts <= 1.0 (and not blueHearts) -> 3Hz warning flash. */
+  isFlashing: boolean;
+  /** True when hearts <= 0.35 (and not blueHearts) -> flaming eyes + steam puffs. */
+  hasFlamingEyes: boolean;
+  /** Normalized 0..1 progress for Skip's escape sprint toward the exit door. */
+  escapeProgress: number;
+  /** Normalized 0..1 progress while EATING. */
+  eatProgress: number;
+  /** Normalized 0..1 progress while READING_MENU. */
+  readProgress: number;
+  /** True when Klaus is at a 2-top or Agora is at a 6-top (accelerated decay). */
+  tableSizePenaltyActive: boolean;
+  /** Remaining seconds for Kingston's annoyed ear-covering animation after Jukebox. */
+  jukeboxAnnoyedTimer: number;
+  /** Remaining seconds for ecstatic sparkle burst right after soothing/color-match. */
+  sootheSparkleTimer: number;
+  /** Original archetype if morphed by Van Ryder's uncancelled character_transform attack. */
+  transformedFrom: CustomerArchetypeId | null;
+  /** True if at least 1 seat color matched when seated. */
+  colorMatchedOnSeat: boolean;
+  /** Simulation timestamp (elapsedSec) when party spawned. */
+  spawnedAtSec: number;
+}
+
+export type TableCleanState = 'clean' | 'dirty';
+
+export type TableCapacity = 2 | 4 | 6;
+
+export interface TableState {
+  id: string;
+  /** 1-based table number displayed on booth badge & Kitchen Pass plates. */
+  tableNumber: number;
+  capacity: TableCapacity;
+  /** Center position in canonical 1280x720 virtual world. */
+  pos: Vec2;
+  /** Full booth + seating bounding dimensions for nav-mesh & hit-test. */
+  size: Size;
+  /** Walkable floor spot adjacent to the table where Flo stands to serve. */
+  servicePos: Vec2;
+  /** Per-seat relative offsets from pos (length === capacity). */
+  seatOffsets: Vec2[];
+  /** Per-seat painted booth color (length === capacity; null = unclaimed tan vinyl). */
+  tableColors: (SeatColor | null)[];
+  /** Consecutive color-match streak on this booth (0 unpainted, 1..5 active). */
+  colorStreak: number;
+  cleanState: TableCleanState;
+  occupiedByPartyId: string | null;
+  /** Visual stack size of dirty dishes (0 when clean). */
+  dirtyDishCount: number;
+  /** Remaining seconds while wrecked by VIP Van Ryder (0 = usable). */
+  wreckedTimer: number;
+  /** True while actively shielded from a Rocket Diner exhaust blast. */
+  rocketShielded: boolean;
+  /** Mirrors seated party's active snack/dessert request dish ID, if any. */
+  snackRequestedDishId: string | null;
+}
+
+/** Exact 5 official 2014 chainable actions (Glu FAQ #275). */
+export type ChainableActionType =
+  | 'TAKE_ORDER'
+  | 'DELIVER_FOOD'
+  | 'DELIVER_DRINK_OR_DESSERT'
+  | 'PICK_UP_CHECK'
+  | 'CLEAR_DISHES';
+
+/**
+ * Official 2014 non-chain-breaking actions (7 utility/service actions + station pickups + instant interrupts).
+ * None of these reset ActionChainState.streak.
+ */
+export type NonBreakingActionType =
+  | 'DROP_ORDER_WHEEL'
+  | 'DROP_DISH_BIN'
+  | 'CLEAN_SPILL'
+  | 'DELIVER_MENU'
+  | 'DELIVER_SOOTHING_COFFEE'
+  | 'SEAT_CUSTOMER'
+  | 'ACTIVATE_JUKEBOX'
+  | 'PICK_UP_COOKED_DISH'
+  | 'PICK_UP_COFFEE'
+  | 'PICK_UP_MENU'
+  | 'PICK_UP_SNACK'
+  | 'SHIELD_ROCKET'
+  | 'CATCH_SKIP'
+  | 'SHOO_PAPARAZZI'
+  | 'CANCEL_BOSS_ATTACK';
+
+/** Action tags that can be placed into Flo's FIFO movement queue. */
+export type FloQueuedActionType =
+  | ChainableActionType
+  | 'DROP_ORDER_WHEEL'
+  | 'DROP_DISH_BIN'
+  | 'CLEAN_SPILL'
+  | 'DELIVER_MENU'
+  | 'DELIVER_SOOTHING_COFFEE'
+  | 'ACTIVATE_JUKEBOX'
+  | 'PICK_UP_COOKED_DISH'
+  | 'PICK_UP_COFFEE'
+  | 'PICK_UP_MENU'
+  | 'PICK_UP_SNACK'
+  | 'SHIELD_ROCKET'
+  | 'INTERACT_TABLE';
+
+/** Exact 6 carryable hand item variants (PROJECT.md § Interface Contracts #2). */
+export type CarryItem =
+  | { kind: 'ORDER_TICKET'; tableId: string; dishId: string; tableNumber?: number }
+  | { kind: 'COOKED_DISH'; tableId: string; dishId: string; tableNumber?: number }
+  | { kind: 'COFFEE_CUP' }
+  | { kind: 'MENU' }
+  | { kind: 'SNACK_PLATE'; dishId: string }
+  | { kind: 'DIRTY_DISHES'; tableId: string; dishCount?: number };
+
+export interface QueuedAction {
+  id: string;
+  actionType: FloQueuedActionType;
+  targetId: string;
+  targetPos: Vec2;
+  /** Pass slot index when actionType === 'PICK_UP_COOKED_DISH'. */
+  slotIndex?: number;
+  /** True when queued via the 2014 double-tap Check+Bus shortcut. */
+  doubleTapBus?: boolean;
+}
+
+export type FloAnimState =
+  | 'idle'
+  | 'walk'
+  | 'skate_dash'
+  | 'vault'
+  | 'scribble'
+  | 'serve'
+  | 'mop_spill'
+  | 'soothe'
+  | 'celebrate';
+
+export interface FloState {
+  pos: Vec2;
+  vel: Vec2;
+  facing: FacingDir;
+  /** Current effective movement speed in logical px/s (shoes + hat + Fast Flo boost). */
+  speed: number;
+  /** 2 by default; 4 when 'carry_four' boost is active. */
+  maxHands: 2 | 4;
+  hands: CarryItem[];
+  /** FIFO queued tasks (max 8). */
+  queue: QueuedAction[];
+  currentTask: QueuedAction | null;
+  /** Nav-mesh path waypoints from pos toward currentTask.targetPos. */
+  waypoints: Vec2[];
+  /** Remaining duration for active in-place interaction (scribble, mop, chat). */
+  taskTimer: number;
+  /** True while Fast Flo is jumping directly across a table. */
+  isVaulting: boolean;
+  /** 0..1 parabolic jump arc progress while isVaulting is true. */
+  vaultProgress: number;
+  animState: FloAnimState;
+  animTimer: number;
+  /** 0 = base sneakers, 1 = striped, 2 = turbo flats, 3 = retro roller skates. */
+  shoeTier: number;
+  equippedHat: HatId;
+}
+
+export interface OrderWheelTicket {
+  id: string;
+  tableId: string;
+  tableNumber: number;
+  partyId: string;
+  dishId: string;
+  placedAtSec: number;
+}
+
+export interface StoveSlotState {
+  slotIndex: number;
+  ticketId: string | null;
+  tableId: string | null;
+  tableNumber: number | null;
+  partyId: string | null;
+  dishId: string | null;
+  cookElapsed: number;
+  cookDuration: number;
+  /** 0..1 radial cooking progress. */
+  progress: number;
+  /** 'holding_ready' implements authentic zero-burn pass backpressure. */
+  status: 'empty' | 'cooking' | 'holding_ready';
+}
+
+export interface PassSlotState {
+  slotIndex: number;
+  pos: Vec2;
+  ticketId: string | null;
+  tableId: string | null;
+  tableNumber: number | null;
+  partyId: string | null;
+  dishId: string | null;
+  readyAtSec: number | null;
+}
+
+export interface SlingshotProjectile {
+  id: string;
+  tableId: string;
+  partyId: string;
+  dishId: string;
+  fromPos: Vec2;
+  toPos: Vec2;
+  /** 0..1 airborne arc progress. */
+  progress: number;
+}
+
+export type CookieAnimState = 'idle' | 'cooking' | 'plating' | 'slingshot' | 'celebrate';
+
+export interface KitchenState {
+  orderWheelPos: Vec2;
+  orderWheel: OrderWheelTicket[];
+  /** Seconds remaining for chrome wheel spin animation after ticket drop. */
+  orderWheelSpinTimer: number;
+  stoveSlots: StoveSlotState[];
+  passSlots: PassSlotState[];
+  /** 2..4 based on stove_grill upgrade. */
+  maxStoveSlots: number;
+  /** 4..6 based on pass_heat_lamp upgrade. */
+  maxPassSlots: number;
+  cookSpeedMultiplier: number;
+  cookiePos: Vec2;
+  cookieTargetX: number;
+  cookieAnimState: CookieAnimState;
+  cookieAnimTimer: number;
+  slingshotActive: boolean;
+  slingshotProjectiles: SlingshotProjectile[];
+}
+
+export type BombableStationId = 'coffee' | 'podium' | 'jukebox' | 'snack';
+
+export interface CoffeeStationState {
+  pos: Vec2;
+  servicePos: Vec2;
+  tier: number;
+  readyCups: number;
+  maxCups: number;
+  brewTimer: number;
+  brewDuration: number;
+  disabledCooldowns: number;
+  disabledTimer: number;
+}
+
+export interface PodiumStationState {
+  pos: Vec2;
+  servicePos: Vec2;
+  tier: number;
+  readyMenus: number;
+  maxMenus: number;
+  restockTimer: number;
+  restockDuration: number;
+  disabledCooldowns: number;
+  disabledTimer: number;
+}
+
+export interface JukeboxStationState {
+  pos: Vec2;
+  servicePos: Vec2;
+  unlocked: boolean;
+  tier: number;
+  cooldownTimer: number;
+  cooldownDuration: number;
+  playingTimer: number;
+  disabledCooldowns: number;
+  disabledTimer: number;
+}
+
+export interface SnackStationState {
+  pos: Vec2;
+  servicePos: Vec2;
+  unlocked: boolean;
+  tier: number;
+  snackDishId: string | null;
+  readySnacks: number;
+  maxSnacks: number;
+  restockTimer: number;
+  restockDuration: number;
+  disabledCooldowns: number;
+  disabledTimer: number;
+}
+
+export interface DishBinState {
+  pos: Vec2;
+  servicePos: Vec2;
+  tier: number;
+  stackedCount: number;
+  clearBonusMultiplier: number;
+}
+
+export type HelperKind = 'moppo' | 'swabbo' | 'divert_o';
+
+export interface HelperBotState {
+  kind: HelperKind;
+  owned: boolean;
+  dockPos: Vec2;
+  pos: Vec2;
+  state: 'docked' | 'moving_to_target' | 'working' | 'returning';
+  targetHazardId: string | null;
+  workTimer: number;
+  workDuration: number;
+  speed: number;
+}
+
+export interface StationStates {
+  coffee: CoffeeStationState;
+  podium: PodiumStationState;
+  jukebox: JukeboxStationState;
+  snack: SnackStationState;
+  dishBin: DishBinState;
+  helper: HelperBotState | null;
+}
+
+export interface SpillHazard {
+  id: string;
+  pos: Vec2;
+  radius: number;
+  ageSec: number;
+  /** Becomes true after 6.0s; drains adjacent seated tables' hearts. */
+  isStinking: boolean;
+  nearTableId: string | null;
+  claimedByHelper: boolean;
+}
+
+export interface RocketWarningHazard {
+  id: string;
+  tableId: string;
+  pos: Vec2;
+  timeRemaining: number;
+  totalDuration: number;
+  shieldedBy: 'none' | 'flo' | 'divert_o';
+}
+
+export interface PaparazziHazard {
+  id: string;
+  targetTableId: string;
+  targetPartyId: string;
+  pos: Vec2;
+  tapsRemaining: number;
+  flashTimer: number;
+}
+
+export type VipBossAttackKind = 'broken_heart' | 'station_bomb' | 'character_transform';
+
+export interface VipBossAttackHazard {
+  id: string;
+  kind: VipBossAttackKind;
+  sourcePartyId: string;
+  pos: Vec2;
+  startPos: Vec2;
+  targetPos: Vec2;
+  /** Party ID for broken_heart/character_transform, or BombableStationId for station_bomb. */
+  targetId: string;
+  /** 0..1 flight progress toward target; impacts at 1.0 unless tapped. */
+  progress: number;
+  duration: number;
+}
+
+export interface HazardState {
+  spills: SpillHazard[];
+  rocketWarnings: RocketWarningHazard[];
+  paparazzi: PaparazziHazard[];
+  bossAttacks: VipBossAttackHazard[];
+  /** True during Shift 14 Monochrome Power-Outage Challenge. */
+  powerOutageActive: boolean;
+  /** Active station-bomb disable durations in seconds, keyed by station ID. */
+  disabledStations: Partial<Record<BombableStationId, number>>;
+}
+
+export interface ActionChainState {
+  lastAction: ChainableActionType | null;
+  /** 0 initially; 1..5 active multiplier (2+ displays combo banner). */
+  streak: number;
+  maxStreakAchieved: number;
+  totalChainBonusPoints: number;
+}
+
+export interface ColorChainState {
+  /**
+   * Count of color-matched booth seatings across the shift: increments by +1
+   * whenever a seated party achieves matchedSeats >= 1 (canonical unit for
+   * LevelObjectiveConfig with type === 'color_matches').
+   */
+  totalColorMatches: number;
+  totalColorBonusPoints: number;
+  highestTableStreak: number;
+  lastMatchedColor: SeatColor | null;
+  /** Recent matched colors displayed in upper-left Color Wheel HUD. */
+  colorWheelSegments: SeatColor[];
+}
+
+export type BoostId = 'fast_flo' | 'carry_four' | 'order_slingshot' | 'patient_people';
+
+export type HatId =
+  | 'none'
+  | 'diner_visor'
+  | 'red_bandanna'
+  | 'sailor_cap'
+  | 'astro_helmet'
+  | 'coffee_beanie'
+  | 'golden_crown';
