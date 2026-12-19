@@ -1,21 +1,206 @@
 // Vercel Function: Authenticated cloud save storage backed by Neon Postgres + Clerk JWT verification.
+// Self-contained (npm package imports only) so Node 22 native ESM never fails on extensionless relative imports.
 
 import { verifyToken } from '@clerk/backend';
 import { neon } from '@neondatabase/serverless';
-import { mergeSaveData } from '../src/cloud/mergeSave';
-import { sanitizeSaveData } from '../src/storage/persistence';
-import type { SaveData } from '../src/types/storage';
 
 const MAX_BODY_BYTES = 64 * 1024;
+const SAVE_SCHEMA_VERSION = 1;
 const JSON_HEADERS: Record<string, string> = {
   'Content-Type': 'application/json; charset=utf-8',
   'Cache-Control': 'no-store, max-age=0',
 };
 
+interface LevelProgressLike {
+  levelId: string;
+  unlocked: boolean;
+  completed: boolean;
+  bestStars: number;
+  bestScore: number;
+  timesPlayed: number;
+}
+
+interface EndlessRecordLike {
+  venueId: string;
+  highScore: number;
+  bestWave: number;
+  bestPartiesServed: number;
+}
+
+interface SaveDataLike {
+  schemaVersion: number;
+  coins: number;
+  totalStars: number;
+  unlockedVenues: string[];
+  levels: Record<string, LevelProgressLike>;
+  upgradesByVenue: Record<string, Record<string, number>>;
+  decorByVenue: Record<string, Record<string, string>>;
+  ownedDecor: string[];
+  unlockedHats: string[];
+  equippedHat: string;
+  endlessRecords: Record<string, EndlessRecordLike>;
+  settings: {
+    sfxMuted: boolean;
+    bgmMuted: boolean;
+    sfxVolume: number;
+    bgmVolume: number;
+    colorblindPatterns: boolean;
+    seenTutorials: string[];
+  };
+  updatedAtIso: string;
+}
+
 let schemaInitialized = false;
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function toSafeInt(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return 0;
+  return Math.min(Number.MAX_SAFE_INTEGER, Math.floor(value));
+}
+
+function parseIsoMs(iso: unknown): number {
+  if (typeof iso !== 'string') return 0;
+  const parsed = Date.parse(iso);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function validateSaveEnvelope(raw: unknown): SaveDataLike | null {
+  if (!isPlainObject(raw)) return null;
+  if (raw.schemaVersion !== SAVE_SCHEMA_VERSION) return null;
+  if (!isPlainObject(raw.levels)) return null;
+  if (!isPlainObject(raw.upgradesByVenue)) return null;
+  if (!isPlainObject(raw.decorByVenue)) return null;
+  if (!isPlainObject(raw.endlessRecords)) return null;
+  if (!isPlainObject(raw.settings)) return null;
+  if (!Array.isArray(raw.unlockedVenues)) return null;
+  if (!Array.isArray(raw.ownedDecor)) return null;
+  if (!Array.isArray(raw.unlockedHats)) return null;
+
+  const updatedAtIso =
+    typeof raw.updatedAtIso === 'string' && !Number.isNaN(Date.parse(raw.updatedAtIso))
+      ? raw.updatedAtIso
+      : new Date().toISOString();
+
+  return {
+    ...(raw as unknown as SaveDataLike),
+    schemaVersion: SAVE_SCHEMA_VERSION,
+    coins: toSafeInt(raw.coins),
+    totalStars: toSafeInt(raw.totalStars),
+    updatedAtIso,
+  };
+}
+
+function hasProgress(save: SaveDataLike): boolean {
+  if (save.totalStars > 0) return true;
+  if (save.coins !== 100) return true;
+  if (save.unlockedVenues.length > 1) return true;
+  if (save.unlockedHats.some((h) => h !== 'none')) return true;
+  if (save.equippedHat !== 'none') return true;
+  for (const lvl of Object.values(save.levels)) {
+    if (lvl && (lvl.completed || lvl.bestStars > 0 || lvl.bestScore > 0 || lvl.timesPlayed > 0)) {
+      return true;
+    }
+  }
+  for (const rec of Object.values(save.endlessRecords)) {
+    if (rec && (rec.highScore > 0 || rec.bestWave > 0 || rec.bestPartiesServed > 0)) {
+      return true;
+    }
+  }
+  for (const upgrades of Object.values(save.upgradesByVenue)) {
+    if (upgrades && Object.values(upgrades).some((tier) => typeof tier === 'number' && tier > 0)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function mergeSavesServer(incoming: SaveDataLike, existing: SaveDataLike): SaveDataLike {
+  const inProg = hasProgress(incoming);
+  const exProg = hasProgress(existing);
+  if (!inProg && exProg) return existing;
+  if (inProg && !exProg) return incoming;
+
+  const primary = parseIsoMs(incoming.updatedAtIso) >= parseIsoMs(existing.updatedAtIso)
+    ? incoming
+    : existing;
+  const secondary = primary === incoming ? existing : incoming;
+
+  const levels: Record<string, LevelProgressLike> = {};
+  const levelIds = new Set([...Object.keys(primary.levels), ...Object.keys(secondary.levels)]);
+  let totalStars = 0;
+  for (const id of levelIds) {
+    const a = primary.levels[id];
+    const b = secondary.levels[id];
+    const bestStars = Math.min(3, Math.max(toSafeInt(a?.bestStars), toSafeInt(b?.bestStars)));
+    totalStars += bestStars;
+    levels[id] = {
+      levelId: id,
+      unlocked: Boolean(a?.unlocked || b?.unlocked),
+      completed: Boolean(a?.completed || b?.completed),
+      bestStars,
+      bestScore: Math.max(toSafeInt(a?.bestScore), toSafeInt(b?.bestScore)),
+      timesPlayed: Math.max(toSafeInt(a?.timesPlayed), toSafeInt(b?.timesPlayed)),
+    };
+  }
+
+  const upgradesByVenue: Record<string, Record<string, number>> = {};
+  const venueIds = new Set([
+    ...Object.keys(primary.upgradesByVenue),
+    ...Object.keys(secondary.upgradesByVenue),
+  ]);
+  for (const venueId of venueIds) {
+    const ua = primary.upgradesByVenue[venueId] ?? {};
+    const ub = secondary.upgradesByVenue[venueId] ?? {};
+    const keys = new Set([...Object.keys(ua), ...Object.keys(ub)]);
+    const mergedUp: Record<string, number> = {};
+    for (const k of keys) {
+      mergedUp[k] = Math.max(toSafeInt(ua[k]), toSafeInt(ub[k]));
+    }
+    upgradesByVenue[venueId] = mergedUp;
+  }
+
+  const endlessRecords: Record<string, EndlessRecordLike> = {};
+  const endlessVenues = new Set([
+    ...Object.keys(primary.endlessRecords),
+    ...Object.keys(secondary.endlessRecords),
+  ]);
+  for (const venueId of endlessVenues) {
+    const ra = primary.endlessRecords[venueId];
+    const rb = secondary.endlessRecords[venueId];
+    endlessRecords[venueId] = {
+      venueId,
+      highScore: Math.max(toSafeInt(ra?.highScore), toSafeInt(rb?.highScore)),
+      bestWave: Math.max(toSafeInt(ra?.bestWave), toSafeInt(rb?.bestWave)),
+      bestPartiesServed: Math.max(toSafeInt(ra?.bestPartiesServed), toSafeInt(rb?.bestPartiesServed)),
+    };
+  }
+
+  return {
+    ...primary,
+    totalStars,
+    levels,
+    upgradesByVenue,
+    endlessRecords,
+    unlockedVenues: Array.from(new Set([...primary.unlockedVenues, ...secondary.unlockedVenues])),
+    ownedDecor: Array.from(new Set([...primary.ownedDecor, ...secondary.ownedDecor])),
+    unlockedHats: Array.from(new Set([...primary.unlockedHats, ...secondary.unlockedHats])),
+    settings: {
+      ...primary.settings,
+      seenTutorials: Array.from(
+        new Set([
+          ...(Array.isArray(primary.settings.seenTutorials) ? primary.settings.seenTutorials : []),
+          ...(Array.isArray(secondary.settings.seenTutorials) ? secondary.settings.seenTutorials : []),
+        ]),
+      ),
+    },
+  };
 }
 
 function getSql() {
@@ -85,11 +270,11 @@ export async function GET(request: Request): Promise<Response> {
     }
 
     const row = rows[0];
-    const sanitized = sanitizeSaveData(row.save_json);
+    const validated = validateSaveEnvelope(row.save_json);
     const updatedAt =
       row.updated_at instanceof Date ? row.updated_at.toISOString() : String(row.updated_at);
 
-    return jsonResponse({ save: sanitized, updatedAt }, 200);
+    return jsonResponse({ save: validated, updatedAt }, 200);
   } catch (err) {
     console.error('[api/save GET]', err);
     return jsonResponse({ error: 'Failed to load cloud save.' }, 500);
@@ -119,18 +304,21 @@ export async function PUT(request: Request): Promise<Response> {
       return jsonResponse({ error: 'Invalid JSON body.' }, 400);
     }
 
-    if (typeof parsed !== 'object' || parsed === null || !('save' in parsed)) {
+    if (!isPlainObject(parsed) || !('save' in parsed)) {
       return jsonResponse({ error: 'Missing save field.' }, 400);
     }
 
-    const body = parsed as { save: unknown; forceOverwrite?: unknown };
-    const incoming = sanitizeSaveData(body.save);
-    const forceOverwrite = body.forceOverwrite === true;
+    const incoming = validateSaveEnvelope(parsed.save);
+    if (!incoming) {
+      return jsonResponse({ error: 'Invalid save schema.' }, 400);
+    }
+
+    const forceOverwrite = parsed.forceOverwrite === true;
 
     await ensureSchema();
     const sql = getSql();
 
-    let toStore: SaveData = incoming;
+    let toStore: SaveDataLike = incoming;
     if (!forceOverwrite) {
       const existingRows = (await sql`
         SELECT save_json
@@ -139,8 +327,10 @@ export async function PUT(request: Request): Promise<Response> {
         LIMIT 1
       `) as Array<{ save_json: unknown }>;
       if (existingRows.length > 0) {
-        const existing = sanitizeSaveData(existingRows[0].save_json);
-        toStore = mergeSaveData(incoming, existing);
+        const existing = validateSaveEnvelope(existingRows[0].save_json);
+        if (existing) {
+          toStore = mergeSavesServer(incoming, existing);
+        }
       }
     }
 
