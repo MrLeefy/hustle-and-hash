@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type Dispatch,
+  type MutableRefObject,
+  type SetStateAction,
+} from 'react';
 import { getAudioController } from '../audio';
 import { DECORS, ENDLESS_LEVELS, getEndlessById, getLevelById } from '../data';
 import { persistence } from '../storage';
@@ -16,6 +25,7 @@ import type {
 } from '../types';
 import { GameCanvas } from './components/GameCanvas';
 import { HowToPlayModal } from './components/HowToPlayModal';
+import { CloudSyncProvider, useCloudSync } from '../cloud/CloudSyncContext';
 import { resolveShiftSeed } from './helpers/seed';
 import {
   createPreShiftLaunchLatch,
@@ -80,6 +90,38 @@ export function App() {
     audioHydratedRef.current = true;
   }
 
+  const getLocalSave = useCallback(() => saveRef.current, []);
+
+  const applyCloudSave = useCallback(
+    (merged: SaveData) => {
+      saveRef.current = merged;
+      persistence.saveSaveData(merged);
+      setSave(merged);
+      audio.setSfxMuted(merged.settings.sfxMuted);
+      audio.setBgmMuted(merged.settings.bgmMuted);
+      audio.setSfxVolume(merged.settings.sfxVolume);
+      audio.setBgmVolume(merged.settings.bgmVolume);
+    },
+    [audio],
+  );
+
+  return (
+    <CloudSyncProvider getLocalSave={getLocalSave} onApplyCloudSave={applyCloudSave}>
+      <AppShell save={save} saveRef={saveRef} setSave={setSave} />
+    </CloudSyncProvider>
+  );
+}
+
+interface AppShellProps {
+  save: SaveData;
+  saveRef: MutableRefObject<SaveData>;
+  setSave: Dispatch<SetStateAction<SaveData>>;
+}
+
+function AppShell({ save, saveRef, setSave }: AppShellProps) {
+  const audio = getAudioController();
+  const cloudSync = useCloudSync();
+
   const [screen, setScreen] = useState<AppScreen>('title');
   const [selectedVenueId, setSelectedVenueId] = useState<VenueId>('hustle_hash');
   const [showHowToPlay, setShowHowToPlay] = useState<boolean>(false);
@@ -108,13 +150,17 @@ export function App() {
   const shiftRecorderRef = useRef<ShiftRecorder>(createShiftRecorder());
   const preShiftLaunchLatchRef = useRef<PreShiftLaunchLatch>(createPreShiftLaunchLatch());
 
-  const commitSave = useCallback((next: SaveData): boolean => {
-    if (next === saveRef.current) return false;
-    saveRef.current = next;
-    persistence.saveSaveData(next);
-    setSave(next);
-    return true;
-  }, []);
+  const commitSave = useCallback(
+    (next: SaveData, opts?: { forceOverwrite?: boolean; immediate?: boolean }): boolean => {
+      if (next === saveRef.current) return false;
+      saveRef.current = next;
+      persistence.saveSaveData(next);
+      setSave(next);
+      cloudSync.pushSave(next, opts);
+      return true;
+    },
+    [cloudSync, saveRef, setSave],
+  );
 
   const playUiSfx = useCallback(
     (cue: SoundEffectId, opts?: PlaySfxOptions) => {
@@ -217,6 +263,7 @@ export function App() {
     const fresh = persistence.resetSaveData();
     saveRef.current = fresh;
     setSave(fresh);
+    cloudSync.pushSave(fresh, { forceOverwrite: true, immediate: true });
     preShiftLaunchLatchRef.current.release();
     setSelectedVenueId('hustle_hash');
     setSelectedBoosts([]);
@@ -228,7 +275,7 @@ export function App() {
     audio.setSfxVolume(fresh.settings.sfxVolume);
     audio.setBgmVolume(fresh.settings.bgmVolume);
     playUiSfx('seat_pop', { volumeScale: 0.65 });
-  }, [audio, playUiSfx]);
+  }, [audio, cloudSync, playUiSfx, saveRef, setSave]);
 
   const openPreShift = useCallback(
     (levelId: string) => {
@@ -283,7 +330,7 @@ export function App() {
       activeBoosts: boostsToLaunch,
     });
     setScreen('gameplay');
-  }, [commitSave, playUiSfx, preShiftLevelId, selectedBoosts]);
+  }, [commitSave, playUiSfx, preShiftLevelId, saveRef, selectedBoosts]);
 
   const handleShiftEnded = useCallback(
     (instanceId: number, result: ShiftResult) => {
@@ -297,9 +344,10 @@ export function App() {
       if (recorded.recorded && recorded.nextSave !== saveRef.current) {
         saveRef.current = recorded.nextSave;
         setSave(recorded.nextSave);
+        cloudSync.pushSave(recorded.nextSave, { immediate: true });
       }
     },
-    [],
+    [cloudSync, saveRef, setSave],
   );
 
   const handleRestartShift = useCallback(() => {

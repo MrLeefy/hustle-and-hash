@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { MAX_DPR } from '../../data';
 import { renderStorefrontBackdrop } from '../../renderer';
 import type { SaveData } from '../../types';
+import { CloudAccountChip } from '../components/CloudAccountChip';
 import { isDocumentHidden } from '../helpers/shiftFlow';
 
 export interface TitleScreenProps {
@@ -91,6 +92,7 @@ export function TitleScreen({
           )}
 
           <div className="title-audio-group">
+            <CloudAccountChip variant="topbar" />
             {onInstallApp && (
               <button
                 type="button"

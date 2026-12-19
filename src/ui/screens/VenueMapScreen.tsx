@@ -9,6 +9,7 @@ import {
   getLevelsForVenue,
 } from '../../data';
 import type { SaveData, VenueId } from '../../types';
+import { CloudAccountChip } from '../components/CloudAccountChip';
 import {
   canAffordAnyVenueUpgrade,
   getVenueEarnedStars,
@@ -248,8 +249,9 @@ export function VenueMapScreen({
         </div>
 
         <div className="map-settings-strip">
-          <span>Accessibility &amp; Save Profile</span>
+          <span>Accessibility &amp; Cloud Save Profile</span>
           <div className="map-settings-actions">
+            <CloudAccountChip variant="strip" />
             <button
               type="button"
               className={`btn-enamel btn-sm ${save.settings.colorblindPatterns ? 'btn-green' : 'btn-chrome'}`}

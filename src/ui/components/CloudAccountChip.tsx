@@ -1,0 +1,132 @@
+// Retro diner Google Sign-In & Cloud Save status controls for Title Screen and Venue Map.
+
+import { useCloudSync } from '../../cloud/CloudSyncContext';
+
+export interface CloudAccountChipProps {
+  variant: 'topbar' | 'strip';
+}
+
+function GoogleMark() {
+  return (
+    <svg
+      className="cloud-google-icon"
+      viewBox="0 0 18 18"
+      width="15"
+      height="15"
+      aria-hidden="true"
+    >
+      <path
+        fill="#4285F4"
+        d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62z"
+      />
+      <path
+        fill="#34A853"
+        d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.84.86-3.04.86-2.34 0-4.32-1.58-5.03-3.7H.96v2.33A9 9 0 0 0 9 18z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M3.97 10.72A5.41 5.41 0 0 1 3.69 9c0-.6.1-1.18.28-1.72V4.95H.96A9 9 0 0 0 0 9c0 1.45.35 2.83.96 4.05l3.01-2.33z"
+      />
+      <path
+        fill="#EA4335"
+        d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58C13.46.89 11.43 0 9 0A9 9 0 0 0 .96 4.95l3.01 2.33C4.68 5.16 6.66 3.58 9 3.58z"
+      />
+    </svg>
+  );
+}
+
+export function CloudAccountChip({ variant }: CloudAccountChipProps) {
+  const cloud = useCloudSync();
+
+  if (!cloud.available) {
+    if (cloud.configured && cloud.status === 'offline') {
+      return (
+        <span
+          className="cloud-status-pill cloud-status-offline"
+          data-testid={`cloud-status-${variant}`}
+          title="Playing offline — your progress is saved on this device and will sync once online"
+        >
+          ☁ Offline · Local Save
+        </span>
+      );
+    }
+    return null;
+  }
+
+  if (!cloud.authLoaded) {
+    return (
+      <span className="cloud-status-pill" data-testid={`cloud-status-${variant}`}>
+        ☁ Checking account…
+      </span>
+    );
+  }
+
+  if (!cloud.isSignedIn) {
+    return (
+      <button
+        type="button"
+        className="btn-enamel btn-sm btn-pill btn-google-signin"
+        data-testid={`btn-google-signin-${variant}`}
+        onClick={cloud.signInWithGoogle}
+        title="Sign in with Google to back up your saves across phones and browsers"
+      >
+        <GoogleMark />
+        <span>{variant === 'topbar' ? 'Sign in with Google' : 'Google Cloud Save'}</span>
+      </button>
+    );
+  }
+
+  const syncBadge =
+    cloud.status === 'syncing'
+      ? '☁ Syncing…'
+      : cloud.status === 'offline'
+        ? '☁ Offline'
+        : cloud.status === 'error'
+          ? '☁ Retry Sync'
+          : '☁ Synced';
+
+  return (
+    <div
+      className={`cloud-account-group cloud-account-${variant}`}
+      data-testid={`cloud-account-${variant}`}
+    >
+      <button
+        type="button"
+        className={`btn-enamel btn-sm btn-pill ${
+          cloud.status === 'error' ? 'btn-cherry' : cloud.status === 'offline' ? 'btn-chrome' : 'btn-green'
+        }`}
+        data-testid={`btn-cloud-sync-${variant}`}
+        onClick={() => void cloud.syncNow()}
+        title={
+          cloud.errorMessage ??
+          (cloud.lastSyncedIso
+            ? `Signed in as ${cloud.userEmail ?? cloud.userDisplayName ?? 'Player'} — click to sync now`
+            : 'Click to sync save to Vercel Neon database')
+        }
+      >
+        {cloud.userAvatarUrl && (
+          <img
+            src={cloud.userAvatarUrl}
+            alt=""
+            className="cloud-avatar"
+            width={18}
+            height={18}
+            referrerPolicy="no-referrer"
+          />
+        )}
+        <span className="cloud-account-name">{cloud.userDisplayName ?? 'Player'}</span>
+        <span className="cloud-sync-tag">{syncBadge}</span>
+      </button>
+
+      <button
+        type="button"
+        className="btn-enamel btn-sm btn-pill btn-chrome"
+        data-testid={`btn-google-signout-${variant}`}
+        onClick={() => void cloud.signOut()}
+        title="Sign out of cloud saves (your local copy stays on this device)"
+      >
+        Sign Out
+      </button>
+    </div>
+  );
+}

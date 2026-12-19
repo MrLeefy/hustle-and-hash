@@ -28,7 +28,7 @@ PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright npx playwright test --grep @tier1   
 
 `npm run build` writes a static site to `dist/`. Because the build uses relative asset paths, the site can be hosted from the root of a domain or from a sub-path.
 
-**Vercel:** import the repo. `vercel.json` already sets the Vite framework, the `npm run build` command and the `dist` output directory. No environment variables are needed.
+**Vercel:** import the repo or run `vercel --prod`. `vercel.json` configures Vite (`npm run build` → `dist`), the `/api/save` Vercel Function, and SPA rewrites. Attach **Clerk** (`NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`) and **Neon Postgres** (`DATABASE_URL`) from the Vercel Marketplace to enable Google Sign-In and cross-device cloud saves (the game also runs fully offline / locally without env vars).
 
 ## Installable PWA (offline)
 
@@ -39,6 +39,8 @@ Hustle & Hash is an installable Progressive Web App:
 - On first launch (when not already running installed) an in-theme install screen offers the native install prompt, or Share → "Add to Home Screen" steps on iOS / browser-menu steps elsewhere. "Play in browser for now" skips it for the session. A small Install button also appears on the title screen when the browser offers installation.
 - Automation bypass: the install gate and service worker registration are skipped when `navigator.webdriver` is true or the URL has `?nopwa`; `?forcepwa` forces both on (used by the `@tier6` Playwright tests).
 
-## Saves
+## Saves & Google Cloud Sync
 
-Progress (coins, stars, upgrades, hats, settings) is stored in the browser's `localStorage` on each device. There is no server or account, so saves do not sync between devices or browsers.
+- **Offline-first local saves:** Progress (coins, stars, unlocked venues, upgrades, decor, hats, endless records, and settings) is always saved immediately in `localStorage` so the installed PWA works offline.
+- **Google Sign-In + Neon Postgres cloud sync (`/api/save`):** Sign in with Google via Clerk on the Title Screen or Street Map to automatically sync progress to Neon Postgres. Signing in on a new phone restores your progress, and offline progress across devices is merged monotonically without losing stars, venues, upgrades, or hats.
+

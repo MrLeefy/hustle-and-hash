@@ -40,6 +40,7 @@ function serviceWorkerPlugin(): Plugin {
 export default defineConfig({
   plugins: [react(), serviceWorkerPlugin()],
   base: '/',
+  envPrefix: ['VITE_', 'NEXT_PUBLIC_'],
   server: {
     host: '127.0.0.1',
     port: 5173,

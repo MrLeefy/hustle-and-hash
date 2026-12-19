@@ -1327,8 +1327,15 @@ describe('7. Turnkey vercel.json Structural Integrity', () => {
     expect(cacheHeader?.value).toContain('max-age=31536000');
     expect(cacheHeader?.value).toContain('immutable');
 
+    const apiHeaderRule = parsed.headers?.find((h) => h.source === '/api/(.*)');
+    expect(apiHeaderRule).toBeDefined();
+    const apiCacheHeader = apiHeaderRule?.headers.find(
+      (kv) => kv.key.toLowerCase() === 'cache-control',
+    );
+    expect(apiCacheHeader?.value).toContain('no-store');
+
     expect(parsed.rewrites).toContainEqual({
-      source: '/(.*)',
+      source: '/((?!api/).*)',
       destination: '/index.html',
     });
   });

@@ -2051,3 +2051,73 @@ canvas {
   font-size: clamp(18px, 3vh, 24px);
   padding: 14px 22px;
 }
+
+/* ==========================================================================
+   Google Sign-In & Cloud Save controls
+   ========================================================================== */
+.btn-google-signin {
+  background: linear-gradient(180deg, #ffffff 0%, #f5efe0 100%);
+  color: var(--ink, #2b1d17);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cloud-google-icon {
+  flex-shrink: 0;
+  display: block;
+}
+
+.cloud-account-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.cloud-avatar {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1.5px solid #2b1d17;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.cloud-account-name {
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cloud-sync-tag {
+  font-size: 11px;
+  opacity: 0.92;
+  padding-left: 2px;
+}
+
+.cloud-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 2px solid #2b1d17;
+  background: rgba(255, 248, 231, 0.92);
+  color: #2b1d17;
+  font-size: 12px;
+  font-weight: 800;
+  box-shadow: 0 2px 0 #2b1d17;
+}
+
+.cloud-status-offline {
+  background: rgba(235, 224, 200, 0.92);
+}
+
+@media (max-height: 460px) {
+  .cloud-account-name {
+    max-width: 78px;
+  }
+}
+

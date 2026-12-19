@@ -16,6 +16,9 @@
     "verify": "npm run typecheck && npm run test:unit && npm run build"
   },
   "dependencies": {
+    "@clerk/backend": "^3.41.0",
+    "@clerk/react": "^6.22.4",
+    "@neondatabase/serverless": "^1.2.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
