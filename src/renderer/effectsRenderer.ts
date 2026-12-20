@@ -1404,6 +1404,40 @@ function formatRejectReason(reason?: ActionRejectReason): string {
   }
 }
 
+// Paint the booth guides on the floor. A waving guest, a passing server
+// or the rim of a plate must be able to cross in front of these lines.
+export function drawBoothRings(
+  ctx: CanvasRenderingContext2D,
+  state: GameState,
+  overlay: RendererOverlayState,
+  timeSec: number,
+): void {
+  const hover = !overlay.dragPreview && overlay.hoveredTarget?.kind === 'table'
+    ? overlay.hoveredTarget.id : null;
+  const hint = overlay.tutorialHighlightTargetId;
+  if (!hover && !hint) return;
+  for (const t of state.tables) {
+    if (t.id !== hover && t.id !== hint) continue;
+    const tutorial = t.id === hint;
+    const pad = tutorial ? 1 + .07 * Math.sin(timeSec * 8) : 1;
+    const hw = (t.capacity === 6 ? 103 : t.capacity === 4 ? 86 : 76) * pad;
+    const hh = (t.capacity === 6 ? 87 : t.capacity === 4 ? 69 : 56) * pad;
+    ctx.save();
+    try {
+      traceRoundedRectPath(ctx, t.pos.x - hw, t.pos.y - hh, 2 * hw, 2 * hh, 16);
+      if (!tutorial) ctx.globalAlpha *= .72;
+      ctx.strokeStyle = tutorial ? '#FFE066' : '#FFF8E7';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      if (!tutorial) {
+        ctx.strokeStyle = '#FFB703';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+    } finally { ctx.restore(); }
+  }
+}
+
 export function drawSelectionAndDragOverlays(
   ctx: CanvasRenderingContext2D,
   state: GameState,
@@ -1549,25 +1583,18 @@ export function drawSelectionAndDragOverlays(
     }
 
     // Hovered target subtle warm highlight ring
-    if (overlay.hoveredTarget && !overlay.dragPreview) {
+    if (overlay.hoveredTarget && overlay.hoveredTarget.kind !== 'table' && !overlay.dragPreview) {
       const hx = safeNum(overlay.hoveredTarget.worldPos.x);
       const hy = safeNum(overlay.hoveredTarget.worldPos.y);
       ctx.save();
       try {
         ctx.globalAlpha = 0.72;
         ctx.beginPath();
-        const booth = overlay.hoveredTarget.kind === 'table'
-          ? state.tables.find(t => t.id === overlay.hoveredTarget?.id)
-          : null;
         const group = overlay.hoveredTarget.kind === 'waiting_party'
           ? state.parties.find(p => p.id === overlay.hoveredTarget?.id) : undefined;
         if (group) {
           traceRoundedRectPath(ctx, group.pos.x - 92, group.pos.y + lineOffset(group.queueSlot) - 52,
             lineWidth(group.size, group.queueSlot) - 4, 97, 15);
-        } else if (booth) {
-          const {width,height} = booth.size;
-          traceRoundedRectPath(ctx, booth.pos.x - width / 2 - 12, booth.pos.y - height / 2 - 6,
-            width + 24, height + 13, 14);
         } else {
           ctx.arc(hx, hy, 31, 0, Math.PI * 2);
         }
@@ -1619,20 +1646,17 @@ export function drawSelectionAndDragOverlays(
       if (tPos) {
         const px = safeNum(tPos.x);
         const py = safeNum(tPos.y);
-        const pulse = 1 + 0.1 * Math.sin(timeSec * 8);
-        ctx.beginPath();
-        if (tbl) {
-          const hw = tbl.size.width / 2 + 14 * pulse, hh = tbl.size.height / 2 + 9 * pulse;
-          traceRoundedRectPath(ctx, px-hw, py-hh, hw*2, hh*2, 16);
-        } else {
+        if (!tbl) {
+          const pulse = 1 + 0.1 * Math.sin(timeSec * 8);
+          ctx.beginPath();
           if (targetId.startsWith('party_')) {
             const group = state.parties.find(p => p.id === targetId);
             traceRoundedRectPath(ctx, px - 92, py - 52, lineWidth(group?.size ?? 2, group?.queueSlot) - 4, 97, 15);
           } else ctx.arc(px, py, 38 * pulse, 0, Math.PI * 2);
+          ctx.strokeStyle = '#FFE066';
+          ctx.lineWidth = 4;
+          ctx.stroke();
         }
-        ctx.strokeStyle = '#FFE066';
-        ctx.lineWidth = 4;
-        ctx.stroke();
 
         const arrowY = Math.max(HUD_SAFE_TOP_Y + 18, py - (tbl ? 94 : targetId.startsWith('party_') ? 67 : 56) + Math.sin(timeSec * 8) * 6);
         ctx.beginPath();

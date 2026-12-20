@@ -260,13 +260,13 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     test.setTimeout(90_000);
     const telemetry = attachTelemetry(page);
     await seedProfile(page, ALL_VENUES_PATCH, { seed: 2005 });
-    // lagoon_luau_4 (duration 120s) reaches 5 hands-free line walkouts at ~56.6s sim-time (~38s wall-clock at 1.5x)
+    // lagoon_luau_4 (duration 120s) reaches 5 hands-free line walkouts at ~112s sim-time (~75s wall-clock at 1.5x)
     await launchLevel(page, 'lagoon_luau_4', { speed15x: true });
 
     const lostSnap = await waitForSnapshot(
       page,
       (s) => s.status === 'lost' || s.walkouts >= 5,
-      70_000,
+      85_000,
       250,
       '5th walkout triggers immediate shift loss',
     );
@@ -274,7 +274,10 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     await expect(page.getByTestId('modal-shift-result')).toBeVisible({ timeout: 8_000 });
     expect(lostSnap.status).toBe('lost');
     expect(lostSnap.walkouts).toBe(5);
-    expect(lostSnap.elapsedSec).toBeLessThan(110); // Terminated immediately mid-shift (< 120s)
+    // With doubled patience, Poppy is last to walk out at about 112s.
+    // Check the narrow new window, well before the shift ends at 120s.
+    expect(lostSnap.elapsedSec).toBeGreaterThan(111.5);
+    expect(lostSnap.elapsedSec).toBeLessThan(112.5);
     expect(lostSnap.result?.won).toBe(false);
     expect(lostSnap.result?.failReason).toBe('too_many_walkouts');
     expect(lostSnap.result?.starsEarned).toBe(0);

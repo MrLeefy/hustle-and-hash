@@ -120,6 +120,8 @@ export const FLASH_HEART_THRESHOLD = 1.0;
 export const FLAMING_EYES_HEART_THRESHOLD = 0.35;
 export const MOPSY_CURED_HEARTS = 2.0;
 export const DAHLIA_START_HEARTS = 1.5;
+// Applies only to time spent waiting, before hats, boosts and booth upgrades.
+export const PATIENCE_DURATION_MULT = 2;
 export const COOKING_PATIENCE_DECAY_MULT = 0.85;
 
 export const SPILL_STINK_DELAY_SEC = 6.0;

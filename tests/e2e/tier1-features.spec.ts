@@ -495,7 +495,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     test.setTimeout(60_000);
     const telemetry = attachTelemetry(page);
     await seedProfile(page, ALL_VENUES_PATCH, { seed: 1010 });
-    // moonbase_malt_3 starts with Wave 1 Tilly at t=2s (0.095/s decay) and serve_snacks objective (won't end on 1 walkout)
+    // moonbase_malt_3 starts with Wave 1 Tilly at t=2s (0.0475/s decay) and serve_snacks objective (won't end on 1 walkout)
     await launchLevel(page, 'moonbase_malt_3', { speed15x: true });
 
     const walkoutHud = page.getByTestId('hud-walkouts');
@@ -522,10 +522,13 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     const flashingSnap = await waitForSnapshot(
       page,
       (s) => s.waitingParties.some((p) => p.id === tilly.id && p.isFlashing && p.hearts <= 1.0),
-      25_000,
+      35_000,
       150,
       'Tilly 1-heart flashing',
     );
+    // Two hearts at 0.0475 per second take 42.1 simulated seconds.
+    expect(flashingSnap.elapsedSec - arrived.elapsedSec).toBeGreaterThan(40);
+    expect(flashingSnap.elapsedSec - arrived.elapsedSec).toBeLessThan(44);
     expect(flashingSnap.waitingParties.find((p) => p.id === tilly.id)?.isFlashing).toBe(true);
 
     // Wait for <= 0.35 heart flaming eyes warning
@@ -690,7 +693,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     await seedProfile(page, ALL_VENUES_PATCH, { seed: 1013 });
     await launchLevel(page, 'hustle_hash_2', { speed15x: true });
 
-    // Seat Wave 1 Poppy at table_1 and Wave 2 Tilly (t=10s, fast 0.085/s decay) at table_2
+    // Seat Wave 1 Poppy at table_1 and Wave 2 Tilly (t=10s, fast 0.0425/s decay) at table_2
     const w1 = await waitForSnapshot(
       page,
       (s) => s.waitingParties.some((p) => isSeatReadyInLine(p)),
@@ -780,7 +783,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     await seedProfile(page, ALL_VENUES_PATCH, { seed: 1014 });
     await launchLevel(page, 'hustle_hash_2', { speed15x: true });
 
-    // Seat Wave 1 Poppy so Wave 2 Tilly (t=10s, fast 0.095/s decay) waits cleanly in line
+    // Seat Wave 1 Poppy so Wave 2 Tilly (t=10s, fast 0.0475/s decay) waits cleanly in line
     const w1 = await waitForSnapshot(
       page,
       (s) => s.waitingParties.some((p) => isSeatReadyInLine(p)),

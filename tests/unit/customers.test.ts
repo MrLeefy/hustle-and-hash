@@ -165,6 +165,22 @@ describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 12 
     expect(s.parties.find((p) => p.id === pId)).toBeUndefined();
   });
 
+  it('doubles natural patience in line and at a booth for all 15 guests, including VIPs', () => {
+    const state = makeState('hustle_hash_1');
+    const base = injectWaitingParty(state, 'poppy', ['red', 'red']);
+    for (const guest of Object.values(CUSTOMER_ARCHETYPES)) {
+      const party = { ...base, archetype: guest.id };
+      expect(computeLineDecayRate(state, party)).toBe(guest.lineDecayPerSec / 2);
+      party.state = 'READY_TO_ORDER';
+      expect(computeSeatedDecayRate(state, party)).toBe(guest.seatedDecayPerSec / 2);
+      party.state = 'WAITING_FOR_FOOD';
+      expect(computeSeatedDecayRate(state, party)).toBe(guest.seatedDecayPerSec * .5 * COOKING_PATIENCE_DECAY_MULT);
+    }
+    const after = stepSimulation(state, 10);
+    expect(after.elapsedSec).toBeCloseTo(10, 6);
+    expect(after.parties.find(p => p.id === base.id)?.hearts).toBeCloseTo(3 - .275, 6);
+  });
+
   it('triggers flashing (<=1.0), flaming eyes (<=0.35), edge-triggered PARTY_CRITICAL, decay multipliers, and 5-walkout instant loss', () => {
     // Verify decay multiplier math
     const sMult = makeState('hustle_hash_1', {
@@ -174,13 +190,13 @@ describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 12 
     });
     const poppy = injectWaitingParty(sMult, 'poppy', ['red', 'red']);
     expect(computeLineDecayRate(sMult, poppy)).toBeCloseTo(
-      CUSTOMER_ARCHETYPES.poppy.lineDecayPerSec * PATIENT_PEOPLE_DECAY_MULT * 0.9,
+      CUSTOMER_ARCHETYPES.poppy.lineDecayPerSec * 0.5 * PATIENT_PEOPLE_DECAY_MULT * 0.9,
       6,
     );
     poppy.state = 'WAITING_FOR_FOOD';
     poppy.tableSizePenaltyActive = true;
     expect(computeSeatedDecayRate(sMult, poppy)).toBeCloseTo(
-      CUSTOMER_ARCHETYPES.poppy.seatedDecayPerSec *
+      CUSTOMER_ARCHETYPES.poppy.seatedDecayPerSec * 0.5 *
         COOKING_PATIENCE_DECAY_MULT *
         0.7 *
         PATIENT_PEOPLE_DECAY_MULT *

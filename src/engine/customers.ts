@@ -27,6 +27,7 @@ import {
   MAIN_DISHES_BY_VENUE,
   MAX_QUEUE_SLOTS,
   ORDER_TAKEN_HEART_RELIEF,
+  PATIENCE_DURATION_MULT,
   PATIENT_PEOPLE_DECAY_MULT,
   JINX_ESCAPE_DURATION_SEC,
   TABLE_SIZE_MISMATCH_DECAY_MULT,
@@ -208,7 +209,7 @@ export function removeFromWaitingQueue(state: GameState, partyId: string): void 
 
 export function computeLineDecayRate(state: GameState, party: CustomerParty): number {
   const arch = CUSTOMER_ARCHETYPES[party.archetype];
-  let rate = arch.lineDecayPerSec;
+  let rate = arch.lineDecayPerSec / PATIENCE_DURATION_MULT;
   if (state.activeBoosts.includes('patient_people')) {
     rate *= BOOST_EFFECTS.patient_people.patienceDecayMult ?? PATIENT_PEOPLE_DECAY_MULT;
   }
@@ -219,7 +220,7 @@ export function computeLineDecayRate(state: GameState, party: CustomerParty): nu
 
 export function computeSeatedDecayRate(state: GameState, party: CustomerParty): number {
   const arch = CUSTOMER_ARCHETYPES[party.archetype];
-  let rate = arch.seatedDecayPerSec;
+  let rate = arch.seatedDecayPerSec / PATIENCE_DURATION_MULT;
   if (party.state === 'WAITING_FOR_FOOD') {
     rate *= COOKING_PATIENCE_DECAY_MULT;
   }

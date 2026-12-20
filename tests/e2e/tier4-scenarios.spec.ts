@@ -428,7 +428,7 @@ test.describe('Tier 4 — Real-World Application Scenarios (@tier4)', () => {
   });
 
   test('T4-04 Endless Shift Arcade Survival Run & High-Score Persistence', async ({ page }) => {
-    test.setTimeout(210_000);
+    test.setTimeout(260_000);
     const telemetry = attachTelemetry(page);
 
     await openGame(page, { seed: 40105, clearStorage: true });
@@ -453,7 +453,7 @@ test.describe('Tier 4 — Real-World Application Scenarios (@tier4)', () => {
     const lostSnap = await waitForSnapshot(
       page,
       (s) => s.status === 'lost',
-      115_000,
+      155_000,
       250,
       'Endless run ends on 5th walkout',
     );
