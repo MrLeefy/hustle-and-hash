@@ -13,11 +13,15 @@ if (!rootEl) {
   throw new Error('Root element #root not found in index.html');
 }
 
-createRoot(rootEl).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+const root = createRoot(rootEl);
+if (new URLSearchParams(window.location.search).has('home')) {
+  // Standalone preview with its own wallet. Never mount the career or cloud provider here.
+  void import('./home/Apartment').then(({ default: Apartment }) => {
+    root.render(<StrictMode><Apartment /></StrictMode>);
+  });
+} else {
+  root.render(<StrictMode><App /></StrictMode>);
+}
 
 // Offline-capable service worker (production builds only).
 if (

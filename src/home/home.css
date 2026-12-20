@@ -1,0 +1,449 @@
+.flat {
+  --ink: #321320;
+  --ocean: #10525c;
+  --paper: #fff3d8;
+  --cherry: #ab2144;
+  --gold: #ffd573;
+  height: 100dvh;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(290px, 26vw, 375px);
+  background: radial-gradient(ellipse at 28% 20%, #215964, #102733);
+  color: var(--ink);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+  font:
+    600 15px/1.3 system-ui,
+    sans-serif;
+}
+.flat h1,
+.flat h2,
+.flat p {
+  margin: 0;
+}
+.flat button,
+.flat a {
+  border: 2px solid var(--ink);
+  cursor: pointer;
+  padding: 5px 10px;
+  color: var(--ink);
+  border-radius: 12px;
+  font:
+    800 14px/1.15 system-ui,
+    sans-serif;
+  background: linear-gradient(#fffef4, #ffe7bc);
+  box-shadow:
+    inset 0 2px #ffffffb0,
+    0 3px var(--ink);
+  text-decoration: none;
+  min-width: 44px;
+  min-height: 44px;
+  touch-action: manipulation;
+}
+.flat button:active:not(:disabled),
+.flat a:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 1px 4px #41102054;
+}
+.flat button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.flat .mint {
+  background: linear-gradient(#adffcc, #59d0a6);
+}
+.flat .gold,
+.flat button[aria-pressed='true'] {
+  background: linear-gradient(#fff0a3, #ffbf4d);
+}
+.flat .danger {
+  background: #ffd3ce;
+  color: #8c1630;
+}
+.flat-header {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: #fff0ce;
+  padding: 8px 16px 10px;
+  border-bottom: 4px solid var(--gold);
+  background: linear-gradient(#16636b, #103640);
+}
+.flat-brand {
+  margin-right: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.flat-header img {
+  width: 53px;
+  border-radius: 16px;
+  box-shadow: 0 2px var(--ink);
+  border: 2px solid var(--gold);
+}
+.flat-header h1 {
+  font:
+    900 27px/1 Georgia,
+    serif;
+  letter-spacing: -0.03em;
+  text-shadow: 1px 2px var(--ink);
+}
+.flat-header span {
+  color: #ffda83;
+  font-size: 13px;
+}
+.flat-header a {
+  display: grid;
+  place-items: center;
+}
+.flat-bank {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  border: 2px solid #ffc26e;
+  border-radius: 19px;
+  padding: 4px 13px;
+  background: #321320;
+  font-variant-numeric: tabular-nums;
+}
+.flat-bank b {
+  font-size: 19px;
+}
+.flat-stage {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  padding: 12px;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 10px;
+}
+.flat-viewport {
+  align-self: stretch;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  overscroll-behavior: contain;
+  border-radius: 16px;
+}
+.flat-viewport canvas {
+  display: block;
+  flex: none;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  margin: auto;
+  cursor: grab;
+  border-radius: 14px;
+  box-shadow:
+    0 0 0 3px #ffda83,
+    0 4px 0 4px #201722;
+  object-fit: contain;
+}
+.flat-viewport canvas:active {
+  cursor: grabbing;
+}
+.flat-viewport.enlarged canvas {
+  max-width: 170%;
+  max-height: 170%;
+}
+.flat-viewport p {
+  color: white;
+  margin: auto;
+}
+.flat-tools {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  padding-bottom: 4px;
+}
+.flat-shop {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  overflow: auto;
+  min-width: 0;
+  background: var(--paper);
+  padding: 16px;
+  border-left: 4px solid #8a4334;
+}
+.flat-status {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  font-weight: 650;
+  min-height: 48px;
+  color: var(--ocean);
+  font-size: 14px;
+}
+.flat-status b {
+  color: var(--cherry);
+  font-size: 16px;
+}
+.flat-status .flat-error {
+  color: #ae1537;
+}
+.flat-tabs,
+.flat-actions {
+  display: flex;
+  gap: 5px;
+  justify-content: space-between;
+  margin-bottom: 2px;
+}
+.flat-tabs button,
+.flat-actions button {
+  padding: 5px;
+  flex: auto;
+  font-size: 13px;
+}
+.flat-picks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px;
+  overflow-y: auto;
+  padding: 3px 4px 6px;
+  min-height: 132px;
+  scrollbar-color: #ac6951 #ffe8c1;
+}
+.flat-picks button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 6px 4px;
+  min-height: 115px;
+}
+.flat-picks img {
+  width: 66px;
+  height: 66px;
+  pointer-events: none;
+}
+.flat-picks span {
+  font-size: 12px;
+  color: var(--ocean);
+}
+.flat-picks b {
+  font-size: 13px;
+}
+.flat-swatch {
+  height: 62px;
+  width: 100%;
+  border: 1px solid #723329;
+  border-radius: 7px;
+  background-size: cover;
+  background-position: center top;
+}
+.flat-swatch.floor {
+  background-position: center bottom;
+}
+.flat-info {
+  font-size: 12px;
+  text-align: center;
+  color: #734643;
+}
+.flat-expand {
+  display: grid;
+  gap: 9px;
+  line-height: 1.4;
+}
+.flat-expand label {
+  min-height: 44px;
+  cursor: pointer;
+}
+.flat-expand input {
+  width: 22px;
+  height: 22px;
+  vertical-align: middle;
+  accent-color: var(--ocean);
+}
+.flat-steps {
+  display: flex;
+  gap: 3px;
+}
+.flat-steps span {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  text-align: center;
+  color: #674538;
+  background: #f7dfb5;
+  border-radius: 6px;
+  padding: 7px 0;
+}
+.flat-steps .done {
+  color: #fff;
+  background: var(--ocean);
+}
+@media (max-aspect-ratio: 11/10) {
+  .flat {
+    grid-template: auto minmax(0, 1fr) minmax(230px, 40%) / minmax(0, 1fr);
+  }
+  .flat-shop {
+    border: 0;
+    border-top: 3px solid var(--gold);
+    padding: 8px 10px;
+    gap: 7px;
+  }
+  .flat-stage {
+    gap: 6px;
+    padding: 6px 8px;
+  }
+  .flat-picks {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    min-height: 111px;
+    flex: 1 0 111px;
+    align-items: stretch;
+  }
+  .flat-picks button {
+    flex: 0 0 102px;
+    min-height: 100px;
+    max-height: 150px;
+  }
+  .flat-picks img {
+    width: 54px;
+    height: 54px;
+  }
+  .flat-swatch {
+    height: 49px;
+  }
+  .flat-status {
+    min-height: 37px;
+    font-size: 13px;
+  }
+  .flat-status b {
+    font-size: 14px;
+  }
+  .flat-info {
+    font-size: 11px;
+    padding-bottom: 5px;
+  }
+  .flat-viewport.enlarged canvas {
+    max-width: 210%;
+    max-height: 200%;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .flat {
+    grid-template-columns: minmax(0, 1fr) 302px;
+  }
+  .flat-shop {
+    padding: 7px 9px;
+    gap: 8px;
+  }
+  .flat-stage {
+    padding: 6px;
+    gap: 4px;
+  }
+  .flat-tools {
+    position: absolute;
+    left: 48%;
+    top: calc(env(safe-area-inset-top) + 4px);
+    transform: translateX(-50%);
+    gap: 6px;
+  }
+  .flat-stage {
+    position: static;
+  }
+  .flat-tools button {
+    font-size: 12px;
+    padding: 5px;
+  }
+  .flat-status {
+    min-height: 38px;
+    font-size: 13px;
+  }
+  .flat-status b {
+    font-size: 14px;
+  }
+  .flat-picks {
+    min-height: 122px;
+    gap: 9px;
+  }
+  .flat-expand {
+    gap: 9px;
+    font-size: 13px;
+  }
+  .flat-info {
+    font-size: 10px;
+  }
+}
+@media (max-height: 540px), (max-width: 600px) {
+  .flat-header {
+    padding: 4px 9px 7px;
+    gap: 8px;
+    border-bottom-width: 2px;
+  }
+  .flat-header h1 {
+    font-size: 20px;
+  }
+  .flat-header img {
+    width: 40px;
+    border-radius: 11px;
+  }
+  .flat-brand {
+    gap: 7px;
+  }
+  .flat-bank {
+    flex-direction: column;
+    gap: 0;
+    padding: 2px 10px;
+    line-height: 1.12;
+  }
+  .flat-bank b {
+    font-size: 16px;
+  }
+  .flat-header span {
+    font-size: 11px;
+  }
+  .flat-header a {
+    padding: 6px 10px;
+  }
+}
+
+@media (max-width: 760px), (max-height: 540px) {
+  .flat-expand {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+  }
+  .flat-expand h2 {
+    font-size: 16px;
+  }
+  .flat-expand .flat-steps,
+  .flat-expand label,
+  .flat-expand .flat-actions {
+    grid-column: 1/-1;
+  }
+  .flat-expand button {
+    font-size: 12px;
+    padding: 4px;
+  }
+  .flat-expand label {
+    display: flex;
+    align-items: center;
+  }
+  .flat-expand .flat-steps span {
+    padding-block: 4px;
+  }
+}
+@media (max-width: 586px) and (orientation: landscape) {
+  .flat-tools {
+    position: static;
+    transform: none;
+  }
+  .flat {
+    grid-template-columns: minmax(0, 1fr) 248px;
+  }
+  .flat-tabs button,
+  .flat-actions button {
+    font-size: 11px;
+    padding: 3px;
+  }
+}

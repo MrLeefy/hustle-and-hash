@@ -41,7 +41,7 @@ function serviceWorkerPlugin(): Plugin {
     name: 'hustle-hash-service-worker',
     apply: 'build',
     generateBundle(_options, bundle) {
-      const assetFiles = Object.keys(bundle).filter((name) => /\.(js|css)$/.test(name));
+      const assetFiles = Object.keys(bundle).filter((name) => /\.(js|css|webp)$/.test(name));
       const hash = createHash('sha256');
       for (const name of assetFiles.sort()) hash.update(name);
       for (const name of ['index.html', 'manifest.webmanifest']) hash.update(name);
