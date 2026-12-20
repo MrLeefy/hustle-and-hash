@@ -601,7 +601,9 @@ export class SoundEngine implements AudioController {
         break;
       }
       case 'SPILL_SPAWNED': {
-        this.playSfx('kitchen_sizzle', { volumeScale: 0.65 });
+        if (event.kind === 'trash') this.playSfx('order_scribble', { volumeScale: 0.55 });
+        else if (event.kind === 'food') this.playSfx('seat_pop', { volumeScale: 0.7 });
+        else this.playSfx('kitchen_sizzle', { volumeScale: 0.65 });
         break;
       }
       case 'SPILL_CLEANED': {

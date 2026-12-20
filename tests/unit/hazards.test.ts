@@ -19,7 +19,10 @@ import {
 import type { CustomerArchetypeId, CustomerParty, GameState, VenueId } from '../../src/types';
 import {
   applyPartyHeartDelta,
+  cleanSpill,
   consumeEvents,
+  interactWithTable,
+  spawnSpillNearTable,
   createInitialState,
   dispatchAction,
   spawnPaparazziForVip,
@@ -208,8 +211,78 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     expect(s.hazards.spills).toHaveLength(1);
     const spill = s.hazards.spills[0];
     expect(spill.nearTableId).toBe(booth.id);
+    expect(spill.kind).toBe('trash');
     expect(Math.abs(spill.pos.x - booth.pos.x)).toBeGreaterThan(booth.size.width / 2 + spill.radius);
     expect(Math.hypot(spill.pos.x - booth.pos.x, spill.pos.y - booth.pos.y)).toBeLessThan(120);
+  });
+
+  it('spills each ordered coffee at most once, only after delivery', () => {
+    const s = makeState('hustle_hash_3');
+    const t = s.tables[0];
+    const p = seatPartyDirectly(s, t.id, 'fizz', 'READY_TO_ORDER');
+    p.coursesRemaining = 2;
+    s.waitress.hands = [{kind: 'COFFEE_CUP'}];
+    const before = spawnSpillNearTable(s, t)!;
+    expect(before.kind).toBe('trash');
+    cleanSpill(s, before.id, false);
+    expect(interactWithTable(s, t.id)).toBe(true);
+    s.nextSpillAtSec = .01;
+    const after = stepSimulation(s, .1);
+    const [cup] = after.hazards.spills;
+    expect(cup).toMatchObject({ kind: 'drink', dishId: 'diner_coffee', nearTableId: t.id });
+    expect(p.orderedCoffeeOnTable).toBe(true); // stepSimulation preserves the original state
+    cleanSpill(after, cup.id, false);
+    expect(spawnSpillNearTable(after, after.tables[0])?.kind).toBe('trash');
+  });
+
+  it('uses the dish being eaten, never an order ticket, courtesy coffee or finished plate', () => {
+    const s = makeState('hustle_hash_4');
+    const t = s.tables[0];
+    const p = seatPartyDirectly(s, t.id, 'poppy', 'WAITING_FOR_FOOD');
+    p.orderedDishId = 'gs_pancakes';
+    s.waitress.hands = [{kind: 'COFFEE_CUP'}];
+    expect(interactWithTable(s, t.id)).toBe(true);
+    const waiting = spawnSpillNearTable(s, t)!;
+    expect(waiting.kind).toBe('trash');
+    cleanSpill(s, waiting.id, false);
+    s.waitress.hands = [{kind: 'COOKED_DISH', dishId: 'gs_pancakes', tableId: t.id}];
+    expect(interactWithTable(s, t.id)).toBe(true);
+    const food = spawnSpillNearTable(s, t)!;
+    expect(food).toMatchObject({kind: 'food', dishId: 'gs_pancakes'});
+    cleanSpill(s, food.id, false);
+    expect(s.objective.completed).toBe(true);
+    p.eatProgress = .9;
+    expect(spawnSpillNearTable(s, t)?.kind).toBe('trash');
+  });
+
+  it.each(['', 'extreme_'])('waits for floor cleanup at %slast call, including auto-cleaning', prefix => {
+    for (const helper of [0, 1]) {
+      let s = makeState(prefix + 'hustle_hash_4', { upgrades: {venue_helper: helper} });
+      s.nextWaveIndex = s.totalPlannedParties;
+      const spill = spawnSpillAtAnchor(s)!;
+      s = stepSimulation(s, .1);
+      expect(s.status).toBe('last_call');
+      if (!helper) s = dispatchAction(s, { type: 'TAP_SPILL', spillId: spill.id });
+      s = stepSimulation(s, 10);
+      expect(s.hazards.spills).toHaveLength(0);
+      const events = s.pendingEvents.map(e => e.type);
+      expect(events).toContain('SPILL_CLEANED');
+      expect(events.indexOf('SHIFT_ENDED')).toBeGreaterThan(events.indexOf('SPILL_CLEANED'));
+    }
+  });
+
+  it.each(['hustle_hash', 'lagoon_luau', 'moonbase_malt'])('lets the %s helper clean a mix of all three messes', venue => {
+    const s = makeState(venue + '_4', { upgrades: { venue_helper: 1 } });
+    s.nextWaveIndex = s.totalPlannedParties;
+    const kinds = ['drink', 'trash', 'food'] as const;
+    kinds.forEach((kind, i) => {
+      const spill = spawnSpillNearTable(s, s.tables[i])!;
+      spill.kind = kind;
+    });
+    const after = stepSimulation(s, 22);
+    expect(after.hazards.spills).toHaveLength(0);
+    expect(after.pendingEvents.filter(e => e.type === 'SPILL_CLEANED' && e.byHelper)).toHaveLength(3);
+    expect(after.score).toBe(3 * HAZARD_INTERRUPT_BONUS_POINTS);
   });
 
   it('keeps a hired Moppo cleaning after a stale claim, a pause and repeated trips to the dock', () => {
@@ -332,6 +405,7 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     expect(hitEvs.some((e) => e.type === 'ROCKET_HIT' && e.tableId === 'table_2')).toBe(true);
     expect(hitEvs.some((e) => e.type === 'SPILL_SPAWNED')).toBe(true);
     expect(sHit.hazards.spills.length).toBeGreaterThanOrEqual(1);
+    expect(sHit.hazards.spills[0].kind).toBe('trash');
     expect(sHit.kitchen.stoveSlots[0].status).toBe('empty');
     expect(sHit.waitress.hands).toHaveLength(0);
     const victimAfter = sHit.parties.find((p) => p.id === victim.id)!;

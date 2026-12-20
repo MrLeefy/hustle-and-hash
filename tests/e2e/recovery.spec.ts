@@ -76,6 +76,7 @@ test('Permanent hire joins a suspended shift, cleans automatically and stays for
   const cleaning = await waitForSnapshot(page, s => s.stations.helperState === 'working', 20000, 80);
   expect(cleaning.stations.helperKind).toBe('moppo');
   expect(cleaning.hazards.spillCount).toBeGreaterThan(0);
+  expect(cleaning.hazards.spills[0].kind).toBe('trash');
   await waitForSnapshot(page, s => s.hazards.spillCount === 0 && s.score >= cleaning.score + 50, 4000);
   await click('btn-pause');
   await click('btn-quit-to-map');

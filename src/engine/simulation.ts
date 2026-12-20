@@ -1234,6 +1234,7 @@ export function stepSimulation(state: GameState, dtSec: number): GameState {
       }
 
       if (next.status === 'last_call' && next.parties.length === 0 &&
+          next.hazards.spills.length === 0 &&
           next.tables.every(table => table.cleanState === 'clean') &&
           next.waitress.taskTimer <= TIMER_EPS &&
           !next.waitress.hands.some(item => item.kind === 'DIRTY_DISHES')) {

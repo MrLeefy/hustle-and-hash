@@ -2352,6 +2352,20 @@ canvas {
 .hud-shift-label { max-width: none; }
 .hud-pill { border-radius:14px; }
 .hud-clock { color:#ffde6b; font-size:16px; }
+.hud-clock.hud-clean {
+  position: relative;
+  pointer-events: auto;
+  cursor: pointer;
+  justify-content: center;
+  font: 900 14px/1.2 var(--font-ui);
+  background: linear-gradient(#fffbbe, #ffc840);
+  border-color: #ffed98;
+  color: #39182a;
+  min-width: 80px;
+}
+.hud-clean::after { content: ''; position: absolute; inset: 50% 0 auto; height: 44px; transform: translateY(-50%); }
+.hud-clean:active { transform: translateY(1px); }
+.hud-clean:disabled { cursor: default; background: #b6f2e0; border-color: #74dfcb; }
 
 @media (max-width: 1050px) {
   .equipped-label { display:none; }

@@ -1149,6 +1149,7 @@ export function interactWithTable(
     }
 
     state.waitress.hands.splice(coffeeIdx, 1);
+    party.orderedCoffeeOnTable = true;
     // An Extreme coffee delivery frees one hand for the companions' ticket.
     if (!party.members) party.coursesRemaining = Math.max(0, party.coursesRemaining - 1);
     party.state = 'EATING';
@@ -1451,6 +1452,7 @@ export function stepCustomers(
         party.eatProgress = Math.min(1, party.stateTimer / Math.max(0.1, party.stateDuration));
         if (party.stateTimer + TIMER_EPS >= party.stateDuration) {
           party.eatProgress = 1;
+          party.orderedCoffeeOnTable = false;
           party.orderedDishId = null;
           for (const m of party.members ?? []) {
             m.meal = 'choosing';

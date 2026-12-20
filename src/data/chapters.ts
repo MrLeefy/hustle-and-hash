@@ -97,10 +97,10 @@ export function extraShifts(venue: VenueConfig, vip: CustomerArchetypeId): Level
           label: 'Finish with ' + target + '+ VIP hearts' };
         case 'special':
           if (snacks) return { type: 'serve_snacks', target, label: 'Serve ' + target + ' desserts' };
-          return { type: 'clean_spills', target, label: 'Mop ' + target + ' spills' };
+          return { type: 'clean_spills', target, label: 'Clean up ' + target + ' floor messes' };
         case 'tidy':
           return rockets ? { type: 'shield_rockets', target, label: 'Shield ' + target + ' rocket blasts' }
-            : { type: 'clean_spills', target, label: 'Mop ' + target + ' spills' };
+            : { type: 'clean_spills', target, label: 'Clean up ' + target + ' floor messes' };
       }
     })();
     const roster = Array.from(new Set(waves.map(w => w.archetype)));
@@ -112,7 +112,7 @@ export function extraShifts(venue: VenueConfig, vip: CustomerArchetypeId): Level
       perfect: 'Watch the hearts in line and use the jukebox before anyone gets impatient.',
       vip: CUSTOMER_ARCHETYPES[vip].description,
       special: snacks ? 'Look for dessert bubbles and tap the snack counter for a treat.' : 'Tap a spill to clean it, or let Moppo help.',
-      tidy: rockets ? 'Tap a rocket warning to protect the booth before impact.' : 'Clean spills before nearby guests lose patience.',
+      tidy: rockets ? 'Tap a rocket warning to protect the booth before impact.' : 'Clean up spills, food and litter before nearby guests lose patience.',
     };
     return {
       id: venue.id + '_' + n, venueId: venue.id, shiftNumber: n, globalShiftIndex: v * 30 + n,

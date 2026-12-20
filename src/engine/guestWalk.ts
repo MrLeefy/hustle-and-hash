@@ -1,4 +1,4 @@
-import { VENUE_LAYOUTS } from '../data';
+import { SPILL_FLIGHT_SEC, VENUE_LAYOUTS } from '../data';
 import { lineMember, seatAnchor } from '../data/guestLayout';
 import type { CustomerParty, Footpath, GameState, TableState, Vec2 } from '../types';
 import { buildVenueObstacles, computePath } from './navigation';
@@ -143,6 +143,7 @@ export function stepFooting(state: GameState, dt: number) {
   const spills = state.hazards.spills;
   if (!spills.length && !pip.slippedOn && !pip.slipRemaining && !state.parties.some(p => p.slipRemaining)) return;
   const wet = (pos: Vec2, ignore?: string) => spills.find(spill =>
+    (!spill.kind || (spill.kind === 'drink' && spill.ageSec >= SPILL_FLIGHT_SEC)) &&
     spill.id !== ignore && ((pos.x - spill.pos.x) / spill.radius) ** 2 +
       ((pos.y - spill.pos.y) / (spill.radius * .64)) ** 2 <= 1);
   const remaining = (time: number) => time > dt + 1e-7 ? time - dt : 0;

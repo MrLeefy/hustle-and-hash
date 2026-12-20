@@ -240,12 +240,12 @@ const OPENING_SHIFTS: readonly LevelConfig[] = [
     comicIntro: {
       speaker: 'chef',
       headline: 'Fizz Malone & SlippyDishes!',
-      line: 'Fizz Malone skips menus and ONLY wants 2 hot coffees straight from the carafe — and watch out for SlippyDishes spills!',
+      line: 'Fizz Malone skips menus and ONLY wants 2 hot coffees straight from the carafe — and watch out for spills!',
       highlightArchetype: 'fizz',
     },
     tutorialTips: [
       'Fizz Malone rejects menus and orders 2 straight coffees — tap the Coffee Brewer to pour!',
-      'Tap SlippyDishes spills before they stink up nearby booths.',
+      'Tap spills, dropped food and litter to clean the floor.',
     ],
   },
   {
@@ -261,7 +261,7 @@ const OPENING_SHIFTS: readonly LevelConfig[] = [
     objective: {
       type: 'clean_spills',
       target: 2,
-      label: 'Mop up 2 SlippyDishes spills',
+      label: 'Clean up 2 floor messes',
     },
     allowedColors: ['red', 'blue', 'green', 'yellow', 'purple'],
     featuredArchetypes: ['poppy', 'tilly', 'bruno', 'fizz', 'jinx'],
@@ -288,7 +288,7 @@ const OPENING_SHIFTS: readonly LevelConfig[] = [
     comicIntro: {
       speaker: 'waitress',
       headline: 'Watch Out for Jinx!',
-      line: 'Tap sunglasses-wearing Jinx the instant he bolts after eating, and mop up those SlippyDishes spills!',
+      line: 'Tap sunglasses-wearing Jinx the instant he bolts after eating, and clean up any messes!',
       highlightArchetype: 'jinx',
     },
     tutorialTips: [

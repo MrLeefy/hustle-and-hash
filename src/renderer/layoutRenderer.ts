@@ -2,6 +2,7 @@ import { platePose } from './platePose';
 import { artwork, glint, roomPainting, sprite, streetScene } from './art';
 import {
   INK_PRIMARY,
+  SPILL_FLIGHT_SEC,
   SPILL_STINK_DELAY_SEC,
   WAITRESS_MOP_DURATION_SEC,
   BARON_CRUMB_WRECK_DURATION_SEC,
@@ -1612,6 +1613,162 @@ export function drawCleanupProgress(ctx: CanvasRenderingContext2D, state: GameSt
   }
 }
 
+// Two crumpled napkins in the diner's red-striped paper.
+function drawNapkin(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, angle: number) {
+  ctx.save();
+  try {
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.scale(size, size);
+    ctx.beginPath();
+    ctx.moveTo(-17, -6);
+    ctx.lineTo(-9, -10);
+    ctx.lineTo(-6, -16);
+    ctx.lineTo(5, -13);
+    ctx.lineTo(13, -14);
+    ctx.lineTo(16, -4);
+    ctx.lineTo(13, 5);
+    ctx.lineTo(15, 10);
+    ctx.lineTo(3, 12);
+    ctx.lineTo(-4, 9);
+    ctx.lineTo(-13, 10);
+    ctx.closePath();
+    ctx.fillStyle = '#fffbed';
+    ctx.fill();
+    ctx.strokeStyle = INK_PRIMARY;
+    ctx.lineWidth = 2.7;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-15, -6);
+    ctx.lineTo(-6, 1);
+    ctx.lineTo(0, -8);
+    ctx.lineTo(0, 0);
+    ctx.lineTo(14, -6);
+    ctx.lineTo(6, 4);
+    ctx.lineTo(13, 9);
+    ctx.lineTo(4, 10);
+    ctx.lineTo(-4, 7);
+    ctx.lineTo(-12, 8);
+    ctx.closePath();
+    ctx.fillStyle = '#bbaec1';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-14, -2);
+    ctx.lineTo(-6, 5);
+    ctx.lineTo(0, 2);
+    ctx.lineTo(5, 7);
+    ctx.lineTo(12, 5);
+    ctx.strokeStyle = '#d73342';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  } finally {
+    ctx.restore();
+  }
+}
+
+function drawDroppedItem(ctx: CanvasRenderingContext2D, spill: SpillHazard, tables: readonly TableState[]) {
+  const { x, y } = spill.pos;
+  const t = clamp(spill.ageSec / SPILL_FLIGHT_SEC, 0, 1);
+  const dir = t < 1 && (tables.find(table => table.id === spill.nearTableId)?.pos.x ?? x) > x ? -1 : 1;
+  const bounce = Math.sin(Math.PI * clamp((spill.ageSec - SPILL_FLIGHT_SEC) / .18, 0, 1));
+  const air = Math.sin(Math.PI * t);
+  const dx = x - dir * (1 - t) * 57;
+  drawShadowEllipse(ctx, dx, y + 9, 24 - 8 * air, 8 - 3 * air, .33 - .19 * air);
+  ctx.save();
+  try {
+    ctx.translate(dx, y - air * 28 - (1 - t) * 30 - bounce * 6);
+    ctx.rotate((t - 1) * dir * 4.4);
+    ctx.scale(1 + bounce * .1, 1 - bounce * .1);
+    if (spill.kind === 'food' && spill.dishId) {
+      if (t === 1) {
+        for (const [cx, cy, r] of [[-24, 3, 2.2], [20, 9, 3], [23, 2, 1.5], [-15, 13, 2.6], [4, 15, 1.3]]) {
+          ctx.beginPath();
+          ctx.moveTo(cx - r * 1.4, cy + r * .7);
+          ctx.lineTo(cx, cy - r);
+          ctx.lineTo(cx + r, cy);
+          ctx.lineTo(cx + r * .8, cy + r);
+          ctx.closePath();
+          ctx.fillStyle = '#ffb43d';
+          ctx.fill();
+          ctx.lineWidth = 1.3;
+          ctx.strokeStyle = '#681f27';
+          ctx.stroke();
+        }
+      }
+      ctx.rotate(-.48);
+      drawDishIllustration(ctx, spill.dishId, 0, 2, 1.15, { steam: false });
+    } else {
+      drawNapkin(ctx, 16 * t, 5 * t, .59, -.55);
+      drawNapkin(ctx, -7 * t, 0, 1, .26);
+    }
+  } finally {
+    ctx.restore();
+  }
+}
+
+function drawDrinkSpill(
+  ctx: CanvasRenderingContext2D, spill: SpillHazard, tables: readonly TableState[],
+  palette: ResolvedVenuePalette, sx: number, sy: number, r: number, timeSec: number,
+) {
+  // A short stream leaves the side of the booth that caused the spill.
+  if (spill.ageSec < .62) {
+    const origin = tables.find(t => t.id === spill.nearTableId)?.pos;
+    if (origin) {
+      const dx = Math.sign(sx - origin.x) * 54;
+      for (let i = 0; i < 5; i++) {
+        const t = (spill.ageSec - .052 * i) / SPILL_FLIGHT_SEC;
+        if (t <= 0 || t >= 1) continue;
+        const x = sx - dx * (1 - t);
+        const y = sy - 22 * (1 - t) - 24 * Math.sin(Math.PI * t) + (i % 2) * 7;
+        traceEllipsePath(ctx, x, y, 4.8 - .5 * i, 5.3 - .5 * i);
+        ctx.fillStyle = palette.spill.fill;
+        ctx.fill();
+        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = INK_PRIMARY;
+        ctx.stroke();
+        traceEllipsePath(ctx, x - 1, y - 1.5, 1.6, 1.2);
+        ctx.fillStyle = '#fff9c1';
+        ctx.fill();
+      }
+    }
+    const spread = Math.min(1, .15 + spill.ageSec * 2);
+    ctx.translate(sx, sy);
+    ctx.scale(spread, spread);
+    ctx.translate(-sx, -sy);
+  }
+  if (!sprite(ctx, 'service', palette.venueId === 'hustle_hash' ? 12 :
+      palette.venueId === 'lagoon_luau' ? 13 : 14, sx, sy, r * 2.55)) {
+    // Organic 3-lobe glossy puddle
+    ctx.beginPath();
+    ctx.moveTo(sx - r * 0.9, sy);
+    ctx.bezierCurveTo(sx - r, sy - r * 0.72, sx - r * 0.1, sy - r * 0.85, sx + r * 0.25, sy - r * 0.55);
+    ctx.bezierCurveTo(sx + r * 0.95, sy - r * 0.65, sx + r * 1.08, sy + r * 0.28, sx + r * 0.55, sy + r * 0.62);
+    ctx.bezierCurveTo(sx + r * 0.1, sy + r * 0.88, sx - r * 0.82, sy + r * 0.68, sx - r * 0.9, sy);
+    ctx.closePath();
+    ctx.fillStyle = palette.spill.fill;
+    ctx.fill();
+    ctx.strokeStyle = INK_PRIMARY;
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    // Glossy top-left crescent highlight
+    traceEllipsePath(ctx, sx - r * 0.28, sy - r * 0.18, r * 0.34, r * 0.16, -0.3);
+    ctx.fillStyle = palette.spill.highlight;
+    ctx.fill();
+  }
+  // Animated bobbing micro-bubbles
+  for (let i = 0; i < 3; i++) {
+    const bx = sx + (i - 1) * r * 0.35;
+    const by = sy + Math.sin(timeSec * 4 + i * 2) * 2.5;
+    const br = 2.2 + ((((i + Math.floor(timeSec * 3)) % 2) + 2) % 2);
+    ctx.beginPath();
+    ctx.arc(bx, by, br, 0, Math.PI * 2);
+    ctx.fillStyle = palette.spill.bubble;
+    ctx.fill();
+  }
+
+}
+
 export function drawFloorSpills(
   ctx: CanvasRenderingContext2D,
   spills: readonly SpillHazard[],
@@ -1631,32 +1788,6 @@ export function drawFloorSpills(
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
 
-      // A short stream leaves the side of the booth that caused the spill.
-      if (spill.ageSec < .62) {
-        const origin = tables.find(t => t.id === spill.nearTableId)?.pos;
-        if (origin) {
-          const dx = Math.sign(sx - origin.x) * 54;
-          for (let i = 0; i < 5; i++) {
-            const t = (spill.ageSec - .052 * i) / .4;
-            if (t <= 0 || t >= 1) continue;
-            const x = sx - dx * (1 - t);
-            const y = sy - 22 * (1 - t) - 24 * Math.sin(Math.PI * t) + (i % 2) * 7;
-            traceEllipsePath(ctx, x, y, 4.8 - .5 * i, 5.3 - .5 * i);
-            ctx.fillStyle = palette.spill.fill;
-            ctx.fill();
-            ctx.lineWidth = 1.8;
-            ctx.strokeStyle = INK_PRIMARY;
-            ctx.stroke();
-            traceEllipsePath(ctx, x - 1, y - 1.5, 1.6, 1.2);
-            ctx.fillStyle = '#fff9c1';
-            ctx.fill();
-          }
-        }
-        const spread = Math.min(1, .15 + spill.ageSec * 2);
-        ctx.translate(sx, sy);
-        ctx.scale(spread, spread);
-        ctx.translate(-sx, -sy);
-      }
       if (stinking) {
         const pulse = clampAlpha(0.14 + 0.08 * Math.sin(timeSec * 5));
         ctx.save();
@@ -1670,35 +1801,10 @@ export function drawFloorSpills(
         }
       }
 
-      if (!sprite(ctx, 'service', palette.venueId === 'hustle_hash' ? 12 :
-          palette.venueId === 'lagoon_luau' ? 13 : 14, sx, sy, r * 2.55)) {
-        // Organic 3-lobe glossy puddle
-        ctx.beginPath();
-        ctx.moveTo(sx - r * 0.9, sy);
-        ctx.bezierCurveTo(sx - r, sy - r * 0.72, sx - r * 0.1, sy - r * 0.85, sx + r * 0.25, sy - r * 0.55);
-        ctx.bezierCurveTo(sx + r * 0.95, sy - r * 0.65, sx + r * 1.08, sy + r * 0.28, sx + r * 0.55, sy + r * 0.62);
-        ctx.bezierCurveTo(sx + r * 0.1, sy + r * 0.88, sx - r * 0.82, sy + r * 0.68, sx - r * 0.9, sy);
-        ctx.closePath();
-        ctx.fillStyle = palette.spill.fill;
-        ctx.fill();
-        ctx.strokeStyle = INK_PRIMARY;
-        ctx.lineWidth = 2.2;
-        ctx.stroke();
-
-        // Glossy top-left crescent highlight
-        traceEllipsePath(ctx, sx - r * 0.28, sy - r * 0.18, r * 0.34, r * 0.16, -0.3);
-        ctx.fillStyle = palette.spill.highlight;
-        ctx.fill();
-      }
-      // Animated bobbing micro-bubbles
-      for (let i = 0; i < 3; i++) {
-        const bx = sx + (i - 1) * r * 0.35;
-        const by = sy + Math.sin(timeSec * 4 + i * 2) * 2.5;
-        const br = 2.2 + ((((i + Math.floor(timeSec * 3)) % 2) + 2) % 2);
-        ctx.beginPath();
-        ctx.arc(bx, by, br, 0, Math.PI * 2);
-        ctx.fillStyle = palette.spill.bubble;
-        ctx.fill();
+      if (spill.kind === 'trash' || spill.kind === 'food') {
+        drawDroppedItem(ctx, spill, tables);
+      } else {
+        drawDrinkSpill(ctx, spill, tables, palette, sx, sy, r, timeSec);
       }
 
       // Sinuous rising olive-green stink fumes once >= 6.0s
@@ -2646,10 +2752,12 @@ export function drawBoothComposite(
       const y = settingY(i);
       const guest = seatedParty.members?.[i];
       if (guest && guest.meal !== 'served') continue;
-      drawDishIllustration(ctx, guest?.dishId ?? dishId, x, y, mealScale, {
+      const meal = guest?.dishId ?? dishId;
+      const emptyCup = meal === 'diner_coffee' && seatedParty.orderedCoffeeOnTable === false;
+      drawDishIllustration(ctx, meal, x, y, mealScale, {
         withPlate: true,
-        biteStage,
-        steam: biteStage === 0,
+        biteStage: emptyCup ? 3 : biteStage,
+        steam: !emptyCup && biteStage === 0,
         timeMs,
       });
     }

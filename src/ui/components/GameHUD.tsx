@@ -13,6 +13,7 @@ export interface GameHUDProps {
   sfxMuted: boolean;
   bgmMuted: boolean;
   showPortraitBanner: boolean;
+  onCleanFloor: (spillId: string) => void;
   onToggleSpeed: () => void;
   onPause: () => void;
   onToggleSfx: () => void;
@@ -25,6 +26,7 @@ export function GameHUD({
   sfxMuted,
   bgmMuted,
   showPortraitBanner,
+  onCleanFloor,
   onToggleSpeed,
   onPause,
   onToggleSfx,
@@ -50,8 +52,12 @@ export function GameHUD({
   const objectiveDisp = formatObjectiveDisplay(state.objective, state.endlessWave);
   const closing = state.status === 'last_call' && state.parties.length === 0;
   const dirty = state.tables.some(table => table.cleanState === 'dirty');
+  const dishes = dirty || state.waitress.hands.some(h => h.kind === 'DIRTY_DISHES');
+  const floorOnly = closing && !dishes && state.hazards.spills.length > 0;
+  const mopTarget = floorOnly && !state.waitress.moppingSpillId && state.waitress.currentTask?.actionType !== 'CLEAN_SPILL'
+    ? state.hazards.spills.find(s => !s.claimedByHelper) : undefined;
   const closingHint = dirty && state.waitress.hands.length < state.waitress.maxHands
-    ? 'Bus tables' : state.waitress.hands.some(h => h.kind === 'DIRTY_DISHES') || dirty ? 'Tap Dish Bin' : 'All clear!';
+    ? 'Bus tables' : dishes ? 'Tap Dish Bin' : 'All clear!';
   const clockDisp = formatClockDisplay(state);
   const walkoutDanger = state.walkouts >= state.maxWalkouts - 1;
   const comboActive = state.actionChain.streak >= 2;
@@ -147,12 +153,23 @@ export function GameHUD({
           <div className="hud-pill hud-shift-label" data-testid="hud-shift-label" title={shiftLabel}>
             {shiftLabel}
           </div>
-          <div
-            className={`hud-pill hud-clock ${clockDisp.isLastCall ? 'hud-clock-lastcall' : ''}`}
-            data-testid="hud-clock"
-          >
-            {closing ? closingHint : clockDisp.text}
-          </div>
+          {floorOnly ? (
+            <button
+              type="button" data-testid="hud-clock" className="hud-pill hud-clock hud-clean"
+              disabled={!mopTarget}
+              aria-label={mopTarget ? 'Send Pip to clean the next mess' : 'Cleaning the floor'}
+              onClick={() => mopTarget && onCleanFloor(mopTarget.id)}
+            >
+              {mopTarget ? 'Clean' : 'Cleaning'} ×{state.hazards.spills.length}
+            </button>
+          ) : (
+            <div
+              className={`hud-pill hud-clock ${clockDisp.isLastCall ? 'hud-clock-lastcall' : ''}`}
+              data-testid="hud-clock"
+            >
+              {closing ? closingHint : clockDisp.text}
+            </div>
+          )}
         </div>
 
         {/* Top-Right: Walkouts + Action Combo + Interactive Controls */}

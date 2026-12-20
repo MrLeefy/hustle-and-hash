@@ -182,7 +182,7 @@ export function PreShiftModal({
               <div style={{ marginTop: 4, fontSize: 11, fontWeight: 700, color: '#5c4134' }}>
                 Tables: {careerLevel?.tableCount ?? endlessCfg?.tableCount ?? 4} · Fail at 5 Walkouts
                 {careerLevel?.isPowerOutageShift ? ' · ⚡ Blackout Monochrome' : ''}
-                {(careerLevel?.enableSpills || endlessCfg?.enableSpills) ? ' · 💧 Spills' : ''}
+                {(careerLevel?.enableSpills || endlessCfg?.enableSpills) ? ' · 🧹 Cleanup' : ''}
                 {(careerLevel?.enableRocketBlasts || endlessCfg?.enableRocketBlasts) ? ' · 🚀 Blasts' : ''}
               </div>
             </div>

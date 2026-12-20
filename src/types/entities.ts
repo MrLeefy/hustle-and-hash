@@ -133,6 +133,8 @@ export interface CustomerParty {
   snackRequested: boolean;
   snackRequestedDishId: string | null;
   snackServed: boolean;
+  /** An ordered cup that has actually reached the booth this round. */
+  orderedCoffeeOnTable?: boolean;
   /** Gus Gobble table-chat hold timer in seconds (0 when not chatting). */
   chatTimer: number;
   /** True when hearts <= 1.0 (and not blueHearts) -> 3Hz warning flash. */
@@ -460,6 +462,9 @@ export interface StationStates {
 }
 
 export interface SpillHazard {
+  /** Checkpoints from before litter and food were added only contain puddles. */
+  kind?: 'drink' | 'food' | 'trash';
+  dishId?: string;
   id: string;
   pos: Vec2;
   radius: number;

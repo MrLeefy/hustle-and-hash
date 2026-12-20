@@ -855,6 +855,7 @@ export function ingestGameEvents(
       }
 
       case 'SPILL_SPAWNED': {
+        if (ev.kind === 'trash' || ev.kind === 'food') break;
         spawnParticleBurst(pool, ev.pos.x, ev.pos.y, 6, 'droplet', [
           '#8B5A2B',
           '#78D6C6',

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { hatBonus, HAT_LIST, DEFAULT_VENUE_DECOR, DEFAULT_VENUE_UPGRADES, EXTREME_LEVELS, LEVELS, SCORE_PER_COIN } from '../../src/data';
 import { activateJukebox, applyPartyHeartDelta, cloneGameState, createInitialState, dispatchAction,
   computeLineDecayRate, computeSeatedDecayRate, seatParty,
-  dropTicketsOnOrderWheel, interactWithTable, pickUpCookedDish, stepSimulation } from '../../src/engine';
+  cleanSpill, spawnSpillNearTable, dropTicketsOnOrderWheel, interactWithTable, pickUpCookedDish, stepSimulation } from '../../src/engine';
 import { assembleParty, partyRoles } from '../../src/engine/extreme';
 import { createPersistenceApi, createDefaultSaveData, sanitizeSaveData } from '../../src/storage/persistence';
 import { mergeSaveData } from '../../src/cloud/mergeSave';
@@ -181,6 +181,25 @@ describe('Story and Extreme service', () => {
     expect(interactWithTable(s, s.tables[2].id)).toBe(true);
     expect(s.parties[0].state).toBe('EATING');
     expect(s.parties[0].members![1].meal).toBe('served');
+  });
+
+  it('distinguishes Fizz’s delivered cup from companions’ meals in Extreme', () => {
+    const s = booth(2, true, 1);
+    const table = s.tables[2];
+    const p = s.parties[0];
+    expect(p.state).toBe('WAITING_FOR_FOOD');
+    const cup = spawnSpillNearTable(s, table)!;
+    expect(cup.kind).toBe('drink');
+    cleanSpill(s, cup.id, false);
+    const waiting = spawnSpillNearTable(s, table)!;
+    expect(waiting.kind).toBe('trash');
+    cleanSpill(s, waiting.id, false);
+    const ready = stepSimulation(s, 24);
+    expect(pickUpCookedDish(ready, 0)).toBe(true);
+    expect(interactWithTable(ready, table.id)).toBe(true);
+    expect(spawnSpillNearTable(ready, ready.tables[2])).toMatchObject({
+      kind: 'food', dishId: p.members![1].dishId,
+    });
   });
 
   it.each(['','extreme_'])('holds %s last call until all dirty tables are bussed and dishes binned', prefix => {

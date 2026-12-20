@@ -248,11 +248,30 @@ function spillFromGuest(state: GameState) {
   const seated = state.parties.filter(p => isActivelySeated(p) && p.assignedTableId &&
     !state.hazards.spills.some(s => s.nearTableId === p.assignedTableId));
   if (!seated.length) return null;
-  const eating = seated.filter(p => p.state === 'EATING');
-  const pick = pickOne(state.rngState, eating.length ? eating : seated);
+  // Prefer a booth with something to drop. Use one scheduled accident, even
+  // in Extreme where several people can be eating different meals.
+  const dining = seated.filter(p => p.orderedCoffeeOnTable || p.state === 'EATING');
+  const pick = pickOne(state.rngState, dining.length ? dining : seated);
   state.rngState = pick.nextState;
   const table = state.tables.find(t => t.id === pick.value.assignedTableId && t.occupiedByPartyId === pick.value.id);
   return table ? spawnSpillNearTable(state, table) : null;
+}
+
+function droppedItem(party?: CustomerParty): Pick<SpillHazard, 'kind' | 'dishId'> {
+  // In Extreme the lead can be drinking while the companions wait for food.
+  // A ticket, a cup in Pip's hands or a courtesy coffee isn't a drink order.
+  // The last bite stage shows empty cups and plates.
+  const eating = party?.state === 'EATING' && party.eatProgress < .75;
+  if (party?.orderedCoffeeOnTable && (eating || party.state === 'WAITING_FOR_FOOD')) {
+    return { kind: 'drink', dishId: 'diner_coffee' };
+  }
+  if (eating) {
+    const dishId = party.members
+      ? party.members.find(m => m.meal === 'served' && m.dishId && m.dishId !== 'diner_coffee')?.dishId
+      : party.orderedDishId;
+    if (dishId && dishId !== 'diner_coffee') return { kind: 'food', dishId };
+  }
+  return { kind: 'trash' };
 }
 
 export function spawnSpillNearTable(state: GameState, table: TableState): SpillHazard | null {
@@ -265,8 +284,10 @@ export function spawnSpillNearTable(state: GameState, table: TableState): SpillH
   })).find(pos => !state.hazards.spills.some(
     other => Math.hypot(pos.x - other.pos.x, pos.y - other.pos.y) < SPILL_HITBOX_RADIUS * 2));
   if (!chosenPos) return null;
+  const party = state.parties.find(p => p.id === table.occupiedByPartyId);
   const spill: SpillHazard = {
     id: allocateId(state, 'spill'),
+    ...droppedItem(party),
     pos: chosenPos,
     radius: SPILL_HITBOX_RADIUS,
     ageSec: 0,
@@ -275,9 +296,11 @@ export function spawnSpillNearTable(state: GameState, table: TableState): SpillH
     claimedByHelper: false,
   };
 
+  if (party && spill.kind === 'drink') party.orderedCoffeeOnTable = false;
   state.hazards.spills.push(spill);
   state.pendingEvents.push({
     type: 'SPILL_SPAWNED',
+    kind: spill.kind,
     spillId: spill.id,
     pos: { x: spill.pos.x, y: spill.pos.y },
   });
@@ -1199,6 +1222,7 @@ export function stepHazards(
     if (!party || !isActivelySeated(party)) continue;
 
     spawnSpillNearTable(state, table);
+    party.orderedCoffeeOnTable = false;
     const walkedOut = hooks.applyPartyHeartDelta(state, party, -ROCKET_SHOCK_HEART_PENALTY);
     if (state.status !== 'active' && state.status !== 'last_call') {
       return;

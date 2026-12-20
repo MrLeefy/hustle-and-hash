@@ -91,8 +91,8 @@ export function extractTutorialToastsFromEvents(
       case 'SPILL_SPAWNED':
         pushIfNew({
           key: 'mech_spill',
-          title: 'SlippyDishes™ Spill!',
-          body: 'A fall costs 3 seconds! Tap the spill to mop safely or hire a helper.',
+          title: ev.kind === 'trash' ? 'Dropped napkin!' : ev.kind === 'food' ? 'Food on the floor!' : 'Coffee spill!',
+          body: 'Tap any mess to clean it before guests lose patience. Wet floors cause a 3-second fall!',
         });
         break;
       case 'ROCKET_WARNING':

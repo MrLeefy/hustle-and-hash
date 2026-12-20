@@ -879,6 +879,13 @@ export function GameCanvas({
         sfxMuted={save.settings.sfxMuted}
         bgmMuted={save.settings.bgmMuted}
         showPortraitBanner={isPortraitNarrow && !rotateBannerDismissed}
+        onCleanFloor={id => {
+          const mess = stateRef.current?.hazards.spills.find(s => s.id === id && !s.claimedByHelper);
+          if (!mess) return;
+          if (zoom > 1) camera.focus(mess.pos.x, mess.pos.y, zoom);
+          rendererRef.current?.pulseAt(mess.pos.x, mess.pos.y);
+          applyAction({ type: 'TAP_SPILL', spillId: id });
+        }}
         onToggleSpeed={handleToggleSpeed}
         onPause={handlePause}
         onToggleSfx={onToggleSfx}

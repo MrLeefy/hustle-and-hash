@@ -1332,6 +1332,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
       'first SlippyDishes spill',
     );
     const spill = spillSnap.hazards.spills[0];
+    expect(spill.kind).toBe('trash'); // Poppy hasn't been served anything yet.
     const scoreBefore = spillSnap.score;
 
     const spillBound = await waitForEntityBound(page, 'spill', spill.id, 5_000);

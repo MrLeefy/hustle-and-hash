@@ -341,7 +341,7 @@ export const UPGRADES: Readonly<Record<UpgradeId, UpgradeConfig>> = {
       lagoon_luau: 'Swabbo',
       moonbase_malt: 'Divert-O',
     },
-    description: 'One permanent hire for this venue. Mops spills automatically every shift.',
+    description: 'One permanent hire for this venue. Cleans spills, food and litter every shift.',
     availableVenues: [...ALL_VENUES],
     maxTier: 1,
     tiers: [

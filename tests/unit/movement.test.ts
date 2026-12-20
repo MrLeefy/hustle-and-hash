@@ -39,6 +39,19 @@ describe('Walking between tables', () => {
     }
   });
 
+  it('only trips on liquid after it lands, never litter or dropped food', () => {
+    for (const kind of ['trash', 'food', 'drink'] as const) {
+      const s = shift();
+      const hazard = {id: 's', kind, pos: {...s.waitress.pos}, radius: 28, ageSec: 0,
+        isStinking: false, nearTableId: null, claimedByHelper: false};
+      s.hazards.spills.push(hazard);
+      expect(stepSimulation(walk(s, 730, 290), .1).waitress.slipRemaining ?? 0).toBe(0);
+      hazard.ageSec = 1;
+      const moving = stepSimulation(walk(s, 730, 290), .1);
+      expect(!!moving.waitress.slipRemaining).toBe(kind === 'drink');
+    }
+  });
+
   it('stays down for three seconds on a wet floor without losing items, clearing the spill or changing the destination', () => {
     const wet = shift();
     wet.waitress.hands.push({kind: 'COFFEE_CUP'});
