@@ -5,7 +5,8 @@ import {
   BOOST_LIST,
   CUSTOMER_ARCHETYPES,
   HATS,
-  outfitLabel,
+  shiftOutfit,
+  perkText,
   MAX_PRE_SHIFT_BOOSTS,
   VENUES,
   getEndlessById,
@@ -109,6 +110,7 @@ export function PreShiftModal({
 
   const projectedBoostCost = computeBoostsCost(selectedBoosts);
   const equippedHat = HATS[save.equippedHat];
+  const outfit = shiftOutfit(save);
   const inspectedInfo = CUSTOMER_ARCHETYPES[inspectedArchetype] ?? CUSTOMER_ARCHETYPES.poppy;
   const shopAffordable = canAffordAnyVenueUpgrade(save, venueId);
 
@@ -177,9 +179,8 @@ export function PreShiftModal({
                 <span>★3: ${starThresholds[2].toLocaleString()}</span>
               </div>
               <div style={{ marginTop: 6, fontSize: 11, fontWeight: 800, color: '#137277' }}>
-                🎩 Hat: {equippedHat.name}{save.pairedHat && save.pairedHat !== 'none'
-                  ? ' + ' + HATS[save.pairedHat].name + ' (' + outfitLabel(save.equippedHat, save.pairedHat) + ')'
-                  : ' (' + equippedHat.perkLabel + ')'}
+                🎩 {equippedHat.name}{save.pairedHat && save.pairedHat !== 'none' && ' + ' + HATS[save.pairedHat].name}
+                <div data-testid="shift-outfit-perks">{perkText(outfit.perks)}</div>
               </div>
             </div>
           </div>

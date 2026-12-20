@@ -130,20 +130,26 @@ export function updateWalk(party: CustomerParty) {
 }
 
 export const SLIP_SECONDS = .36;
+export function slipDuration(recoveryPct = 0) {
+  return SLIP_SECONDS * (1 - recoveryPct / 100);
+}
 
 // Keep everyone on the original collision-safe route. A brief stumble
 // retimes the escort and party together, never dropping a carried item.
 export function stepFooting(state: GameState, dt: number) {
   const pip = state.waitress;
   const spills = state.hazards.spills;
-  if (!spills.length && !pip.slipRemaining && !state.parties.some(p => p.slipRemaining)) return;
-  const wet = (pos: Vec2, ignore?: string) => spills.some(spill =>
+  if (!spills.length && !pip.slippedOn && !pip.slipRemaining && !state.parties.some(p => p.slipRemaining)) return;
+  const wet = (pos: Vec2, ignore?: string) => spills.find(spill =>
     spill.id !== ignore && ((pos.x - spill.pos.x) / spill.radius) ** 2 +
       ((pos.y - spill.pos.y) / (spill.radius * .64)) ** 2 <= 1);
   if (pip.slipRemaining) pip.slipRemaining = Math.max(0, pip.slipRemaining - dt);
-  if (spills.length && !pip.slipRemaining && !pip.taskTimer && (pip.currentTask || pip.escortId) &&
-      wet(pip.pos, pip.currentTask?.actionType === 'CLEAN_SPILL' ? pip.currentTask.targetId : undefined)) {
-    pip.slipRemaining = SLIP_SECONDS;
+  // A shorter recovery must not trigger another slip before clearing the same puddle.
+  const contact = wet(pip.pos, pip.currentTask?.actionType === 'CLEAN_SPILL' ? pip.currentTask.targetId : undefined);
+  if (!contact) pip.slippedOn = undefined;
+  else if (contact.id !== pip.slippedOn && !pip.slipRemaining && !pip.taskTimer && (pip.currentTask || pip.escortId)) {
+    pip.slippedOn = contact.id;
+    pip.slipRemaining = slipDuration(pip.outfit?.perks.slipRecoveryPct);
   }
   for (const party of state.parties) {
     if (party.slipRemaining) party.slipRemaining = Math.max(0, party.slipRemaining - dt);
@@ -151,7 +157,7 @@ export function stepFooting(state: GameState, dt: number) {
     if (!party.slipRemaining && spills.length) {
       const index = party.walk.tracks.findIndex(track => {
         const {x, y, dx, dy} = samplePath(track, party.stateTimer);
-        return !!(dx || dy) && wet({x, y});
+        return !!(dx || dy) && !!wet({x, y});
       });
       if (index >= 0) {
         party.slippingMember = index;

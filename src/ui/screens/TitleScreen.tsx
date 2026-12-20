@@ -11,6 +11,7 @@ export interface TitleScreenProps {
   onContinue?: () => void;
   onPlayCareer: () => void;
   onStartEndless: () => void;
+  onOpenWardrobe: () => void;
   onOpenHowToPlay: () => void;
   onToggleSfx: () => void;
   onToggleBgm: () => void;
@@ -23,6 +24,7 @@ export function TitleScreen({
   onContinue,
   onPlayCareer,
   onStartEndless,
+  onOpenWardrobe,
   onOpenHowToPlay,
   onToggleSfx,
   onToggleBgm,
@@ -87,6 +89,14 @@ export function TitleScreen({
   return (
     <main className="title-screen" data-testid="screen-title">
       <div className="title-topbar">
+        <button type="button" className="btn-enamel btn-sm btn-pill btn-cherry title-wardrobe"
+          data-testid="btn-title-wardrobe" aria-label="Open wardrobe" onClick={onOpenWardrobe}>
+          <svg viewBox="0 0 26 24" aria-hidden="true" fill="none" stroke="currentColor"
+            strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M10 6a3 3 0 1 1 3 3v2L2.8 17.4Q1 19 3.3 20h19.4q2.3-1 .5-2.6L13 11"/>
+          </svg>
+          <span>Wardrobe</span>
+        </button>
         {(save.totalStars > 0 || save.coins > 0) && (
           <div className="title-profile-chip" aria-label="Player progress">
             <span>★ {save.totalStars}/{LEVELS.length * 3}</span>

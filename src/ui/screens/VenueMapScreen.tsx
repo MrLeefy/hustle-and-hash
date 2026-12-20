@@ -3,7 +3,6 @@ import {
   CUSTOMER_ARCHETYPES,
   ENDLESS_LEVELS,
   EXTREME_LEVELS,
-  HATS,
   VENUE_LIST,
   LEVELS,
   VENUES,
@@ -76,7 +75,6 @@ export function VenueMapScreen({
   const endlessCfg = ENDLESS_LEVELS[selectedVenueId];
   const vipArchetype = CUSTOMER_ARCHETYPES[VENUE_VIP_ARCHETYPE[selectedVenueId]];
   const canAffordUpgrade = canAffordAnyVenueUpgrade(save, selectedVenueId);
-  const equippedHat = HATS[save.equippedHat];
 
   const handleResetClick = () => {
     if (!confirmReset) {
@@ -139,7 +137,7 @@ export function VenueMapScreen({
             data-testid="btn-open-hats"
             onClick={onOpenHats}
           >
-            Hats<span className="equipped-label"> · {equippedHat.id === 'none' ? 'Default' : equippedHat.name}</span>
+            Wardrobe
           </button>
         </div>
       </header>

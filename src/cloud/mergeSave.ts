@@ -4,6 +4,8 @@ import {
   DEFAULT_OWNED_DECOR,
   DEFAULT_VENUE_UPGRADES,
   CAREER_LEVELS,
+  cleanWardrobe,
+  mergeWardrobes,
   STARTING_COINS,
   UPGRADE_LIST,
   VENUE_LIST,
@@ -25,6 +27,7 @@ import type {
  * mixing default coins or settings over an established cloud profile.
  */
 export function hasPlayerProgress(save: SaveData): boolean {
+  if (Object.keys(save.wardrobe?.ranks ?? {}).length) return true;
   if (save.totalStars > 0) return true;
   if (save.coins !== STARTING_COINS) return true;
   if (save.unlockedVenues.length > 1) return true;
@@ -66,7 +69,7 @@ function parseIsoMs(iso: string): number {
  * Compares two SaveData objects ignoring updatedAtIso so cloud sync skips redundant writes.
  */
 export function areSavesEquivalent(a: SaveData, b: SaveData): boolean {
-  const strip = (s: SaveData) => ({ ...s, updatedAtIso: '' });
+  const strip = (s: SaveData) => ({ ...s, wardrobe: cleanWardrobe(s.wardrobe, s.unlockedHats), updatedAtIso: '' });
   return JSON.stringify(strip(a)) === JSON.stringify(strip(b));
 }
 
@@ -98,6 +101,7 @@ export function mergeSaveData(
   const localMs = parseIsoMs(local.updatedAtIso);
   const remoteMs = parseIsoMs(remote.updatedAtIso);
   const primary = localMs >= remoteMs ? local : remote;
+  const primaryRawWardrobe = (primary === local ? localRaw : remoteRaw).wardrobe ? primary.wardrobe : undefined;
   const secondary = localMs >= remoteMs ? remote : local;
 
   const levels: Record<string, LevelProgress> = {};
@@ -157,6 +161,7 @@ export function mergeSaveData(
     unlockedHats,
     equippedHat: primary.equippedHat,
     pairedHat: primary.pairedHat ?? 'none',
+    wardrobe: mergeWardrobes(primaryRawWardrobe, secondary.wardrobe),
     endlessRecords,
     settings: {
       ...primary.settings,

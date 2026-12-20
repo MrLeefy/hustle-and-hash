@@ -641,14 +641,3 @@ export function hatBonus(hat: HatId, paired: HatId | undefined, stat: keyof HatC
   const base = HATS[hat]?.perk[stat] ?? 0;
   return base + (paired && paired !== hat ? (HATS[paired]?.perk[stat] ?? 0) / 2 : 0);
 }
-
-export function outfitLabel(hat: HatId, paired?: HatId): string {
-  const labels: [keyof HatConfig['perk'], string][] = [
-    ['tipBonusPct', 'tips'], ['speedBonusPct', 'speed'], ['cookSpeedBonusPct', 'cooking'],
-    ['patienceDecayReductionPct', 'patience loss'], ['colorBonusPct', 'color bonus'],
-  ];
-  return labels.flatMap(([key, label]) => {
-    const amount = hatBonus(hat, paired, key);
-    return amount ? [(key === 'patienceDecayReductionPct' ? '−' : '+') + amount + '% ' + label] : [];
-  }).join(' · ') || 'No bonus';
-}

@@ -9,6 +9,8 @@ import type {
   ColorChainState,
   CustomerArchetypeId,
   CustomerParty,
+  Wardrobe,
+  ShiftOutfit,
   FacingDir,
   WaitressAnimState,
   WaitressState,
@@ -307,6 +309,7 @@ export interface CreateInitialStateParams {
   activeBoosts: BoostId[];
   equippedHat: HatId;
   pairedHat?: HatId;
+  wardrobe?: Wardrobe;
 }
 
 export interface ConsumeEventsResult {
@@ -536,6 +539,7 @@ export interface DebugSnapshot {
     shoeTier: number;
     equippedHat: HatId;
     pairedHat?: HatId;
+    outfit?: ShiftOutfit;
   }>;
   waitingParties: readonly Readonly<DebugPartySummary>[];
   escapingParties: readonly Readonly<DebugPartySummary>[];

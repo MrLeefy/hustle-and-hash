@@ -216,7 +216,7 @@ export function computeLineDecayRate(state: GameState, party: CustomerParty, mem
   if (state.activeBoosts.includes('patient_people')) {
     rate *= BOOST_EFFECTS.patient_people.patienceDecayMult ?? PATIENT_PEOPLE_DECAY_MULT;
   }
-  const hatRed = hatBonus(state.equippedHat, state.pairedHat, 'patienceDecayReductionPct');
+  const hatRed = state.waitress.outfit?.perks.patienceDecayReductionPct ?? hatBonus(state.equippedHat, state.pairedHat, 'patienceDecayReductionPct');
   rate *= 1 - hatRed / 100;
   return rate;
 }
@@ -234,7 +234,7 @@ export function computeSeatedDecayRate(state: GameState, party: CustomerParty, m
   if (state.activeBoosts.includes('patient_people')) {
     rate *= BOOST_EFFECTS.patient_people.patienceDecayMult ?? PATIENT_PEOPLE_DECAY_MULT;
   }
-  const hatRed = hatBonus(state.equippedHat, state.pairedHat, 'patienceDecayReductionPct');
+  const hatRed = state.waitress.outfit?.perks.patienceDecayReductionPct ?? hatBonus(state.equippedHat, state.pairedHat, 'patienceDecayReductionPct');
   rate *= 1 - hatRed / 100;
   if (member?.dislikesBooth ?? party.tableSizePenaltyActive) {
     rate *= TABLE_SIZE_MISMATCH_DECAY_MULT;
@@ -825,6 +825,11 @@ export function seatParty(state: GameState, partyId: string, tableId: string): b
 // Pip Interactions With Customers & Tables
 // ============================================================================
 
+// Service uniforms affect hands-on work only. Chat, spill, and bin timers stay independent.
+function serviceTime(state: GameState) {
+  return .25 / (1 + (state.waitress.outfit?.perks.serviceSpeedPct ?? 0) / 100);
+}
+
 function applyGusChatDelayIfNeeded(state: GameState, party: CustomerParty): void {
   const arch = CUSTOMER_ARCHETYPES[party.archetype];
   if (arch.chatDelaySec <= 0) return;
@@ -890,7 +895,7 @@ export function deliverMenuToWaitingParty(state: GameState, partyId: string): bo
   }
 
   state.waitress.animState = 'soothe';
-  state.waitress.taskTimer = Math.max(state.waitress.taskTimer, 0.25);
+  state.waitress.taskTimer = Math.max(state.waitress.taskTimer, serviceTime(state));
   state.waitress.vel = { x: 0, y: 0 };
 
   state.pendingEvents.push({
@@ -928,7 +933,7 @@ function takeTableOrder(state: GameState, table: TableState, party: CustomerPart
   const award = awardChainableAction(state, 'TAKE_ORDER');
 
   state.waitress.animState = 'scribble';
-  state.waitress.taskTimer = Math.max(state.waitress.taskTimer, 0.25);
+  state.waitress.taskTimer = Math.max(state.waitress.taskTimer, serviceTime(state));
   state.waitress.vel = { x: 0, y: 0 };
 
   state.pendingEvents.push({
@@ -971,7 +976,7 @@ export function deliverDishToTable(
     }
     if (party.members.some(m => m.meal !== 'served')) {
       state.waitress.animState = 'serve';
-      state.waitress.taskTimer = .25;
+      state.waitress.taskTimer = serviceTime(state);
       state.waitress.vel = { x: 0, y: 0 };
       return true;
     }
@@ -1005,7 +1010,7 @@ export function deliverDishToTable(
 
   if (!viaSlingshot) {
     state.waitress.animState = 'serve';
-    state.waitress.taskTimer = Math.max(state.waitress.taskTimer, 0.25);
+    state.waitress.taskTimer = Math.max(state.waitress.taskTimer, serviceTime(state));
     state.waitress.vel = { x: 0, y: 0 };
     applyGusChatDelayIfNeeded(state, party);
   }
@@ -1038,7 +1043,7 @@ export function clearDirtyTable(state: GameState, table: TableState): boolean {
 
   const award = awardChainableAction(state, 'CLEAR_DISHES');
   state.waitress.animState = 'serve';
-  state.waitress.taskTimer = Math.max(state.waitress.taskTimer, 0.25);
+  state.waitress.taskTimer = Math.max(state.waitress.taskTimer, serviceTime(state));
   state.waitress.vel = { x: 0, y: 0 };
 
   state.pendingEvents.push({
@@ -1112,7 +1117,7 @@ export function interactWithTable(
     party.targetPos = { x: doorPos.x, y: doorPos.y };
 
     state.waitress.animState = 'serve';
-    state.waitress.taskTimer = Math.max(state.waitress.taskTimer, 0.25);
+    state.waitress.taskTimer = Math.max(state.waitress.taskTimer, serviceTime(state));
     state.waitress.vel = { x: 0, y: 0 };
 
     state.pendingEvents.push({
@@ -1183,7 +1188,7 @@ export function interactWithTable(
     recordCoffeeServedForObjective(state);
 
     state.waitress.animState = 'serve';
-    state.waitress.taskTimer = Math.max(state.waitress.taskTimer, 0.25);
+    state.waitress.taskTimer = Math.max(state.waitress.taskTimer, serviceTime(state));
     state.waitress.vel = { x: 0, y: 0 };
 
     state.pendingEvents.push({
@@ -1214,7 +1219,7 @@ export function interactWithTable(
       recordSnackServedForObjective(state);
 
       state.waitress.animState = 'serve';
-      state.waitress.taskTimer = Math.max(state.waitress.taskTimer, 0.25);
+      state.waitress.taskTimer = Math.max(state.waitress.taskTimer, serviceTime(state));
       state.waitress.vel = { x: 0, y: 0 };
 
       state.pendingEvents.push({
@@ -1269,7 +1274,7 @@ export function interactWithTable(
       recordCoffeeServedForObjective(state);
 
       state.waitress.animState = 'soothe';
-      state.waitress.taskTimer = Math.max(state.waitress.taskTimer, 0.25);
+      state.waitress.taskTimer = Math.max(state.waitress.taskTimer, serviceTime(state));
       state.waitress.vel = { x: 0, y: 0 };
 
       state.pendingEvents.push({

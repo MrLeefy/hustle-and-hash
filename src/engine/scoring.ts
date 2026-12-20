@@ -9,6 +9,7 @@ import type {
   GameMode,
   GameState,
   HatId,
+  ShiftOutfit,
   LevelConfig,
   ObjectiveState,
   ScoreBreakdown,
@@ -186,7 +187,8 @@ export function awardChainableAction(
     basePoints = Math.round(basePoints * state.stations.dishBin.clearBonusMultiplier);
   }
 
-  const chainBonusPoints = basePoints * (chain.streak - 1);
+  const bonus = state.waitress.outfit?.perks.comboBonusPct ?? 0;
+  const chainBonusPoints = Math.round(basePoints * (chain.streak - 1) * (1 + bonus / 100));
   const totalPoints = basePoints + chainBonusPoints;
 
   switch (actionType) {
@@ -233,11 +235,12 @@ export function computeHeartTip(
   upgrades: VenueUpgrades,
   equippedHat: HatId,
   pairedHat?: HatId,
+  outfit?: ShiftOutfit,
 ): number {
   const cfg = CUSTOMER_ARCHETYPES[party.archetype];
   const plushTipMult =
     getUpgradeTierEffect('plush_booths', upgrades.plush_booths).statDelta.tipMult ?? 1.0;
-  const hatTipPct = hatBonus(equippedHat, pairedHat, 'tipBonusPct');
+  const hatTipPct = outfit?.perks.tipBonusPct ?? hatBonus(equippedHat, pairedHat, 'tipBonusPct');
   const hatTipMult = 1 + hatTipPct / 100;
 
   const rawHeartTip =
@@ -256,7 +259,7 @@ export function awardCheckCollected(
   party: CustomerParty,
 ): { totalPoints: number; heartTip: number; tipCoins: number; chainStreak: number } {
   const chainAward = awardChainableAction(state, 'PICK_UP_CHECK');
-  const heartTip = computeHeartTip(party, state.upgrades, state.equippedHat, state.pairedHat);
+  const heartTip = computeHeartTip(party, state.upgrades, state.equippedHat, state.pairedHat, state.waitress.outfit);
   state.breakdown.checkAndTipPoints += heartTip;
 
   recomputeTotalScore(state);
@@ -279,7 +282,7 @@ export function awardSkipCaught(
   state: GameState,
   party: CustomerParty,
 ): { totalPoints: number; tipCoins: number } {
-  const heartTip = computeHeartTip(party, state.upgrades, state.equippedHat, state.pairedHat);
+  const heartTip = computeHeartTip(party, state.upgrades, state.equippedHat, state.pairedHat, state.waitress.outfit);
   const catchBonus = HAZARD_INTERRUPT_BONUS_POINTS;
 
   state.breakdown.checkAndTipPoints += heartTip;
@@ -309,7 +312,7 @@ export function awardColorMatch(
   }
 
   table.colorStreak = Math.min(MAX_COLOR_STREAK, Math.max(1, table.colorStreak) + 1);
-  const hatColorPct = hatBonus(state.equippedHat, state.pairedHat, 'colorBonusPct');
+  const hatColorPct = state.waitress.outfit?.perks.colorBonusPct ?? hatBonus(state.equippedHat, state.pairedHat, 'colorBonusPct');
   const hatColorMult = 1 + hatColorPct / 100;
   const colorBonus = Math.round(
     COLOR_MATCH_BASE_POINTS * matchedSeats * table.colorStreak * hatColorMult,

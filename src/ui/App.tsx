@@ -77,6 +77,7 @@ function newShift(instanceId: number, levelId: string, save: SaveData, boosts: B
     activeBoosts: boosts,
     equippedHat: save.equippedHat,
     pairedHat: save.pairedHat,
+    wardrobe: save.wardrobe,
   }));
   return { instanceId, levelId, run: beginShift({ state }) };
 }
@@ -461,6 +462,11 @@ function AppShell({ save, saveRef, setSave }: AppShellProps) {
     [commitSave, playUiSfx],
   );
 
+  function openWardrobe() {
+    playUiSfx('seat_pop', { volumeScale: 0.65 });
+    setShowHats(true);
+  }
+
   const handleBuyHat = useCallback(
     (hatId: HatId) => {
       const bought = persistence.purchaseHat(saveRef.current, hatId);
@@ -493,6 +499,7 @@ function AppShell({ save, saveRef, setSave }: AppShellProps) {
       {screen === 'title' && (
         <TitleScreen
           save={save}
+          onOpenWardrobe={openWardrobe}
           onContinue={canContinue ? () => handleContinue() : undefined}
           onPlayCareer={() => {
             setExtreme(false);
@@ -537,10 +544,7 @@ function AppShell({ save, saveRef, setSave }: AppShellProps) {
             playUiSfx('seat_pop', { volumeScale: 0.65 });
             setShopVenueId(venueId);
           }}
-          onOpenHats={() => {
-            playUiSfx('seat_pop', { volumeScale: 0.65 });
-            setShowHats(true);
-          }}
+          onOpenHats={openWardrobe}
           onBackToTitle={() => {
             playUiSfx('seat_pop', { volumeScale: 0.65 });
             setScreen('title');
@@ -623,8 +627,13 @@ function AppShell({ save, saveRef, setSave }: AppShellProps) {
       {showHats && (
         <HatWardrobeModal
           save={save}
+          hasSuspendedShift={canContinue}
           onBuyHat={handleBuyHat}
           onEquipHat={handleEquipHat}
+          onChangeGear={(id, action, rank) => {
+            const next = persistence.updateWardrobe(saveRef.current, id, action, rank);
+            if (commitSave(next)) playUiSfx(action === 'buy' || action === 'upgrade' ? 'cash_register' : 'seat_pop');
+          }}
           onPairHat={hatId => {
             if (commitSave(persistence.pairHat(saveRef.current, hatId))) playUiSfx('seat_pop');
           }}

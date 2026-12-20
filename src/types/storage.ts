@@ -1,6 +1,6 @@
 // Wave-0 Frozen Contract — Layer 3 (imports from ./entities, ./levels, ./game only, 100% pure types).
 
-import type { BoostId, HatId, VenueId } from './entities';
+import type { BoostId, HatId, VenueId, Wardrobe, GearId } from './entities';
 import type {
   DecorId,
   UpgradeId,
@@ -52,6 +52,7 @@ export interface SaveData {
   unlockedHats: HatId[];
   equippedHat: HatId;
   pairedHat?: HatId;
+  wardrobe?: Wardrobe;
   endlessRecords: Record<VenueId, EndlessRecord>;
   settings: UserSettings;
   updatedAtIso: string;
@@ -63,6 +64,7 @@ export interface PersistenceApi {
   resetSaveData(): SaveData;
   recordShiftResult(data: SaveData, result: ShiftResult): SaveData;
   purchaseUpgrade(data: SaveData, venueId: VenueId, upgradeId: UpgradeId): SaveData;
+  updateWardrobe(data: SaveData, id: GearId, action: 'buy' | 'equip' | 'remove' | 'upgrade', expectedRank: number): SaveData;
   purchaseHat(data: SaveData, hatId: HatId): SaveData;
   equipHat(data: SaveData, hatId: HatId): SaveData;
   pairHat(data: SaveData, hatId: HatId): SaveData;

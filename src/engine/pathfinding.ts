@@ -7,6 +7,7 @@ import type {
   WaitressState,
   GameState,
   HatId,
+  ShiftOutfit,
   QueuedAction,
   Vec2,
   VenueUpgrades,
@@ -58,10 +59,11 @@ export function computeWaitressSpeed(
   activeBoosts: readonly BoostId[],
   equippedHat: HatId,
   pairedHat?: HatId,
+  outfit?: ShiftOutfit,
 ): number {
   const shoeEffect = getUpgradeTierEffect('waitress_shoes', upgrades.waitress_shoes);
   const baseSpeed = shoeEffect.statDelta.waitressSpeed ?? BASE_WAITRESS_SPEED;
-  const hatPct = hatBonus(equippedHat, pairedHat, 'speedBonusPct');
+  const hatPct = outfit?.perks.speedBonusPct ?? hatBonus(equippedHat, pairedHat, 'speedBonusPct');
   const hatMult = 1 + hatPct / 100;
   const boostMult = activeBoosts.includes('fast_waitress')
     ? (BOOST_EFFECTS.fast_waitress.waitressSpeedMult ?? FAST_WAITRESS_SPEED_MULT)
@@ -75,6 +77,7 @@ export function createInitialWaitressState(
   activeBoosts: readonly BoostId[],
   equippedHat: HatId,
   pairedHat?: HatId,
+  outfit?: ShiftOutfit,
 ): WaitressState {
   const maxHands: 2 | 4 = activeBoosts.includes('carry_four')
     ? CARRY_FOUR_HANDS
@@ -83,7 +86,8 @@ export function createInitialWaitressState(
     pos: { x: startPos.x, y: startPos.y },
     vel: { x: 0, y: 0 },
     facing: 'down',
-    speed: computeWaitressSpeed(upgrades, activeBoosts, equippedHat, pairedHat),
+    outfit,
+    speed: computeWaitressSpeed(upgrades, activeBoosts, equippedHat, pairedHat, outfit),
     maxHands,
     hands: [],
     queue: [],

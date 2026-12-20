@@ -39,6 +39,7 @@ interface SaveDataLike {
   unlockedHats: string[];
   equippedHat: string;
   pairedHat?: string;
+  wardrobe?: { look: Record<string, string>; ranks: Record<string, number> };
   endlessRecords: Record<string, EndlessRecordLike>;
   settings: {
     sfxMuted: boolean;
@@ -72,6 +73,16 @@ function parseIsoMs(iso: unknown): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
+function wardrobeFrom(raw: unknown): SaveDataLike['wardrobe'] {
+  if (!isPlainObject(raw) || !isPlainObject(raw.look) || !isPlainObject(raw.ranks)) return;
+  const look = Object.fromEntries(Object.entries(raw.look).filter((entry): entry is [string, string] =>
+    ['uniform', 'shoes', 'cape'].includes(entry[0]) && typeof entry[1] === 'string' && entry[1].length <= 32));
+  const ranks = Object.fromEntries(Object.entries(raw.ranks).filter((entry): entry is [string, number] =>
+    /^[a-z][a-z_]{0,31}$/.test(entry[0]) && typeof entry[1] === 'number' && Number.isInteger(entry[1]) &&
+      entry[1] >= 1 && entry[1] <= 5));
+  return { look, ranks };
+}
+
 function validateSaveEnvelope(raw: unknown): SaveDataLike | null {
   if (!isPlainObject(raw)) return null;
   if (raw.schemaVersion !== SAVE_SCHEMA_VERSION) return null;
@@ -92,6 +103,7 @@ function validateSaveEnvelope(raw: unknown): SaveDataLike | null {
   return {
     ...(raw as unknown as SaveDataLike),
     schemaVersion: SAVE_SCHEMA_VERSION,
+    wardrobe: wardrobeFrom(raw.wardrobe),
     coins: toSafeInt(raw.coins),
     totalStars: toSafeInt(raw.totalStars),
     updatedAtIso,
@@ -99,6 +111,7 @@ function validateSaveEnvelope(raw: unknown): SaveDataLike | null {
 }
 
 function hasProgress(save: SaveDataLike): boolean {
+  if (Object.keys(save.wardrobe?.ranks ?? {}).length) return true;
   if (save.totalStars > 0) return true;
   if (save.coins !== 100) return true;
   if (save.unlockedVenues.length > 1) return true;
@@ -183,8 +196,13 @@ function mergeSavesServer(incoming: SaveDataLike, existing: SaveDataLike): SaveD
     };
   }
 
+  const ranks = { ...secondary.wardrobe?.ranks };
+  for (const [id, rank] of Object.entries(primary.wardrobe?.ranks ?? {})) {
+    ranks[id] = Math.max(rank, toSafeInt(ranks[id]));
+  }
   return {
     ...primary,
+    wardrobe: { look: (primary.wardrobe ?? secondary.wardrobe)?.look ?? {}, ranks },
     totalStars,
     levels,
     upgradesByVenue,

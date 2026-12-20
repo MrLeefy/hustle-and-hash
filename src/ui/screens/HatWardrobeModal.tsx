@@ -1,193 +1,188 @@
-import { HATS, LEVELS, outfitLabel } from '../../data';
-import { drawWaitress } from '../../renderer/characterRenderer';
-import { useEffect, useRef } from 'react';
-import { HAT_LIST } from '../../data';
-import type { HatId, SaveData } from '../../types';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  CLOTHING, HAT_LIST, gearItem, gearRank, itemPerks, MAX_RANK, nextRank, perkText, shiftOutfit,
+} from '../../data';
+import type { FacingDir, GearId, HatId, OutfitSlots, SaveData } from '../../types';
+import { WardrobeIcon, WardrobePreview } from '../components/WardrobePreview';
 import { hasShortcutModifierKey } from '../helpers/inputMapping';
+import '../styles/wardrobe.css';
 
 export interface HatWardrobeModalProps {
   save: SaveData;
+  hasSuspendedShift: boolean;
   onBuyHat: (hatId: HatId) => void;
   onEquipHat: (hatId: HatId) => void;
   onPairHat: (hatId: HatId) => void;
+  onChangeGear: (id: GearId, action: 'buy' | 'equip' | 'remove' | 'upgrade', rank: number) => void;
   onClose: () => void;
 }
 
-function HatPreview({hat}: {hat: HatId}) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const canvas = ref.current;
-    const ctx = canvas?.getContext('2d');
-    if (!canvas || !ctx) return;
-    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const opened = performance.now();
-    let last = -1000;
-    let id = 0;
-    const frame = (ms: number) => {
-      if (ms - last >= 50) {
-        last = ms;
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        ctx.setTransform(1.68, 0, 0, 1.68, 96, 148);
-        // Show how the fitted cap wraps around the head, with a longer
-        // front view so shoppers can compare the faces at a glance.
-        const phase = motion.matches ? 0 : (Math.max(0, ms - opened) / 1000) % 10;
-        const facing = phase < 5.5 ? 'down' : phase < 7 ? 'right' : phase < 8.5 ? 'up' : 'left';
-        drawWaitress(ctx, {
-          pos: {x: 0, y: 0}, vel: {x: 0, y: 0}, speed: 0, animState: 'idle',
-          facing, maxHands: 2, hands: [], queue: [], currentTask: null,
-          waypoints: [], taskTimer: 0, animTimer: 0, vaultProgress: 0,
-          isVaulting: false, shoeTier: 0, equippedHat: hat,
-        }, motion.matches ? 0 : ms / 1000);
-      }
-      id = requestAnimationFrame(frame);
-    };
-    frame(0);
-    return () => cancelAnimationFrame(id);
-  }, [hat]);
-  return <canvas aria-hidden="true" ref={ref} width={192} height={192} />;
+type Slot = 'hat' | keyof OutfitSlots;
+const slots: [Slot, string][] = [['hat','Hats'],['uniform','Uniforms'],['shoes','Shoes'],['cape','Capes']];
+const angles: FacingDir[] = ['down','right','up','left'];
+
+function fitting(save: SaveData, preview: GearId | 'none' | null) {
+  const look = { ...save.wardrobe?.look };
+  let { equippedHat, pairedHat } = save;
+  if (preview) {
+    const item = preview !== 'none' && gearItem(preview);
+    if (item && 'slot' in item) Object.assign(look, { [item.slot]: preview });
+    else {
+      if (preview === pairedHat && preview !== 'none') pairedHat = equippedHat;
+      equippedHat = preview as HatId;
+    }
+  }
+  const outfit = shiftOutfit({equippedHat, pairedHat, wardrobe: { look, ranks: save.wardrobe?.ranks ?? {} }});
+  return { equippedHat, outfit };
 }
 
 export function HatWardrobeModal({
-  save,
-  onBuyHat,
-  onEquipHat,
-  onPairHat,
-  onClose,
+  save, hasSuspendedShift, onBuyHat, onEquipHat, onPairHat, onChangeGear, onClose,
 }: HatWardrobeModalProps) {
+  const [slot, setSlot] = useState<Slot>('hat');
+  const [angle, setAngle] = useState(0);
+  const [preview, setPreview] = useState<GearId | 'none' | null>(null);
+  const [confirm, setConfirm] = useState<{ id: GearId; rank: number } | null>(null);
+  const { equippedHat, outfit } = useMemo(() => fitting(save, preview), [save, preview]);
+  const items = slot === 'hat' ? HAT_LIST : CLOTHING.filter(c => c.slot === slot);
+  const price = confirm && nextRank(confirm.id, confirm.rank);
+  const stars = save.totalStars;
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (hasShortcutModifierKey(event)) return;
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onClose();
-      }
+      if (hasShortcutModifierKey(event) || event.key !== 'Escape') return;
+      event.preventDefault();
+      if (confirm) setConfirm(null);
+      else onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  }, [confirm, onClose]);
+
+  function choose(next: Slot) {
+    setSlot(next);
+    setPreview(null);
+    setAngle(next === 'cape' ? 2 : next === 'shoes' ? 1 : 0);
+  }
 
   return (
-    <div className="modal-backdrop modal-backdrop-top" role="presentation" onClick={onClose}>
-      <div
-        className="modal-panel catalog-panel"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="hats-heading"
-        data-testid="modal-hat-wardrobe"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="modal-header">
-          <h2 id="hats-heading" className="modal-title">
-            Pip&apos;s Wardrobe
-          </h2>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <div className="bank-pill bank-pill-stars">★ {save.totalStars}/{LEVELS.length * 3}</div>
-            <div className="bank-pill">🪙 {save.coins.toLocaleString()}</div>
-          </div>
-        </div>
-
-        <div className="modal-body">
-          <div className="hat-grid">
-            {HAT_LIST.map((hat) => {
-              const isOwned = save.unlockedHats.includes(hat.id);
-              const isEquipped = save.equippedHat === hat.id;
-              const isPaired = save.pairedHat === hat.id && hat.id !== 'none';
-              const meetsStars = save.totalStars >= hat.requiredStars;
-              const canAfford = save.coins >= hat.costCoins;
-
-              let buttonLabel: string;
-              let buttonDisabled = false;
-              let buttonClass = 'btn-teal';
-              let handleClick = () => {};
-
-              if (isEquipped) {
-                buttonLabel = 'Equipped';
-                buttonDisabled = true;
-                buttonClass = 'btn-gold';
-              } else if (isOwned) {
-                buttonLabel = isPaired && save.equippedHat !== 'none' ? 'Swap' : 'Equip';
-                buttonDisabled = false;
-                buttonClass = 'btn-teal';
-                handleClick = () => onEquipHat(hat.id);
-              } else if (!meetsStars) {
-                buttonLabel = `Need ${hat.requiredStars} ★`;
-                buttonDisabled = true;
-                buttonClass = 'btn-chrome';
-              } else if (canAfford) {
-                buttonLabel = `Buy (${hat.costCoins} 🪙)`;
-                buttonDisabled = false;
-                buttonClass = 'btn-green';
-                handleClick = () => onBuyHat(hat.id);
-              } else {
-                buttonLabel = `${hat.costCoins} 🪙`;
-                buttonDisabled = true;
-                buttonClass = 'btn-chrome';
-              }
-
-              return (
-                <article
-                  key={hat.id}
-                  className="hat-card"
-                  data-testid={`hat-card-${hat.id}`}
-                  data-owned={String(isOwned)}
-                  data-equipped={String(isEquipped)}
-                  data-paired={String(isPaired)}
-                >
-                  <div className="hat-card-top">
-                    <span className="hat-icon-badge"><HatPreview hat={hat.id} /></span>
-                    <div>
-                      <div className="upgrade-card-name">{hat.name}</div>
-                      <div style={{ fontSize: 11, fontWeight: 700, color: '#6b4b3b' }}>
-                        {hat.requiredStars > 0 ? `Unlocks at ${hat.requiredStars} ★` : 'Starter'}
-                      </div>
-                    </div>
-                  </div>
-
-                  <span className="hat-perk-pill">{isPaired ? 'Paired · ' + outfitLabel('none', hat.id) : hat.perkLabel}</span>
-                  <div className="upgrade-summary">{hat.description}</div>
-
-                  <div className="hat-actions">
-                    <button
-                      type="button"
-                      className={`btn-enamel btn-sm ${buttonClass}`}
-                      data-testid={`btn-hat-action-${hat.id}`}
-                      disabled={buttonDisabled}
-                      onClick={handleClick}
-                    >
-                      {buttonLabel}
+    <div className="modal-backdrop modal-backdrop-top" onClick={onClose}>
+      <section className="modal-panel dressing-room" role="dialog" aria-modal="true"
+        aria-labelledby="hats-heading" data-testid="modal-hat-wardrobe" onClick={e => e.stopPropagation()}>
+        <header className="dress-header" inert={!!confirm}>
+          <h2 id="hats-heading">Pip’s Wardrobe</h2>
+          <span className="bank-pill bank-pill-stars" title="Story stars">★ {stars}/270</span>
+          <span className="bank-pill" data-testid="wardrobe-coins">🪙 {save.coins.toLocaleString()}</span>
+          <button type="button" className="btn-enamel btn-cherry" aria-label="Close Wardrobe"
+            data-testid="btn-close-hats" onClick={onClose}>×</button>
+        </header>
+        <div className="dress-stage" inert={!!confirm}>
+          <aside className="dress-mirror">
+            <div className="dress-platform">
+              <WardrobePreview hat={equippedHat} outfit={outfit} facing={angles[angle]} />
+              <button type="button" className="dress-turn" aria-label="Turn Pip" data-testid="turn-pip"
+                onClick={() => setAngle((angle + 1) % 4)}>↻</button>
+            </div>
+            <div className="dress-perks" data-testid="wardrobe-bonus" aria-live="polite">
+              {preview
+                ? <button type="button" onClick={() => setPreview(null)}>Preview · Undo</button>
+                : <strong>{hasSuspendedShift ? 'Next shift bonuses' : 'Outfit bonuses'}</strong>}
+              <div>{perkText(outfit.perks)}</div>
+            </div>
+          </aside>
+          <div className="dress-stock">
+            <nav aria-label="Wardrobe categories">
+              {slots.map(([key,name]) => (
+                <button key={key} type="button" aria-pressed={slot === key}
+                  data-testid={'wardrobe-tab-' + key} onClick={() => choose(key)}>{name}</button>
+              ))}
+            </nav>
+            <div className="dress-list" key={slot}>
+              <p>{slot === 'hat' ? 'Wear one hat. Pair another for half its perks.' :
+                'Tap a picture to try it on. Story stars unlock ranks. Pay with coins.'}</p>
+              {items.map(item => {
+                const { id } = item;
+                const hat = !('slot' in item);
+                const rank = id === 'none' ? 0 : gearRank(save, id);
+                const owned = rank > 0 || id === 'none';
+                const worn = hat ? save.equippedHat === id : save.wardrobe?.look[slot as keyof OutfitSlots] === id;
+                const paired = id !== 'none' && save.pairedHat === id;
+                const next = id === 'none' ? null : nextRank(id, rank);
+                const locked = !owned && stars < item.requiredStars;
+                const action = !owned ? locked ? 'Need ' + item.requiredStars + ' ★' : 'Buy · ' + item.costCoins
+                  : worn ? hat ? 'Equipped' : 'Remove' : paired && save.equippedHat !== 'none' ? 'Swap' : 'Equip';
+                const handleClick = () => {
+                  setPreview(null);
+                  if (hat) {
+                    if (owned) onEquipHat(item.id as HatId);
+                    else onBuyHat(item.id as HatId);
+                  } else if (id !== 'none') {
+                    onChangeGear(id, owned ? worn ? 'remove' : 'equip' : 'buy', rank);
+                  }
+                };
+                return (
+                  <article key={id} className="dress-card" data-equipped={worn} data-owned={owned}
+                    data-paired={paired} data-preview={preview === id}
+                    data-testid={(hat ? 'hat-card-' : 'gear-card-') + id}>
+                    <button type="button" aria-label={'Try on ' + item.name} aria-pressed={preview === id}
+                      data-testid={'preview-' + id} className="dress-icon"
+                      onClick={() => setPreview(preview === id || worn ? null : id)}>
+                      <WardrobeIcon id={id} />
                     </button>
-                    {isOwned && !isEquipped && hat.id !== 'none' &&
-                      <button type="button" className="btn-enamel btn-sm btn-gold"
-                        data-testid={'btn-pair-' + hat.id} aria-pressed={isPaired}
-                        title={isPaired ? 'Remove this bonus' : 'Pair for ' + outfitLabel('none', hat.id)}
-                        onClick={() => onPairHat(isPaired ? 'none' : hat.id)}>
-                        {isPaired ? 'Unpair' : 'Pair'}
-                      </button>}
-                  </div>
-                </article>
-              );
-            })}
+                    <div className="dress-info">
+                      <h3>{item.name}</h3>
+                      <span>{id === 'none' ? 'Pip’s original look' :
+                        perkText(itemPerks(id, rank, paired))}</span>
+                      {id !== 'none' && <div className="dress-rank">
+                        {owned
+                          ? <><b>{worn ? 'Wearing' : paired ? 'Paired' : 'Owned'}</b>
+                              <span aria-label={'Rank ' + rank + ' of 5'} data-testid={'rank-' + id}>
+                                {Array.from({length: MAX_RANK}, (_,i) => <i key={i} data-lit={i < rank} />)}
+                              </span>{rank === MAX_RANK && <b>Max</b>}</>
+                          : <b>{item.requiredStars} ★ · {item.costCoins} coins</b>}
+                      </div>}
+                    </div>
+                    <div className="dress-actions">
+                      <button type="button" className={'btn-enamel ' + (worn ? 'btn-chrome' : owned ? 'btn-teal' : 'btn-green')}
+                        data-testid={(hat ? 'btn-hat-action-' : 'btn-gear-action-') + id}
+                        disabled={locked || (worn && hat) || (!owned && save.coins < item.costCoins)}
+                        onClick={handleClick}>{action}</button>
+                      {hat && owned && !worn && id !== 'none' &&
+                        <button type="button" className="btn-enamel btn-gold" data-testid={'btn-pair-' + id}
+                          aria-pressed={paired} onClick={() => { setPreview(null); onPairHat(paired ? 'none' : id as HatId); }}>
+                          {paired ? 'Unpair' : 'Pair'}
+                        </button>}
+                      {owned && next && id !== 'none' &&
+                        <button type="button" className="btn-enamel btn-cherry" data-testid={'upgrade-' + id} aria-label={'Rank up ' + item.name}
+                          onClick={() => { setPreview(null); setConfirm({id, rank}); }}>Rank ↑</button>}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
           </div>
         </div>
 
-        <div className="modal-footer wardrobe-footer">
-          <div aria-live="polite" data-testid="wardrobe-bonus">
-            <strong>{save.pairedHat && save.pairedHat !== 'none'
-              ? HATS[save.equippedHat].name + ' + ' + HATS[save.pairedHat].name
-              : 'Wear one hat. Pair another for half its perks.'}</strong>
-            <span>{outfitLabel(save.equippedHat, save.pairedHat)}</span>
-          </div>
-          <button
-            type="button"
-            className="btn-enamel btn-cherry"
-            data-testid="btn-close-hats"
-            onClick={onClose}
-          >
-            Close Wardrobe
-          </button>
-        </div>
-      </div>
+        {confirm && price &&
+          <div className="dress-dialog" onClick={() => setConfirm(null)}>
+            <section role="dialog" aria-modal="true" aria-label="Rank up" onClick={e => e.stopPropagation()}>
+              <h3>{gearItem(confirm.id)?.name}</h3>
+              <strong>Rank {confirm.rank} → {price.rank}</strong>
+              <div>{perkText(itemPerks(confirm.id, confirm.rank, save.pairedHat === confirm.id))}</div>
+              <b>{perkText(itemPerks(confirm.id, price.rank, save.pairedHat === confirm.id))}</b>
+              <p>{price.stars} ★ required · {price.coins.toLocaleString()} coins</p>
+              <span>{stars < price.stars ? 'Earn ' + (price.stars - stars) + ' more Story stars.' :
+                save.coins < price.coins ? 'Earn ' + (price.coins - save.coins) + ' more coins.' :
+                'You keep all your Story stars.'}</span>
+              <footer>
+                <button type="button" autoFocus className="btn-enamel btn-chrome" onClick={() => setConfirm(null)}>Back</button>
+                <button type="button" className="btn-enamel btn-green" data-testid="confirm-gear-upgrade"
+                  disabled={stars < price.stars || save.coins < price.coins || gearRank(save, confirm.id) !== confirm.rank}
+                  onClick={() => { onChangeGear(confirm.id, 'upgrade', confirm.rank); setConfirm(null); }}>Upgrade</button>
+              </footer>
+            </section>
+          </div>}
+      </section>
     </div>
   );
 }

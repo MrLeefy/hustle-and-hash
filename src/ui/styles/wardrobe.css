@@ -1,0 +1,276 @@
+.dressing-room {
+  --modal-max-w: 1040px;
+  height: min(690px, 100%);
+  border-color: #391929;
+  background: #fceacd;
+  isolation: isolate;
+}
+.dress-header {
+  background: linear-gradient(#28636a,#11293f 75%);
+  color: #ffecc7;
+  display: flex;
+  align-items: center;
+  padding: 7px 12px 7px 18px;
+  gap: 9px;
+  border-bottom: 4px solid #f6b954;
+}
+.dress-header h2 {
+  font: 900 clamp(16px,2.7vw,29px)/1 var(--font-display);
+  text-shadow: 0 2px #310e23;
+  flex: auto;
+  margin: 0;
+}
+.dress-header .btn-enamel {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  font-size: 28px;
+  padding: 0 0 3px;
+}
+.dress-stage {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 31% 1fr;
+  grid-template-rows: 100%;
+}
+.dress-mirror {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  background: #113348;
+  color: white;
+  border-right: 4px solid #753a37;
+  min-height: 0;
+  min-width: 0;
+}
+.dress-platform {
+  min-height: 0;
+  flex: 1;
+  position: relative;
+  display: grid;
+  place-items: center;
+  grid-template: 100% / 100%;
+  background:
+    radial-gradient(ellipse 30% 150% at -6% 0%, #92334c 35%, #ff5562 44%, #752539 53%, #be2a42 62%, #ffb74e 65%, transparent 67%),
+    radial-gradient(ellipse 30% 150% at 106% 0%, #92334c 35%, #ff5562 44%, #752539 53%, #be2a42 62%, #ffb74e 65%, transparent 67%),
+    radial-gradient(ellipse at 50% 42%, #fffdeb, #ffe3a6 44%, #f3a34f 85%);
+  box-shadow: inset 0 0 25px #58133955;
+  overflow: hidden;
+}
+.dress-platform::before {
+  content: '';
+  position: absolute;
+  width: 80%;
+  height: 11%;
+  bottom: 4%;
+  border: 3px solid #42152a;
+  border-radius: 50%;
+  background: linear-gradient(#90fbeb,#18888b);
+  box-shadow: 0 4px #ffce70, 0 7px #56203b, inset 0 0 0 3px #ffe6a4;
+}
+.dress-platform canvas {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center 91%;
+  pointer-events: none;
+}
+.dress-turn {
+  z-index: 2;
+  position: absolute;
+  bottom: 6px;
+  right: 6px;
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  border: 2px solid #3a1325;
+  background: linear-gradient(#fff9e9,#ffe1a1);
+  color: #361b2c;
+  font: bold 26px/1 system-ui;
+  cursor: pointer;
+}
+.dress-perks {
+  padding: 13px;
+  text-align: center;
+  color: #fff7da;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.4;
+  border-top: 3px solid #ffbe63;
+  overflow: auto;
+  max-height: 39%;
+}
+.dress-perks strong, .dress-perks button {
+  display: block;
+  width: 100%;
+  color: #ffcf62;
+  font: 900 17px/1.4 var(--font-display);
+  background: transparent;
+  border: 0;
+}
+.dress-perks button { cursor: pointer; min-height: 44px; text-decoration: underline; }
+.dress-stock {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: repeating-linear-gradient(-48deg, #faeacc 0 10px, #f4dfba 10px 20px);
+}
+.dress-stock nav {
+  background: #ffe6b8;
+  display: grid;
+  grid-template-columns: repeat(4,1fr);
+  border-bottom: 2px solid #a97353;
+  padding: 8px;
+  gap: 5px;
+}
+.dress-stock nav button {
+  border: 2px solid #713337;
+  box-shadow: inset 0 2px #fff7,0 2px #94593e;
+  border-radius: 13px;
+  background: linear-gradient(#fffcef, #ffe3a2);
+  cursor: pointer;
+  color: #492336;
+  min-height: 44px;
+  font: 900 clamp(12px,1.8vw,18px)/1 var(--font-display);
+}
+.dress-stock nav [aria-pressed=true] {
+  background: linear-gradient(#0fc5ba, #016275);
+  border-color: #371829;
+  color: #fffef5;
+  text-shadow: 0 2px #00303c;
+}
+.dress-list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #a05844 #f7d395;
+  padding: 0 12px 14px;
+  scroll-padding: 8px;
+}
+.dress-list > p {
+  text-align: center;
+  margin: 10px 0;
+  font-size: 13px;
+  font-weight: 750;
+  color: #62312a;
+}
+.dress-card {
+  display: grid;
+  grid-template-columns: clamp(58px, 8.2vw, 88px) minmax(0, 1fr) auto;
+  gap: 12px;
+  border: 2px solid #854535;
+  border-radius: 18px;
+  padding: 10px;
+  align-items: center;
+  background: linear-gradient(#fffef6,#fff3dc);
+  box-shadow: 0 3px #bf8465, inset 0 0 0 2px #fff8;
+}
+.dress-card + .dress-card { margin-top: 10px; }
+.dress-card[data-equipped=true] { background: linear-gradient(#fff9cf,#ffdf90); border-color:#aa5e21; }
+.dress-card[data-paired=true] { background: linear-gradient(#e9ffef,#a6ecd8); border-color:#006b61; }
+.dress-card[data-preview=true] { border-color: #b91845; box-shadow: inset 0 0 0 2px #ff6684, 0 3px #983145; }
+.dress-icon {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  overflow: hidden;
+  padding: 0;
+  background: radial-gradient(circle at 46% 42%,#fff9e0,#ffd361 79%);
+  border: 2px solid #a4532a;
+  box-shadow: inset 0 2px #fff9c3;
+  cursor: pointer;
+}
+.dress-icon canvas { display: block; width: 100%; height: 100%; }
+.dress-info h3 { margin: 0; font: 900 clamp(15px,1.8vw,20px)/1.07 var(--font-display); color: #37142b; }
+.dress-info > span { display: block; margin-top: 5px; font-size: 13px; font-weight: 850; line-height: 1.2; color:#00635e; }
+.dress-rank { display:flex; align-items:center; gap: 8px; margin-top: 5px; color: #82442d; font-size:12px; }
+.dress-rank i {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border: 1.5px solid #97725b;
+  border-radius: 50%;
+  background: #d7c3a6;
+  margin-right: 2px;
+}
+.dress-rank i[data-lit=true] { background: linear-gradient(#fff49a,#ffab00); border-color: #99441d; }
+.dress-actions { display: flex; gap: 5px; flex-wrap: wrap; justify-content: end; max-width: 226px; }
+.dress-actions .btn-enamel, .dress-dialog .btn-enamel {
+  min-height: 44px;
+  min-width: 62px;
+  font-size: clamp(13px,1.7vw,16px);
+  padding: 6px 10px;
+  line-height: 1.1;
+  letter-spacing: 0;
+}
+.dress-actions .btn-enamel:disabled { opacity: 1; background: #eadac5; color:#674238; text-shadow:none; box-shadow:inset 0 2px #82574930; border-color:#986f5d; }
+.dress-dialog {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  background:#24152bbe;
+  display: grid;
+  place-items: center;
+  grid-template-rows: minmax(0, 1fr);
+  padding: 10px;
+}
+.dress-dialog section {
+  max-height: 100%;
+  width: min(376px,100%);
+  overflow: auto;
+  padding: 20px;
+  border-radius: 18px;
+  background: linear-gradient(#fff8dc,#ffdfb2);
+  border: 3px solid #401429;
+  color: #371830;
+  text-align: center;
+  font-weight: 750;
+  line-height: 1.35;
+}
+.dress-dialog h3 { margin:0; font:900 22px/1.15 var(--font-display); }
+.dress-dialog strong { display:block; color:#b41c40; margin: 6px 0; }
+.dress-dialog b { display:block; color:#006962; font-size:18px; }
+.dress-dialog p { margin:12px 0 0; }
+.dress-dialog span { font-size: 13px; }
+.dress-dialog footer { display:flex; justify-content:center; gap:10px; margin-top:15px; }
+@media (max-height: 500px) {
+  .dress-header { padding: 2px 8px 2px 12px; }
+  .dress-stock nav { padding: 4px; }
+  .dress-card { padding: 6px; gap: 8px; }
+  .dress-card + .dress-card { margin-top:7px; }
+  .dress-list { padding: 0 7px 8px; }
+  .dress-list > p { margin: 5px 0; font-size:12px; }
+  .dress-perks { padding:5px; font-size:12px; line-height:1.22; max-height:55%; }
+  .dress-perks strong, .dress-perks button { font-size:14px; }
+  .dress-info > span { font-size:12px; }
+  .dress-actions .btn-enamel { padding-inline: 6px; }
+  .dress-dialog section { padding:12px; }
+}
+@media (max-width: 760px) {
+  .dress-actions { max-width: 152px; }
+  .dress-perks { max-height: 60%; line-height: 1.18; }
+  .dress-actions .btn-enamel { padding-inline: 5px; }
+}
+@media (orientation: portrait), (max-width: 550px) {
+  .dress-stage { grid-template-columns: 100%; grid-template-rows: clamp(149px,24vh,200px) minmax(0,1fr); }
+  .dress-mirror { flex-direction:row; border:0; border-bottom:3px solid #713337; }
+  .dress-platform { flex:none; width:43%; }
+  .dress-turn { right:1px; bottom:1px; }
+  .dress-perks { flex:1; max-height:100%; align-self:center; font-size:12px; padding: 5px; border:0; }
+  .dress-perks strong, .dress-perks button { font-size:14px; }
+  .dress-header { gap:4px; padding:3px 4px 3px 10px; }
+  .dress-header .bank-pill { font-size:11px; padding:5px 4px; }
+  .dress-header h2 { font-size:16px; }
+  .dress-stock nav { gap:3px; padding:4px; }
+  .dress-stock nav button { padding: 2px; }
+  .dress-list { padding:0 6px 10px; }
+  .dress-list > p { font-size:12px; margin: 6px 0; }
+  .dress-card { grid-template-columns: 65px 1fr; gap: 6px 10px; padding:7px; }
+  .dress-actions { grid-column:1/-1; max-width:none; }
+  .dress-actions .btn-enamel { flex: 1; }
+}

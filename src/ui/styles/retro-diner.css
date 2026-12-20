@@ -348,6 +348,17 @@ canvas {
 }
 
 .title-audio-group > button { flex: none; }
+.title-topbar .title-wardrobe {
+  flex: none;
+  gap: 6px;
+  height: var(--control);
+  padding: 0 12px;
+}
+.title-wardrobe svg { width: 25px; height: 24px; filter: drop-shadow(0 2px #68102b); }
+@media (max-width: 740px) {
+  .title-topbar .title-wardrobe { width: var(--control); padding: 0; }
+  .title-wardrobe span { display: none; }
+}
 .title-topbar .title-install svg { width: 21px; height: 21px; }
 .title-topbar .account-toggle {
   gap: 6px;
@@ -1821,58 +1832,6 @@ canvas {
   color: var(--hh-teal-dark);
 }
 
-.hat-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.hat-card {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px;
-  border-radius: 15px;
-  background: #ffffff;
-  border: 2.5px solid var(--hh-ink);
-  box-shadow: 0 3px 0 rgba(43, 29, 23, 0.22);
-}
-
-.hat-card[data-equipped='true'] {
-  background: linear-gradient(180deg, #fff9d6 0%, #ffe699 100%);
-  border-color: var(--hh-gold-dark);
-}
-
-.hat-card-top {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.hat-icon-badge {
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  border: 2px solid var(--hh-ink);
-  background: var(--hh-mint);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 auto;
-}
-
-.hat-perk-pill {
-  display: inline-block;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: #e1f6f7;
-  border: 1.5px solid var(--hh-teal-dark);
-  color: var(--hh-teal-dark);
-  font-size: 11px;
-  font-weight: 800;
-  align-self: flex-start;
-}
-
 /* ==========================================================================
    Keyframes
    ========================================================================== */
@@ -2086,8 +2045,7 @@ canvas {
   }
 
   .upgrade-grid,
-  .decor-grid,
-  .hat-grid {
+  .decor-grid {
     grid-template-columns: 1fr;
   }
 
@@ -2103,8 +2061,7 @@ canvas {
   }
 
   .upgrade-grid,
-  .decor-grid,
-  .hat-grid {
+  .decor-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -2330,22 +2287,10 @@ canvas {
 .equipment-preview { width:50px; height:50px; flex:none; }
 .upgrade-card-head { gap:6px; }
 .upgrade-card-name { margin-right:auto; }
-.upgrade-card, .hat-card, .decor-card { background: linear-gradient(#fffef9,#fff3d9); border-color:#834336; }
-.upgrade-card, .hat-card { box-shadow:0 3px #bc8d67; }
+.upgrade-card, .decor-card { background: linear-gradient(#fffef9,#fff3d9); border-color:#834336; }
+.upgrade-card { box-shadow:0 3px #bc8d67; }
 .upgrade-card-name,.decor-name { font-size:15px; font-weight:900; line-height:1.12; }
 .upgrade-card .btn-enamel { min-height:44px; }
-.hat-icon-badge {
-  display:block;
-  width: 90px;
-  height: 90px;
-  flex:none;
-  border-radius:50%;
-  background: radial-gradient(ellipse at center,#fff9ac,#ffb53a);
-  border:3px solid #9e4c31;
-  overflow:hidden;
-}
-.hat-icon-badge canvas { width:100%; height:100%; }
-.hat-card-top { align-items:center; min-width:0; }
 .decor-swatch { width:62px; height:32px; }
 .decor-card[data-slot=floor] .decor-swatch span {
   background-image: repeating-conic-gradient(#33132d44 0 25%,transparent 25% 50%);
@@ -2438,7 +2383,6 @@ canvas {
   .modal-body { padding:10px; }
   .modal-footer .btn-enamel { padding:5px 10px; font-size:13px; }
   .modal-body .btn-enamel { white-space:normal; }
-  .hat-grid { grid-template-columns:1fr; }
 }
 @media (prefers-reduced-motion:reduce) {
   *, *::before, *::after { animation:none !important; transition:none !important; }
@@ -2867,38 +2811,3 @@ canvas {
 @container (height < 85px) { .fit-rail > strong { display: none; } }
 @container (height < 54px) { .fit-rail > div { display: none; } }
 @container (width < 333px) { .fit-rail > div { overflow-x: auto; justify-content: safe center; pointer-events: auto; } }
-
-/* Keep the first row of wardrobe actions in view on short phones. */
-@media (orientation: landscape) and (max-height: 480px) {
-  [data-testid="modal-hat-wardrobe"] {
-    height: calc(100dvh - 10px);
-    max-height: calc(100dvh - 10px);
-  }
-  [data-testid="modal-hat-wardrobe"] .modal-body { padding: 8px; }
-  [data-testid="modal-hat-wardrobe"] .modal-footer { padding: 4px 10px; }
-  .hat-card { padding: 8px; gap: 6px; }
-  .hat-card-top { gap: 7px; }
-  .hat-card .hat-icon-badge { width: 72px; height: 72px; flex: 0 0 72px; }
-  .hat-card .upgrade-card-name { font-size: 14px; }
-  .hat-card .upgrade-summary { font-size: 12px; line-height: 1.2; }
-  .hat-card .btn-enamel { min-height: 44px; padding-block: 4px; }
-  .hat-perk-pill { font-size: 12px; }
-}
-
-.hat-actions { display: flex; gap: 5px; margin-block-start: auto; }
-.hat-actions .btn-enamel { min-width: 0; min-height: 44px; flex: 1; padding-inline: 5px; }
-.hat-card[data-paired=true] { border-color: #057b72; background: linear-gradient(#e8fff7, #a6eee0); }
-.hat-card[data-paired=true] .hat-perk-pill { background: #015c59; color: #fff9e8; }
-.modal-footer.wardrobe-footer { display: flex; flex-wrap: nowrap; justify-content: space-between; gap: 8px; align-items: center; }
-.wardrobe-footer > div { text-align: left; font-size: clamp(12px, 1.7vw, 16px); line-height: 1.3; }
-.wardrobe-footer span { display: block; color: #065552; font-weight: 850; }
-.wardrobe-footer .btn-enamel { flex-shrink: 0; min-height: 44px; }
-@media (max-width: 520px) {
-  .wardrobe-footer .btn-enamel { max-width: 101px; white-space: normal; }
-}
-
-@media (orientation: landscape) and (max-width: 1050px) {
-  .hud-clock-lastcall { font: 800 13px/1.1 system-ui; white-space: nowrap; padding: 5px 9px; }
-  .hud-center[data-closing=true] .hud-shift-label { display: none; }
-  .hud-goal-pill[data-completed=true] span:last-child { display: none; }
-}

@@ -1,3 +1,4 @@
+import { shiftOutfit } from '../data';
 import { stepFooting } from './guestWalk';
 // Pure Headless Deterministic Simulation Orchestrator (100% Table-Side Hustle & Hash).
 
@@ -162,6 +163,7 @@ export function cloneGameState(state: GameState): GameState {
     selectedPartyId: state.selectedPartyId,
     waitress: {
       ...state.waitress,
+      outfit: state.waitress.outfit && { ...state.waitress.outfit, perks: { ...state.waitress.outfit.perks } },
       pos: cloneVec2(state.waitress.pos),
       vel: cloneVec2(state.waitress.vel),
       hands: state.waitress.hands.map(cloneCarryItem),
@@ -303,6 +305,7 @@ export function createInitialState(params: CreateInitialStateParams): GameState 
     ? { ...layout.stations.waitressStartPos, x: 545 }
     : layout.stations.waitressStartPos;
   const seed = normalizeSeed(params.seed);
+  const outfit = shiftOutfit(params);
   const upgrades = sanitizeVenueUpgrades(params.upgrades, venueId);
   const decor = { ...params.decor };
 
@@ -352,11 +355,11 @@ export function createInitialState(params: CreateInitialStateParams): GameState 
       endless: endlessLevel,
     }),
     selectedPartyId: null,
-    waitress: createInitialWaitressState(startPos, upgrades, uniqueBoosts, params.equippedHat, params.pairedHat),
+    waitress: createInitialWaitressState(startPos, upgrades, uniqueBoosts, params.equippedHat, params.pairedHat, outfit),
     tables: createInitialTables(venueId, cfg.tableCount),
     parties: [],
     waitingQueueIds: [],
-    kitchen: createInitialKitchenState(venueId, upgrades, uniqueBoosts, params.equippedHat, params.pairedHat),
+    kitchen: createInitialKitchenState(venueId, upgrades, uniqueBoosts, params.equippedHat, params.pairedHat, outfit),
     stations: createInitialStationsState(venueId, upgrades, mode, cfg),
     hazards: createInitialHazards({
       venueId,
@@ -1327,6 +1330,7 @@ export function buildDebugSnapshot(state: GameState): Readonly<DebugSnapshot> {
       shoeTier: state.waitress.shoeTier,
       equippedHat: state.waitress.equippedHat,
       pairedHat: state.pairedHat,
+      outfit: state.waitress.outfit && { ...state.waitress.outfit, perks: { ...state.waitress.outfit.perks } },
     },
     waitingParties,
     escapingParties,

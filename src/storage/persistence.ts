@@ -27,6 +27,10 @@ import {
   LEVELS,
   LEVEL_BY_ID,
   CAREER_LEVELS,
+  cleanWardrobe,
+  gearItem,
+  gearRank,
+  nextRank,
   MAX_PRE_SHIFT_BOOSTS,
   STARTING_COINS,
   UPGRADES,
@@ -261,6 +265,7 @@ function cloneSaveData(data: SaveData): SaveData {
     unlockedHats: [...data.unlockedHats],
     equippedHat: data.equippedHat,
     pairedHat: data.pairedHat ?? 'none',
+    wardrobe: cleanWardrobe(data.wardrobe, data.unlockedHats),
     endlessRecords,
     settings: {
       sfxMuted: data.settings.sfxMuted,
@@ -423,6 +428,7 @@ export function createDefaultSaveData(nowIso?: string): SaveData {
     unlockedHats: ['none'],
     equippedHat: 'none',
     pairedHat: 'none',
+    wardrobe: { look: {}, ranks: {} },
     endlessRecords,
     settings: {
       sfxMuted: false,
@@ -614,6 +620,7 @@ export function sanitizeSaveData(raw: unknown, now: () => string = defaultNowIso
     equippedHat,
     pairedHat: typeof raw.pairedHat === 'string' && raw.pairedHat !== equippedHat &&
       unlockedHatSet.has(raw.pairedHat as HatId) ? raw.pairedHat as HatId : 'none',
+    wardrobe: cleanWardrobe(raw.wardrobe, unlockedHats),
     endlessRecords,
     settings,
     updatedAtIso,
@@ -1026,6 +1033,33 @@ export function createPersistenceApi(options?: CreatePersistenceOptions): Persis
 
     equipHat(data: SaveData, hatId: HatId): SaveData {
       return equipHatInternal(data, hatId, now);
+    },
+
+    updateWardrobe(data, id, action, expectedRank) {
+      const item = gearItem(id);
+      if (!item || item.id === 'none') return data;
+      const rank = gearRank(data, id);
+      // Reject stale UI events, especially duplicate taps on a rank purchase.
+      if (rank !== expectedRank || (rank === 0) !== (action === 'buy')) return data;
+      const wardrobe = cleanWardrobe(data.wardrobe, data.unlockedHats);
+      let coins = data.coins;
+      if (action === 'buy' || action === 'upgrade') {
+        if (action === 'buy' && !('slot' in item)) return data;
+        const price = nextRank(id, rank);
+        if (!price || !isValidStarTotal(data.totalStars) || data.totalStars < price.stars ||
+            !isValidCoinBalance(coins) || coins < price.coins) return data;
+        coins -= price.coins;
+        wardrobe.ranks[id] = price.rank;
+      }
+      if (action !== 'upgrade') {
+        if (!('slot' in item)) return data;
+        const equipped = wardrobe.look[item.slot] === id;
+        if (action === 'remove' && equipped) delete wardrobe.look[item.slot];
+        else if ((action === 'buy' || action === 'equip') && !equipped) {
+          Object.assign(wardrobe.look, { [item.slot]: id });
+        } else return data;
+      }
+      return { ...cloneSaveData(data), coins, wardrobe, updatedAtIso: now() };
     },
 
     pairHat(data: SaveData, hatId: HatId): SaveData {

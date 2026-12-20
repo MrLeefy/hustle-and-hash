@@ -8,6 +8,7 @@ import type {
   GameMode,
   GameState,
   HatId,
+  ShiftOutfit,
   KitchenState,
   LevelConfig,
   PassSlotState,
@@ -110,12 +111,13 @@ export function createInitialKitchenState(
   activeBoosts: readonly BoostId[],
   equippedHat: HatId,
   pairedHat?: HatId,
+  outfit?: ShiftOutfit,
 ): KitchenState {
   const stationsLayout = VENUE_LAYOUTS[venueId].stations;
   const stoveDelta = getUpgradeTierEffect('stove_grill', upgrades.stove_grill).statDelta;
   const maxStoveSlots = stoveDelta.stoveSlots ?? 2;
   const baseCookSpeedMult = stoveDelta.cookSpeedMult ?? 1.0;
-  const hatCookBonusPct = hatBonus(equippedHat, pairedHat, 'cookSpeedBonusPct');
+  const hatCookBonusPct = outfit?.perks.cookSpeedBonusPct ?? hatBonus(equippedHat, pairedHat, 'cookSpeedBonusPct');
   const cookSpeedMultiplier = baseCookSpeedMult * (1 + hatCookBonusPct / 100);
 
   const passDelta = getUpgradeTierEffect('pass_heat_lamp', upgrades.pass_heat_lamp).statDelta;

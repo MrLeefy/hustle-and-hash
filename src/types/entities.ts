@@ -285,6 +285,7 @@ export interface WaitressState {
   taskTimer: number;
   /** Set only while actually scrubbing, so waiting tasks can be cleared independently. */
   moppingSpillId?: string;
+  slippedOn?: string;
   slipRemaining?: number;
   /** True while Fast Pip is jumping directly across a table. */
   isVaulting: boolean;
@@ -295,6 +296,7 @@ export interface WaitressState {
   /** 0 = base sneakers, 1 = striped, 2 = turbo flats, 3 = retro roller skates. */
   shoeTier: number;
   equippedHat: HatId;
+  outfit?: ShiftOutfit;
 }
 
 export interface OrderWheelTicket {
@@ -540,3 +542,33 @@ export type HatId =
   | 'astro_helmet'
   | 'coffee_beanie'
   | 'golden_crown';
+
+export interface OutfitSlots {
+  uniform?: 'cherry' | 'mint' | 'lemon' | 'bluebell' | 'luau' | 'midnight';
+  shoes?: 'sprinters' | 'rainboots' | 'gumdrops' | 'sundaes' | 'lagoon' | 'comets';
+  cape?: 'picnic' | 'rainbow' | 'satin' | 'surf' | 'eclipse' | 'aurora';
+}
+
+export type ClothingId = NonNullable<OutfitSlots[keyof OutfitSlots]>;
+export type GearId = ClothingId | Exclude<HatId, 'none'>;
+
+export interface Wardrobe {
+  look: OutfitSlots;
+  ranks: Partial<Record<GearId, number>>;
+}
+
+export interface OutfitPerks {
+  tipBonusPct?: number;
+  speedBonusPct?: number;
+  cookSpeedBonusPct?: number;
+  patienceDecayReductionPct?: number;
+  colorBonusPct?: number;
+  comboBonusPct?: number;
+  serviceSpeedPct?: number;
+  slipRecoveryPct?: number;
+}
+
+/** Locked at shift start so a wardrobe change cannot re-price a suspended shift. */
+export interface ShiftOutfit extends OutfitSlots {
+  perks: OutfitPerks;
+}

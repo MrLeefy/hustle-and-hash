@@ -1,4 +1,6 @@
-import { SLIP_SECONDS } from '../engine/guestWalk';
+import type { OutfitSlots } from '../types';
+import { drawCape, tailorShoes, shoeTrim } from './wardrobeArt';
+import { slipDuration } from '../engine/guestWalk';
 import { fitArm } from './armPose';
 import { costume, drawTorso, rollSleeve, type Costume } from './costumes';
 import { HEAD_SIZE, stridePhase } from './figureLayout';
@@ -45,7 +47,7 @@ function metalRod(ctx: Context, a: Point, b: Point, c: Point, width: number, fil
   ctx.stroke();
 }
 
-function shoe(ctx: Context, x: number, y: number, tilt: number, tier: number, dress: boolean, turn: boolean, view: 'front' | 'back' | 'profile' | 'turned' = 'profile') {
+function shoe(ctx: Context, x: number, y: number, tilt: number, tier: number, dress: boolean, turn: boolean, view: 'front' | 'back' | 'profile' | 'turned' = 'profile', style?: OutfitSlots['shoes']) {
   ctx.save();
   try {
     ctx.translate(x, y);
@@ -68,13 +70,14 @@ function shoe(ctx: Context, x: number, y: number, tilt: number, tier: number, dr
       // the opening even when the foot rocks onto the toe.
       if (dress && !sneaker) oval(ctx, toe, -1.65, profile ? 4.3 : 3.1, 2.7, '#fff3da');
     }
-    const shoes = inkedParts();
+    const shoes = inkedParts(undefined, style);
     if (shoes) {
       const n = shoes.height;
       ctx.drawImage(shoes, (frame - 4) * n, 0, n, n, toe - width * .6, 3.6 - height * 1.1, width * 1.2, height * 1.2);
     } else {
       oval(ctx, toe, -1, width / 2, height * .4, sneaker ? '#e82d39' : '#692437', 1.4);
     }
+    if (style) shoeTrim(ctx, style, toe);
     if (tier === 1 || tier === 2) {
       oval(ctx, -1, -6.9, 3, .92, tier === 1 ? '#41cde5' : '#ffbe24');
       if (tier === 2) glint(ctx, 2.5, -3, 2.35);
@@ -174,7 +177,7 @@ function stride(ctx: Context, pose: Pose, side: number) {
   const far = profile && side < 0;
   leg(ctx, pose, hip, knee, ankle, far);
   shoe(ctx, x, y, angle, pip?.shoeTier ?? -1, skirt, side < 0 && !profile,
-    profile ? 'profile' : pose.back ? 'back' : !moving && side > 0 ? pip ? 'profile' : 'turned' : 'front');
+    profile ? 'profile' : pose.back ? 'back' : !moving && side > 0 ? pip ? 'profile' : 'turned' : 'front', pip?.outfit?.shoes);
 }
 
 type Gesture = keyof typeof gestures;
@@ -188,9 +191,9 @@ const handFrames = [
   [-2.57,-2.98,6.58,9.6], [-2.8,-4,9,7.8], [-4.8,-11,11.2,13.5], [-2.7,-4.4,13,6.9],
   [-2.32,-3.25,9.85,7.9], [-2.54,-4.36,9.1,7.82], [-5.7,-11.1,11.2,13.6], [-2.48,-4.88,8.65,6.8],
 ] as const;
-function inkedParts(skin?: string) {
+export function inkedParts(skin?: string, style?: OutfitSlots['shoes']) {
   if (typeof document === 'undefined' || !artwork('details') || (skin && !artwork('gestures'))) return;
-  const key = skin ? 'hands' + skin : 'shoes';
+  const key = skin ? 'hands' + skin : 'shoes' + (style ?? '');
   const ready = cache.get(key);
   if (ready) return ready;
   const source = document.createElement('canvas');
@@ -221,6 +224,7 @@ function inkedParts(skin?: string) {
     }
     paint.putImageData(pixels, 0, 0);
   }
+  if (style && !skin) tailorShoes(paint, style, n);
   // Expand the silhouette once at atlas resolution, so the tiny fingertips
   // and soles keep the same ink weight as the rest of the animation.
   for (let a = 0; a < 8; a++) {
@@ -538,12 +542,27 @@ export function drawNeck(ctx: Context, skin: string, cell: number, profile = fal
   } finally { ctx.restore(); }
 }
 
+function positionTorso(ctx: Context, pose: Pose) {
+  const { moving, phase, bob } = pose;
+  ctx.translate(moving ? Math.sin(phase) * 1.4 : 0, -32 + bob);
+  ctx.rotate(pose.lean);
+  ctx.translate(0, 32);
+}
+
 function body(ctx: Context, pose: Pose, head: (behind: boolean) => void) {
   const { pip, moving, seated, cell, bob, phase, time } = pose;
   const skirt = dresses.has(cell);
   const crew = pip && artwork('crew') ? pose.back ? 1 : pose.side ? 2 : 0 : -1;
-  const suit = costume(cell, pose.color, skirt, crew);
+  const suit = costume(cell, pose.color, skirt, crew, pip?.outfit?.uniform);
   if (!suit) return;
+  const cape = pip?.outfit?.cape;
+  if (cape && !pose.back) {
+    ctx.save();
+    try {
+      positionTorso(ctx, pose);
+      drawCape(ctx, cape, time, phase, moving, !!pose.side);
+    } finally { ctx.restore(); }
+  }
   if (!seated) {
     stride(ctx, pose, -1);
     stride(ctx, pose, 1);
@@ -569,9 +588,7 @@ function body(ctx: Context, pose: Pose, head: (behind: boolean) => void) {
   }
   ctx.save();
   try {
-    ctx.translate(moving ? Math.sin(phase) * 1.4 : 0, -32 + bob);
-    ctx.rotate(pose.lean);
-    ctx.translate(0, 32);
+    positionTorso(ctx, pose);
     if (!pip) {
       ctx.translate(0, -59);
       ctx.rotate(moving ? -.055 * Math.sin(phase - .65) : Math.sin(time * 3) * .011);
@@ -585,6 +602,7 @@ function body(ctx: Context, pose: Pose, head: (behind: boolean) => void) {
     const overApron = farHidden ? arm(ctx, pose, suit, 1, true) : undefined;
     if (!pip) head(true);
     drawTorso(ctx, suit);
+    if (cape && pose.back) drawCape(ctx, cape, time, phase, moving, false);
     if (pose.back) {
       ctx.save();
       try {
@@ -641,8 +659,8 @@ const friends: NeckFit[] = [
   [-2.9,-77], [-2.4,-77,-6], [-3.3,-75.5,-6], [-2.15,-77.8], [-2,-77.6], [-1.85,-77.1], [.8,-77.8],
 ];
 
-function stumble(remaining = 0) {
-  const t = remaining / SLIP_SECONDS;
+function stumble(remaining = 0, recoveryPct = 0) {
+  const t = remaining / slipDuration(recoveryPct);
   return .34 * Math.sin(t * Math.PI) * Math.sin(t * Math.PI * 2);
 }
 
@@ -734,7 +752,7 @@ export function pipFigure(
     + (pip.animState === 'mop_spill' ? 5 : 0);
   const pose: Pose = {
     cell: 15, color: 'red', skin: '#ffbc8e', shadow: '#bc5934', phase, moving, side,
-    bob, lean: pip.isVaulting ? .28 : moving ? .13 + stumble(pip.slipRemaining) : pip.animState === 'mop_spill' ? .32 : pip.animState === 'serve' ? .17 : 0,
+    bob, lean: pip.isVaulting ? .28 : moving ? .13 + stumble(pip.slipRemaining, pip.outfit?.perks.slipRecoveryPct) : pip.animState === 'mop_spill' ? .32 : pip.animState === 'serve' ? .17 : 0,
     time, pip, back, trays: pip.hands.length ? [] : undefined,
   };
   const flip = pip.facing === 'left' ? -1 : 1;

@@ -1,4 +1,5 @@
-import type { SeatColor } from '../types';
+import { tailorUniform } from './wardrobeArt';
+import type { SeatColor, OutfitSlots } from '../types';
 import { artwork, sprite } from './art';
 import { dyeOutfit } from './outfitDye';
 
@@ -113,10 +114,10 @@ function cutSleeve(body: Context, size: Costume, cut: Cut, side: number): Sleeve
 
 // Each dyed costume and its two sleeves are separated just once. No pixel
 // reads, clipping or masking are needed to articulate them during playback.
-export function costume(cell: number, color: SeatColor, skirt: boolean, crew = -1): Costume | undefined {
+export function costume(cell: number, color: SeatColor, skirt: boolean, crew = -1, uniform?: OutfitSlots['uniform']): Costume | undefined {
   const sheet = crew < 0 ? 'outfits' : 'crew';
   const index = crew < 0 ? cell : 16 + crew;
-  const key = index + (crew >= 0 ? 'crew' : color);
+  const key = index + (crew >= 0 ? 'crew' : color) + (uniform ?? '');
   const cached = cache.get(key);
   if (cached) return cached;
   if (typeof document === 'undefined' || !artwork(sheet)) return;
@@ -126,6 +127,7 @@ export function costume(cell: number, color: SeatColor, skirt: boolean, crew = -
   if (!paint) return;
   if ('imageSmoothingQuality' in paint) paint.imageSmoothingQuality = 'high';
   sprite(paint, sheet, crew < 0 ? cell : crew, resolution / 2, resolution / 2, resolution);
+  if (uniform && cell === 15) tailorUniform(paint, uniform);
   if (crew < 0 && color !== 'red' && cell !== 15) {
     const pixels = paint.getImageData(0, 0, resolution, resolution);
     dyeOutfit(pixels.data, color, cell);
