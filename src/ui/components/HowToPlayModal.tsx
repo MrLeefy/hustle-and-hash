@@ -106,7 +106,7 @@ export function HowToPlayModal({ onClose, hat = 'none' }: HowToPlayModalProps) {
           </div>
           <div className="htp-tips-bar">
             <strong>Tap the floor to move Pip.</strong> Tap a numbered task to cancel it. Pinch or use Zoom for a closer look.
-            Swipe the floor to pan. Tap Fit to see the whole room. Pip and guests can slip on spills. Tap one to scrub for 3 seconds. A permanent helper cleans spills automatically.
+            Tap a new destination to redirect Pip mid-walk. She keeps what she’s holding. Swipe the floor to pan. Tap Fit to see the whole room. Spills knock Pip and guests down for 3 seconds. Grip shoes help Pip get up faster. Tap a spill to mop it safely. A permanent helper cleans spills automatically.
           </div>
         </div>
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_VENUE_DECOR, DEFAULT_VENUE_UPGRADES, VENUE_LAYOUTS } from '../../src/data';
+import { DEFAULT_VENUE_DECOR, DEFAULT_VENUE_UPGRADES, FIXED_STEP_MAX_DT, VENUE_LAYOUTS } from '../../src/data';
 import { createInitialState, dispatchAction, stepSimulation } from '../../src/engine';
 import { hitTestWorld } from '../../src/renderer';
 import { lineMember, seatAnchor } from '../../src/renderer/figureLayout';
@@ -39,7 +39,7 @@ describe('Walking between tables', () => {
     }
   });
 
-  it('stumbles on a wet floor without losing items, clearing the spill or changing the destination', () => {
+  it('stays down for three seconds on a wet floor without losing items, clearing the spill or changing the destination', () => {
     const wet = shift();
     wet.waitress.hands.push({kind: 'COFFEE_CUP'});
     wet.hazards.spills.push({id: 's', pos: {...wet.waitress.pos}, radius: 27, ageSec: 0,
@@ -48,11 +48,37 @@ describe('Walking between tables', () => {
     const fast = stepSimulation(walk(shift(), 730, 290), .12);
     expect(slow.waitress.slipRemaining).toBeGreaterThan(0);
     expect(slow.waitress.pos).not.toEqual(fast.waitress.pos);
-    const end = stepSimulation(slow, 2);
+    const grounded = stepSimulation(slow, 2.87);
+    expect(grounded.waitress.pos).toEqual(wet.waitress.pos);
+    expect(grounded.waitress.vel).toEqual({ x: 0, y: 0 });
+    expect(grounded.waitress.slipRemaining).toBeGreaterThan(0);
+    expect(stepSimulation(grounded, .1).waitress.slipRemaining).toBe(0);
+    const end = stepSimulation(grounded, 2);
     expect(end.waitress.pos).toEqual({x:730, y:290});
     expect(end.waitress.hands).toEqual(wet.waitress.hands);
     expect(end.hazards.spills).toHaveLength(1);
   });
+
+  it.each(['hustle_hash_1', 'extreme_hustle_hash_1', 'endless_hustle_hash'])(
+    'pauses a crossing for three seconds in %s, but lets Pip walk up to mop safely',
+    levelId => {
+      const s = createInitialState({
+        levelId, seed: 2014, upgrades: { ...DEFAULT_VENUE_UPGRADES },
+        decor: { ...DEFAULT_VENUE_DECOR.hustle_hash }, activeBoosts: [], equippedHat: 'none',
+      });
+      s.hazards.spills.push({id: 'slick', pos: {...s.waitress.pos}, radius: 27, ageSec: 0,
+        isStinking: false, nearTableId: null, claimedByHelper: false});
+      const fallen = stepSimulation(walk(s, 730, 290), 1.5);
+      expect(fallen.waitress.pos).toEqual(s.waitress.pos);
+      // Contact is registered on the first substep. The timer ticks from the next.
+      expect(fallen.waitress.slipRemaining).toBeCloseTo(1.5 + FIXED_STEP_MAX_DT, 6);
+      expect(stepSimulation(fallen, 1.5).waitress.pos).toEqual(s.waitress.pos);
+      expect(stepSimulation(fallen, 1.6).waitress.pos).not.toEqual(s.waitress.pos);
+      const mop = stepSimulation(dispatchAction(s, { type: 'TAP_SPILL', spillId: 'slick' }), .2);
+      expect(mop.waitress.slipRemaining ?? 0).toBe(0);
+      expect(mop.waitress.moppingSpillId).toBe('slick');
+    },
+  );
 
   it('keeps the escort together when a walking guest slips', () => {
     let s = stepSimulation(shift(), 5);
@@ -64,11 +90,41 @@ describe('Walking between tables', () => {
       isStinking:false, nearTableId:null, claimedByHelper:false});
     s = stepSimulation(s, .08);
     expect(s.parties[0].slipRemaining).toBeGreaterThan(0);
-    expect(s.parties[0].stateTimer).toBeLessThan(.08);
+    expect(s.parties[0].stateTimer).toBe(0);
+    const waiting = stepSimulation(s, 2.8);
+    expect(waiting.parties[0].stateTimer).toBe(0);
+    expect(waiting.waitress.pos).toEqual(s.waitress.pos);
+    expect(waiting.parties[0].slipRemaining).toBeGreaterThan(0);
     s = stepSimulation(s, 5);
     expect(s.parties[0].assignedTableId).toBe('table_1');
     expect(s.waitress.escortId).toBeUndefined();
     expect(s.parties[0].walk).toBeUndefined();
+  });
+
+  it('diverts a bin trip to a second dirty booth without losing dishes or resuming the stale route', () => {
+    const s = shift();
+    Object.assign(s.tables[0], { cleanState: 'dirty', dirtyDishCount: 2 });
+    s.waitress.hands.push({ kind: 'DIRTY_DISHES', tableId: 'table_2', dishCount: 3 });
+    const walking = stepSimulation(dispatchAction(s, { type: 'TAP_DISH_BIN' }), .22);
+    expect(walking.waitress.currentTask?.actionType).toBe('DROP_DISH_BIN');
+    const detour = dispatchAction(walking, { type: 'TAP_TABLE', tableId: 'table_1' });
+    expect(walking.waitress.currentTask?.actionType).toBe('DROP_DISH_BIN');
+    expect(detour.waitress.currentTask?.targetId).toBe('table_1');
+    expect(detour.waitress.queue).toEqual([]);
+    const bus = stepSimulation(detour, 4);
+    expect(bus.waitress.hands.map(h => h.kind)).toEqual(['DIRTY_DISHES', 'DIRTY_DISHES']);
+    expect(bus.tables[0].cleanState).toBe('clean');
+    expect(stepSimulation(dispatchAction(bus, { type: 'TAP_DISH_BIN' }), 5).waitress.hands).toEqual([]);
+  });
+
+  it('keeps a linked pickup, redirects on a floor tap and ignores a stale pass slot', () => {
+    const walk = stepSimulation(dispatchAction(shift(), { type: 'TAP_COFFEE_STATION' }), .15);
+    expect(walk.waitress.currentTask?.actionType).toBe('PICK_UP_COFFEE');
+    const rejected = dispatchAction(walk, { type: 'TAP_PASS_SLOT', slotIndex: 0 });
+    expect(rejected.waitress.currentTask).toEqual(walk.waitress.currentTask);
+    const redirect = dispatchAction(walk, { type: 'TAP_FLOOR', pos: { x: 730, y: 290 } });
+    expect(redirect.waitress.currentTask?.actionType).toBe('WALK_TO');
+    expect(stepSimulation(redirect, 3).waitress.pos).toEqual({ x: 730, y: 290 });
   });
 
   it('redirects the current walk and stops on the exact new floor point', () => {

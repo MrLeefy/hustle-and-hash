@@ -63,7 +63,7 @@ function benchEntry(table: TableState, i: number) {
 export function startSeating(state: GameState, party: CustomerParty, table: TableState) {
   const route = paths(state);
   const pip = state.waitress;
-  const guide = !pip.escortId && !pip.queue.length && !pip.taskTimer &&
+  const guide = !pip.slipRemaining && !pip.escortId && !pip.queue.length && !pip.taskTimer &&
     (!pip.currentTask || pip.currentTask.actionType === 'WALK_TO');
   // Meet at the mouth of the main aisle. Walk together to the booth,
   // the guests stepping off in order from the near end of the line.
@@ -96,6 +96,7 @@ export function startSeating(state: GameState, party: CustomerParty, table: Tabl
     pip.waypoints = [];
     pip.escortId = party.id;
   }
+  party.trippedOn = undefined;
   party.walk = { tracks, duration, guide: guidePath, boarding: true };
   party.stateDuration = duration;
   party.targetPos = benchEntry(table, 0);
@@ -115,6 +116,7 @@ export function startDeparture(state: GameState, party: CustomerParty, speed: nu
     const delay = (departingFrom ? SIT_SECONDS : 0) + i * .09;
     return timed(out, delay, duration ?? delay + out.at(-1)!.at / speed);
   });
+  party.trippedOn = undefined;
   party.walk = { tracks, duration: duration ?? Math.max(...tracks.map(t => t.at(-1)!.at)), boarding: false, departingFrom };
   if (state.waitress.escortId === party.id) state.waitress.escortId = undefined;
   party.pos = { x: tracks[0][0].x, y: tracks[0][0].y };
@@ -129,13 +131,13 @@ export function updateWalk(party: CustomerParty) {
   return party.stateTimer + 1e-6 >= walk.duration;
 }
 
-export const SLIP_SECONDS = .36;
+export const SLIP_SECONDS = 3;
 export function slipDuration(recoveryPct = 0) {
   return SLIP_SECONDS * (1 - recoveryPct / 100);
 }
 
-// Keep everyone on the original collision-safe route. A brief stumble
-// retimes the escort and party together, never dropping a carried item.
+// Stop the route clock without changing the path, queued taps or held items.
+// The party and its guide wait together, once per puddle on each trip.
 export function stepFooting(state: GameState, dt: number) {
   const pip = state.waitress;
   const spills = state.hazards.spills;
@@ -143,30 +145,41 @@ export function stepFooting(state: GameState, dt: number) {
   const wet = (pos: Vec2, ignore?: string) => spills.find(spill =>
     spill.id !== ignore && ((pos.x - spill.pos.x) / spill.radius) ** 2 +
       ((pos.y - spill.pos.y) / (spill.radius * .64)) ** 2 <= 1);
-  if (pip.slipRemaining) pip.slipRemaining = Math.max(0, pip.slipRemaining - dt);
-  // A shorter recovery must not trigger another slip before clearing the same puddle.
+  const remaining = (time: number) => time > dt + 1e-7 ? time - dt : 0;
+  if (pip.slipRemaining) pip.slipRemaining = remaining(pip.slipRemaining);
+  const escort = pip.escortId ? state.parties.find(p => p.id === pip.escortId) : undefined;
   const contact = wet(pip.pos, pip.currentTask?.actionType === 'CLEAN_SPILL' ? pip.currentTask.targetId : undefined);
   if (!contact) pip.slippedOn = undefined;
-  else if (contact.id !== pip.slippedOn && !pip.slipRemaining && !pip.taskTimer && (pip.currentTask || pip.escortId)) {
+  else if (contact.id !== pip.slippedOn && !pip.slipRemaining && !pip.taskTimer && !pip.isVaulting &&
+      (pip.currentTask || escort)) {
     pip.slippedOn = contact.id;
-    pip.slipRemaining = slipDuration(pip.outfit?.perks.slipRecoveryPct);
-  }
-  for (const party of state.parties) {
-    if (party.slipRemaining) party.slipRemaining = Math.max(0, party.slipRemaining - dt);
-    if (!party.walk) continue;
-    if (!party.slipRemaining && spills.length) {
-      const index = party.walk.tracks.findIndex(track => {
-        const {x, y, dx, dy} = samplePath(track, party.stateTimer);
-        return !!(dx || dy) && !!wet({x, y});
-      });
-      if (index >= 0) {
-        party.slippingMember = index;
-        party.slipRemaining = SLIP_SECONDS;
-      }
+    if (!escort?.trippedOn?.includes(contact.id)) {
+      pip.slipRemaining = slipDuration(pip.outfit?.perks.slipRecoveryPct);
+      if (escort) escort.trippedOn = [...(escort.trippedOn ?? []), contact.id];
     }
-    if (pip.escortId === party.id && pip.slipRemaining && !party.slipRemaining) {
+  }
+
+  for (const party of state.parties) {
+    if (party.slipRemaining) {
+      party.slipRemaining = remaining(party.slipRemaining);
+      if (!party.slipRemaining) party.slippingMember = undefined;
+    }
+    if (party === escort && pip.slipRemaining && !party.slipRemaining) {
       party.slipRemaining = pip.slipRemaining;
       party.slippingMember = undefined;
+    }
+    if (!spills.length || party.slipRemaining) continue;
+    const tracks = party.walk?.tracks;
+    if (!tracks && party.state !== 'ARRIVING') continue;
+    for (let i = 0; i < (tracks?.length ?? 1); i++) {
+      const foot = tracks ? samplePath(tracks[i], party.stateTimer) : undefined;
+      if (foot && !(foot.dx || foot.dy)) continue;
+      const hit = wet(foot ?? party.pos);
+      if (!hit || party.trippedOn?.includes(hit.id)) continue;
+      party.trippedOn = [...(party.trippedOn ?? []), hit.id];
+      party.slippingMember = i;
+      party.slipRemaining = SLIP_SECONDS;
+      break;
     }
   }
 }
@@ -179,7 +192,12 @@ export function stepEscort(state: GameState, dt: number): boolean {
     pip.escortId = undefined;
     return false;
   }
-  const t = party.stateTimer + dt * (party.slipRemaining ? .54 : 1);
+  if (party.slipRemaining) {
+    pip.vel = { x: 0, y: 0 };
+    pip.animState = 'idle';
+    return true;
+  }
+  const t = party.stateTimer + dt;
   const { x, y, dx, dy } = samplePath(guide, t);
   pip.vel = { x: (x - pip.pos.x) / dt, y: (y - pip.pos.y) / dt };
   pip.pos = { x, y };

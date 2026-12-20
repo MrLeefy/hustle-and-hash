@@ -143,7 +143,10 @@ describe('Shift outfit', () => {
       isStinking: false, nearTableId: null, claimedByHelper: false });
     stepFooting(s, .01);
     expect(s.waitress.slipRemaining).toBeCloseTo(SLIP_SECONDS * .3);
-    stepFooting(s, .13);
+    expect(SLIP_SECONDS).toBe(3);
+    stepFooting(s, .89);
+    expect(s.waitress.slipRemaining).toBeCloseTo(.01);
+    stepFooting(s, .02);
     expect(s.waitress.slipRemaining).toBe(0);
     s.waitress.pos.x += 32;
     stepFooting(s, .01);

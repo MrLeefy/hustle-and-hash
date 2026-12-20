@@ -11,7 +11,12 @@ function boothLabel(state: GameState, table: TableState) {
     case 'READY_FOR_CHECK': return 'Check';
     case 'WAITING_FOR_FOOD':
       if (state.waitress.hands.some(h => h.kind === 'COOKED_DISH' && h.tableId === table.id)) return 'Serve';
-      if (state.kitchen.passSlots.some(h => h.tableId === table.id)) return 'Pass';
+      if (state.kitchen.passSlots.some(h => h.tableId === table.id)) {
+        const pending = party.members?.filter(m => m.meal === 'ordered');
+        const ready = pending?.filter(m => m.cookUntilSec === undefined);
+        return pending && ready && ready.length < pending.length
+          ? 'Pass ' + ready.length + '/' + pending.length : 'Pass';
+      }
       if (state.waitress.hands.some(h => h.kind === 'ORDER_TICKET' && h.tableId === table.id)) return 'Ticket';
       return 'Cook';
     case 'EATING': return 'Eating';

@@ -92,7 +92,7 @@ export function extractTutorialToastsFromEvents(
         pushIfNew({
           key: 'mech_spill',
           title: 'SlippyDishes™ Spill!',
-          body: 'Tap a spill once. Pip scrubs for 3 seconds. Hired bots clean automatically!',
+          body: 'A fall costs 3 seconds! Tap the spill to mop safely or hire a helper.',
         });
         break;
       case 'ROCKET_WARNING':

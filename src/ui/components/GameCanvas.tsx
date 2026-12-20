@@ -325,8 +325,12 @@ export function GameCanvas({
     const emptySlot = hit?.kind === 'pass_slot' && !state.kitchen.passSlots[hit.slotIndex ?? -1]?.dishId;
     const { currentTask, queue, hands } = state.waitress;
     const free = (!currentTask || currentTask.actionType === 'WALK_TO') && !queue.length;
-    const idleWheel = free && hit?.kind === 'order_wheel' && !hands.some(i => i.kind === 'ORDER_TICKET');
-    const idleBin = free && hit?.kind === 'dish_bin' && !hands.length;
+    // Empty stations still count as destinations during a walk. Keep a
+    // tap on the wheel/bin linked to the table Pip is about to serve.
+    const redirect = currentTask && currentTask.actionType !== 'INTERACT_TABLE' &&
+      currentTask.actionType !== 'PICK_UP_CHECK' && !queue.length;
+    const idleWheel = (free || redirect) && hit?.kind === 'order_wheel' && !hands.some(i => i.kind === 'ORDER_TICKET');
+    const idleBin = (free || redirect) && hit?.kind === 'dish_bin' && !hands.length;
     if (!hit || booth || emptySlot || idleWheel || idleBin) {
       doubleTapRef.current = null;
       applyAction({ type: 'TAP_FLOOR', pos: booth?.servicePos ?? (idleBin ? state.stations.dishBin.servicePos : point) });

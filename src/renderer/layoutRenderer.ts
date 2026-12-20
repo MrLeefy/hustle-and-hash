@@ -1116,8 +1116,9 @@ function drawPassCounterAndBackStations(
       drawCookTicket(ctx, sx, sy - 1, burner);
     }
     if (slot.dishId !== null) {
+      const pending = state.parties.find(p => p.id === slot.partyId)?.members?.filter(m => m.meal === 'ordered');
+      const meals = pending?.filter(m => m.cookUntilSec === undefined);
       if (slot.fromBurner === undefined) {
-        const meals = state.parties.find(p => p.id === slot.partyId)?.members?.filter(m => m.meal === 'ordered');
         if (meals && meals.length > 1) {
           const cols = Math.min(3, meals.length);
           meals.forEach((m, i) => drawDishIllustration(ctx, m.dishId!,
@@ -1130,8 +1131,12 @@ function drawPassCounterAndBackStations(
         }
       }
       if (slot.tableNumber !== null) {
-        drawInkedRoundedRect(ctx, sx - 15, sy + 10, 30, 15, 5, {
-          fill: '#FFFDF7',
+        // A gold count means more portions are cooking. The green check
+        // means everything still needed for this table can be collected.
+        const partial = meals && pending && meals.length < pending.length;
+        const width = partial ? 51 : meals ? 40 : 30;
+        drawInkedRoundedRect(ctx, sx - width / 2, sy + 10, width, 15, 5, {
+          fill: partial ? '#ffda67' : meals ? '#99f6c7' : '#FFFDF7',
           highlight: '#FFE066',
           lineWidth: 1.8,
         });
@@ -1139,7 +1144,8 @@ function drawPassCounterAndBackStations(
         ctx.font = 'bold 10.5px sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(`#${slot.tableNumber}`, sx, sy + 18);
+        const count = partial ? ' ' + meals.length + '/' + pending.length : meals ? ' ✓' : '';
+        ctx.fillText('#' + slot.tableNumber + count, sx, sy + 18);
       }
     }
   }

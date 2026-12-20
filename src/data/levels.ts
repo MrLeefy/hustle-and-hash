@@ -1020,7 +1020,7 @@ export const EXTREME_LEVELS: readonly LevelConfig[] = LEVELS.map(level => ({
   comicIntro: {
     speaker: 'waitress',
     headline: 'Watch every guest!',
-    line: 'One empty meter loses the party. Music upsets quiet guests. Each tray holds three meals. Bring both trays for a big party!',
+    line: 'One empty meter loses the party. Tap the booth to serve ready plates early, or wait for the green check. Each tray holds up to three meals.',
   },
 }));
 export const CAREER_LEVELS = [...LEVELS, ...EXTREME_LEVELS];

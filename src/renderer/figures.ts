@@ -95,6 +95,7 @@ interface Pose {
   side: boolean;
   bob: number;
   lean: number;
+  fall?: number;
   time: number;
   pip?: WaitressState;
   party?: CustomerParty;
@@ -165,6 +166,11 @@ function stride(ctx: Context, pose: Pose, side: number) {
       y = (step.y + 3) * .7 - 3.25 + (pose.back ? -1 : 1) * step.x * .11;
       angle = (step.angle - .15) * .15;
     }
+  }
+  if (pose.fall) {
+    x += (side * 20 - x) * pose.fall;
+    y += (3 - y) * pose.fall;
+    angle -= side * pose.fall * .5;
   }
   const hip: Point = [side * (cell === 10 ? profile ? 4.5 : 8 : profile ? 3 : 6), -31 + pose.bob];
   const ankle: Point = [x + 3 * Math.sin(angle), y - 4 * Math.cos(angle)];
@@ -409,11 +415,14 @@ function arm(ctx: Context, pose: Pose, suit: Costume, side: number, behind = fal
   const sway = Math.sin(time * (party?.moodTier === 'annoyed' ? 13 : 4) + side);
   let elbow: Point = [side * 18, -40];
   let palm: Point;
-  const relaxed = !seated && !moving && !serving && !raised && !wiping && !wave &&
+  const relaxed = !pose.fall && !seated && !moving && !serving && !raised && !wiping && !wave &&
     (pip ? side < 0 : party?.moodTier !== 'critical' && party?.moodTier !== 'flaming');
   if (serving) {
     elbow = [side * 16.5, -41];
     palm = [side * 25, -42 + (moving ? Math.sin(phase + (side > 0 ? 1 : 0)) * 1.25 : 0)];
+  } else if (pose.fall) {
+    elbow = [x + side * 8, cuff[1] + 7];
+    palm = [x + side * 14, cuff[1] + 11 - pose.fall * 9];
   } else if (present) {
     elbow = [x + 6, cuff[1] + 9];
     palm = [x + 15, cuff[1] + 3 + 2 * sway];
@@ -659,9 +668,31 @@ const friends: NeckFit[] = [
   [-2.9,-77], [-2.4,-77,-6], [-3.3,-75.5,-6], [-2.15,-77.8], [-2,-77.6], [-1.85,-77.1], [.8,-77.8],
 ];
 
-function stumble(remaining = 0, recoveryPct = 0) {
-  const t = remaining / slipDuration(recoveryPct);
-  return .34 * Math.sin(t * Math.PI) * Math.sin(t * Math.PI * 2);
+// A heel skid, a soft bounce on landing and a short push back to standing.
+// Use the simulation clock for the pose so pausing also freezes the fall.
+function fallPose(remaining: number, recoveryPct = 0) {
+  const duration = slipDuration(recoveryPct);
+  const elapsed = Math.max(0, duration - remaining);
+  const down = Math.min(1, elapsed / .24);
+  const up = Math.min(1, remaining / .32);
+  return down * down * up * up * (3 - 2 * up);
+}
+
+function dazed(ctx: Context, remaining: number, time: number) {
+  if (remaining <= 0) return;
+  ctx.save();
+  try {
+    for (let i = 0; i < 3; i++) {
+      const t = time * 5 + i * Math.PI * 2 / 3;
+      glint(ctx, -9 + 22 * Math.sin(t), -87 + 5 * Math.cos(t), 5);
+    }
+    oval(ctx, -9, -88, 10, 10, '#ffd554', 1.9);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#431529';
+    ctx.font = 'bold 15px sans-serif';
+    ctx.fillText(String(Math.ceil(remaining)), -9, -87);
+  } finally { ctx.restore(); }
 }
 
 export function guestFigure(
@@ -680,6 +711,9 @@ export function guestFigure(
   const cell = friend < 0 ? index : friendClothes[friend];
   const tone = friend < 0 ? skin : friendSkin[friend];
   const walking = !seated && party.state !== 'WAITING_IN_LINE' && party.state !== 'WAITING_BLUE_HEARTS';
+  const slip = walking && party.slippingMember === member ? party.slipRemaining ?? 0 : 0;
+  const fall = slip ? fallPose(slip) : 0;
+  if (fall) angry = true;
   const phase = (walking ? party.stateTimer * (party.state === 'JINX_ESCAPING' ? 22 : 14) : 0) + id * 1.84 + member;
   const lively = index === 1 || index === 3 || index === 4 || index === 8;
   const calm = index === 2 || index === 5 || index === 6;
@@ -688,10 +722,10 @@ export function guestFigure(
   const relieved = seated && party.state === 'EATING'
     ? Math.max(0, 1 - party.stateTimer / .72) * Math.sin(party.stateTimer * 13) : 0;
   const pose: Pose = {
-    cell, color, party, stance: lively ? 2 : index % 4, moving: walking, phase, time, seated, skin: tone,
+    cell, color, party, stance: lively ? 2 : index % 4, moving: walking && !party.slipRemaining, fall, phase, time, seated, skin: tone,
     shadow: '#8c452d', side: party.facing === 'left' || party.facing === 'right',
-    bob: walking ? Math.cos(phase * 2) * 1.9 : Math.sin(beat) * (calm ? .8 : 1.3) - 5 * relieved - 2.2 * fidget,
-    lean: walking ? .067 + (party.slippingMember === member ? stumble(party.slipRemaining) : 0) : Math.sin(beat * .57) * .023 + (member % 2 ? -.008 : .006),
+    bob: fall ? 23 * fall : walking ? Math.cos(phase * 2) * 1.9 : Math.sin(beat) * (calm ? .8 : 1.3) - 5 * relieved - 2.2 * fidget,
+    lean: walking ? .067 - .4 * fall : Math.sin(beat * .57) * .023 + (member % 2 ? -.008 : .006),
   };
   const [x, y, hairEdge] = friend < 0 ? guests[index] : friends[friend];
   body(ctx, pose, behind => {
@@ -738,21 +772,24 @@ export function guestFigure(
       if (!behind && (party.moodTier === 'ecstatic' || relieved > 0)) glint(ctx, -21, -7, 5 + 2 * Math.sin(beat));
     } finally { ctx.restore(); }
   });
+  if (fall > .65) dazed(ctx, slip, time);
 }
 
 export function pipFigure(
   ctx: Context, pip: WaitressState, time: number,
   carry: (index: number, x: number, y: number) => void,
 ) {
-  const moving = Math.hypot(pip.vel.x, pip.vel.y) > 12;
+  const slip = pip.slipRemaining ?? 0;
+  const fall = slip ? fallPose(slip, pip.outfit?.perks.slipRecoveryPct) : 0;
+  const moving = !slip && Math.hypot(pip.vel.x, pip.vel.y) > 12;
   const side = pip.facing === 'left' || pip.facing === 'right';
-  const back = pip.facing === 'up';
+  const back = !fall && pip.facing === 'up';
   const phase = stridePhase(pip);
-  const bob = moving ? 1.9 * Math.sin(phase * 2 + .27) : Math.sin(time * 3.4) * 1.2
+  const bob = fall ? 23 * fall : moving ? 1.9 * Math.sin(phase * 2 + .27) : Math.sin(time * 3.4) * 1.2
     + (pip.animState === 'mop_spill' ? 5 : 0);
   const pose: Pose = {
     cell: 15, color: 'red', skin: '#ffbc8e', shadow: '#bc5934', phase, moving, side,
-    bob, lean: pip.isVaulting ? .28 : moving ? .13 + stumble(pip.slipRemaining, pip.outfit?.perks.slipRecoveryPct) : pip.animState === 'mop_spill' ? .32 : pip.animState === 'serve' ? .17 : 0,
+    bob, fall, lean: fall ? -.32 * fall : pip.isVaulting ? .28 : moving ? .13 : pip.animState === 'mop_spill' ? .32 : pip.animState === 'serve' ? .17 : 0,
     time, pip, back, trays: pip.hands.length ? [] : undefined,
   };
   const flip = pip.facing === 'left' ? -1 : 1;
@@ -760,7 +797,7 @@ export function pipFigure(
   try {
     ctx.scale(flip, 1);
     body(ctx, pose, () => {
-      const blink = (side && time % 4.5 > 4.33) || pip.animState === 'celebrate';
+      const blink = fall > .45 || (side && time % 4.5 > 4.33) || pip.animState === 'celebrate';
       const head = back ? 3 : blink ? 1 : side ? 0 : 2;
       ctx.save();
       try {
@@ -773,6 +810,7 @@ export function pipFigure(
         drawPipHead(ctx, pip.equippedHat, head, HEAD_SIZE, time);
       } finally { ctx.restore(); }
     });
+    if (fall > .65) dazed(ctx, slip, time);
   } finally { ctx.restore(); }
   for (let i = 0; i < pip.hands.length; i++) {
     // Project each wrist through the same torso transform. Tray height

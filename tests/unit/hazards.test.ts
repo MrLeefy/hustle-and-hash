@@ -162,6 +162,10 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
 
     sAuto = stepSimulation(sAuto, .75);
     expect(sAuto.waitress.currentTask?.id).toBe(binTaskId);
+    expect(sAuto.waitress.slipRemaining).toBeGreaterThan(2);
+    expect(sAuto.waitress.pos.x).toBeLessThan(520);
+    sAuto = stepSimulation(sAuto, 3);
+    expect(sAuto.waitress.currentTask?.id).toBe(binTaskId);
     expect(sAuto.waitress.pos.x).toBeGreaterThan(520);
     expect(sAuto.hazards.spills).toHaveLength(1);
     expect(sAuto.objective.current).toBe(0);

@@ -89,6 +89,8 @@ export interface PartyMember {
   maxHearts: number;
   dislikesBooth: boolean;
   dishId: string | null;
+  /** Elapsed burner time required before this seat can be plated. */
+  cookUntilSec?: number;
   meal: 'choosing' | 'ordered' | 'carried' | 'served';
 }
 
@@ -96,6 +98,8 @@ export interface CustomerParty {
   members?: PartyMember[];
   slipRemaining?: number;
   slippingMember?: number;
+  /** One fall per puddle for the group on this walk. */
+  trippedOn?: readonly string[];
   walk?: GuestWalk;
   id: string;
   archetype: CustomerArchetypeId;
@@ -315,6 +319,7 @@ export interface StoveSlotState {
   tableNumber: number | null;
   partyId: string | null;
   dishId: string | null;
+  nextPlateAtSec?: number;
   cookElapsed: number;
   cookDuration: number;
   /** 0..1 radial cooking progress. */

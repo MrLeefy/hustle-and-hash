@@ -73,6 +73,7 @@ function clearStoveSlot(slot: StoveSlotState): void {
   slot.dishId = null;
   slot.cookElapsed = 0;
   slot.cookDuration = 0;
+  delete slot.nextPlateAtSec;
   slot.progress = 0;
   slot.status = 'empty';
 }
@@ -341,7 +342,7 @@ export function pickUpCookedDish(state: GameState, slotIndex: number): boolean {
 
   const party = state.parties.find(p => p.id === slot.partyId);
   if (party?.members) {
-    const waiting = party.members.filter(m => m.meal === 'ordered');
+    const waiting = party.members.filter(m => m.meal === 'ordered' && m.cookUntilSec === undefined);
     // Balance four plates as 2+2, five as 3+2, six as 3+3. One tap
     // takes as many full trays as Pip can carry. Keep the same pad lit.
     while (waiting.length && state.waitress.hands.length < state.waitress.maxHands) {
@@ -446,9 +447,23 @@ export function stepKitchen(state: GameState, dt: number, hooks: KitchenStepHook
       let baseCook = dish?.cookTimeSec ?? VENUES[state.venueId].baseCookTimeSec;
       if (active.party.members) {
         const meals = active.party.members.filter(m => m.meal === 'ordered');
-        const recipes = new Set(meals.map(m => m.dishId!));
-        for (const id of recipes) baseCook = Math.max(baseCook, getDishById(id)?.cookTimeSec ?? 0);
-        baseCook += 1.5 * (recipes.size - 1) + .5 * (meals.length - recipes.size);
+        // Finish the quickest recipes first. Duplicates share a pan. Keep the
+        // original time for the whole ticket, including all additional portions.
+        const recipes = [...new Set(meals.map(m => m.dishId!))].map(id => ({
+          id, seconds: getDishById(id)?.cookTimeSec ?? baseCook,
+        })).sort((a, b) => a.seconds - b.seconds);
+        let extra = 0;
+        for (const recipe of recipes) {
+          const batch = meals.filter(m => m.dishId === recipe.id);
+          extra += .5 * (batch.length - 1);
+          baseCook = Math.max(baseCook, recipe.seconds + extra);
+          if (!kitchen.slingshotActive && recipes.length > 1) {
+            const ready = (recipe.seconds + extra) / Math.max(.1, kitchen.cookSpeedMultiplier);
+            for (const member of batch) member.cookUntilSec = ready;
+            stove.nextPlateAtSec ??= ready;
+          }
+          extra += 1.5;
+        }
       }
       const cookDuration = Math.max(0.5, baseCook / Math.max(0.1, kitchen.cookSpeedMultiplier));
 
@@ -492,7 +507,9 @@ export function stepKitchen(state: GameState, dt: number, hooks: KitchenStepHook
 
   // Step D: Plate holding_ready stove slots (Order Slingshot vs Kitchen Pass with zero-burn backpressure)
   for (const stove of kitchen.stoveSlots) {
-    if (stove.status !== 'holding_ready') continue;
+    const finished = stove.status === 'holding_ready';
+    if (!finished && (stove.nextPlateAtSec === undefined ||
+        stove.cookElapsed + TIMER_EPS < stove.nextPlateAtSec)) continue;
     if (!stove.tableId || !stove.dishId) {
       clearStoveSlot(stove);
       continue;
@@ -539,19 +556,45 @@ export function stepKitchen(state: GameState, dt: number, hooks: KitchenStepHook
     // Every burner sits behind its own pad. Use a spare pad before taking
     // the one in front of a second meal that is still cooking.
     const homePad = kitchen.passSlots[stove.slotIndex];
-    const openPass = homePad.dishId === null ? homePad :
+    const existing = kitchen.passSlots.find(p => p.ticketId === stove.ticketId && p.dishId);
+    const openPass = existing ?? (homePad.dishId === null ? homePad :
       kitchen.passSlots.find(p => p.dishId === null && p.slotIndex >= kitchen.maxStoveSlots) ??
-      kitchen.passSlots.find(p => p.dishId === null);
+      kitchen.passSlots.find(p => p.dishId === null));
     if (!openPass) {
       // Zero-burn backpressure: hold hot on stove until Pip clears a pass slot
       continue;
     }
 
+    // Additional dishes join the same pad, even when all other pads are
+    // occupied. A partial pickup never consumes a dish still on the stove.
+    let plated = stove.dishId;
+    if (active.party.members) {
+      delete stove.nextPlateAtSec;
+      for (const guest of active.party.members) {
+        if (guest.meal !== 'ordered') continue;
+        if (finished || (guest.cookUntilSec ?? 0) <= stove.cookElapsed + TIMER_EPS) {
+          delete guest.cookUntilSec;
+        } else {
+          stove.nextPlateAtSec = Math.min(stove.nextPlateAtSec ?? Infinity, guest.cookUntilSec!);
+        }
+      }
+      const ready = active.party.members.find(m => m.meal === 'ordered' && m.cookUntilSec === undefined);
+      if (!ready?.dishId) {
+        if (finished) clearStoveSlot(stove);
+        continue;
+      }
+      plated = ready.dishId;
+    }
+    if (existing) {
+      existing.dishId = plated;
+      if (finished) clearStoveSlot(stove);
+      continue;
+    }
     openPass.ticketId = stove.ticketId;
     openPass.tableId = stove.tableId;
     openPass.tableNumber = stove.tableNumber ?? active.table.tableNumber;
     openPass.partyId = active.party.id;
-    openPass.dishId = stove.dishId;
+    openPass.dishId = plated;
     openPass.readyAtSec = state.elapsedSec;
 
     openPass.fromBurner = stove.slotIndex;
@@ -560,13 +603,13 @@ export function stepKitchen(state: GameState, dt: number, hooks: KitchenStepHook
     state.pendingEvents.push({
       type: 'DISH_READY',
       slotIndex: openPass.slotIndex,
-      dishId: stove.dishId,
+      dishId: plated,
       tableId: stove.tableId,
       tableNumber: openPass.tableNumber,
       pos: { x: openPass.pos.x, y: openPass.pos.y },
     });
 
-    clearStoveSlot(stove);
+    if (finished) clearStoveSlot(stove);
   }
 
   // Step E: Advance Slingshot projectiles & deliver straight to table

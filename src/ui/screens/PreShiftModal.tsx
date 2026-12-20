@@ -1,3 +1,4 @@
+import { patienceLossMultiplier } from '../../engine/patience';
 import { partyRoles } from '../../engine/extreme';
 import { pipPortraitStyle, portraits, prepareShiftArtwork } from '../../renderer/art';
 import { useEffect, useMemo, useState } from 'react';
@@ -31,6 +32,21 @@ export interface PreShiftModalProps {
   onStartShift: () => void;
   onOpenShop: (venueId: VenueId) => void;
   onBack: () => void;
+}
+
+function PatiencePreview({ gear, tier, boosted }: { gear: number; tier: number; boosted: boolean }) {
+  const loss = (boothTier: number) => {
+    const pct = Math.round(1000 * (1 - patienceLossMultiplier(gear, boosted, boothTier))) / 10;
+    return pct ? '−' + pct + '%' : 'Normal';
+  };
+  return (
+    <div className="patience-preview" data-testid="patience-preview" aria-live="polite">
+      <strong>♥ Heart loss</strong>
+      <span>Line <b>{loss(0)}</b></span>
+      <span>Booths <b>{loss(tier)}</b></span>
+      <small>Includes your outfit, Plush Vinyl Booths and Patient People.</small>
+    </div>
+  );
 }
 
 export function PreShiftModal({
@@ -259,6 +275,10 @@ export function PreShiftModal({
                 );
               })}
             </div>
+            {levelId.startsWith('extreme_') && (
+              <PatiencePreview gear={outfit.perks.patienceDecayReductionPct ?? 0}
+                tier={save.upgradesByVenue[venueId].plush_booths} boosted={selectedBoosts.includes('patient_people')} />
+            )}
           </div>
         </div>
 

@@ -43,6 +43,7 @@ import {
   WORLD_HEIGHT,
   getLevelById,
 } from '../data';
+import { extremeSpillRate } from './patience';
 import { TIMER_EPS, allocateId, nextFloat, pickOne } from './rng';
 import {
   awardHazardBonus,
@@ -1085,6 +1086,7 @@ export function stepHazards(
   }
 
   // 3. Spill aging & 6s stink heart drain
+  let affected: Set<CustomerParty> | undefined;
   for (const spill of state.hazards.spills) {
     if (state.status !== 'active' && state.status !== 'last_call') {
       return;
@@ -1101,7 +1103,15 @@ export function stepHazards(
         }
         const party = state.parties.find((p) => p.id === table.occupiedByPartyId);
         if (party && isActivelySeated(party)) {
-          hooks.applyPartyHeartDelta(state, party, -SPILL_STINK_DRAIN_PER_SEC * dt);
+          // Overlapping spill radii must not multiply the penalty on every
+          // individual meter in an Extreme booth. Story keeps its original drain.
+          if (party.members) {
+            affected ??= new Set();
+            if (affected.has(party)) continue;
+            affected.add(party);
+          }
+          const drain = party.members ? extremeSpillRate(state) : SPILL_STINK_DRAIN_PER_SEC;
+          hooks.applyPartyHeartDelta(state, party, -drain * dt);
           if (state.status !== 'active' && state.status !== 'last_call') {
             return;
           }

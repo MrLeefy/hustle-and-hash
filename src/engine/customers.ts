@@ -17,21 +17,16 @@ import type {
 import {
   BOOST_EFFECTS,
   COLOR_MATCH_HEART_RELIEF,
-  COOKING_PATIENCE_DECAY_MULT,
   CUSTOMER_ARCHETYPES,
   ENDLESS_LEVELS,
   FLAMING_EYES_HEART_THRESHOLD,
   FLASH_HEART_THRESHOLD,
   FOOD_DELIVERED_HEART_RELIEF,
-  hatBonus,
   MOPSY_CURED_HEARTS,
   MAIN_DISHES_BY_VENUE,
   MAX_QUEUE_SLOTS,
   ORDER_TAKEN_HEART_RELIEF,
-  PATIENCE_DURATION_MULT,
-  PATIENT_PEOPLE_DECAY_MULT,
   JINX_ESCAPE_DURATION_SEC,
-  TABLE_SIZE_MISMATCH_DECAY_MULT,
   TABLE_SIZE_MISMATCH_HEART_PENALTY,
   BARON_CRUMB_WRECK_HEART_THRESHOLD,
   VENUES,
@@ -40,7 +35,6 @@ import {
   VENUE_VIP_ARCHETYPE,
   getLevelById,
   getMaxTableCapacity,
-  getUpgradeTierEffect,
 } from '../data';
 import { TIMER_EPS, allocateId, nextFloat, pickOne, weightedPick } from './rng';
 import {
@@ -58,9 +52,11 @@ import {
 } from './scoring';
 import { spawnVipBossAttack, triggerBaronCrumbTableWreck } from './hazards';
 import { startDeparture, startSeating, updateWalk } from './guestWalk';
+import { computeLineDecayRate, computeSeatedDecayRate, EXTREME_SEATING_FLOOR } from './patience';
 import { assembleParty, recordMeals } from './extreme';
 import { cleanupOrphanedKitchenOrders } from './kitchen';
 
+export { computeLineDecayRate, computeSeatedDecayRate };
 export const PARTY_ARRIVE_SPEED_PX = 380;
 export const PARTY_QUEUE_SLIDE_SPEED_PX = 240;
 export { PARTY_SEAT_WALK_SPEED_PX } from './guestWalk';
@@ -209,38 +205,6 @@ export function removeFromWaitingQueue(state: GameState, partyId: string): void 
 // ============================================================================
 // Unified Heart Mutation, Patience Decay & Walkouts
 // ============================================================================
-
-export function computeLineDecayRate(state: GameState, party: CustomerParty, member?: PartyMember): number {
-  const arch = CUSTOMER_ARCHETYPES[member?.archetype ?? party.archetype];
-  let rate = arch.lineDecayPerSec / PATIENCE_DURATION_MULT;
-  if (state.activeBoosts.includes('patient_people')) {
-    rate *= BOOST_EFFECTS.patient_people.patienceDecayMult ?? PATIENT_PEOPLE_DECAY_MULT;
-  }
-  const hatRed = state.waitress.outfit?.perks.patienceDecayReductionPct ?? hatBonus(state.equippedHat, state.pairedHat, 'patienceDecayReductionPct');
-  rate *= 1 - hatRed / 100;
-  return rate;
-}
-
-export function computeSeatedDecayRate(state: GameState, party: CustomerParty, member?: PartyMember): number {
-  const arch = CUSTOMER_ARCHETYPES[member?.archetype ?? party.archetype];
-  let rate = arch.seatedDecayPerSec / PATIENCE_DURATION_MULT;
-  if (party.state === 'WAITING_FOR_FOOD') {
-    rate *= COOKING_PATIENCE_DECAY_MULT;
-  }
-  const boothMult =
-    getUpgradeTierEffect('plush_booths', state.upgrades.plush_booths).statDelta.seatedDecayMult ??
-    1.0;
-  rate *= boothMult;
-  if (state.activeBoosts.includes('patient_people')) {
-    rate *= BOOST_EFFECTS.patient_people.patienceDecayMult ?? PATIENT_PEOPLE_DECAY_MULT;
-  }
-  const hatRed = state.waitress.outfit?.perks.patienceDecayReductionPct ?? hatBonus(state.equippedHat, state.pairedHat, 'patienceDecayReductionPct');
-  rate *= 1 - hatRed / 100;
-  if (member?.dislikesBooth ?? party.tableSizePenaltyActive) {
-    rate *= TABLE_SIZE_MISMATCH_DECAY_MULT;
-  }
-  return rate;
-}
 
 export function triggerAngryWalkout(
   state: GameState,
@@ -809,7 +773,10 @@ export function seatParty(state: GameState, partyId: string, tableId: string): b
     }
     party.tableSizePenaltyActive = party.members.some(m => m.dislikesBooth);
     applyPartyHeartDelta(state, party, 0, {
-      memberDelta: m => m.dislikesBooth ? -TABLE_SIZE_MISMATCH_HEART_PENALTY : 0,
+      // Reaching the booth should leave time to read and place an order, even
+      // after a full-room wait. A disliked booth still costs a heart.
+      memberDelta: m => Math.max(0, EXTREME_SEATING_FLOOR - m.hearts) -
+        (m.dislikesBooth ? TABLE_SIZE_MISMATCH_HEART_PENALTY : 0),
     });
   } else if (arch.dislikedTableSizes?.includes(table.capacity)) {
     party.tableSizePenaltyActive = true;
@@ -971,10 +938,17 @@ export function deliverDishToTable(
   }
 
   if (party.members) {
+    // Give each diner the food bonus on arrival, once. The table only
+    // enters EATING and scores the chain after its last tray.
+    applyPartyHeartDelta(state, party, 0, {
+      memberDelta: m => m.meal === 'carried' || (viaSlingshot && m.meal === 'ordered')
+        ? FOOD_DELIVERED_HEART_RELIEF : 0,
+    });
     for (const guest of party.members) {
       if (guest.meal === 'carried' || viaSlingshot) guest.meal = 'served';
     }
     if (party.members.some(m => m.meal !== 'served')) {
+      party.sootheSparkleTimer = SOOTHE_SPARKLE_DURATION_SEC;
       state.waitress.animState = 'serve';
       state.waitress.taskTimer = serviceTime(state);
       state.waitress.vel = { x: 0, y: 0 };
@@ -991,7 +965,7 @@ export function deliverDishToTable(
   party.eatProgress = 0;
   party.sootheSparkleTimer = SOOTHE_SPARKLE_DURATION_SEC;
 
-  applyPartyHeartDelta(state, party, FOOD_DELIVERED_HEART_RELIEF);
+  if (!party.members) applyPartyHeartDelta(state, party, FOOD_DELIVERED_HEART_RELIEF);
   const award = awardChainableAction(state, 'DELIVER_FOOD');
 
   state.pendingEvents.push({
@@ -1382,6 +1356,7 @@ export function stepCustomers(
 
     const arch = CUSTOMER_ARCHETYPES[party.archetype];
 
+    if (party.slipRemaining) continue;
     switch (party.state) {
       case 'ARRIVING': {
         const res = moveToward(party.pos, party.targetPos, PARTY_ARRIVE_SPEED_PX * dt);
@@ -1414,7 +1389,7 @@ export function stepCustomers(
       }
 
       case 'WALKING_TO_TABLE': {
-        party.stateTimer += dt * (party.slipRemaining ? .54 : 1);
+        party.stateTimer += dt;
         if (updateWalk(party)) {
           party.walk = undefined;
           party.facing = 'down';
@@ -1545,7 +1520,7 @@ export function stepCustomers(
       case 'JINX_ESCAPING': {
         const duration = party.stateDuration > 0 ? party.stateDuration : JINX_ESCAPE_DURATION_SEC;
         if (!party.walk) startDeparture(state, party, PARTY_WALKOUT_SPEED_PX, duration);
-        party.stateTimer += dt * (party.slipRemaining ? .54 : 1);
+        party.stateTimer += dt;
         updateWalk(party);
         party.escapeProgress = Math.min(1, party.stateTimer / duration);
 
@@ -1582,7 +1557,7 @@ export function stepCustomers(
       case 'WALKOUT_ANGRY': {
         if (!party.walk) startDeparture(state, party,
           party.state === 'PAID_LEAVING' ? PARTY_LEAVE_SPEED_PX : PARTY_WALKOUT_SPEED_PX);
-        party.stateTimer += dt * (party.slipRemaining ? .54 : 1);
+        party.stateTimer += dt;
         if (updateWalk(party)) toRemove.add(party.id);
         break;
       }

@@ -439,7 +439,55 @@ function enqueuePlatePickup(state: GameState, slotIndex: number): void {
   });
 }
 
+// Once Pip is actually walking, a new destination replaces the route.
+// A pickup followed by its delivery is one intention, as are table double
+// taps and posting the order Pip is approaching. Instant interrupts and
+// selecting/seating guests stay independent of her hands.
+function redirectsWalk(state: GameState, action: GameAction): boolean {
+  const pip = state.waitress;
+  const task = pip.currentTask;
+  if (!task || pip.taskTimer > 0 || (!pip.vel.x && !pip.vel.y && !pip.slipRemaining)) return false;
+  switch (action.type) {
+    case 'TAP_TABLE':
+      if (state.selectedPartyId || task.targetId === action.tableId) return false;
+      if ((task.actionType === 'PICK_UP_COFFEE' || task.actionType === 'PICK_UP_SNACK') &&
+          state.tables.some(t => t.id === action.tableId && t.occupiedByPartyId)) return false;
+      if (task.actionType === 'PICK_UP_COOKED_DISH' &&
+          state.kitchen.passSlots[task.slotIndex ?? -1]?.tableId === action.tableId) return false;
+      return true;
+    case 'TAP_PASS_SLOT':
+      return task.actionType !== 'DROP_ORDER_WHEEL' && task.slotIndex !== action.slotIndex;
+    case 'TAP_WAITING_PARTY':
+      return task.actionType !== 'PICK_UP_MENU' && pip.hands.some(h => h.kind === 'MENU');
+    case 'TAP_ORDER_WHEEL':
+      return pip.hands.some(h => h.kind === 'ORDER_TICKET');
+    case 'TAP_DISH_BIN':
+      return pip.hands.length > 0;
+    case 'TAP_FLOOR':
+    case 'TAP_SPILL':
+    case 'TAP_COFFEE_STATION':
+    case 'TAP_SNACK_STATION':
+    case 'TAP_JUKEBOX':
+    case 'TAP_PODIUM':
+      return true;
+    default:
+      return false;
+  }
+}
+
 export function dispatchAction(state: GameState, action: GameAction): GameState {
+  if ((state.status === 'active' || state.status === 'last_call') && redirectsWalk(state, action)) {
+    const redirected = { ...state, waitress: { ...state.waitress, queue: [] } };
+    clearCurrentTaskSafely(redirected);
+    const next = applyAction(redirected, action);
+    // A full hand, stale target or unavailable station must not strand Pip.
+    if (next.waitress.currentTask) return next;
+    return { ...state, pendingEvents: next.pendingEvents };
+  }
+  return applyAction(state, action);
+}
+
+function applyAction(state: GameState, action: GameAction): GameState {
   // Control actions handled outside active gameplay gate
   if (action.type === 'SET_SPEED') {
     if (state.speedMultiplier === action.speed) return state;
@@ -1330,6 +1378,7 @@ export function buildDebugSnapshot(state: GameState): Readonly<DebugSnapshot> {
       shoeTier: state.waitress.shoeTier,
       equippedHat: state.waitress.equippedHat,
       pairedHat: state.pairedHat,
+      slipRemaining: state.waitress.slipRemaining,
       outfit: state.waitress.outfit && { ...state.waitress.outfit, perks: { ...state.waitress.outfit.perks } },
     },
     waitingParties,

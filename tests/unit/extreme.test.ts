@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { hatBonus, HAT_LIST, DEFAULT_VENUE_DECOR, DEFAULT_VENUE_UPGRADES, EXTREME_LEVELS, LEVELS, SCORE_PER_COIN } from '../../src/data';
 import { activateJukebox, applyPartyHeartDelta, cloneGameState, createInitialState, dispatchAction,
+  computeLineDecayRate, computeSeatedDecayRate, seatParty,
   dropTicketsOnOrderWheel, interactWithTable, pickUpCookedDish, stepSimulation } from '../../src/engine';
 import { assembleParty, partyRoles } from '../../src/engine/extreme';
 import { createPersistenceApi, createDefaultSaveData, sanitizeSaveData } from '../../src/storage/persistence';
@@ -14,7 +15,7 @@ function game(prefix = 'extreme_') {
   });
 }
 
-function booth(size = 4, coffee = false) {
+function booth(size = 4, coffee = false, wait = 28) {
   const state = stepSimulation(game(), 4);
   const table = state.tables[2];
   const p = state.parties[0];
@@ -30,7 +31,7 @@ function booth(size = 4, coffee = false) {
   if (coffee) state.waitress.hands.push({kind: 'COFFEE_CUP'});
   expect(interactWithTable(state, table.id)).toBe(true);
   expect(dropTicketsOnOrderWheel(state)).toBe(1);
-  return stepSimulation(state, 28);
+  return stepSimulation(state, wait);
 }
 
 describe('Story and Extreme service', () => {
@@ -67,6 +68,77 @@ describe('Story and Extreme service', () => {
     applyPartyHeartDelta(state, party, -quiet.hearts);
     expect(state.walkouts).toBe(1);
     expect(first.hearts).toBeGreaterThan(0);
+  });
+
+  it('slows a blocked line, still rewards bussing and lets a depleted guest order after seating', () => {
+    const s = stepSimulation(game(), 4);
+    const p = s.parties[0];
+    const guest = p.members![1];
+    guest.archetype = 'dahlia';
+    guest.hearts = .04;
+    const normal = computeLineDecayRate(s, p, guest);
+    expect(1.5 / normal).toBeGreaterThan(40);
+    for (const table of s.tables) table.occupiedByPartyId = 'full';
+    expect(computeLineDecayRate(s, p, guest)).toBeCloseTo(normal / 2);
+    const t = s.tables[0];
+    t.occupiedByPartyId = null;
+    t.cleanState = 'dirty';
+    expect(computeLineDecayRate(s, p, guest)).toBe(normal);
+    t.cleanState = 'clean';
+    expect(seatParty(s, p.id, t.id)).toBe(true);
+    expect(guest.hearts).toBe(1.5);
+    expect(p.hearts).toBe(guest.hearts);
+  });
+
+  it('reduces waiting only once posted and caps overlapping spills with bonuses applied', () => {
+    const s = booth(4, false, .08);
+    const p = s.parties[0];
+    const m = p.members![0];
+    const cooking = computeSeatedDecayRate(s, p, m);
+    const full = stepSimulation(s, 28);
+    expect(computeSeatedDecayRate(full, full.parties[0], full.parties[0].members![0])).toBeGreaterThan(cooking);
+    s.activeBoosts = ['patient_people'];
+    s.upgrades.plush_booths = 3;
+    s.waitress.outfit = { perks: { patienceDecayReductionPct: 10 } };
+    const factor = .7 * .65 * .9;
+    expect(computeSeatedDecayRate(s, p, m)).toBeCloseTo(cooking * factor, 7);
+    const dry = stepSimulation(s, 1);
+    for (const id of ['one','two']) {
+      s.hazards.spills.push({ id, pos: { ...s.tables[2].pos }, radius: 26, ageSec: 10, isStinking: true,
+        nearTableId: p.assignedTableId, claimedByHelper: false });
+    }
+    const wet = stepSimulation(s, 1);
+    expect(dry.parties[0].hearts - wet.parties[0].hearts).toBeCloseTo(.02 * factor, 5);
+  });
+
+  it('offers a quick plate early, then finishes the same ticket only once', () => {
+    const s = booth(4, false, .1);
+    const burner = s.kitchen.stoveSlots[0];
+    expect(burner.nextPlateAtSec).toBeLessThan(burner.cookDuration);
+    const early = stepSimulation(s, burner.nextPlateAtSec!);
+    const party = early.parties[0];
+    const quick = party.members!.find(m => m.cookUntilSec === undefined)!;
+    const slow = party.members!.find(m => m.cookUntilSec !== undefined)!;
+    quick.hearts = 1;
+    slow.hearts = 1;
+    expect(early.kitchen.stoveSlots[0].status).toBe('cooking');
+    expect(early.kitchen.passSlots[0].dishId).toBe(quick.dishId);
+    expect(pickUpCookedDish(early, 0)).toBe(true);
+    expect(early.waitress.hands).toHaveLength(1);
+    expect(early.waitress.hands[0]).toMatchObject({tray: [quick.dishId]});
+    expect(slow.meal).toBe('ordered');
+    expect(interactWithTable(early, early.tables[2].id)).toBe(true);
+    expect(quick.hearts).toBe(1.5);
+    expect(slow.hearts).toBe(1);
+    expect(computeSeatedDecayRate(early, party, quick)).toBe(0);
+    expect(party.state).toBe('WAITING_FOR_FOOD');
+    const done = stepSimulation(early, 12);
+    expect(done.kitchen.passSlots.filter(slot => slot.dishId)).toHaveLength(1);
+    expect(pickUpCookedDish(done, 0)).toBe(true);
+    expect(interactWithTable(done, done.tables[2].id)).toBe(true);
+    expect(done.parties[0].members!.find(m => m.dishId === quick.dishId)?.hearts).toBeCloseTo(1.5);
+    expect(done.parties[0].state).toBe('EATING');
+    expect(done.pendingEvents.filter(e => e.type === 'DISH_SERVED')).toHaveLength(1);
   });
 
   it('splits four meals into 2+2, keeps the remaining tray on its pad, awards service only once', () => {

@@ -1,0 +1,67 @@
+import {
+  BOOST_EFFECTS, COOKING_PATIENCE_DECAY_MULT, CUSTOMER_ARCHETYPES,
+  getUpgradeTierEffect, hatBonus, PATIENCE_DURATION_MULT, PATIENT_PEOPLE_DECAY_MULT,
+  SPILL_STINK_DRAIN_PER_SEC, TABLE_SIZE_MISMATCH_DECAY_MULT,
+} from '../data';
+import type { CustomerParty, GameState, PartyMember } from '../types';
+
+// Extreme parties leave on the first empty meter. Allow for escorting a group,
+// posting several meals and returning with a second tray on a starter grill.
+export const EXTREME_SEATING_FLOOR = 1.5;
+const EXTREME_LINE_MULT = .7;
+const FULL_ROOM_MULT = .5;
+const EXTREME_SEATED_MULT = .7;
+const EXTREME_KITCHEN_MULT = .4;
+const EXTREME_SPILL_MULT = .5;
+
+// Also drives the pre-shift comparison. A tier of zero is the line or a
+// standard booth. These effects multiply, so stacking never removes the timer.
+export function patienceLossMultiplier(gearPct: number, patientPeople: boolean, boothTier = 0) {
+  const booth = boothTier ? getUpgradeTierEffect('plush_booths', boothTier).statDelta.seatedDecayMult ?? 1 : 1;
+  const boost = patientPeople ? BOOST_EFFECTS.patient_people.patienceDecayMult ?? PATIENT_PEOPLE_DECAY_MULT : 1;
+  return booth * boost * (1 - gearPct / 100);
+}
+
+function patienceMultiplier(state: GameState, seated: boolean) {
+  const gearPct = state.waitress.outfit?.perks.patienceDecayReductionPct ??
+    hatBonus(state.equippedHat, state.pairedHat, 'patienceDecayReductionPct');
+  return patienceLossMultiplier(gearPct, state.activeBoosts.includes('patient_people'),
+    seated ? state.upgrades.plush_booths : 0);
+}
+
+export function computeLineDecayRate(state: GameState, party: CustomerParty, member?: PartyMember): number {
+  const arch = CUSTOMER_ARCHETYPES[member?.archetype ?? party.archetype];
+  const base = arch.lineDecayPerSec / PATIENCE_DURATION_MULT;
+  let rate = base * patienceMultiplier(state, false);
+  if (party.members) {
+    rate *= EXTREME_LINE_MULT;
+    // A dirty booth still needs Pip. Only ease the wait when every suitable
+    // booth is in use or temporarily closed for repairs.
+    const available = state.tables.some(t =>
+      t.capacity >= party.size && t.occupiedByPartyId === null && t.wreckedTimer <= 0);
+    if (!available) rate *= FULL_ROOM_MULT;
+  }
+  return rate;
+}
+
+export function computeSeatedDecayRate(state: GameState, party: CustomerParty, member?: PartyMember): number {
+  const arch = CUSTOMER_ARCHETYPES[member?.archetype ?? party.archetype];
+  let rate = arch.seatedDecayPerSec / PATIENCE_DURATION_MULT;
+  if (party.members) rate *= EXTREME_SEATED_MULT;
+  if (party.state === 'WAITING_FOR_FOOD') {
+    // Coffee and the first tray are already served. Other diners still have
+    // their own deadline. A held ticket or a plate left on the pass gets no grace.
+    if (member?.meal === 'served') return 0;
+    const posted = party.members && (
+      state.kitchen.orderWheel.some(ticket => ticket.partyId === party.id) ||
+      state.kitchen.stoveSlots.some(slot => slot.partyId === party.id && slot.status === 'cooking')
+    );
+    rate *= posted ? EXTREME_KITCHEN_MULT : COOKING_PATIENCE_DECAY_MULT;
+  }
+  if (member?.dislikesBooth ?? party.tableSizePenaltyActive) rate *= TABLE_SIZE_MISMATCH_DECAY_MULT;
+  return rate * patienceMultiplier(state, true);
+}
+
+export function extremeSpillRate(state: GameState) {
+  return SPILL_STINK_DRAIN_PER_SEC * EXTREME_SPILL_MULT * patienceMultiplier(state, true);
+}

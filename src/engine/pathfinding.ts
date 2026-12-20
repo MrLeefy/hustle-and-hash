@@ -542,6 +542,11 @@ export function stepWaitress(state: GameState, dt: number): void {
 
   // 1. Prune invalidated targets cleanly
   pruneInvalidWaitressTasks(state);
+  if (waitress.slipRemaining) {
+    waitress.vel = { x: 0, y: 0 };
+    waitress.animState = 'idle';
+    return;
+  }
 
   // 2. Active in-place interaction timer (scribble, mop_spill, Gus chat, shield, dump)
   if (waitress.taskTimer > 0) {
@@ -647,7 +652,7 @@ export function stepWaitress(state: GameState, dt: number): void {
     assignCurrentTaskWithPath(state, waitress.currentTask);
   }
 
-  const speed = waitress.speed * (waitress.slipRemaining ? .54 : 1);
+  const speed = waitress.speed;
   let budget = speed * dt;
   let lastDir: Vec2 = { x: 0, y: 0 };
 

@@ -539,6 +539,7 @@ export interface DebugSnapshot {
     shoeTier: number;
     equippedHat: HatId;
     pairedHat?: HatId;
+    slipRemaining?: number;
     outfit?: ShiftOutfit;
   }>;
   waitingParties: readonly Readonly<DebugPartySummary>[];

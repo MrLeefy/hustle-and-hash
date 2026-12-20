@@ -35,6 +35,7 @@ export function recordMeals(members: PartyMember[], choices: readonly {id: strin
   for (const guest of members) {
     const coffee = CUSTOMER_ARCHETYPES[guest.archetype].coffeeOnly;
     guest.dishId = coffee ? 'diner_coffee' : choices[index++ % choices.length].id;
+    delete guest.cookUntilSec;
     guest.meal = coffee ? 'served' : 'ordered';
   }
 }
