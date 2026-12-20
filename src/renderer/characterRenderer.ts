@@ -1242,13 +1242,17 @@ export function drawChefUpperBody(
   neckerchiefColor: string,
   action = 'idle',
   timeSec = 0,
+  handoff = 0,
 ): void {
   const suit = artwork('heads') && costume(15, 'red', false, 3);
   if (suit && typeof ctx.drawImage === 'function') {
     drawTorso(ctx, suit);
     const cooking = action === 'cooking';
-    const raised = cooking || action === 'celebrate' || action === 'plating';
-    chefArm(ctx, suit, -1, cooking ? chefChop(timeSec) : 30, cooking);
+    const raised = action === 'celebrate';
+    const plating = action === 'plating';
+    const lift = handoff <= .5 ? 2 * handoff : 2 - 2 * handoff;
+    const reach = handoff <= .5 ? 23 - 10 * lift : 30 - 17 * lift;
+    chefArm(ctx, suit, -1, cooking ? chefChop(timeSec) : plating ? reach : 30, cooking || plating);
     chefArm(ctx, suit, 1, raised ? 12 : 30, raised);
     ctx.save();
     try {
@@ -1439,12 +1443,15 @@ export function drawChef(
       ctx.stroke();
     }
 
+    const handoff = kitchen.passSlots.find(p => p.handoff && p.handoff > 0)?.handoff ?? 0;
     let bobY = Math.sin(timeSec * 2.8) * 1.2;
     let leanX = 0;
     if (kitchen.chefAnimState === 'cooking') {
       bobY = Math.sin(timeSec * 14) * 1.8;
     } else if (kitchen.chefAnimState === 'plating') {
-      bobY = 1.8;
+      bobY = Math.abs(kitchen.chefTargetX - cx) > 1
+        ? Math.sin(cx * .07) * 1.4
+        : 2 * Math.cos(handoff * 2 * Math.PI);
     } else if (kitchen.chefAnimState === 'slingshot') {
       leanX = -3.5;
       bobY = -1.2;
@@ -1457,7 +1464,7 @@ export function drawChef(
     ctx.translate(cx + leanX, cy + (artwork('heads') ? 6 : 13.5) + bobY);
     ctx.scale(chefScale, chefScale);
 
-    drawChefUpperBody(ctx, neckerchiefColor, kitchen.chefAnimState, timeSec);
+    drawChefUpperBody(ctx, neckerchiefColor, kitchen.chefAnimState, timeSec, handoff);
     if (kitchen.chefAnimState === 'cooking') {
       const chop = chefChop(timeSec) - 1;
       drawInkedRoundedRect(ctx, -41, chop - 2, 15, 10, 2, {fill:'#d6ecff',highlight:'#fff'});
@@ -1465,46 +1472,7 @@ export function drawChef(
       chefGrip(ctx, -24, chop + 1);
     }
 
-    // State-specific Chef Bram action props (positioned visibly above grill deck!)
-    if (kitchen.chefAnimState === 'cooking') {
-      const flip = Math.sin(timeSec * 16);
-      // Cast-iron skillet flipping a sizzling patty
-      ctx.save();
-      try {
-        ctx.translate(26, 10);
-        ctx.rotate(-0.2 + flip * 0.25);
-        ctx.strokeStyle = INK_PRIMARY;
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.moveTo(-10, 2);
-        ctx.lineTo(2, 2);
-        ctx.stroke();
-        traceEllipsePath(ctx, 10, 2, 10.5, 4.2);
-        ctx.fillStyle = '#3A3533';
-        ctx.fill();
-        ctx.strokeStyle = INK_PRIMARY;
-        ctx.lineWidth = 1.8;
-        ctx.stroke();
-      } finally {
-        ctx.restore();
-      }
-      chefGrip(ctx, 24, 12);
-      // Flipping golden food arc
-      const foodH = Math.abs(flip) * 12;
-      traceEllipsePath(ctx, 36, 6 - foodH, 5.5, 2.5);
-      ctx.fillStyle = '#E59A3A';
-      ctx.fill();
-      ctx.strokeStyle = INK_PRIMARY;
-      ctx.lineWidth = 1.4;
-      ctx.stroke();
-    } else if (kitchen.chefAnimState === 'plating') {
-      traceEllipsePath(ctx, 22, 10, 11, 5);
-      ctx.fillStyle = '#FFFDF7';
-      ctx.fill();
-      ctx.strokeStyle = INK_PRIMARY;
-      ctx.lineWidth = 1.8;
-      ctx.stroke();
-    } else if (kitchen.chefAnimState === 'celebrate') {
+    if (kitchen.chefAnimState === 'celebrate') {
       // Raised gleaming spatula + star glints (stays strictly inside y >= 105!)
       ctx.strokeStyle = INK_PRIMARY;
       ctx.lineWidth = 3.2;

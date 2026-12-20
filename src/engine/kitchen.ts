@@ -95,6 +95,8 @@ function clearPassSlot(slot: PassSlotState): void {
   slot.partyId = null;
   slot.dishId = null;
   slot.readyAtSec = null;
+  delete slot.fromBurner;
+  delete slot.handoff;
 }
 
 // ============================================================================
@@ -399,21 +401,17 @@ export function stepKitchen(state: GameState, dt: number, hooks: KitchenStepHook
   const kitchen = state.kitchen;
   const stationsLayout = VENUE_LAYOUTS[state.venueId].stations;
 
-  // Step A: Wheel spin & Chef Bram smooth glide
+  // Step A: Advance the wheel and chef timers.
   const nextSpin = kitchen.orderWheelSpinTimer - dt;
   kitchen.orderWheelSpinTimer = nextSpin <= TIMER_EPS ? 0 : nextSpin;
-  const nextChefAnim = kitchen.chefAnimTimer - dt;
-  kitchen.chefAnimTimer = nextChefAnim <= TIMER_EPS ? 0 : nextChefAnim;
-  const dx = kitchen.chefTargetX - kitchen.chefPos.x;
-  const maxMove = CHEF_GLIDE_SPEED_PX * dt;
-  if (Math.abs(dx) <= maxMove) {
-    kitchen.chefPos.x = kitchen.chefTargetX;
-  } else {
-    kitchen.chefPos.x += Math.sign(dx) * maxMove;
-  }
+  kitchen.chefAnimTimer = Math.max(0, kitchen.chefAnimTimer - dt);
 
   // Step B: Pull Order Wheel tickets into empty Stove slots (FIFO)
-  for (const stove of kitchen.stoveSlots) {
+  const burners = kitchen.orderWheel.length && !kitchen.slingshotActive
+    ? [...kitchen.stoveSlots].sort((a, b) =>
+      Number(!!kitchen.passSlots[a.slotIndex].dishId) - Number(!!kitchen.passSlots[b.slotIndex].dishId))
+    : kitchen.stoveSlots;
+  for (const stove of burners) {
     if (stove.status !== 'empty') continue;
     while (kitchen.orderWheel.length > 0) {
       const ticket = kitchen.orderWheel.shift()!;
@@ -436,8 +434,8 @@ export function stepKitchen(state: GameState, dt: number, hooks: KitchenStepHook
       stove.progress = 0;
       stove.status = 'cooking';
 
-      const stoveX = 460 + (stove.slotIndex + 0.5) * (360 / Math.max(1, kitchen.maxStoveSlots));
-      kitchen.chefTargetX = stoveX;
+      const stoveX = kitchen.passSlots[stove.slotIndex].pos.x;
+      kitchen.chefTargetX = chefWorkX(stoveX);
       kitchen.chefAnimState = 'cooking';
       kitchen.chefAnimTimer = 0.6;
 
@@ -510,7 +508,12 @@ export function stepKitchen(state: GameState, dt: number, hooks: KitchenStepHook
     }
 
     // Standard Kitchen Pass plating
-    const openPass = kitchen.passSlots.find((p) => p.dishId === null);
+    // Every burner sits behind its own pad. Use a spare pad before taking
+    // the one in front of a second meal that is still cooking.
+    const homePad = kitchen.passSlots[stove.slotIndex];
+    const openPass = homePad.dishId === null ? homePad :
+      kitchen.passSlots.find(p => p.dishId === null && p.slotIndex >= kitchen.maxStoveSlots) ??
+      kitchen.passSlots.find(p => p.dishId === null);
     if (!openPass) {
       // Zero-burn backpressure: hold hot on stove until Pip clears a pass slot
       continue;
@@ -523,9 +526,8 @@ export function stepKitchen(state: GameState, dt: number, hooks: KitchenStepHook
     openPass.dishId = stove.dishId;
     openPass.readyAtSec = state.elapsedSec;
 
-    kitchen.chefTargetX = openPass.pos.x;
-    kitchen.chefAnimState = 'plating';
-    kitchen.chefAnimTimer = 0.5;
+    openPass.fromBurner = stove.slotIndex;
+    openPass.handoff = 0;
 
     state.pendingEvents.push({
       type: 'DISH_READY',
@@ -553,11 +555,50 @@ export function stepKitchen(state: GameState, dt: number, hooks: KitchenStepHook
     }
   }
 
-  // Step F: Update Chef Bram idle/cooking animation state
-  if (kitchen.chefAnimTimer <= 0) {
-    kitchen.chefAnimState = kitchen.stoveSlots.some((s) => s.status === 'cooking')
-      ? 'cooking'
-      : 'idle';
+  stepChef(kitchen, dt);
+}
+
+// Stand beside the food so the progress dial and lamp never hide Bram's face.
+function chefWorkX(x: number): number {
+  return Math.min(865, x + 30);
+}
+
+function stepChef(kitchen: KitchenState, dt: number): void {
+  // One pair of hands, even when several burners finish on the same tick.
+  let plate: PassSlotState | undefined;
+  for (const p of kitchen.passSlots) {
+    if (p.fromBurner === undefined || !p.dishId) continue;
+    if (!plate || (p.readyAtSec ?? 0) < (plate.readyAtSec ?? 0)) plate = p;
+  }
+  if (plate && plate.fromBurner !== undefined) {
+    const from = kitchen.passSlots[plate.fromBurner].pos.x;
+    kitchen.chefTargetX = chefWorkX((plate.handoff ?? 0) < .5 ? from : plate.pos.x);
+    kitchen.chefAnimState = 'plating';
+    kitchen.chefAnimTimer = .12;
+  } else if (kitchen.chefAnimTimer <= TIMER_EPS) {
+    let next: StoveSlotState | undefined;
+    for (const s of kitchen.stoveSlots) {
+      if (s.status !== 'cooking') continue;
+      if (!next || s.cookDuration - s.cookElapsed < next.cookDuration - next.cookElapsed) next = s;
+    }
+    if (next) kitchen.chefTargetX = chefWorkX(kitchen.passSlots[next.slotIndex].pos.x);
+    kitchen.chefAnimState = next ? 'cooking' : 'idle';
+  }
+
+  const dx = kitchen.chefTargetX - kitchen.chefPos.x;
+  const travel = Math.min(dt, Math.abs(dx) / CHEF_GLIDE_SPEED_PX);
+  if (Math.abs(dx) > CHEF_GLIDE_SPEED_PX * dt) {
+    kitchen.chefPos.x += Math.sign(dx) * CHEF_GLIDE_SPEED_PX * dt;
+    return;
+  }
+  kitchen.chefPos.x = kitchen.chefTargetX;
+  if (!plate) return;
+  const progress = plate.handoff ?? 0;
+  const limit = progress < .5 ? .5 : 1;
+  plate.handoff = Math.min(limit, progress + (dt - travel) / .58);
+  if (plate.handoff === 1) {
+    delete plate.handoff;
+    delete plate.fromBurner;
   }
 }
 

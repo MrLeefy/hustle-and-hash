@@ -1159,10 +1159,10 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     const zeroSnap = await waitForSnapshot(page, (s) => s.status === 'active', 8_000);
     expect(zeroSnap.waitress.speed).toBe(BASE_WAITRESS_SPEED);
 
-    // Part B: Max upgrade tier cap (venue_helper maxTier = 1, 300c) & Max-3 Boost cap
-    await seedProfile(page, RICH_SHOP_PATCH, { seed: 2019 });
+    // Part B: Max upgrade tier cap (venue_helper maxTier = 1, 900c) & Max-3 Boost cap
+    await seedProfile(page, { ...RICH_SHOP_PATCH, coins: 1800 }, { seed: 2019 });
     await openUpgradeShop(page, 'hustle_hash');
-    expect(await readTestIdInt(page, 'shop-coin-bank')).toBe(1200);
+    expect(await readTestIdInt(page, 'shop-coin-bank')).toBe(1800);
     await page.getByTestId('btn-buy-upgrade-venue_helper').click();
     await expect.poll(() => readTestIdInt(page, 'shop-coin-bank')).toBe(900);
     // Second click at maxTier=1 cannot overspend or exceed tier 1

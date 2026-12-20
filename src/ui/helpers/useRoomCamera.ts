@@ -66,7 +66,7 @@ export function useRoomCamera(
     function pan(x: number, y: number) {
       if (view.current.zoom > 1) move(view.current.zoom, { x: 0, y: 0 }, { x, y });
     }
-    function down(e: Pointer, hit: HitTarget | null, onHold?: () => void) {
+    function down(e: Pointer, hit: HitTarget | null) {
       const el = canvas.current;
       if (!el || contacts.size >= 2) return;
       const pos = localPoint(e, el.getBoundingClientRect());
@@ -74,15 +74,9 @@ export function useRoomCamera(
       const id = e.pointerId;
       const contact: Contact = { pos, start: pos, hit, moved: contacts.size > 0 };
       contacts.set(id, contact);
-      if (onHold) window.setTimeout(() => {
-        // A released finger, pinch or pan invalidates this particular press.
-        if (contacts.get(id) !== contact || contact.moved || contacts.size !== 1) return;
-        contact.moved = true;
-        onHold();
-      }, 440);
       try { el.setPointerCapture(e.pointerId); } catch { /* Synthetic pointer */ }
     }
-    function drag(e: Pointer) {
+    function drag(e: Pointer & Pick<PointerEvent, 'pointerType'>) {
       const contact = contacts.get(e.pointerId);
       if (!contact || !canvas.current) return false;
       const pos = localPoint(e, canvas.current.getBoundingClientRect());
@@ -92,7 +86,9 @@ export function useRoomCamera(
         const b = pair(pos, other.pos);
         move(view.current.zoom * b.distance / a.distance, a.mid, b.mid);
       } else {
-        if (!contact.moved && Math.hypot(pos.x - contact.start.x, pos.y - contact.start.y) < 7) return true;
+        // Allow a thumb to drift slightly while tapping a booth or station.
+        const slop = contact.hit && e.pointerType === 'touch' ? 12 : 7;
+        if (!contact.moved && Math.hypot(pos.x - contact.start.x, pos.y - contact.start.y) < slop) return true;
         contact.moved = true;
         pan(pos.x - contact.pos.x, pos.y - contact.pos.y);
       }

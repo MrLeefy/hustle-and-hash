@@ -54,41 +54,39 @@ test('A companion outside the old selection box selects the group in portrait @m
   assertZeroRuntimeErrors(telemetry);
 });
 
-test('Holding a booth offers choices without walking or interrupting a short tap @movement', async ({ page }, info) => {
+test('Holding a booth never opens a menu and acts once on release @movement', async ({ page }, info) => {
   const telemetry = attachTelemetry(page);
   await openGame(page);
   await launchLevel(page, 'hustle_hash_1');
-  const room = page.getByTestId('booth-menu');
+  const menu = page.getByTestId('booth-menu');
   const table = await waitForEntityBound(page, 'table', 'table_1');
-  if (info.project.use.hasTouch) {
-    const session = await page.context().newCDPSession(page);
-    await session.send('Input.dispatchTouchEvent', {
-      type: 'touchStart', touchPoints: [{ x: table.cx, y: table.cy }],
-    });
-    await expect(room).toBeVisible();
-    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  } else {
-    await page.mouse.move(table.cx, table.cy);
-    await page.mouse.down();
-    await expect(room).toBeVisible();
-    await page.mouse.up();
-  }
-  await expect(room).toContainText('Booth #1');
-  expect((await getSnapshot(page)).waitress.currentTask).toBeNull();
-  await room.getByRole('button', { name: 'Walk here' }).click();
-  await expect(room).toBeHidden();
+  const touch = info.project.use.hasTouch ? await page.context().newCDPSession(page) : null;
+  const press = async () => {
+    if (touch) {
+      await touch.send('Input.dispatchTouchEvent', {
+        type: 'touchStart', touchPoints: [{ x: table.cx, y: table.cy }],
+      });
+    } else {
+      await page.mouse.move(table.cx, table.cy);
+      await page.mouse.down();
+    }
+    await page.waitForTimeout(700);
+    await expect(menu).toHaveCount(0);
+    expect((await getSnapshot(page)).waitress.currentTask).toBeNull();
+    if (touch) await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    else await page.mouse.up();
+    await expect(menu).toHaveCount(0);
+  };
+  await press();
   await waitForSnapshot(page, s => s.waitress.currentTask?.actionType === 'WALK_TO', 2000);
-  const ready = await waitForSnapshot(page, s => s.waitingParties.some(isSeatReadyInLine));
+  const ready = await waitForSnapshot(page, s => !s.waitress.currentTask && s.waitingParties.some(isSeatReadyInLine));
   const guest = ready.waitingParties.find(isSeatReadyInLine)!;
   const line = await waitForEntityBound(page, 'waiting_party', guest.id);
   await page.mouse.click(line.cx, line.cy);
-  await page.mouse.move(table.cx, table.cy);
-  await page.mouse.down();
-  await expect(room.getByRole('button', {name: 'Seat group'})).toBeVisible();
-  await page.mouse.up();
-  await room.getByRole('button', {name: 'Seat group'}).click();
-  await waitForSnapshot(page, s => s.tables[0].occupiedByPartyId === guest.id);
+  await press();
+  const seated = await waitForSnapshot(page, s => s.tables[0].occupiedByPartyId === guest.id);
+  expect(seated.waitress.queueLength).toBe(0);
   await page.mouse.click(table.cx, table.cy);
-  await expect(room).toBeHidden();
+  await expect(menu).toHaveCount(0);
   assertZeroRuntimeErrors(telemetry);
 });

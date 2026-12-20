@@ -807,9 +807,10 @@ describe('6. Upgrades (purchaseUpgrade)', () => {
     const maxed = purchaseUpgrade(save, 'hustle_hash', 'coffee_machine');
     expect(maxed).toBe(save);
 
-    // venue_helper maxTier 1 (300 coins)
+    // venue_helper maxTier 1 (900 coins)
     save = purchaseUpgrade(save, 'hustle_hash', 'venue_helper');
     expect(save.upgradesByVenue.hustle_hash.venue_helper).toBe(1);
+    expect(save.coins).toBe(expectedCoins - 900);
     expect(purchaseUpgrade(save, 'hustle_hash', 'venue_helper')).toBe(save);
 
     // snack_counter is NOT available in hustle_hash -> MUST reject even with ample coins!

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { platePose } from '../../src/renderer/platePose';
+import { hitTestWorld } from '../../src/renderer/hitTest';
 import {
   DEFAULT_VENUE_DECOR,
   DEFAULT_VENUE_UPGRADES,
@@ -148,6 +150,54 @@ function addWaitingParty(
 }
 
 describe('src/engine/kitchen — 100% Table-Side Chef Bram Kitchen, Zero-Burn Backpressure, Slingshot & Stations', () => {
+  it('keeps simultaneous dishes in their own lanes and plates one at a time', () => {
+    let s = makeState('hustle_hash_1');
+    for (const n of [1, 2]) {
+      const tableId = 'table_' + n;
+      const party = addSeatedParty(s, tableId, 'poppy', 'WAITING_FOR_FOOD');
+      s.kitchen.orderWheel.push({ id: 'ticket_' + n, tableId, partyId: party.id,
+        tableNumber: n, dishId: 'gs_cheeseburger', placedAtSec: 0 });
+    }
+    s = stepSimulation(s, 18.1);
+    const starts = consumeEvents(s).events.filter(e => e.type === 'COOK_STARTED');
+    expect(starts.map(e => e.pos.x)).toEqual(s.kitchen.passSlots.slice(0, 2).map(p => p.pos.x));
+    const [first, second] = s.kitchen.passSlots;
+    expect(first.fromBurner).toBe(0);
+    expect(second.fromBurner).toBe(1);
+    expect(first.handoff).toBeGreaterThan(0);
+    expect(second.handoff).toBe(0);
+    s = stepSimulation(s, 2);
+    expect(s.kitchen.passSlots.slice(0, 2).map(p => p.tableNumber)).toEqual([1, 2]);
+    expect(s.kitchen.passSlots.every(p => p.fromBurner === undefined)).toBe(true);
+  });
+
+  it('carries food to a spare pad without letting Pip grab it mid-transfer', () => {
+    let s = makeState('hustle_hash_1');
+    const party = addSeatedParty(s, 'table_1', 'poppy', 'WAITING_FOR_FOOD');
+    s.kitchen.orderWheel.push({ id: 'meal', tableId: 'table_1', partyId: party.id,
+      tableNumber: 1, dishId: 'gs_cheeseburger', placedAtSec: 0 });
+    s = stepSimulation(s, 17);
+    Object.assign(s.kitchen.passSlots[0], { dishId: 'gs_cherry_pie', tableId: 'table_2' });
+    s.waitress.pos = { x: s.kitchen.passSlots[2].pos.x, y: 232 };
+    s = stepSimulation(s, 1.5);
+    const spare = s.kitchen.passSlots[2];
+    expect(spare.tableId).toBe('table_1');
+    const dish = platePose(s.kitchen, spare);
+    expect(dish.x).toBeGreaterThan(s.kitchen.passSlots[0].pos.x);
+    expect(dish.x).toBeLessThan(spare.pos.x);
+    expect(dish.x).toBeCloseTo(s.kitchen.chefPos.x - 30);
+    expect(hitTestWorld(s, dish.x, dish.y, 1)?.slotIndex).toBe(2);
+    s = dispatchAction(s, { type: 'TAP_TABLE', tableId: 'table_1' });
+    s = stepSimulation(s, 0.1);
+    expect(s.waitress.hands).toHaveLength(0);
+    expect(s.waitress.currentTask?.actionType).toBe('PICK_UP_COOKED_DISH');
+    expect(s.waitress.queue.map(q => q.targetId)).toEqual(['table_1']);
+    s = stepSimulation(s, 4);
+    expect(s.kitchen.passSlots[0].dishId).toBe('gs_cherry_pie');
+    expect(s.kitchen.passSlots[2].dishId).toBeNull();
+    expect(s.parties.find(p => p.id === party.id)?.state).toBe('EATING');
+  });
+
   it.each([
     { tier: 0, burners: 2, seconds: 18 },
     { tier: 1, burners: 2, seconds: 12 },

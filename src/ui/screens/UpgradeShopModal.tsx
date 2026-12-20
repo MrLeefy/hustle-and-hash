@@ -129,6 +129,7 @@ export function UpgradeShopModal({
               const nextEffect = !isMaxed ? cfg.tiers[currentTier + 1] : null;
               const canAfford = nextEffect ? save.coins >= nextEffect.costCoins : false;
               const displayName = getUpgradeDisplayName(cfg.id, shopVenueId);
+              const isHelper = cfg.id === 'venue_helper';
 
               return (
                 <article
@@ -164,7 +165,7 @@ export function UpgradeShopModal({
                     </div>
                   ) : (
                     <div className="upgrade-next" style={{ color: '#1b7f3c' }}>
-                      ★ Fully Upgraded!
+                      {isHelper ? 'Hired for every shift here' : '★ Fully Upgraded!'}
                     </div>
                   )}
 
@@ -177,8 +178,8 @@ export function UpgradeShopModal({
                     onClick={() => onBuyUpgrade(shopVenueId, cfg.id)}
                   >
                     {isMaxed
-                      ? 'MAXED!'
-                      : `Upgrade (${nextEffect?.costCoins ?? 0} 🪙)`}
+                      ? (isHelper ? 'Hired' : 'MAXED!')
+                      : `${isHelper ? 'Hire' : 'Upgrade'} (${nextEffect?.costCoins ?? 0} 🪙)`}
                   </button>
                 </article>
               );

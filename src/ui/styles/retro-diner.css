@@ -1857,20 +1857,6 @@ canvas {
 }
 
 /* ==========================================================================
-   Pause Modal
-   ========================================================================== */
-
-.pause-panel {
-  --modal-max-w: 480px;
-}
-
-.pause-toggles {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-/* ==========================================================================
    Keyframes
    ========================================================================== */
 
@@ -2451,9 +2437,8 @@ canvas {
 .comic-avatar[data-speaker=chef] { background-image:url('/art/heads.png'); background-size:400% 400%; background-position:100% 100%; }
 .customer-chip { min-height:44px; font-size:13px; padding:3px 11px 3px 5px; }
 .guest-face { display:block; width:33px; height:33px; background:url('/art/heads.png') 0 0/400% 400%; }
-.htp-panel,.pause-panel .preshift-box { background:linear-gradient(#fffefa,#fff1d6); box-shadow:0 3px #ca977b; }
+.htp-panel { background:linear-gradient(#fffefa,#fff1d6); box-shadow:0 3px #ca977b; }
 .htp-panel h3 { letter-spacing:-.025em; }
-.pause-panel .modal-header::before { content:''; width:45px; height:45px; background:url('/art/props.webp') 66.666% 66.666% / 400% 400%; }
 .cloud-status-pill { background:#122842; color:#fff0cf; border:2px solid #febd54; }
 .confetti { inset:0; position:absolute; pointer-events:none; overflow:hidden; }
 .confetti i { position:absolute; top:-20px; width:11px; height:18px; animation: fall 2.5s ease-in both; }
@@ -2531,16 +2516,6 @@ canvas {
   .room-camera { flex-direction: column; right: max(9px, env(safe-area-inset-right)); bottom: 10px; }
 }
 
-.screen-picker {
-  display: grid;
-  grid-template-columns: repeat(3,minmax(0,1fr));
-  gap: 7px;
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px dashed #945343;
-}
-.screen-picker button { min-height: 44px; padding: 4px; font-size: 13px; }
-.screen-picker small { grid-column: 1/-1; color: #56333a; font-size: 12px; }
 @media (orientation: portrait) {
   .gameplay-screen {
     display: grid;
@@ -2624,13 +2599,72 @@ canvas {
   .gameplay-screen .room-camera { gap:1px; padding-inline:1px; }
   .camera-zones button { font-size:11px; }
 }
-@media (orientation: landscape) and (max-height: 490px) and (min-width: 680px) {
-  .pause-panel { --modal-max-w: 820px; }
-  .pause-panel .modal-body { display:grid; grid-template-columns: 4fr 5fr; align-items: stretch; }
-  .pause-panel .preshift-box { padding: 9px; }
-  .pause-panel .pause-toggles { gap: 4px; }
-  .pause-panel .pause-toggles button { font-size: 12px; padding: 5px; }
-  .pause-panel .screen-picker { margin-top: 8px; padding-top: 8px; }
+/* ==========================================================================
+   Pause Modal
+   ========================================================================== */
+
+.modal-backdrop.pause-backdrop {
+  background: rgb(30 12 28 / 26%);
+  backdrop-filter: none;
+}
+/* Keep the canvas at its playing size while the pause controls cover the HUD. */
+.gameplay-screen:has(.pause-backdrop) .portrait-rotate-banner { visibility: hidden; }
+@media (orientation: landscape) {
+  .gameplay-screen:has([data-view-floor="true"]) .game-hud { visibility: hidden; }
+}
+.pause-panel { --modal-max-w: 302px; }
+.pause-panel .modal-header {
+  padding: 5px 10px;
+  flex-wrap: nowrap;
+  gap: 7px;
+}
+[data-view-floor="true"].pause-backdrop {
+  align-items: flex-start;
+  background: transparent;
+  padding-top: max(5px, env(safe-area-inset-top));
+}
+[data-view-floor="true"] .pause-panel {
+  --modal-max-w: 290px;
+  flex-direction: row;
+  align-items: center;
+  background: #16364e;
+}
+[data-view-floor="true"] .pause-panel .modal-header {
+  flex: 1;
+  background: none;
+  border: none;
+  padding-right: 0;
+}
+[data-view-floor="true"] .pause-panel .modal-footer {
+  display: flex;
+  padding: 5px 8px;
+  background: none;
+  border: none;
+}
+[data-view-floor="true"] .modal-footer button:not(.btn-green) { display: none; }
+.pause-panel .modal-title { font-size: 20px; }
+.pause-panel .modal-body { padding: 12px; }
+.pause-goal { text-align: center; font-size: 14px; line-height: 1.25; font-weight: 800; }
+.pause-goal strong { white-space: nowrap; color: #975019; }
+.pause-panel .modal-footer {
+  display: grid;
+  grid-template-columns: .8fr 1fr 1.35fr;
+  gap: 7px;
+  padding: 7px 10px 11px;
+}
+.pause-panel .btn-enamel {
+  padding: 4px;
+  font-size: 13px;
+  min-height: 44px;
+  min-width: 0;
+}
+.pause-panel .modal-header .btn-enamel, .pause-panel .modal-footer .btn-green { padding-inline: 10px; }
+.pause-panel .modal-footer .btn-green { font-size: 16px; }
+@media (orientation: portrait) {
+  .modal-backdrop.pause-backdrop {
+    align-items: flex-end;
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
 }
 
 .tutorial-toast-card[data-guide=true] {
@@ -2658,7 +2692,7 @@ canvas {
     padding-block: 2px;
   }
 }
-.seat-legend, .seat-hint {
+.seat-legend {
   margin: 8px auto;
   text-align: center;
   font-size: 13px;
@@ -2681,47 +2715,6 @@ canvas {
   vertical-align: middle;
 }
 .game-canvas { -webkit-touch-callout: none; }
-.booth-menu {
-  width: min(326px, 94vw);
-  padding: 0;
-  margin: auto;
-  color: var(--hh-ink);
-  background: #fff6dd;
-  border: 3px solid #38162e;
-  border-radius: 19px;
-  box-shadow: 0 5px 0 #491528, 0 16px 38px #2a061954;
-  text-align: center;
-}
-.booth-menu::backdrop { background: rgba(41,17,29,.38); }
-.booth-menu header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 5px 0 18px;
-  background: linear-gradient(#24838a, #15435b);
-  color: #fff7de;
-  border-bottom: 3px solid #ed9c2b;
-}
-.booth-menu h2 { font: 900 21px var(--font-display); margin: 0; }
-.booth-menu header button {
-  width: 44px;
-  height: 44px;
-  font-size: 25px;
-  background: none;
-  color: #fff4ca;
-  border: none;
-}
-.booth-menu p { font-size: 14px; margin: 8px 0 2px; }
-.booth-menu strong { display: block; font: 900 17px var(--font-display); }
-.booth-menu section {
-  padding: 10px 10px 15px;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px 7px;
-}
-.booth-menu section button { padding: 5px; min-height: 44px; font-size: 14px; }
-.booth-menu section button:first-child:nth-last-child(3) { grid-column: span 2; }
-.gameplay-screen[data-outage=true] .booth-menu { filter: grayscale(1); }
 
 /* Pip's Place opens over its caller and leaves the running game mounted. */
 .home-dialog {

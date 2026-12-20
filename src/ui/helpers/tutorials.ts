@@ -157,15 +157,16 @@ export function firstServiceHint(state: GameState): TutorialToastItem | null {
   }
   if (hands.some(i => i.kind === 'ORDER_TICKET')) return tip('Tap the ticket wheel by the chef.', 'pass', 'order_wheel');
   const ready = state.kitchen.passSlots.find(slot => slot.dishId);
+  if (ready && !hands.length) return tip('Tap booth #' + ready.tableNumber + ' to pick up and serve.', 'tables', ready.tableId ?? undefined);
   if (ready) return tip('Tap plate #' + ready.tableNumber + ' by the chef.', 'pass', 'pass_slot_' + ready.slotIndex);
   const check = state.parties.find(p => p.state === 'READY_FOR_CHECK');
-  if (check) return tip('Double-tap $ to collect and clear.', 'tables', check.assignedTableId ?? undefined);
+  if (check) return tip('Tap the booth to collect payment.', 'tables', check.assignedTableId ?? undefined);
   const order = state.parties.find(p => p.state === 'READY_TO_ORDER');
-  if (order) return tip('Tap ! to take the order.', 'tables', order.assignedTableId ?? undefined);
+  if (order) return tip('Tap the booth to take the order.', 'tables', order.assignedTableId ?? undefined);
   if (state.parties.some(p => p.state === 'WAITING_FOR_FOOD')) return tip('Bram is cooking. Watch for a plate.', 'pass');
   if (state.parties.some(p => p.state === 'EATING')) return tip('Watch for $ when they finish.', 'tables');
   if (state.parties.some(p => p.state === 'READING_MENU' || p.state === 'WALKING_TO_TABLE')) {
-    return tip('Tap ! when it appears.', 'tables');
+    return tip('Tap the booth when ! appears.', 'tables');
   }
   const first = state.parties.find(p => p.state === 'WAITING_IN_LINE');
   return first ? tip('Tap a guest in line.', 'line', first.id) : tip('Tap the floor to move Pip.');

@@ -416,6 +416,17 @@ function hasPendingTicketProducerBeforeDrop(state: GameState): boolean {
   return hasPendingTicketAtTail(state);
 }
 
+function enqueuePlatePickup(state: GameState, slotIndex: number): void {
+  const slot = state.kitchen.passSlots[slotIndex];
+  enqueueWaitressTask(state, {
+    id: allocateId(state, 'act'),
+    actionType: 'PICK_UP_COOKED_DISH',
+    targetId: 'pass_' + slotIndex,
+    targetPos: { x: slot.pos.x, y: VENUE_LAYOUTS[state.venueId].stations.passServiceY },
+    slotIndex,
+  });
+}
+
 export function dispatchAction(state: GameState, action: GameAction): GameState {
   // Control actions handled outside active gameplay gate
   if (action.type === 'SET_SPEED') {
@@ -573,6 +584,16 @@ export function dispatchAction(state: GameState, action: GameAction): GameState 
         }
       }
 
+      // A single booth tap can request its ready meal. Keep explicit pickups,
+      // hand contents and already planned stops under the player's control.
+      const pip = next.waitress;
+      if (table.occupiedByPartyId && !pip.hands.length && !pip.queue.length &&
+          (!pip.currentTask || pip.currentTask.actionType === 'WALK_TO')) {
+        const ready = next.kitchen.passSlots.find(p => p.dishId && p.tableId === table.id &&
+          p.partyId === table.occupiedByPartyId);
+        if (ready) enqueuePlatePickup(next, ready.slotIndex);
+      }
+
       enqueueWaitressTask(next, {
         id: allocateId(next, 'act'),
         actionType: 'INTERACT_TABLE',
@@ -657,13 +678,7 @@ export function dispatchAction(state: GameState, action: GameAction): GameState 
         });
       }
 
-      enqueueWaitressTask(next, {
-        id: allocateId(next, 'act'),
-        actionType: 'PICK_UP_COOKED_DISH',
-        targetId: `pass_${action.slotIndex}`,
-        targetPos: { x: slot.pos.x, y: layout.stations.passServiceY },
-        slotIndex: action.slotIndex,
-      });
+      enqueuePlatePickup(next, action.slotIndex);
       return next;
     }
 

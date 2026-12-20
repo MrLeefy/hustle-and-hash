@@ -58,7 +58,6 @@ import {
   getShiftStartTutorial,
   type TutorialToastItem,
 } from '../helpers/tutorials';
-import { BoothActions } from './BoothActions';
 import { GameHUD } from './GameHUD';
 import { PauseModal } from './PauseModal';
 import { ShiftResultModal } from './ShiftResultModal';
@@ -76,7 +75,6 @@ export interface GameCanvasProps {
   onToggleSfx: () => void;
   onToggleBgm: () => void;
   onToggleAllAudio: () => void;
-  onToggleColorblind: () => void;
   onSeenTutorials: (keys: readonly string[]) => void;
   onRestartShift: () => void;
   onNextShift: (nextLevelId: string) => void;
@@ -135,7 +133,6 @@ export function GameCanvas({
   onToggleSfx,
   onToggleBgm,
   onToggleAllAudio,
-  onToggleColorblind,
   onSeenTutorials,
   onRestartShift,
   onNextShift,
@@ -194,11 +191,6 @@ export function GameCanvas({
   const hoveredTargetRef = useRef<HitTarget | null>(null);
   const playable = hudState.status === 'active' || hudState.status === 'last_call';
   const { zoom, controls: camera } = useRoomCamera(canvasRef, playable, isPortraitNarrow, dragRef, hoveredTargetRef);
-  const [inspectedId, setInspectedId] = useState<string | null>(null);
-  const inspectedTable = playable && inspectedId ? hudState.tables.find(t => t.id === inspectedId) : null;
-  useEffect(() => {
-    if (!playable) setInspectedId(null);
-  }, [playable]);
   const doubleTapRef = useRef<DoubleTapTracker | null>(null);
   const renderTimeMsRef = useRef<number>(0);
   const endedNotifiedRef = useRef<boolean>(false);
@@ -447,7 +439,7 @@ export function GameCanvas({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.repeat) return;
       if (hasShortcutModifierKey(event)) return;
-      if (externalModalOpenRef.current || inspectedId) return;
+      if (externalModalOpenRef.current) return;
       const target = event.target as HTMLElement | null;
       if (
         target &&
@@ -492,7 +484,7 @@ export function GameCanvas({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [applyAction, audio, clearDragState, inspectedId]);
+  }, [applyAction, audio, clearDragState]);
 
   // Fixed-timestep RAF loop & Canvas 2D HiDPI rendering
   useEffect(() => {
@@ -651,16 +643,7 @@ export function GameCanvas({
 
       // Resolve touch gestures on release. Capture the original target so
       // even a moving spill or VIP attack can still be tapped accurately.
-      if (hit?.kind === 'table') {
-        camera.down(event, hit, () => {
-          doubleTapRef.current = null;
-          hoveredTargetRef.current = null;
-          audio.playSfx('seat_pop', { volumeScale: .42 });
-          setInspectedId(hit.id);
-        });
-        return;
-      }
-      if (event.pointerType === 'touch' || zoom > 1) {
+      if (hit?.kind === 'table' || event.pointerType === 'touch' || zoom > 1) {
         camera.down(event, hit);
         return;
       }
@@ -800,7 +783,7 @@ export function GameCanvas({
     (event: React.MouseEvent<HTMLCanvasElement>) => {
       event.preventDefault();
       // Mobile browsers can deliver contextmenu during a long press.
-      if (camera.hasContact() || inspectedId) return;
+      if (camera.hasContact()) return;
       camera.clear();
       if (dragRef.current !== null) {
         clearDragState();
@@ -821,7 +804,7 @@ export function GameCanvas({
         applyAction(action);
       }
     },
-    [applyAction, camera, clearDragState, inspectedId],
+    [applyAction, camera, clearDragState],
   );
 
   const handleToggleSpeed = useCallback(() => {
@@ -905,34 +888,12 @@ export function GameCanvas({
         <TutorialToast toast={guide ?? activeToast} onDismiss={guide ? finishGuide : dismissCurrentToast} />
       )}
 
-      {inspectedTable && (
-        <BoothActions state={hudState} table={inspectedTable}
-          close={() => setInspectedId(null)}
-          act={action => { setInspectedId(null); applyAction(action); }}
-          cancel={id => {
-            setInspectedId(null);
-            const index = stateRef.current?.waitress.queue.findIndex(task => task.id === id) ?? -1;
-            if (index >= 0) applyAction({type: 'CANCEL_QUEUE_INDEX', index});
-          }}
-          focus={() => {
-            setInspectedId(null);
-            camera.focus(inspectedTable.pos.x, inspectedTable.pos.y, Math.max(zoom, isPortraitNarrow ? 4.25 : 2.25));
-          }}
-        />
-      )}
-
       {hudState.status === 'paused' && (
         <PauseModal
           state={hudState}
-          sfxMuted={save.settings.sfxMuted}
-          bgmMuted={save.settings.bgmMuted}
-          colorblindPatterns={save.settings.colorblindPatterns}
           onResume={handleResume}
           onRestartShift={onRestartShift}
           onQuitToMap={onQuitToMap}
-          onToggleSfx={onToggleSfx}
-          onToggleBgm={onToggleBgm}
-          onToggleColorblind={onToggleColorblind}
         />
       )}
 

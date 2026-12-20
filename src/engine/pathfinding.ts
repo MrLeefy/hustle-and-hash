@@ -471,6 +471,14 @@ function executeArrivedTask(state: GameState, task: QueuedAction): void {
       break;
 
     case 'PICK_UP_COOKED_DISH':
+      // The player can tap as soon as the bell rings, even if Pip beats Bram
+      // to the pad. Keep this stop active until he has set the dish down.
+      if (state.kitchen.passSlots[task.slotIndex ?? 0]?.fromBurner !== undefined) {
+        state.waitress.currentTask = task;
+        state.waitress.animState = 'idle';
+        state.waitress.facing = 'up';
+        return;
+      }
       pickUpCookedDish(state, task.slotIndex ?? 0);
       break;
 

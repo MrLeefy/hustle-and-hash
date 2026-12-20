@@ -124,7 +124,7 @@ test.describe('Tier 4 — Real-World Application Scenarios (@tier4)', () => {
   });
 
   test('T4-02 Coin Economy & Live Upgrade Progression Loop (Zero Pre-Seeded Coins)', async ({ page }) => {
-    test.setTimeout(150_000);
+    test.setTimeout(330_000);
     const telemetry = attachTelemetry(page);
 
     // 1. Clean 0-coin start -> play and win Shift 1 honestly to earn real Coins
@@ -140,17 +140,31 @@ test.describe('Tier 4 — Real-World Application Scenarios (@tier4)', () => {
 
     await expect(page.getByTestId('modal-shift-result')).toBeVisible({ timeout: 8_000 });
     expect(shift1.snapshot.status).toBe('won');
-    const coinsEarned = shift1.snapshot.result!.totalCoinsEarned;
+    let coinsEarned = shift1.snapshot.result!.totalCoinsEarned;
     expect(coinsEarned).toBeGreaterThanOrEqual(100);
+
+    // A single win may no longer cover even the first upgrade. Play again
+    // with the real saved balance, without seeding money or bypassing the shop.
+    for (let replay = 0; coinsEarned < 300 && replay < 2; replay++) {
+      await page.reload();
+      await expect(page.getByTestId('screen-title')).toBeVisible();
+      await launchLevel(page, 'hustle_hash_1', { speed15x: true });
+      const result = await playShiftUntil(page, s => s.status === 'won' || s.status === 'lost',
+        95_000, { preferColorMatch: true });
+      expect(result.snapshot.status).toBe('won');
+      coinsEarned += result.snapshot.result!.totalCoinsEarned;
+      await expect(page.getByTestId('modal-shift-result')).toBeVisible();
+    }
+    expect(coinsEarned).toBeGreaterThanOrEqual(300);
 
     // 2. Open Upgrade Shop straight from End-of-Shift Receipt
     await page.getByTestId('btn-result-shop').click();
     await expect(page.getByTestId('modal-upgrade-shop')).toBeVisible({ timeout: 8_000 });
     expect(await readTestIdInt(page, 'shop-coin-bank')).toBe(coinsEarned);
 
-    // Purchase waitress_shoes T1 (110c) when affordable, fallback to host_podium T1 (100c)
-    const upgradeId = coinsEarned >= 110 ? 'waitress_shoes' : 'host_podium';
-    const cost = upgradeId === 'waitress_shoes' ? 110 : 100;
+    // Purchase waitress_shoes T1 (330c) when affordable, fallback to host_podium T1 (300c)
+    const upgradeId = coinsEarned >= 330 ? 'waitress_shoes' : 'host_podium';
+    const cost = upgradeId === 'waitress_shoes' ? 330 : 300;
     const expectedRemaining = coinsEarned - cost;
 
     await page.getByTestId(`btn-buy-upgrade-${upgradeId}`).click();

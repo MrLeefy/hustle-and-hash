@@ -434,7 +434,7 @@ test.describe('Tier 3 — Cross-Feature Pairwise Combinations (@tier3)', () => {
   test('T3-04 Buying Upgrade in Shop Visibly Alters Live Gameplay Stats & Persists Across Reload', async ({ page }) => {
     test.setTimeout(45_000);
     const telemetry = attachTelemetry(page);
-    await seedProfile(page, { coins: 400 }, { seed: 30104 });
+    await seedProfile(page, { coins: 860 }, { seed: 30104 });
 
     // Baseline check at Tier 0
     await launchLevel(page, 'hustle_hash_1');
@@ -447,12 +447,12 @@ test.describe('Tier 3 — Cross-Feature Pairwise Combinations (@tier3)', () => {
     await page.getByTestId('btn-quit-to-map').click();
     await expect(page.getByTestId('screen-venue-map')).toBeVisible();
 
-    // Purchase waitress_shoes T1 (110c) & coffee_machine T1 (120c) -> 400 - 230 = 170c
+    // Purchase waitress_shoes T1 (330c) & coffee_machine T1 (360c) -> 860 - 690 = 170c
     await openUpgradeShop(page, 'hustle_hash');
-    expect(await readTestIdInt(page, 'shop-coin-bank')).toBe(400);
+    expect(await readTestIdInt(page, 'shop-coin-bank')).toBe(860);
 
     await page.getByTestId('btn-buy-upgrade-waitress_shoes').click();
-    await expect.poll(() => readTestIdInt(page, 'shop-coin-bank')).toBe(290);
+    await expect.poll(() => readTestIdInt(page, 'shop-coin-bank')).toBe(530);
 
     await page.getByTestId('btn-buy-upgrade-coffee_machine').click();
     await expect.poll(() => readTestIdInt(page, 'shop-coin-bank')).toBe(170);

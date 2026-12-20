@@ -174,7 +174,18 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
 
     const pausedA = await getSnapshot(page);
     expect(pausedA.status).toBe('paused');
+    const pause = page.getByTestId('modal-pause');
+    const panel = (await pause.boundingBox())!;
+    const screen = page.viewportSize()!;
+    expect(panel.width * panel.height).toBeLessThan(screen.width * screen.height * 0.22);
+    await expect(pause.getByRole('button')).toHaveCount(4);
+    await page.getByTestId('pause-backdrop').click({ position: { x: 12, y: 12 } });
+    await expect(page.getByTestId('pause-goal-reminder')).toBeHidden();
+    await expect(page.getByTestId('btn-resume')).toBeVisible();
+    expect((await pause.boundingBox())!.height).toBeLessThan(80);
     await page.waitForTimeout(900);
+    await page.getByTestId('btn-pause-menu').click();
+    await expect(page.getByTestId('pause-goal-reminder')).toBeVisible();
     const pausedB = await getSnapshot(page);
     expect(pausedB.elapsedSec).toBe(pausedA.elapsedSec);
 
@@ -1372,17 +1383,17 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     await openUpgradeShop(page, 'hustle_hash');
     expect(await readTestIdInt(page, 'shop-coin-bank')).toBe(1200);
 
-    // Purchase waitress_shoes T1 (110 coins)
+    // Purchase waitress_shoes T1 (330 coins)
     await expect(page.getByTestId('upgrade-card-waitress_shoes')).toBeVisible();
     await page.getByTestId('btn-buy-upgrade-waitress_shoes').click();
-    await expect.poll(() => readTestIdInt(page, 'shop-coin-bank')).toBe(1090);
+    await expect.poll(() => readTestIdInt(page, 'shop-coin-bank')).toBe(870);
 
     // Purchase & select floor_cherry_check decor (160 coins)
     await clickDecorCard(page, 'floor_cherry_check');
-    await expect.poll(() => readTestIdInt(page, 'shop-coin-bank')).toBe(930);
+    await expect.poll(() => readTestIdInt(page, 'shop-coin-bank')).toBe(710);
 
     const saved = await readPersistedSave(page);
-    expect(saved?.coins).toBe(930);
+    expect(saved?.coins).toBe(710);
     expect(saved?.upgradesByVenue.hustle_hash.waitress_shoes).toBe(1);
     expect(saved?.decorByVenue.hustle_hash.floor).toBe('floor_cherry_check');
 

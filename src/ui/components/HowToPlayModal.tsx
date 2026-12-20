@@ -64,7 +64,7 @@ export function HowToPlayModal({ onClose, hat = 'none' }: HowToPlayModalProps) {
                 <i className="step-menu" /> → <i className="step-wheel" />
               </div>
               <p>
-                Tap <strong>!</strong> above the booth. Then tap the <strong>Order Wheel</strong> by Chef Bram.
+                When <strong>!</strong> appears, tap anywhere on the booth. Pip walks over. Then tap the <strong>Order Wheel</strong>.
               </p>
             </article>
 
@@ -77,7 +77,7 @@ export function HowToPlayModal({ onClose, hat = 'none' }: HowToPlayModalProps) {
                 <i className="step-burger" /> → <i className="step-pip" style={pipPortraitStyle(hat)} /> → <i className="step-booth" />
               </div>
               <p>
-                Tap a hot plate when the bell rings. Tap the booth with the same number.
+                When the bell rings, tap the matching booth with empty hands. Pip picks up the plate and serves it. You can also tap plates directly.
               </p>
             </article>
 
@@ -105,7 +105,7 @@ export function HowToPlayModal({ onClose, hat = 'none' }: HowToPlayModalProps) {
             </div>
           </div>
           <div className="htp-tips-bar">
-            <strong>Tap the floor to move Pip.</strong> Hold a booth for options. Tap a numbered task to cancel it. Pinch or use Zoom for a closer look.
+            <strong>Tap the floor to move Pip.</strong> Tap a numbered task to cancel it. Pinch or use Zoom for a closer look.
             Swipe the floor to pan. Tap Fit to see the whole room.
           </div>
         </div>

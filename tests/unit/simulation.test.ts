@@ -764,6 +764,21 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
     expect(gs5.state.starsEarned).toBeGreaterThanOrEqual(1);
   });
 
+  it('keeps Shift 5 playable with four booths, no upgrades and two seconds between decisions', () => {
+    let s = makeState('hustle_hash_5', { seed: 1005 });
+    let peakLine = 0;
+    for (let tick = 0; tick < 4800 && (s.status === 'active' || s.status === 'last_call'); tick++) {
+      if (tick % 40 === 0) s = stepAuthenticBot(s);
+      s = consumeEvents(stepSimulation(s, .05)).state;
+      peakLine = Math.max(peakLine, s.waitingQueueIds.length);
+    }
+    expect(s.status).toBe('won');
+    expect(s.objective.completed).toBe(true);
+    expect(s.partiesServed).toBe(s.totalPlannedParties);
+    expect(s.walkouts).toBe(0);
+    expect(peakLine).toBeLessThanOrEqual(2);
+  });
+
   it('wins Lagoon Luau Shift 1 and Boss Shift 10 (VIP Lola + Paparazzi + Mopsy + Snacks) authentically via bot', () => {
     const ds1 = runCareerShiftWithBot('lagoon_luau_1', {
       seed: 2001,

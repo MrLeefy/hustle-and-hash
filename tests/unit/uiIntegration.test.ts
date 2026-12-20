@@ -603,7 +603,8 @@ describe('M5 UI Integration — Pre-Shift Boosts, Single-Record Latch & Progress
     // Venue unlock hint and shop affordability check
     expect(getVenueUnlockHint(base, 'lagoon_luau')).toContain('10★');
     expect(canAffordAnyVenueUpgrade(base, 'hustle_hash')).toBe(false);
-    expect(canAffordAnyVenueUpgrade({ ...base, coins: 200 }, 'hustle_hash')).toBe(true);
+    expect(canAffordAnyVenueUpgrade({ ...base, coins: 299 }, 'hustle_hash')).toBe(false);
+    expect(canAffordAnyVenueUpgrade({ ...base, coins: 300 }, 'hustle_hash')).toBe(true);
   });
 });
 

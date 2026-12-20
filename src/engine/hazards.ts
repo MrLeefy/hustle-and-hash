@@ -384,9 +384,12 @@ export function spawnSpillNearTable(state: GameState, table: TableState): SpillH
 }
 
 function retargetSpillHelper(state: GameState, helper: HelperBotState): void {
-  const nextSpill = state.hazards.spills.find((s) => !s.claimedByHelper);
+  // Each venue has one helper. When it needs a job, no existing claim is
+  // live. Rebuild the flags from the oldest remaining spill so an orphaned
+  // claim can never leave the cleaner sitting at the dock.
+  const nextSpill = state.hazards.spills[0];
+  for (const spill of state.hazards.spills) spill.claimedByHelper = spill === nextSpill;
   if (nextSpill) {
-    nextSpill.claimedByHelper = true;
     helper.targetHazardId = nextSpill.id;
     helper.workTimer = 0;
     helper.state = 'moving_to_target';
@@ -997,13 +1000,8 @@ function stepHelperBot(state: GameState, dt: number, hooks: HazardStepHooks): vo
   }
 
   if (helper.kind === 'moppo' || helper.kind === 'swabbo') {
-    if (helper.state === 'docked') {
-      const unclaimed = state.hazards.spills.find((s) => !s.claimedByHelper);
-      if (unclaimed) {
-        unclaimed.claimedByHelper = true;
-        helper.targetHazardId = unclaimed.id;
-        helper.state = 'moving_to_target';
-      }
+    if ((helper.state === 'docked' || helper.state === 'returning') && state.hazards.spills.length) {
+      retargetSpillHelper(state, helper);
       return;
     }
 
@@ -1039,13 +1037,6 @@ function stepHelperBot(state: GameState, dt: number, hooks: HazardStepHooks): vo
     }
 
     if (helper.state === 'returning') {
-      const unclaimed = state.hazards.spills.find((s) => !s.claimedByHelper);
-      if (unclaimed) {
-        unclaimed.claimedByHelper = true;
-        helper.targetHazardId = unclaimed.id;
-        helper.state = 'moving_to_target';
-        return;
-      }
       const rem = movePointToward(helper.pos, helper.dockPos, helper.speed * dt);
       if (rem <= HELPER_ARRIVE_RADIUS_PX) {
         helper.pos.x = helper.dockPos.x;

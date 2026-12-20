@@ -1,3 +1,4 @@
+import { platePose } from './platePose';
 import { artwork, glint, roomPainting, sprite, streetScene } from './art';
 import {
   INK_PRIMARY,
@@ -19,6 +20,7 @@ import type {
   PodiumStationState,
   RocketWarningHazard,
   SpillHazard,
+  StoveSlotState,
   TableState,
   Vec2,
 } from '../types';
@@ -640,6 +642,22 @@ function drawVenueMarqueeSign(
   }
 }
 
+function drawCookTicket(ctx: CanvasRenderingContext2D, x: number, y: number, slot: StoveSlotState) {
+  const progress = clamp(slot.progress, 0, 1);
+  traceEllipsePath(ctx, x, y, 12, 12);
+  ctx.fillStyle = '#33202b';
+  ctx.fill();
+  drawRadialTimerRing(ctx, x, y, 12, progress, {
+    fillColor: progress > .75 ? '#FFB703' : '#4ADE80',
+    lineWidth: 3,
+  });
+  ctx.fillStyle = '#FFFDF7';
+  ctx.font = 'bold 10px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('#' + slot.tableNumber, x, y + .5);
+}
+
 function drawKitchenInteriorAndGrills(
   ctx: CanvasRenderingContext2D,
   state: GameState,
@@ -729,7 +747,7 @@ function drawKitchenInteriorAndGrills(
         : stoveTier === 2
           ? '#6E7D86'
           : '#8B5A3C'; // Master Chef copper-accented line!
-  drawInkedRoundedRect(ctx, 434, 141, 412, 16, 4, {
+  drawInkedRoundedRect(ctx, 404, 147, 444, 10, 4, {
     fill: grillColor,
     highlight: stoveTier >= 2 ? '#D9E2E6' : '#585250',
     lineWidth: 2,
@@ -746,11 +764,10 @@ function drawKitchenInteriorAndGrills(
 
   // Stove Slots (2..4 burners) with live radial cook progress rings & holding_ready shimmer
   const slots = state.kitchen.stoveSlots;
-  const slotCount = Math.max(1, slots.length);
   for (let i = 0; i < slots.length; i++) {
     const slot = slots[i];
-    const burnerX = 640 + (i - (slotCount - 1) / 2) * 84;
-    const burnerY = 148;
+    const burnerX = layout.stations.passSlotPositions[slot.slotIndex].x;
+    const burnerY = 149;
 
     // Cast-iron burner ring
     traceEllipsePath(ctx, burnerX, burnerY, 20, 5.8);
@@ -784,19 +801,8 @@ function drawKitchenInteriorAndGrills(
         });
       }
 
-      // Crisp radial cook progress ring
-      const prog = clamp(slot.progress, 0, 1);
-      drawRadialTimerRing(ctx, burnerX, 131, 13, prog, {
-        fillColor: prog > 0.75 ? '#FFB703' : '#4ADE80',
-        lineWidth: 3.4,
-      });
-      if (slot.tableNumber !== null) {
-        ctx.fillStyle = '#FFFDF7';
-        ctx.font = 'bold 8.5px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(`#${slot.tableNumber}`, burnerX, 131.5);
-      }
+      // When the pad is occupied, keep the new ticket above the burner.
+      if (state.kitchen.passSlots[i]?.dishId) drawCookTicket(ctx, burnerX, 126, slot);
     } else if (slot.status === 'holding_ready') {
       // original Zero-Burn Backpressure: warm golden shimmer + HOT pill!
       const glowAlpha = clampAlpha(0.45 + 0.28 * Math.sin(timeSec * 7 + i));
@@ -1104,13 +1110,16 @@ function drawPassCounterAndBackStations(
         ctx.fillRect(sx-17, sy+line*3, 34, 1);
       }
     }
-    // Occupied ready dish + #tableNumber front placard!
+    const burner = state.kitchen.stoveSlots[slot.slotIndex];
+    if (slot.dishId === null && burner?.status === 'cooking') {
+      drawCookTicket(ctx, sx, sy - 1, burner);
+    }
     if (slot.dishId !== null) {
-      drawDishIllustration(ctx, slot.dishId, sx, sy - 5, 1.25, {
-        withPlate: true,
-        steam: true,
-        timeMs,
-      });
+      if (slot.fromBurner === undefined) {
+        drawDishIllustration(ctx, slot.dishId, sx, sy - 5, 1.25, {
+          withPlate: true, steam: true, timeMs,
+        });
+      }
       if (slot.tableNumber !== null) {
         drawInkedRoundedRect(ctx, sx - 15, sy + 10, 30, 15, 5, {
           fill: '#FFFDF7',
@@ -1124,6 +1133,15 @@ function drawPassCounterAndBackStations(
         ctx.fillText(`#${slot.tableNumber}`, sx, sy + 18);
       }
     }
+  }
+
+  // Moving plates cross the lip of the counter, in front of all warming pads.
+  for (const slot of state.kitchen.passSlots) {
+    if (!slot.dishId || slot.fromBurner === undefined) continue;
+    const pose = platePose(state.kitchen, slot);
+    drawDishIllustration(ctx, slot.dishId, pose.x, pose.y, pose.scale, {
+      withPlate: true, steam: true, timeMs,
+    });
   }
 
   // ---- Coffee Machine at stations.coffee.pos (920, 172), Tier 0..3 ----
@@ -1319,43 +1337,30 @@ function drawPassCounterAndBackStations(
       for (let i = 0; i < 4; i++) {
         ctx.fillRect(hx - 24 + i * 13, hy + 16, 7, 5);
       }
-      if (!helperOwned) {
-        sprite(ctx, 'props', 8, hx, hy - 27, 52);
-        ctx.fillStyle = '#35182c';
-        ctx.font = 'bold 13px sans-serif';
-        ctx.fillText('zZ',hx + 21,hy - 39);
-      }
     }
-    if (hasDock) {
-      if (!helperOwned) {
-        const cell = state.venueId === 'hustle_hash' ? 4 : state.venueId === 'lagoon_luau' ? 5 : 6;
-        sprite(ctx, 'service', cell, hx, hy - 20, 54);
-        ctx.fillStyle = '#25192e';
-        ctx.font = 'bold 14px sans-serif';
-        ctx.fillText('zZ',hx + 21,hy - 39);
-      }
-      drawInkedRoundedRect(ctx,hx - 36,hy + 17,72,18,7,{fill:'#31233c',stroke:'#feca57',lineWidth:2});
-      ctx.fillStyle = '#fff2d4';
-      ctx.font = 'bold 12px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(helperName,hx,hy + 26);
-      return;
+    // An empty dock is an invitation to hire. Only a purchased helper is
+    // ever painted as a character, by the moving helper layer.
+    const label = helperOwned ? helperName : 'NOT HIRED';
+    const labelWidth = helperOwned ? 80 : 96;
+    if (!helperOwned) {
+      ctx.fillStyle = '#432c40';
+      ctx.fillRect(hx - 10, hy - 5, 20, 16);
+      ctx.beginPath();
+      ctx.arc(hx, hy - 6, 7, Math.PI, 2 * Math.PI);
+      ctx.strokeStyle = '#432c40';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.fillStyle = '#ffdc78';
+      ctx.fillRect(hx - 2, hy, 4, 7);
     }
-    // Status LED + nameplate
-    ctx.beginPath();
-    ctx.arc(hx + 22, hy - 16, 4, 0, Math.PI * 2);
-    ctx.fillStyle = helperOwned ? '#2EB85C' : '#6B7280';
-    ctx.fill();
-    ctx.strokeStyle = INK_PRIMARY;
-    ctx.lineWidth = 1.4;
-    ctx.stroke();
-
-    ctx.fillStyle = INK_PRIMARY;
-    ctx.font = 'bold 8.5px sans-serif';
+    drawInkedRoundedRect(ctx, hx - labelWidth / 2, hy + 17, labelWidth, 21, 7, {
+      fill: helperOwned ? '#125453' : '#31233c', stroke: helperOwned ? '#75fada' : '#feca57', lineWidth: 2,
+    });
+    ctx.fillStyle = '#fff8d8';
+    ctx.font = 'bold 14px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(helperName, hx, hy + 6);
+    ctx.fillText(label, hx, hy + 28);
   }
 
   } finally {

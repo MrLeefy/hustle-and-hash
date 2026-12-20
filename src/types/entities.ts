@@ -314,6 +314,10 @@ export interface PassSlotState {
   partyId: string | null;
   dishId: string | null;
   readyAtSec: number | null;
+  /** Visual transfer from the cooktop. Cleared on landing, pickup or cancellation. */
+  fromBurner?: number;
+  /** 0 = awaiting Bram, 0..0.5 = lift, 0.5 = carry, 0.5..1 = set down. */
+  handoff?: number;
 }
 
 export interface SlingshotProjectile {

@@ -101,9 +101,14 @@ test('Portrait framing, station shortcuts and rotation preserve a live shift @ca
   await expect(line).toBeHidden();
   await expect(fit).toBeHidden();
   await page.getByTestId('btn-pause').click();
-  await expect(page.getByTestId('btn-orientation-auto')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('btn-orientation-portrait')).toBeVisible();
-  await expect(page.getByTestId('btn-orientation-landscape')).toBeVisible();
+  const paused = await getSnapshot(page);
+  await expect(page.getByTestId('modal-pause')).toBeVisible();
+  await expect(page.locator('[data-testid^="btn-orientation-"]')).toHaveCount(0);
+  await page.setViewportSize({ width: 375, height: 667 });
+  await expect(page.getByTestId('btn-resume')).toBeInViewport();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(page.getByTestId('btn-resume')).toBeInViewport();
+  expect(await getSnapshot(page)).toEqual(paused);
   await page.getByTestId('btn-resume').click();
   await page.setViewportSize({ width: 375, height: 667 });
   await expect(fit).toContainText('2.4×');

@@ -401,7 +401,7 @@ test.describe('Tier 5 — Adversarial Hardening & Edge Resilience (@tier5)', () 
   }) => {
     test.setTimeout(45_000);
     const telemetry = attachTelemetry(page);
-    await seedProfile(page, { coins: 200 }, { seed: 50105 });
+    await seedProfile(page, { coins: 420 }, { seed: 50105 });
     await openLevelBriefing(page, 'hustle_hash_1');
 
     // G2-07: Consistent 5 Walkouts wording (never contradictory "Max 4 Walkouts")
@@ -441,7 +441,7 @@ test.describe('Tier 5 — Adversarial Hardening & Edge Resilience (@tier5)', () 
     expect(zCheck!.shopZ).toBe(50);
     expect(zCheck!.preShiftZ).toBe(40);
 
-    // Buy waitress_shoes T1 (110c): coins 200 -> 90
+    // Buy waitress_shoes T1 (330c): coins 420 -> 90
     await page.getByTestId('btn-buy-upgrade-waitress_shoes').click();
     await expect(page.getByTestId('shop-coin-bank')).toHaveAttribute('data-coins', '90');
 

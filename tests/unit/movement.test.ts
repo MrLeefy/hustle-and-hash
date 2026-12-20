@@ -106,6 +106,10 @@ describe('Full groups and touch guidance', () => {
     s = dispatchAction(s, { type: 'TAP_TABLE', tableId: 'table_1' });
     s = stepSimulation(s, 7);
     expect(hitTestWorld(s, 485, 294, 1)?.id).toBe('table_1');
+    // Outer edge, guest's head, tabletop and heart strip all refer to the same booth.
+    for (const [x, y] of [[549, 360], [425, 310], [485, 360], [485, 413]]) {
+      expect(hitTestWorld(s, x, y, .48)?.id).toBe('table_1');
+    }
     expect(firstServiceHint(s)?.highlightTargetId).toBe('table_1');
   });
 });

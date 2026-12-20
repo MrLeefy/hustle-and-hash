@@ -32,7 +32,6 @@ import {
   drawDishIllustration,
   drawInkedRoundedRect,
   safeNum,
-  setLineDashSafe,
   traceEllipsePath,
   traceRoundedRectPath,
   traceStarPath,
@@ -1213,97 +1212,18 @@ export function getTableShakeOffset(
 }
 
 // ============================================================================
-// 2. Action Queue Overlay (Marching-Ants Path + Active Ring + Numbered Badges 1..8)
+// 2. Queued tasks. Keep the cancel buttons without drawing routes across the room.
 // ============================================================================
 
 export function drawActionQueueOverlay(
   ctx: CanvasRenderingContext2D,
   state: GameState,
-  timeSec: number,
 ): void {
-  const { currentTask, queue, waypoints, pos: waitressPos } = state.waitress;
-  if (!currentTask && queue.length === 0) return;
-
+  const { queue } = state.waitress;
+  if (!queue.length) return;
+  const badgePositions = resolveQueueBadgePositions(queue, getStaticAvoidCenters(state));
   ctx.save();
   try {
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-
-    const badgePositions =
-      queue.length > 0
-        ? resolveQueueBadgePositions(queue, getStaticAvoidCenters(state))
-        : [];
-
-    // Build marching-ants polyline: waitressPos -> waypoints -> currentTask -> queue[0..n-1]
-    const pathPoints: Vec2[] = [{ x: safeNum(waitressPos.x), y: safeNum(waitressPos.y) }];
-    for (const wp of waypoints) {
-      pathPoints.push({ x: safeNum(wp.x), y: safeNum(wp.y) });
-    }
-    if (currentTask) {
-      const last = pathPoints[pathPoints.length - 1];
-      if (
-        Math.hypot(
-          last.x - safeNum(currentTask.targetPos.x),
-          last.y - safeNum(currentTask.targetPos.y),
-        ) > 4
-      ) {
-        pathPoints.push({
-          x: safeNum(currentTask.targetPos.x),
-          y: safeNum(currentTask.targetPos.y),
-        });
-      }
-    }
-    for (let i = 0; i < badgePositions.length; i++) {
-      pathPoints.push(badgePositions[i]);
-    }
-
-    if (pathPoints.length >= 2) {
-      const tracePolyline = (): void => {
-        ctx.beginPath();
-        ctx.moveTo(pathPoints[0].x, pathPoints[0].y);
-        for (let i = 1; i < pathPoints.length; i++) {
-          ctx.lineTo(pathPoints[i].x, pathPoints[i].y);
-        }
-      };
-
-      // Espresso casing
-      setLineDashSafe(ctx, [9, 9]);
-      ctx.lineDashOffset = -(timeSec * 36);
-      ctx.strokeStyle = 'rgba(43, 29, 23, 0.50)';
-      ctx.lineWidth = 5.5;
-      tracePolyline();
-      ctx.stroke();
-
-      // Cream-gold inner marching dashes
-      ctx.strokeStyle = '#FFF8E7';
-      ctx.lineWidth = 3;
-      tracePolyline();
-      ctx.stroke();
-      setLineDashSafe(ctx, []);
-    }
-
-    // Distinct pulsing active-destination ring for state.waitress.currentTask (non-cancelable!)
-    if (currentTask) {
-      const cx = safeNum(currentTask.targetPos.x);
-      const cy = safeNum(currentTask.targetPos.y);
-      const pulse = 1 + 0.12 * Math.sin(timeSec * 10);
-      ctx.beginPath();
-      ctx.arc(cx, cy, 15 * pulse, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(31, 162, 168, 0.25)';
-      ctx.fill();
-      ctx.strokeStyle = '#1FA2A8';
-      ctx.lineWidth = 3;
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.arc(cx, cy, 6.5, 0, Math.PI * 2);
-      ctx.fillStyle = '#FFE066';
-      ctx.fill();
-      ctx.strokeStyle = INK_PRIMARY;
-      ctx.lineWidth = 1.8;
-      ctx.stroke();
-    }
-
     // Numbered cancelable queue badges 1..n using SSOT resolveQueueBadgePositions!
     for (let i = 0; i < queue.length; i++) {
       const task = queue[i];
@@ -1404,40 +1324,6 @@ function formatRejectReason(reason?: ActionRejectReason): string {
   }
 }
 
-// Paint the booth guides on the floor. A waving guest, a passing server
-// or the rim of a plate must be able to cross in front of these lines.
-export function drawBoothRings(
-  ctx: CanvasRenderingContext2D,
-  state: GameState,
-  overlay: RendererOverlayState,
-  timeSec: number,
-): void {
-  const hover = !overlay.dragPreview && overlay.hoveredTarget?.kind === 'table'
-    ? overlay.hoveredTarget.id : null;
-  const hint = overlay.tutorialHighlightTargetId;
-  if (!hover && !hint) return;
-  for (const t of state.tables) {
-    if (t.id !== hover && t.id !== hint) continue;
-    const tutorial = t.id === hint;
-    const pad = tutorial ? 1 + .07 * Math.sin(timeSec * 8) : 1;
-    const hw = (t.capacity === 6 ? 103 : t.capacity === 4 ? 86 : 76) * pad;
-    const hh = (t.capacity === 6 ? 87 : t.capacity === 4 ? 69 : 56) * pad;
-    ctx.save();
-    try {
-      traceRoundedRectPath(ctx, t.pos.x - hw, t.pos.y - hh, 2 * hw, 2 * hh, 16);
-      if (!tutorial) ctx.globalAlpha *= .72;
-      ctx.strokeStyle = tutorial ? '#FFE066' : '#FFF8E7';
-      ctx.lineWidth = 4;
-      ctx.stroke();
-      if (!tutorial) {
-        ctx.strokeStyle = '#FFB703';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-      }
-    } finally { ctx.restore(); }
-  }
-}
-
 export function drawSelectionAndDragOverlays(
   ctx: CanvasRenderingContext2D,
   state: GameState,
@@ -1464,12 +1350,9 @@ export function drawSelectionAndDragOverlays(
           const rowWidth = lineWidth(activeParty.size, activeParty.queueSlot);
           traceRoundedRectPath(ctx, activeParty.pos.x - 92,
             activeParty.pos.y + lineOffset(activeParty.queueSlot) - 52, rowWidth - 4, 97, 15);
-          ctx.lineDashOffset = -timeSec * 32;
           ctx.strokeStyle = '#FFB703';
-          ctx.lineWidth = 3.5;
-          setLineDashSafe(ctx, [8, 6]);
+          ctx.lineWidth = 3;
           ctx.stroke();
-          setLineDashSafe(ctx, []);
         } finally {
           ctx.restore();
         }
@@ -1562,22 +1445,11 @@ export function drawSelectionAndDragOverlays(
             ctx.fillText(reasonText, tx, y - 10.5);
           }
         } else if (isValid) {
-          // Soft invitation outline on valid booths
-          const hasColorMatch = activeParty.seatColors.some((c) =>
-            table.tableColors.includes(c),
-          );
-          ctx.save();
-          try {
-            ctx.globalAlpha = clampAlpha(0.65 + 0.25 * Math.sin(timeSec * 6));
-            traceRoundedRectPath(ctx, x, y, w, h, 12);
-            ctx.strokeStyle = hasColorMatch ? '#FFB703' : '#2EB85C';
-            ctx.lineWidth = hasColorMatch ? 3.5 : 2.6;
-            setLineDashSafe(ctx, [8, 6]);
-            ctx.stroke();
-            setLineDashSafe(ctx, []);
-          } finally {
-            ctx.restore();
-          }
+          // A quiet tint keeps available seats readable without animated outlines.
+          const match = activeParty.seatColors.some(c => table.tableColors.includes(c));
+          traceRoundedRectPath(ctx, x, y, w, h, 12);
+          ctx.fillStyle = match ? 'rgba(255, 192, 32, .19)' : 'rgba(97, 255, 147, .11)';
+          ctx.fill();
         }
       }
     }
@@ -1621,53 +1493,31 @@ export function drawSelectionAndDragOverlays(
       );
     }
 
-    // Tutorial spotlight ring + bouncing downward arrow
-    if (overlay.tutorialHighlightTargetId) {
-      const targetId = overlay.tutorialHighlightTargetId;
-      let tPos: Vec2 | null = null;
-      const tbl = state.tables.find((t) => t.id === targetId);
-      if (tbl) tPos = tbl.pos;
-      if (!tPos) {
-        const party = state.parties.find((p) => p.id === targetId);
-        if (party) tPos = { x: party.pos.x, y: party.pos.y + lineOffset(party.queueSlot) };
-        if (targetId.startsWith('pass_slot_')) {
-          tPos = state.kitchen.passSlots.find(slot => 'pass_slot_' + slot.slotIndex === targetId)?.pos ?? null;
-        }
-      }
-      if (!tPos) {
-        if (targetId === 'order_wheel') tPos = state.kitchen.orderWheelPos;
-        else if (targetId === 'coffee_station') tPos = state.stations.coffee.pos;
-        else if (targetId === 'podium') tPos = state.stations.podium.pos;
-        else if (targetId === 'jukebox') tPos = state.stations.jukebox.pos;
-        else if (targetId === 'snack_station') tPos = state.stations.snack.pos;
-        else if (targetId === 'dish_bin') tPos = state.stations.dishBin.pos;
-      }
-
-      if (tPos) {
-        const px = safeNum(tPos.x);
-        const py = safeNum(tPos.y);
-        if (!tbl) {
-          const pulse = 1 + 0.1 * Math.sin(timeSec * 8);
-          ctx.beginPath();
-          if (targetId.startsWith('party_')) {
-            const group = state.parties.find(p => p.id === targetId);
-            traceRoundedRectPath(ctx, px - 92, py - 52, lineWidth(group?.size ?? 2, group?.queueSlot) - 4, 97, 15);
-          } else ctx.arc(px, py, 38 * pulse, 0, Math.PI * 2);
-          ctx.strokeStyle = '#FFE066';
-          ctx.lineWidth = 4;
-          ctx.stroke();
-        }
-
-        const arrowY = Math.max(HUD_SAFE_TOP_Y + 18, py - (tbl ? 94 : targetId.startsWith('party_') ? 67 : 56) + Math.sin(timeSec * 8) * 6);
+    // Table requests already have a visible speech bubble. Only pulse stations
+    // and the waiting party when the first-service tutorial is active.
+    const targetId = overlay.tutorialHighlightTargetId;
+    if (targetId) {
+      const party = state.parties.find(p => p.id === targetId);
+      const stations: Record<string, Vec2> = {
+        order_wheel: state.kitchen.orderWheelPos,
+        coffee_station: state.stations.coffee.pos,
+        podium: state.stations.podium.pos,
+        jukebox: state.stations.jukebox.pos,
+        snack_station: state.stations.snack.pos,
+        dish_bin: state.stations.dishBin.pos,
+      };
+      const pos = stations[targetId] ??
+        state.kitchen.passSlots.find(slot => 'pass_slot_' + slot.slotIndex === targetId)?.pos;
+      if (party || pos) {
         ctx.beginPath();
-        ctx.moveTo(px - 10, arrowY - 12);
-        ctx.lineTo(px + 10, arrowY - 12);
-        ctx.lineTo(px, arrowY + 2);
-        ctx.closePath();
-        ctx.fillStyle = '#FFB703';
-        ctx.fill();
-        ctx.strokeStyle = INK_PRIMARY;
-        ctx.lineWidth = 2.2;
+        if (party) {
+          traceRoundedRectPath(ctx, party.pos.x - 92, party.pos.y + lineOffset(party.queueSlot) - 52,
+            lineWidth(party.size, party.queueSlot) - 4, 97, 15);
+        } else if (pos) {
+          ctx.arc(pos.x, pos.y, 36, 0, Math.PI * 2);
+        }
+        ctx.strokeStyle = '#FFE066';
+        ctx.lineWidth = 3;
         ctx.stroke();
       }
     }

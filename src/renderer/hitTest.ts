@@ -1,3 +1,4 @@
+import { platePose } from './platePose';
 import { lineOffset, lineWidth } from './figureLayout';
 import {
   HUD_SAFE_TOP_Y,
@@ -17,6 +18,7 @@ import type {
   InteractiveBoundKind,
   QueuedAction,
   Rect,
+  TableState,
   Vec2,
   ViewportTransform,
 } from '../types';
@@ -808,6 +810,20 @@ export function getWorldInteractiveEntries(state: GameState): WorldHitEntry[] {
   return entries;
 }
 
+// Include the painted vinyl, seated guests and their request in a tap. This
+// does not enlarge collision obstacles or take priority over hazards or badges.
+export function onBoothArtwork(table: TableState, x: number, y: number): boolean {
+  const dx = Math.abs(x - table.pos.x);
+  const dy = y - table.pos.y;
+  const halfWidth = table.size.width / 2;
+  const halfHeight = table.size.height / 2;
+  if (!table.occupiedByPartyId) return dx <= halfWidth + 15 && Math.abs(dy) <= halfHeight + 10;
+  if (dx <= 32 && Math.abs(dy + halfHeight + 24) <= 27) return true;
+  const width = table.capacity === 6 ? 100 : table.capacity === 4 ? 83 : 74;
+  const height = table.capacity === 6 ? 87 : table.capacity === 4 ? 73 : 61;
+  return dx <= width && Math.abs(dy) <= height;
+}
+
 /**
  * Pure priority-ordered hit-test in canonical 1280x720 world coordinates.
  * Returns null for non-finite or out-of-world (letterbox) coordinates.
@@ -829,6 +845,16 @@ export function hitTestWorld(
     return null;
   }
 
+  // Tapping the actual plate while it is in Bram's hand targets its final pad.
+  if (tapScale) {
+    for (const slot of state.kitchen.passSlots) {
+      if (!slot.dishId || slot.fromBurner === undefined) continue;
+      const plate = platePose(state.kitchen, slot);
+      if (Math.abs(worldX - plate.x) <= 20 * plate.scale && Math.abs(worldY - plate.y) <= 15 * plate.scale) {
+        return { kind: 'pass_slot', id: 'pass_slot_' + slot.slotIndex, slotIndex: slot.slotIndex, worldPos: { ...slot.pos } };
+      }
+    }
+  }
   const entries = getWorldInteractiveEntries(state);
   for (const entry of entries) {
     const r = entry.rect;
@@ -851,6 +877,9 @@ export function hitTestWorld(
   // Preserve exact hit priority. In the gaps, include the full group,
   // speech bubble and a thumb-sized margin around small station buttons.
   if (tapScale && tapScale > 0) {
+    const booth = state.tables.find(t => onBoothArtwork(t, worldX, worldY));
+    if (booth) return { kind: 'table', id: booth.id, worldPos: { ...booth.pos } };
+
     const radius = Math.min(44, 22 / tapScale);
     let near: WorldHitEntry | undefined;
     let best = Infinity;

@@ -19,7 +19,6 @@ import {
 import {
   createEffectsPool,
   drawActionQueueOverlay,
-  drawBoothRings,
   drawEffectsPool,
   drawHeartMeters,
   drawPowerOutageVignette,
@@ -288,8 +287,6 @@ export class CanvasRenderer implements GameCanvasRenderer {
         // Pass 3: Floor Hazards (Spills strictly below feet/booths)
         drawFloorSpills(ctx, state.hazards.spills, palette, safeTimeMs);
 
-        drawBoothRings(ctx, state, uiOverlayState, timeSec);
-
         // Pass 4: Y-Sorted Dynamic Entities (Zero Z-Fighting & Zero Clipping)
         const partyById = new Map<string, CustomerParty>();
         for (const party of state.parties) {
@@ -421,7 +418,7 @@ export class CanvasRenderer implements GameCanvasRenderer {
         drawDisabledStationOverlays(ctx, state, safeTimeMs);
 
         // Pass 6: Diegetic Overlays (Action Queue, Selection/Drag Ghost, Heart Meters, Speech Bubbles)
-        drawActionQueueOverlay(ctx, state, timeSec);
+        drawActionQueueOverlay(ctx, state);
         drawSelectionAndDragOverlays(
           ctx,
           state,

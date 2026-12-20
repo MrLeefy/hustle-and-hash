@@ -184,6 +184,31 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     expect(sAuto.waitress.hands).toHaveLength(0);
   });
 
+  it('keeps a hired Moppo cleaning after a stale claim, a pause and repeated trips to the dock', () => {
+    let s = makeState('hustle_hash_5', { upgrades: { venue_helper: 1 } });
+    const spill = spawnSpillAtAnchor(s)!;
+    spill.claimedByHelper = true;
+    s = stepSimulation(s, .05);
+    expect(s.stations.helper?.targetHazardId).toBe(spill.id);
+    s = dispatchAction(s, { type: 'SET_PAUSED', paused: true });
+    const paused = stepSimulation(s, 3);
+    expect(paused.stations.helper).toEqual(s.stations.helper);
+    s = dispatchAction(paused, { type: 'SET_PAUSED', paused: false });
+    const cleaned = new Set<string>();
+    // The initial spill, then the three naturally occurring ones at 20, 40 and 60s.
+    for (const end of [10, 30, 50, 70]) {
+      const result = consumeEvents(stepSimulation(s, end - s.elapsedSec));
+      s = result.state;
+      const events = result.events.filter(e => e.type === 'SPILL_CLEANED');
+      expect(events).toHaveLength(1);
+      expect(events[0].byHelper).toBe(true);
+      cleaned.add(events[0].spillId);
+      expect(s.hazards.spills).toHaveLength(0);
+      expect(s.stations.helper?.state).toBe('docked');
+    }
+    expect(cleaned.size).toBe(4);
+  });
+
   it('operates Moppo/Swabbo helper bot cleanly and reconciles Pip-vs-Moppo races with zero double-points', () => {
     let s = makeState('hustle_hash_4', { upgrades: { venue_helper: 1 } });
     expect(s.stations.helper?.kind).toBe('moppo');

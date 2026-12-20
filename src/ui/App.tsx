@@ -518,7 +518,6 @@ function AppShell({ save, saveRef, setSave }: AppShellProps) {
           onToggleSfx={handleToggleSfx}
           onToggleBgm={handleToggleBgm}
           onToggleAllAudio={handleToggleAllAudio}
-          onToggleColorblind={handleToggleColorblind}
           onSeenTutorials={handleSeenTutorials}
           onRestartShift={handleRestartShift}
           onNextShift={handleNextShift}
