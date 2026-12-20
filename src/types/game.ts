@@ -106,6 +106,7 @@ export interface ShiftResult {
 /** Complete player input command union (PROJECT.md § Interface Contracts #3). */
 export type GameAction =
   | { type: 'START_SHIFT' }
+  | { type: 'TAP_FLOOR'; pos: Vec2 }
   | { type: 'SELECT_WAITING_PARTY'; partyId: string | null }
   | { type: 'SEAT_PARTY'; partyId: string; tableId: string }
   | { type: 'TAP_TABLE'; tableId: string; doubleTap?: boolean }

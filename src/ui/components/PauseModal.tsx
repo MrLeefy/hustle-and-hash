@@ -93,9 +93,10 @@ export function PauseModal({
                 aria-pressed={colorblindPatterns}
                 onClick={onToggleColorblind}
               >
-                {colorblindPatterns ? 'Color Shapes ◆●▲: ON' : 'Color Shapes: OFF'}
+                {colorblindPatterns ? 'Seat shapes ◆●▲★■ ON' : 'Seat shapes OFF'}
               </button>
             </div>
+            <p className="seat-hint">Shapes show seat colors. Match an outfit for bonus points and up to one heart.</p>
             <OrientationPicker />
           </div>
         </div>

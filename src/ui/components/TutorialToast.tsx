@@ -15,9 +15,9 @@ export function TutorialToast({ toast, onDismiss }: TutorialToastProps) {
 
   return (
     <div className="tutorial-toast-wrap" role="status" aria-live="polite">
-      <div className="tutorial-toast-card">
+      <div className="tutorial-toast-card" data-guide={!toast.title}>
         <div className="tutorial-toast-text">
-          <strong>{toast.title}:</strong>
+          {toast.title && <strong>{toast.title}</strong>}
           <span>{toast.body}</span>
         </div>
         <button

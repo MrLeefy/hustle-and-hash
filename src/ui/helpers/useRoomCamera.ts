@@ -5,7 +5,7 @@ import type { HitTarget, Vec2, ViewportTransform } from '../../types';
 
 type Contact = { pos: Vec2; start: Vec2; hit: HitTarget | null; moved: boolean };
 type Pointer = Pick<PointerEvent, 'pointerId' | 'clientX' | 'clientY'>;
-const STEPS = [1, 1.6, 2.25, 3, MAX_ZOOM];
+const STEPS = [1, 1.6, 2.25, 3, 3.5, 4.25, MAX_ZOOM];
 
 function localPoint(pointer: Pick<Pointer, 'clientX' | 'clientY'>, rect: DOMRect): Vec2 {
   return { x: pointer.clientX - rect.left, y: pointer.clientY - rect.top };
@@ -57,17 +57,29 @@ export function useRoomCamera(
       const next = direction > 0
         ? STEPS.find(s => s > z + .005) ?? MAX_ZOOM
         : [...STEPS].reverse().find(s => s < z - .005) ?? 1;
-      move(direction ? next : 1);
+      // Keep the first ticket visible while enlarging the queue. Pinch
+      // and drag still allow free framing anywhere else in the room.
+      if (direction && view.current.x === 0) {
+        focus(0, next >= 4 ? 316 : next >= 3.5 ? 368 : 395, next);
+      } else move(direction ? next : 1);
     }
     function pan(x: number, y: number) {
       if (view.current.zoom > 1) move(view.current.zoom, { x: 0, y: 0 }, { x, y });
     }
-    function down(e: Pointer, hit: HitTarget | null) {
+    function down(e: Pointer, hit: HitTarget | null, onHold?: () => void) {
       const el = canvas.current;
       if (!el || contacts.size >= 2) return;
       const pos = localPoint(e, el.getBoundingClientRect());
       for (const contact of contacts.values()) contact.moved = true;
-      contacts.set(e.pointerId, { pos, start: pos, hit, moved: contacts.size > 0 });
+      const id = e.pointerId;
+      const contact: Contact = { pos, start: pos, hit, moved: contacts.size > 0 };
+      contacts.set(id, contact);
+      if (onHold) window.setTimeout(() => {
+        // A released finger, pinch or pan invalidates this particular press.
+        if (contacts.get(id) !== contact || contact.moved || contacts.size !== 1) return;
+        contact.moved = true;
+        onHold();
+      }, 440);
       try { el.setPointerCapture(e.pointerId); } catch { /* Synthetic pointer */ }
     }
     function drag(e: Pointer) {

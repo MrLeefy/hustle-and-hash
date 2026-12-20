@@ -1,17 +1,38 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CUSTOMER_ARCHETYPES } from '../../src/data';
-import { portraits, sprite } from '../../src/renderer/art';
+import { CUSTOMER_ARCHETYPES, HATS } from '../../src/data';
+import { characterSheets, hatRows, pipPortraitStyle, portraits, sprite } from '../../src/renderer/art';
 
 describe('Offline illustration sheets', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('includes every painting and sheet in the service worker shell', () => {
     const config = readFileSync('vite.config.ts', 'utf8');
-    for (const file of readdirSync('public/art')) {
+    const files = readdirSync('public/art');
+    const sheets = characterSheets.map(name => name + '.png');
+    expect(files.filter(file => file.endsWith('.png')).sort()).toEqual(sheets.sort());
+    for (const file of files) {
       expect(config).toContain(`'art/${file}'`);
-      expect(readFileSync('public/art/' + file).toString('ascii', 8, 12)).toBe('WEBP');
+      const bytes = readFileSync('public/art/' + file);
+      if (sheets.includes(file)) {
+        const dimensions = file === 'pip.png' ? [512, 506] : file === 'outfits.png' ? [1024, 1024]
+          : file === 'gestures.png' ? [920, 1080] : ['crew.png', 'details.png'].includes(file) ? [1254, 1254] : [768, 768];
+        expect(bytes.toString('hex', 0, 8)).toBe('89504e470d0a1a0a');
+        expect(bytes.toString('ascii', 12, 16)).toBe('IHDR');
+        expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual(dimensions);
+        expect([bytes[24], bytes[25]]).toEqual([8, 6]); // 8-bit RGBA.
+      } else {
+        expect(file.endsWith('.webp')).toBe(true);
+        expect(bytes.toString('ascii', 8, 12)).toBe('WEBP');
+      }
     }
+  });
+
+  it('fits every wearable hat to its own row of four head poses', () => {
+    expect(Object.keys(hatRows).sort()).toEqual(Object.keys(HATS).filter(hat => hat !== 'none').sort());
+    expect(Object.values(hatRows).sort()).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(pipPortraitStyle('none')).toBeUndefined();
+    expect(pipPortraitStyle('astro_helmet')?.backgroundPosition).toBe('66.666667% 100%');
   });
 
   it('assigns each guest a unique portrait and reserves the last cell for Bram', () => {

@@ -195,6 +195,7 @@ export type NonBreakingActionType =
 
 /** Action tags that can be placed into Pip's FIFO movement queue. */
 export type WaitressQueuedActionType =
+  | 'WALK_TO'
   | ChainableActionType
   | 'DROP_ORDER_WHEEL'
   | 'DROP_DISH_BIN'

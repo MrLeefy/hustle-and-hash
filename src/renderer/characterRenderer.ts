@@ -1,4 +1,7 @@
-import { artwork, sprite, glint, portraits } from './art';
+import { FIGURE_SCALE, HEAD_SIZE, lineMember, seatAnchor } from './figureLayout';
+import { costume, drawTorso } from './costumes';
+import { chefArm, chefChop, chefGrip, guestFigure, guestShadow, pipFigure } from './figures';
+import { artwork, drawPipHead, sprite, glint, portraits } from './art';
 import {
   FLAMING_EYES_HEART_THRESHOLD,
   FLASH_HEART_THRESHOLD,
@@ -39,6 +42,7 @@ import {
 } from './palette';
 
 export interface PartyRenderOptions {
+  destination?: TableState;
   showColorBadges: boolean;
   monochrome?: boolean;
 }
@@ -624,7 +628,10 @@ export function drawWaitress(
   timeSec: number,
 ): void {
   const fx = safeNum(waitress.pos.x);
-  const fy = safeNum(waitress.pos.y);
+  const dressed = Boolean(typeof ctx.drawImage === 'function' && artwork('pip') && artwork('outfits'));
+  // The path coordinate marks Pip's standing point. Leave the pass and
+  // booth placards visible behind the taller silhouette.
+  const fy = safeNum(waitress.pos.y) + (dressed ? 16 : 0);
   const vx = safeNum(waitress.vel.x);
   const vy = safeNum(waitress.vel.y);
   const speedMag = Math.hypot(vx, vy);
@@ -722,6 +729,20 @@ export function drawWaitress(
         ctx.fillStyle = 'rgba(255,241,200,.64)';
         ctx.fill();
       }
+    }
+    if (dressed) {
+      ctx.translate(fx, fy + jumpOffsetY + (waitress.animState === 'celebrate' ? bobY : 0));
+      ctx.scale(FIGURE_SCALE, FIGURE_SCALE);
+      pipFigure(ctx, waitress, timeSec, (i, x, y) => {
+        ctx.save();
+        try {
+          ctx.translate(x, y);
+          ctx.rotate(stride * .065);
+          drawChromeBevel(ctx, -17, 5, 34, 4, 2, { ribs: 0, lineWidth: 1.4 });
+          drawCarryItem(ctx, waitress.hands[i], 0, 0, timeMs);
+        } finally { ctx.restore(); }
+      });
+      return;
     }
     // Body transform at ground anchor + bob + jump + lean
     ctx.save();
@@ -1007,7 +1028,8 @@ export function drawWaitress(
     ctx.translate(0, bounce);
     if (artwork('pip') && typeof ctx.drawImage === 'function') {
       if (face < 2) ctx.scale(-1, 1);
-      sprite(ctx, 'pip', face, 0, -51, 43, 42);
+      ctx.translate(0, -51);
+      drawPipHead(ctx, waitress.equippedHat, face, 43, timeSec);
       if (face < 2) ctx.scale(-1, 1);
       ctx.translate(0, -5);
       ctx.scale(1.08, 1);
@@ -1127,11 +1149,10 @@ export function drawWaitress(
       }
     }
 
-    }
-    // Hat behind-face layer (diner_visor, red_bandanna, coffee_beanie, sailor_cap, golden_crown)
+    // Procedural headgear belongs only to the fallback character.
     drawWaitressHat(ctx, waitress.equippedHat, timeSec, 'behind_face');
-    // Hat over-face layer (astro_helmet translucent dome)
     drawWaitressHat(ctx, waitress.equippedHat, timeSec, 'over_face');
+    }
   } finally {
     ctx.restore(); // end faceFlipX
   }
@@ -1217,7 +1238,19 @@ export function drawWaitress(
 export function drawChefUpperBody(
   ctx: CanvasRenderingContext2D,
   neckerchiefColor: string,
+  action = 'idle',
+  timeSec = 0,
 ): void {
+  const suit = artwork('heads') && costume(15, 'red', false, 3);
+  if (suit && typeof ctx.drawImage === 'function') {
+    drawTorso(ctx, suit);
+    const cooking = action === 'cooking';
+    const raised = cooking || action === 'celebrate' || action === 'plating';
+    chefArm(ctx, suit, -1, cooking ? chefChop(timeSec) : 30, cooking);
+    chefArm(ctx, suit, 1, raised ? 12 : 30, raised);
+    sprite(ctx, 'heads', 15, 0, -6, HEAD_SIZE);
+    return;
+  }
   // Slate-blue double-breasted chef coat torso
   drawInkedRoundedRect(ctx, -20, 7, 40, 36, 9, {
     fill: '#3E4A5E',
@@ -1248,7 +1281,7 @@ export function drawChefUpperBody(
   ctx.lineWidth = 1.8;
   ctx.stroke();
 
-  if (sprite(ctx, 'heads', 15, 0, -6, 42)) return;
+  if (sprite(ctx, 'heads', 15, 0, -6, HEAD_SIZE)) return;
   // Head
   ctx.beginPath();
   ctx.arc(0, -4, 13.8, 0, Math.PI * 2);
@@ -1413,17 +1446,16 @@ export function drawChef(
       bobY = -Math.abs(Math.sin(timeSec * 10)) * 3.5;
     }
 
-    const chefScale = artwork('heads') ? .98 : .72;
+    const chefScale = artwork('heads') ? FIGURE_SCALE : .72;
     ctx.translate(cx + leanX, cy + (artwork('heads') ? 6 : 13.5) + bobY);
     ctx.scale(chefScale, chefScale);
 
-    drawChefUpperBody(ctx, neckerchiefColor);
+    drawChefUpperBody(ctx, neckerchiefColor, kitchen.chefAnimState, timeSec);
     if (kitchen.chefAnimState === 'cooking') {
-      const chop = Math.sin(timeSec * 21) * 6;
+      const chop = chefChop(timeSec) - 1;
       drawInkedRoundedRect(ctx, -41, chop - 2, 15, 10, 2, {fill:'#d6ecff',highlight:'#fff'});
       drawInkedRoundedRect(ctx, -29, chop - 1, 12, 4, 2, {fill:'#663427'});
-      traceEllipsePath(ctx,-21,chop+1,5,5);
-      ctx.fillStyle='#ffb670'; ctx.fill(); ctx.stroke();
+      chefGrip(ctx, -24, chop + 1);
     }
 
     // State-specific Chef Bram action props (positioned visibly above grill deck!)
@@ -1432,7 +1464,7 @@ export function drawChef(
       // Cast-iron skillet flipping a sizzling patty
       ctx.save();
       try {
-        ctx.translate(22, 8);
+        ctx.translate(26, 10);
         ctx.rotate(-0.2 + flip * 0.25);
         ctx.strokeStyle = INK_PRIMARY;
         ctx.lineWidth = 4;
@@ -1449,9 +1481,10 @@ export function drawChef(
       } finally {
         ctx.restore();
       }
+      chefGrip(ctx, 24, 12);
       // Flipping golden food arc
       const foodH = Math.abs(flip) * 12;
-      traceEllipsePath(ctx, 32, 4 - foodH, 5.5, 2.5);
+      traceEllipsePath(ctx, 36, 6 - foodH, 5.5, 2.5);
       ctx.fillStyle = '#E59A3A';
       ctx.fill();
       ctx.strokeStyle = INK_PRIMARY;
@@ -1469,7 +1502,7 @@ export function drawChef(
       ctx.strokeStyle = INK_PRIMARY;
       ctx.lineWidth = 3.2;
       ctx.beginPath();
-      ctx.moveTo(18, 8);
+      ctx.moveTo(24, 13);
       ctx.lineTo(25, -14);
       ctx.stroke();
       drawInkedRoundedRect(ctx, 21, -22, 9, 10, 2, {
@@ -1477,6 +1510,7 @@ export function drawChef(
         highlight: '#FFFFFF',
         lineWidth: 1.6,
       });
+      chefGrip(ctx, 24, 12);
       drawSparkleStar(ctx, -20, -24, 4.5, '#FFE066');
       drawSparkleStar(ctx, 20, -25, 4.2, '#FFE066');
     }
@@ -1563,18 +1597,18 @@ interface ArchetypeStyle {
 }
 
 const ARCHETYPE_STYLES: Readonly<Record<CustomerArchetypeId, ArchetypeStyle>> = {
-  poppy: { skin: '#FAD0B4', hair: '#7A462B', broadness: 1.0, heightScale: 1.0 },
+  poppy: { skin: '#ffc298', hair: '#7A462B', broadness: 1.0, heightScale: 1.0 },
   tilly: { skin: '#F5C9AC', hair: '#45283C', broadness: 0.96, heightScale: 1.02 },
   bruno: { skin: '#F4C6A6', hair: '#6B4226', broadness: 1.02, heightScale: 0.98 },
   fizz: { skin: '#F8D4B8', hair: '#8D5524', broadness: 0.9, heightScale: 1.0 },
   jinx: { skin: '#F0BC99', hair: '#2E221E', broadness: 0.96, heightScale: 1.03 },
   odo: { skin: '#EFC0A0', hair: '#C8CED4', broadness: 1.04, heightScale: 0.9 },
-  marlowe: { skin: '#D49A72', hair: '#262328', broadness: 0.94, heightScale: 0.94 },
-  mopsy: { skin: '#EFE7EE', hair: '#2D2936', hairAccent: '#7D78A8', broadness: 0.94, heightScale: 0.97 },
-  dahlia: { skin: '#FAD2B8', hair: '#D48C3B', broadness: 0.96, heightScale: 1.03 },
+  marlowe: { skin: '#ab5533', hair: '#262328', broadness: 0.94, heightScale: 0.94 },
+  mopsy: { skin: '#f9dccf', hair: '#2D2936', hairAccent: '#7D78A8', broadness: 0.94, heightScale: 0.97 },
+  dahlia: { skin: '#ffb17b', hair: '#D48C3B', broadness: 0.96, heightScale: 1.03 },
   gus: { skin: '#F2C3A3', hair: '#8F6A52', hairAccent: '#D1D5DB', broadness: 1.02, heightScale: 1.02 },
   otto: { skin: '#F6CCA9', hair: '#A6784E', broadness: 1.15, heightScale: 1.02 },
-  nook: { skin: '#FAD7C0', hair: '#6E473B', broadness: 0.88, heightScale: 0.92 },
+  nook: { skin: '#a75335', hair: '#6E473B', broadness: 0.88, heightScale: 0.92 },
   vip_marguerite: { skin: '#F4C0A2', hair: '#8B6D5C', broadness: 1.18, heightScale: 1.04 },
   vip_lola: { skin: '#FAD6BE', hair: '#F5D27B', broadness: 0.96, heightScale: 1.05 },
   vip_baron_crumb: { skin: '#EBC2A8', hair: '#1E1B24', hairAccent: '#E63946', broadness: 1.05, heightScale: 1.08 },
@@ -2456,43 +2490,6 @@ function drawCustomerMember(
 
 const STANDING_FEET_ANCHOR_OFFSET_Y = 22;
 
-function getStandingClusterOffsets(size: number): { offsets: Vec2[]; scale: number } {
-  if (size <= 1) {
-    return { offsets: [{ x: 0, y: 0 }], scale: 0.96 };
-  }
-  if (size === 2) {
-    return {
-      offsets: [
-        { x: -11, y: -2 },
-        { x: 11, y: 3 },
-      ],
-      scale: 0.9,
-    };
-  }
-  if (size <= 4) {
-    return {
-      offsets: [
-        { x: -14, y: -7 },
-        { x: 14, y: -7 },
-        { x: -11, y: 5 },
-        { x: 11, y: 5 },
-      ],
-      scale: 0.78,
-    };
-  }
-  return {
-    offsets: [
-      { x: -17, y: -8 },
-      { x: 0, y: -8 },
-      { x: 17, y: -8 },
-      { x: -15, y: 6 },
-      { x: 0, y: 6 },
-      { x: 15, y: 6 },
-    ],
-    scale: 0.7,
-  };
-}
-
 export function drawStandingParty(
   ctx: CanvasRenderingContext2D,
   party: CustomerParty,
@@ -2500,7 +2497,6 @@ export function drawStandingParty(
   opts: PartyRenderOptions,
 ): void {
   const count = Math.max(1, Math.min(6, Math.round(safeNum(party.size, 1))));
-  const cluster = getStandingClusterOffsets(count);
   const px = safeNum(party.pos.x);
   const py = safeNum(party.pos.y);
   const feetY = py + STANDING_FEET_ANCHOR_OFFSET_Y;
@@ -2522,40 +2518,66 @@ export function drawStandingParty(
     }
   }
 
-  for (let i = 0; i < count; i++) {
-    const off = cluster.offsets[i % cluster.offsets.length];
-    const color = party.seatColors[i] ?? party.seatColors[0] ?? 'red';
-    drawCustomerMember(
-      ctx,
-      party,
-      px + off.x,
-      feetY + off.y,
-      cluster.scale,
-      color,
-      party.facing,
-      false,
-      timeSec,
-      opts,
-    );
+  const inLine = party.state === 'WAITING_IN_LINE' || party.state === 'WAITING_BLUE_HEARTS';
+  const { isFlashing, hasFlamingEyes } = resolvePartyMoodFlags(party);
+  const angry = hasFlamingEyes || isFlashing || party.moodTier === 'annoyed';
+  const distance = Math.hypot(party.targetPos.x - px, party.targetPos.y - py);
+  const toBooth = party.state === 'WALKING_TO_TABLE' && opts.destination;
+  const sit = toBooth ? clamp(1 - distance / 185, 0, 1) : 0;
+  const blend = sit * sit * (3 - 2 * sit);
+  const slot = toBooth ? clamp((py - 260) / 82, 0, 4) : party.queueSlot;
+  const stepOff = toBooth ? clamp(party.stateTimer / .38, 0, 1) : 0;
+  const atDoor = party.state === 'ARRIVING' ? clamp(1 - party.stateTimer / .4, 0, 1)
+    : inLine || toBooth ? 0 : clamp(1 - distance / 125, 0, 1);
+  const members = Array.from({ length: count }, (_, index) => {
+    const line = lineMember(count, slot, index);
+    const seat = toBooth && seatAnchor(toBooth, toBooth.seatOffsets[index]);
+    // The same member index, outfit and color follow each guest from
+    // their spot in line to the matching painted cushion.
+    const side = index - (count - 1) / 2;
+    const strideX = line.x + (side * 36 - line.x) * stepOff;
+    const strideY = line.y + (side * 9 - line.y) * stepOff;
+    const x = Math.max(20, px + strideX * (1 - atDoor) * (1 - blend) + (seat ? seat.x * blend : 0));
+    const y = py + 41 + strideY * (1 - blend) + (seat ? seat.y * blend : 0) + index * 33 * atDoor;
+    return {index, x, y};
+  });
+  members.sort((a, b) => a.y - b.y);
+  const illustrated = typeof ctx.drawImage === 'function' && artwork('heads') && artwork('outfits');
+  for (const {index, x, y} of members) {
+    const color = party.seatColors[index] ?? party.seatColors[0] ?? 'red';
+    if (!illustrated) {
+      drawCustomerMember(ctx, party, x, y, FIGURE_SCALE, color, party.facing, false, timeSec, opts);
+      continue;
+    }
+    ctx.save();
+    try {
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      guestShadow(ctx, x, y);
+      ctx.translate(x, y);
+      if (party.isVip && index === 0) {
+        traceEllipsePath(ctx, 0, -36, 23, 39);
+        ctx.fillStyle = '#ffd54465';
+        ctx.fill();
+        glint(ctx, -22, -60, 5 + 2 * Math.sin(timeSec * 4));
+      }
+      const left = inLine ? index % 2 === 1 : blend > .72 ? x > px : party.facing === 'left';
+      ctx.scale(left ? -FIGURE_SCALE : FIGURE_SCALE, FIGURE_SCALE);
+      guestFigure(ctx, party, index, color, timeSec + index * .23, false,
+        ARCHETYPE_STYLES[party.archetype].skin, angry);
+      if (angry && index === 0) drawSteamWisps(ctx, -13, -99, timeSec * 1000, 2, 1.1);
+      if (isFlashing && Math.sin(timeSec * 18) > 0) {
+        traceEllipsePath(ctx, 0, -56, 27, 46);
+        ctx.fillStyle = '#ff302636';
+        ctx.fill();
+      }
+    } finally { ctx.restore(); }
   }
-
-  // Waiting-line party size enamel pill (x2, x4, x6, or 1)
-  if (
-    party.state === 'WAITING_IN_LINE' ||
-    party.state === 'WAITING_BLUE_HEARTS'
-  ) {
-    const pillX = px + 24;
-    const pillY = py + 17;
-    drawInkedRoundedRect(ctx, pillX - 11, pillY - 8, 22, 16, 6, {
-      fill: '#FFFDF7',
-      shadow: '#E5DDD0',
-      lineWidth: 2,
-    });
-    ctx.fillStyle = INK_PRIMARY;
-    ctx.font = 'bold 10px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(count > 1 ? `x${count}` : '1', pillX, pillY + 0.5);
+  if (illustrated && inLine && opts.showColorBadges) {
+    for (const {index, x, y} of members) {
+      drawColorblindBadge(ctx, x - 11, y - 30, party.seatColors[index] ?? 'red', 4.5,
+        { style: 'full', monochrome: opts.monochrome });
+    }
   }
 }
 
@@ -2578,10 +2600,44 @@ export function drawSeatedPartyMembers(
   // Draw back-row seats before front-row seats for clean 3/4 depth sorting
   indexed.sort((a, b) => safeNum(a.offset.y) - safeNum(b.offset.y));
 
-  const memberScale = table.capacity === 6 ? .84 : table.capacity === 4 ? .96 : 1.06;
+  const memberScale = FIGURE_SCALE;
   for (const { index, offset } of indexed) {
     const color = party.seatColors[index] ?? party.seatColors[0] ?? 'red';
     const facing: FacingDir = safeNum(offset.x) < 0 ? 'right' : 'left';
+    if (typeof ctx.drawImage === 'function' && artwork('heads') && artwork('outfits')) {
+      const { isFlashing, hasFlamingEyes } = resolvePartyMoodFlags(party);
+      const angry = isFlashing || hasFlamingEyes || party.moodTier === 'annoyed';
+      const { x, y } = seatAnchor(table, offset);
+      const dir = x < 0 ? 1 : -1;
+      const shoulderX = table.pos.x + x;
+      const seatY = table.pos.y + y;
+      const bench = SEAT_COLOR_TOKENS[color];
+      const seatLeft = shoulderX - 21;
+      // Backrest, piping and padded edge below the guest's weight.
+      drawInkedRoundedRect(ctx, seatLeft, seatY - 19, 42, 48, 9, {
+        fill: bench.fill, shadow: '#652236', highlight: '#fff0cc', lineWidth: 2,
+      });
+      drawInkedRoundedRect(ctx, seatLeft, seatY + 13, 42, 18, 7, {
+        fill: bench.fill, shadow: '#652236', highlight: '#ffedc9', lineWidth: 2,
+      });
+      drawShadowEllipse(ctx, shoulderX, seatY + 19, 17, 4, .35);
+      ctx.save();
+      try {
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.translate(shoulderX, seatY + 47 * FIGURE_SCALE);
+        ctx.scale(dir * FIGURE_SCALE, FIGURE_SCALE);
+        guestFigure(ctx, party, index, color, timeSec + index * .23, true,
+          ARCHETYPE_STYLES[party.archetype].skin, angry);
+        if (angry) drawSteamWisps(ctx, -17, -90, timeSec * 1000, 2, 1.1);
+      } finally { ctx.restore(); }
+      if (opts.showColorBadges) {
+        const backRow = offset.y < 0;
+        drawColorblindBadge(ctx, shoulderX - dir * (backRow ? 24 : 17), seatY + (backRow ? -22 : 4), color, 5.7,
+          { style: 'full', monochrome: opts.monochrome ?? false });
+      }
+      continue;
+    }
     drawCustomerMember(
       ctx,
       party,
@@ -2615,6 +2671,7 @@ export function drawDragPartyGhost(
     const ghostParty: CustomerParty = {
       ...party,
       pos: { x: wx, y: wy - 4 },
+      queueSlot: null,
       state: 'WAITING_IN_LINE',
     };
     drawStandingParty(ctx, ghostParty, timeSec, { showColorBadges, monochrome });

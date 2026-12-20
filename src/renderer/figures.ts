@@ -1,0 +1,646 @@
+import { fitArm } from './armPose';
+import { costume, drawTorso, rollSleeve, type Costume } from './costumes';
+import { HEAD_SIZE, stridePhase } from './figureLayout';
+import type { CustomerParty, SeatColor, WaitressState } from '../types';
+import { artwork, drawPipHead, glint, portraits, sprite } from './art';
+import { drawInkedRoundedRect, drawShadowEllipse, traceEllipsePath } from './palette';
+
+type Context = CanvasRenderingContext2D;
+type Point = [number, number];
+const ink = '#321320';
+const cache = new Map<string, HTMLCanvasElement>();
+
+function oval(ctx: Context, x: number, y: number, w: number, h: number, fill: string, stroke = 0) {
+  traceEllipsePath(ctx, x, y, w, h);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  if (stroke) {
+    ctx.lineWidth = stroke;
+    ctx.strokeStyle = ink;
+    ctx.stroke();
+  }
+}
+
+// Narrow reflective metal on the spoon and the tiered serving tray.
+function metalRod(ctx: Context, a: Point, b: Point, c: Point, width: number, fill: string, shade: string) {
+  ctx.beginPath();
+  ctx.moveTo(...a);
+  ctx.lineTo((a[0] + b[0] * 2) / 3, (a[1] + b[1] * 2) / 3);
+  ctx.quadraticCurveTo(...b, (b[0] * 2 + c[0]) / 3, (b[1] * 2 + c[1]) / 3);
+  ctx.lineTo(...c);
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = width + 3.5;
+  ctx.stroke();
+  ctx.strokeStyle = shade;
+  ctx.lineWidth = width;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(a[0] - 1, a[1]);
+  ctx.lineTo((a[0] + b[0] * 2) / 3 - 1, (a[1] + b[1] * 2) / 3);
+  ctx.quadraticCurveTo(b[0] - 1, b[1] - .6, (b[0] * 2 + c[0]) / 3 - 1, (b[1] * 2 + c[1]) / 3);
+  ctx.lineTo(c[0] - .8, c[1] - .6);
+  ctx.lineWidth = width * .66;
+  ctx.strokeStyle = fill;
+  ctx.stroke();
+}
+
+function shoe(ctx: Context, x: number, y: number, tilt: number, tier: number, dress: boolean, turn: boolean, view: 'front' | 'back' | 'profile' | 'turned' = 'profile') {
+  ctx.save();
+  try {
+    ctx.translate(x, y);
+    if (turn) ctx.scale(-1, 1);
+    ctx.rotate(tilt);
+    const skate = tier === 3;
+    const sneaker = tier >= 0;
+    const profile = view === 'profile';
+    const row = sneaker ? 4 : dress ? 8 : 12;
+    const turned = view === 'turned';
+    const frame = skate ? 7 : row + (profile ? 2 : turned ? 3 : view === 'back' ? 1 : 0);
+    const width = skate ? 15.6 : profile ? 15 : turned ? 14.4 : dress ? 10.2 : 11.2;
+    const height = skate ? 12.4 : profile && !sneaker ? 8 : 9.5;
+    const toe = profile || skate ? 2.4 : turned ? 2 : 0;
+    if (sneaker || dress) {
+      drawInkedRoundedRect(ctx, -3.5, -8.8, 7, 5, 1.8, {
+        fill: '#fff5da', shadow: '#c6938e', lineWidth: 1.1,
+      });
+      // The strap is cut out on the Mary Janes. Keep the stocking behind
+      // the opening even when the foot rocks onto the toe.
+      if (dress && !sneaker) oval(ctx, toe, -1.65, profile ? 4.3 : 3.1, 2.7, '#fff3da');
+    }
+    const shoes = inkedParts();
+    if (shoes) {
+      const n = shoes.height;
+      ctx.drawImage(shoes, (frame - 4) * n, 0, n, n, toe - width * .6, 3.6 - height * 1.1, width * 1.2, height * 1.2);
+    } else {
+      oval(ctx, toe, -1, width / 2, height * .4, sneaker ? '#e82d39' : '#692437', 1.4);
+    }
+    if (tier === 1 || tier === 2) {
+      oval(ctx, -1, -6.9, 3, .92, tier === 1 ? '#41cde5' : '#ffbe24');
+      if (tier === 2) glint(ctx, 2.5, -3, 2.35);
+    }
+  } finally { ctx.restore(); }
+}
+
+interface Pose {
+  cell: number;
+  color: SeatColor;
+  skin: string;
+  shadow: string;
+  phase: number;
+  moving: boolean;
+  side: boolean;
+  bob: number;
+  lean: number;
+  time: number;
+  pip?: WaitressState;
+  party?: CustomerParty;
+  seated?: boolean;
+  back?: boolean;
+  stance?: number;
+  trays?: Point[];
+  menuGrips?: Point[];
+  cloth?: Point;
+}
+const dresses = new Set([0, 1, 7, 8, 11, 12, 13, 15]);
+
+// Contact, compression, toe-off, passing and heel recovery. X and Y
+// track the ankle. Negative angles roll onto the heel, positive onto the toe.
+const strideKeys = [
+  [0,     12, -4, -.14],
+  [.16,   0, -3,  0],
+  [.34, -13, -5,  .25],
+  [.47, -16,-10,  .78],
+  [.60, -10,-15,  .93],
+  [.75,   0,-12,  .48],
+  [.90,  10, -7, -.08],
+  [1,    12, -4, -.14],
+] as const;
+
+function gaitAt(t: number) {
+  let i = 1;
+  while (i < strideKeys.length - 1 && t > strideKeys[i][0]) i++;
+  const a = strideKeys[i - 1], b = strideKeys[i];
+  const u = (t - a[0]) / (b[0] - a[0]);
+  // Keep the grounded phase nearly linear, then round the arc of the heel.
+  const w = i <= 2 ? u : u * u * (3 - 2 * u);
+  return { x: a[1] + (b[1] - a[1]) * w, y: a[2] + (b[2] - a[2]) * w,
+    angle: a[3] + (b[3] - a[3]) * w };
+}
+
+function stride(ctx: Context, pose: Pose, side: number) {
+  const { moving, phase, pip, cell } = pose;
+  const skirt = dresses.has(cell);
+  const skate = pip?.shoeTier === 3;
+  const vault = pip?.isVaulting;
+  const profile = moving && pose.side;
+  const t = (phase / (Math.PI * 2) + (side < 0 ? .5 : 0)) % 1;
+  const spread = cell === 10 ? 8.5 : pose.stance === 1 ? 6.6 : 7.4;
+  const impatient = pose.party?.moodTier === 'annoyed' || pose.party?.moodTier === 'critical';
+  const tap = impatient && !moving && side > 0 ? Math.max(0, Math.sin(pose.time * 15)) : 0;
+  let x = side * spread;
+  let y = -3 - side * 1.1 - 1.6 * tap;
+  let angle = -.32 * tap;
+  if (vault) {
+    x = side > 0 ? 8 : -16;
+    y = side > 0 ? -15 : -9;
+    angle = side > 0 ? .18 : .83;
+  } else if (skate && moving) {
+    const push = Math.cos(phase) * side;
+    x = profile ? 12 * push : side * (8 + 4 * push);
+    y = -5 - Math.max(0, -push) * 2.5;
+    angle = push * -.09;
+  } else if (moving) {
+    const step = gaitAt(t);
+    if (profile) {
+      x = step.x;
+      y = step.y;
+      angle = step.angle;
+    } else {
+      // Foreshortening when moving toward or away from the camera.
+      x = side * (6.3 + 1.25 * Math.sin(t * Math.PI * 2));
+      y = (step.y + 3) * .7 - 3.25 + (pose.back ? -1 : 1) * step.x * .11;
+      angle = (step.angle - .15) * .15;
+    }
+  }
+  const hip: Point = [side * (profile ? 3 : 6), -31 + pose.bob];
+  const ankle: Point = [x + 3 * Math.sin(angle), y - 4 * Math.cos(angle)];
+  const dx = ankle[0] - hip[0], dy = ankle[1] - hip[1];
+  const d = Math.max(1, Math.hypot(dx, dy));
+  // Two-segment knee solve with a forward bend in profile. For a
+  // front-facing pose the knee rises toward the viewer, not sideways.
+  const bend = profile ? Math.sqrt(Math.max(.5, 13.7 ** 2 - d * d / 4)) : .35 * side;
+  const knee: Point = [hip[0] + dx / 2 + dy * bend / d, hip[1] + dy / 2 - dx * bend / d];
+  const far = profile && side < 0;
+  leg(ctx, pose, hip, knee, ankle, far);
+  shoe(ctx, x, y, angle, pip?.shoeTier ?? -1, skirt, side < 0 && !profile,
+    profile ? 'profile' : pose.back ? 'back' : !moving && side > 0 ? pip ? 'profile' : 'turned' : 'front');
+}
+
+type Gesture = keyof typeof gestures;
+
+// The wrist is the pivot of each hand. A small per-tone atlas preserves
+// the painted highlights and dark linework, including on waving fingers.
+const gestures = {
+  relaxed: 0, hold: 1, wave: 2, balance: 3, swing: 4, knuckles: 5, backWave: 6, menu: 7,
+};
+const handFrames = [
+  [-2.57,-2.98,6.58,9.6], [-2.8,-4,9,7.8], [-4.8,-11,11.2,13.5], [-2.7,-4.4,13,6.9],
+  [-2.32,-3.25,9.85,7.9], [-2.54,-4.36,9.1,7.82], [-5.7,-11.1,11.2,13.6], [-2.48,-4.88,8.65,6.8],
+] as const;
+function inkedParts(skin?: string) {
+  if (typeof document === 'undefined' || !artwork('details') || (skin && !artwork('gestures'))) return;
+  const key = skin ? 'hands' + skin : 'shoes';
+  const ready = cache.get(key);
+  if (ready) return ready;
+  const source = document.createElement('canvas');
+  const sheet = document.createElement('canvas');
+  const n = 48;
+  const count = skin ? 8 : 12;
+  source.width = sheet.width = n * count;
+  source.height = sheet.height = n;
+  const paint = source.getContext('2d', { willReadFrequently: true });
+  const under = sheet.getContext('2d');
+  if (!paint || !under) return;
+  if ('imageSmoothingQuality' in paint) paint.imageSmoothingQuality = 'high';
+  for (let i = 0; i < count; i++) {
+    const reverse = skin && i >= 4;
+    sprite(paint, reverse ? 'gestures' : 'details', reverse ? i - 4 : skin ? i : i + 4,
+      n * (i + .5), n / 2, n - 8);
+  }
+  if (skin) {
+    const pixels = paint.getImageData(0, 0, source.width, n);
+    const values = [1, 3, 5].map(start => parseInt(skin.slice(start, start + 2), 16));
+    const data = pixels.data;
+    for (let i = 0; i < data.length; i += 4) {
+      if (!data[i + 3] || data[i] < 105) continue;
+      const light = data[i+1] / (i / 4 % source.width < n * 4 ? 169 : 181);
+      for (let k = 0; k < 3; k++) {
+        data[i+k] = values[k] * Math.min(1, light) + (255 - values[k]) * Math.max(0, light - 1) * 1.9;
+      }
+    }
+    paint.putImageData(pixels, 0, 0);
+  }
+  // Expand the silhouette once at atlas resolution, so the tiny fingertips
+  // and soles keep the same ink weight as the rest of the animation.
+  for (let a = 0; a < 8; a++) {
+    const r = skin ? 2.8 : 1.9;
+    under.drawImage(source, Math.cos(a * Math.PI / 4) * r, Math.sin(a * Math.PI / 4) * r);
+  }
+  under.globalCompositeOperation = 'source-in';
+  under.fillStyle = ink;
+  under.fillRect(0, 0, source.width, n);
+  under.globalCompositeOperation = 'source-over';
+  under.drawImage(source, 0, 0);
+  cache.set(key, sheet);
+  return sheet;
+}
+
+function hand(ctx: Context, x: number, y: number, pose: Pose, gesture: Gesture, side: number, angle = 0) {
+  const sheet = inkedParts(pose.skin);
+  if (!sheet) {
+    oval(ctx, x, y, 3.2, 3.6, pose.skin, 1);
+    return;
+  }
+  ctx.save();
+  try {
+    ctx.translate(x, y);
+    const size = builds[pose.cell][0] / 2.1;
+    const n = sheet.height;
+    ctx.rotate(angle);
+    // Hands drawn lengthwise point to the right. Flip about the axis
+    // of the forearm so the thumb stays on its anatomical side.
+    if (gesture === 'swing' || gesture === 'knuckles') ctx.scale(size, -side * size);
+    else ctx.scale(size * side, size);
+    const index = gestures[gesture];
+    const [left, top, width, height] = handFrames[index];
+    ctx.drawImage(sheet, index * n, 0, n, n, left, top, width, height);
+    // Continue the inside of the wrist across the cut edge of the hand.
+    // The outside contour and the folds between the fingers stay intact.
+    if (gesture === 'relaxed') oval(ctx, -.13, -1.53, 1.32, 1.66, pose.skin);
+    if (gesture === 'hold' || gesture === 'swing' || gesture === 'knuckles') {
+      oval(ctx, -1.43, .04, 1.78, 1.22, pose.skin);
+    }
+    if (gesture === 'menu') oval(ctx, -1.13, -.15, 1.31, .92, pose.skin);
+    if (gesture === 'wave' || gesture === 'backWave') oval(ctx, 0, 1.23, 1.12, 1.15, pose.skin);
+  } finally { ctx.restore(); }
+}
+
+// A tapered, curved outline has the same winding as the round joint at
+// either end. No holes appear as the two segments cross during a bend.
+function taperedSegment(ctx: Context, a: Point, b: Point, ra: number, rb: number) {
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  const len = Math.max(.01, Math.hypot(dx, dy));
+  const x = dy / len, y = -dx / len;
+  const mx = a[0] + dx * .38, my = a[1] + dy * .38;
+  const bulge = (ra + rb) * .58;
+  ctx.moveTo(a[0] + x * ra, a[1] + y * ra);
+  ctx.quadraticCurveTo(mx + x * bulge, my + y * bulge, b[0] + x * rb, b[1] + y * rb);
+  ctx.lineTo(b[0] - x * rb, b[1] - y * rb);
+  ctx.quadraticCurveTo(mx - x * bulge, my - y * bulge, a[0] - x * ra, a[1] - y * ra);
+  ctx.closePath();
+  ctx.moveTo(a[0] + ra, a[1]);
+  ctx.arc(a[0], a[1], ra, 0, 2 * Math.PI);
+  ctx.closePath();
+  ctx.moveTo(b[0] + rb, b[1]);
+  ctx.arc(b[0], b[1], rb, 0, 2 * Math.PI);
+  ctx.closePath();
+}
+
+// Each cut of clothing sets four radii in costume space. The sleeve
+// opening, thigh, knee and ankle retain their proportions in every pose.
+// Order follows the costume atlas, ending with the server uniform.
+const builds = [
+  [2.52,3.45,2.85,2.10], [2.38,3.25,2.70,2.05], [2.70,4.85,4.05,3.55], [2.38,4.10,3.45,3.04],
+  [2.55,4.45,3.90,3.35], [2.75,4.95,4.10,3.65], [2.60,4.60,3.90,3.35], [2.32,3.23,2.65,2.02],
+  [2.48,3.35,2.75,2.15], [2.72,4.92,4.10,3.54], [3.05,5.65,4.70,3.95], [2.30,3.12,2.52,1.94],
+  [2.72,3.67,3.03,2.34], [2.42,3.25,2.70,2.04], [2.65,4.65,3.97,3.45], [2.36,3.30,2.67,2.02],
+] as const;
+
+function leg(ctx: Context, pose: Pose, hip: Point, knee: Point, ankle: Point, far: boolean) {
+  const [, thigh, joint, heel] = builds[pose.cell];
+  const skirt = dresses.has(pose.cell);
+  const contour = (edge: number) => {
+    ctx.beginPath();
+    taperedSegment(ctx, hip, knee, thigh + edge, joint + edge);
+    taperedSegment(ctx, knee, ankle, joint + edge, heel + edge);
+    ctx.fill();
+  };
+  ctx.fillStyle = ink;
+  contour(1.22);
+  ctx.fillStyle = skirt ? pose.skin : '#403550';
+  contour(0);
+  if (far) {
+    ctx.fillStyle = '#4b122947';
+    ctx.fill();
+  }
+  ctx.beginPath();
+  ctx.moveTo(hip[0] + 1, hip[1]);
+  ctx.lineTo(knee[0] + .95, knee[1] + .55);
+  ctx.lineTo(ankle[0] + .75, ankle[1]);
+  ctx.lineWidth = skirt ? 1.65 : 2.3;
+  ctx.strokeStyle = skirt ? '#a1312038' : '#1e112770';
+  ctx.stroke();
+  if (skirt && !far) oval(ctx, knee[0] - .75, knee[1] - .8, 1.12, .72, '#fff6cc99');
+}
+
+function drawArm(ctx: Context, cuff: Point, elbow: Point, wrist: Point, pose: Pose) {
+  const radius = builds[pose.cell][0] * .91;
+  const contour = (stroke: number) => {
+    ctx.beginPath();
+    taperedSegment(ctx, cuff, elbow, radius + stroke, radius * .91 + stroke);
+    taperedSegment(ctx, elbow, wrist, radius * .91 + stroke, radius * .71 + stroke);
+    ctx.fill();
+  };
+  ctx.fillStyle = ink;
+  contour(1.12);
+  ctx.fillStyle = pose.skin;
+  contour(0);
+  // Narrow warm reflected light. Shade with translucency for every skin tone.
+  ctx.beginPath();
+  ctx.moveTo(cuff[0] + .62, cuff[1] + .66);
+  ctx.lineTo(elbow[0] + .85, elbow[1] + .86);
+  ctx.lineTo(wrist[0] + .6, wrist[1] + .62);
+  ctx.strokeStyle = '#a62d252e';
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+  oval(ctx, elbow[0] - .7, elbow[1] - .6, 1.18, .8, '#ffebbf70');
+}
+
+// Keep the chef's wrists and tools on the same pivots throughout the chop.
+export function chefChop(time: number) { return 11 + Math.sin(time * 21) * 5.5; }
+
+export function chefArm(ctx: Context, suit: Costume, side: number, height: number, raised = false) {
+  const guide: Point = [side * (raised ? 27.5 : 24), raised ? 23 + (height - 11) * .5 : 32];
+  const shoulder = rollSleeve(ctx, suit, side, guide, raised ? (21 - height) * .16 : 0);
+  const start = shoulder.cuff;
+  const { elbow, wrist: end } = fitArm(shoulder, guide, [side * (raised ? 24 : 16), height], 14.5, 12.5);
+  for (const edge of [1.1, 0]) {
+    ctx.fillStyle = edge ? ink : '#ffad71';
+    ctx.beginPath();
+    taperedSegment(ctx, start, elbow, 3.1 + edge, 3 + edge);
+    taperedSegment(ctx, elbow, end, 3 + edge, 2.16 + edge);
+    ctx.fill();
+  }
+  ctx.beginPath();
+  ctx.moveTo(start[0], start[1]);
+  ctx.lineTo(elbow[0] + side * 1.6, elbow[1]);
+  ctx.lineTo(end[0] + side, end[1]);
+  ctx.lineWidth = 1.9;
+  ctx.strokeStyle = '#d157365e';
+  ctx.stroke();
+  chefGrip(ctx, end[0], end[1], raised);
+}
+
+export function chefGrip(ctx: Context, x: number, y: number, raised = true) {
+  const hands = inkedParts('#ffad71');
+  if (!hands) return oval(ctx, x, y, 4.5, 4.2, '#ffad71', 1.4);
+  const n = hands.height;
+  ctx.save();
+  try {
+    ctx.translate(x, y);
+    ctx.scale(x < 0 ? 1 : -1, 1);
+    ctx.rotate(raised ? -1.29 : -.23);
+    const frame = raised ? gestures.knuckles : gestures.swing;
+    ctx.drawImage(hands, frame * n, 0, n, n, -4.5, raised ? -5.85 : -4.3, 11.6, 10.4);
+    oval(ctx, -2.5, .1, 2.5, 1.96, '#ffad71');
+  } finally { ctx.restore(); }
+}
+
+function arm(ctx: Context, pose: Pose, suit: Costume, side: number, behind = false) {
+  const cuff = (side < 0 ? suit.left : suit.right)?.cuff ?? [11, -49];
+  const { moving, phase, seated, party, pip, time } = pose;
+  const swing = moving ? -Math.cos(phase) * side : 0;
+  const hello = !seated && !moving && side === -1 && pose.stance === 2 && party?.moodTier === 'happy' &&
+    (time + phase * .04) % 6 < 1.15 && (party?.size ?? 1) <= 2;
+  const wave = (seated && party?.state === 'READY_TO_ORDER' && side < 0 &&
+    ((time + phase) % 3.2 < 1.9 || party.size === 1)) || hello;
+  const bite = seated && party?.state === 'EATING' && side > 0;
+  const reads = seated && party?.state === 'READING_MENU';
+  const serving = pip && (side < 0 ? pip.hands.length > 0 : pip.hands.length > 1);
+  const wiping = pip?.animState === 'mop_spill' && side > 0;
+  const raised = pip?.animState === 'celebrate';
+  const x = cuff[0];
+  const sway = Math.sin(time * (party?.moodTier === 'annoyed' ? 13 : 4) + side);
+  let elbow: Point = [side * 18, -40];
+  let palm: Point;
+  const relaxed = !seated && !moving && !serving && !raised && !wiping && !wave &&
+    (pip ? side < 0 : party?.moodTier !== 'critical' && party?.moodTier !== 'flaming');
+  if (serving) {
+    elbow = [side * 16.5, -41];
+    palm = [side * 25, -42 + (moving ? Math.sin(phase + (side > 0 ? 1 : 0)) * 1.25 : 0)];
+  } else if (wiping || (pip?.animState === 'scribble' && side > 0)) {
+    palm = [12 + Math.sin(time * 19) * 8, wiping ? -23 : -50];
+  } else if (wave || raised) {
+    elbow = [x + side * 9.5, cuff[1] + 1];
+    const turn = .39 + Math.sin(time * 9) * .28;
+    palm = [elbow[0] + side * Math.sin(turn) * 10.5, elbow[1] - Math.cos(turn) * 10.5];
+  } else if (bite) {
+    const lift = .5 + .5 * Math.sin(time * 6);
+    elbow = [18, -39];
+    palm = [17 - lift * 3, -37 - 16 * lift];
+  } else if (seated) {
+    elbow = [x + side * 6, cuff[1] + 10];
+    palm = reads ? [side < 0 ? -12 : 15, -42 + Math.sin(time * 4)]
+      : [side * 12, -34 + sway * 2];
+  } else if (moving && pose.side) {
+    // Side stride: the forward hand rises toward the chest while the
+    // trailing elbow bends behind the waist, counter to the nearer foot.
+    elbow = [x - 3 + swing * 9, cuff[1] + 10 - Math.abs(swing) * 3.5];
+    palm = [elbow[0] + 9 + swing * 4, elbow[1] + 3 - swing * 9 + sway];
+  } else if (moving) {
+    elbow = [x + side * (5.9 + swing * 1.7), cuff[1] + 9 + swing * 1.8];
+    palm = [x + side * (pose.back ? 5 - swing * 3 : 3 - swing * 5), cuff[1] + 16 - swing * 5 + sway];
+  } else if (relaxed) {
+    const flare = dresses.has(pose.cell) ? (pose.cell === 1 ? 5.4 : 8.15) : 1.85;
+    const reach = (dresses.has(pose.cell) ? 15.6 : 14.9) - (side > 0 ? 1.4 : 0);
+    const rest = (pose.stance ?? 0) * .48 + sway * .7;
+    elbow = [x + side * (.63 * flare + 1.1), cuff[1] + reach * .56];
+    palm = [x + side * (flare + rest), cuff[1] + reach + sway * .4];
+  } else if (pip) {
+    elbow = [x + side * 7.2, cuff[1] + 8.5];
+    palm = [side * (pose.side ? 15.4 : 11), -36 + sway];
+  } else {
+    elbow = [x + side * 4.8, cuff[1] + 10];
+    palm = [side * 1.8, -42 + side * 2 + sway];
+  }
+  const lift = wave || raised ? 1.6 + sway * .45 : moving ? .42 + swing * .7
+    : serving ? .7 : bite ? .8 + .6 * Math.sin(time * 6) : .27 * sway;
+  const shoulder = rollSleeve(ctx, suit, side, elbow, lift, behind);
+  const build = builds[pose.cell][0];
+  const upper = 12.1 + (build - 2.36) * 2.4;
+  const lower = 10.7 + (build - 2.36) * 1.8;
+  const reach = fitArm(shoulder, elbow, palm, upper, lower, (moving && !serving) || !!wave || !!raised);
+  elbow = reach.elbow;
+  palm = reach.wrist;
+  if (reads && pose.menuGrips) pose.menuGrips[side > 0 ? 1 : 0] = palm;
+  if (wiping && !serving) pose.cloth = palm;
+  if (serving && pose.trays) pose.trays[side > 0 ? 1 : 0] = [palm[0] + side * 6.5, palm[1] - 2.4];
+  drawArm(ctx, shoulder.cuff, elbow, palm, pose);
+  if (bite) {
+    const [hx, hy] = palm;
+    metalRod(ctx, [hx + 1, hy + 3], [hx - 3, hy - 6], [hx - 8, hy - 12], 1.5, '#fff8cf', '#a7b0ac');
+    oval(ctx, hx - 8, hy - 13, 3.8, 2.6, '#ffbd36', 1.1);
+  }
+  if (reads) return;
+  const angle = Math.atan2(palm[1] - elbow[1], palm[0] - elbow[0]);
+  const drawHand = () => {
+    if (serving) hand(ctx, ...palm, pose, 'balance', side);
+    else if (wave || raised) {
+      hand(ctx, ...palm, pose, pose.back ? 'backWave' : 'wave', side, (angle + Math.PI / 2) * .6);
+    } else if (relaxed || (moving && !pose.side) || (pip && !moving && !wiping && pip.animState !== 'scribble' && pose.side)) {
+      hand(ctx, ...palm, pose, 'relaxed', side, angle - Math.PI / 2);
+    } else if (bite || (pip?.animState === 'scribble' && side > 0)) {
+      // Show the fingers around the utensil when viewed from inside.
+      if (pip?.animState === 'scribble') {
+        const [x, y] = palm;
+        metalRod(ctx, [x - 6, y + 6], [x + 1, y - 1], [x + 7, y - 7], 1.25, '#ffed87', '#e38324');
+      }
+      const inside = side > 0 && pose.side && !pose.back;
+      hand(ctx, ...palm, pose, inside ? 'hold' : 'knuckles', inside ? 1 : side, angle);
+    } else {
+      hand(ctx, ...palm, pose, 'swing', side, angle);
+    }
+  };
+  if (behind && pip && !moving && !serving && !raised) return drawHand;
+  drawHand();
+}
+
+function body(ctx: Context, pose: Pose, head: () => void) {
+  const { pip, moving, seated, cell, bob, phase, time } = pose;
+  const skirt = dresses.has(cell);
+  const crew = pip && artwork('crew') ? pose.back ? 1 : pose.side ? 2 : 0 : -1;
+  const suit = costume(cell, pose.color, skirt, crew);
+  if (!suit) return;
+  if (!seated) {
+    stride(ctx, pose, -1);
+    stride(ctx, pose, 1);
+  } else {
+    // A fixed-length shin rotates about each knee. The ankle follows a
+    // moment later. A diner waiting too long taps one toe instead.
+    const impatient = pose.party?.moodTier === 'annoyed' || pose.party?.moodTier === 'critical' ||
+      pose.party?.moodTier === 'flaming';
+    const eating = pose.party?.state === 'EATING';
+    const beat = time * (eating ? 2.8 : 4.1) + phase * .036;
+    for (const far of [true, false]) {
+      const kx = far ? 24 : 17;
+      const ky = far ? -32 : -29;
+      const wave = beat + (far ? Math.PI * .86 : 0);
+      const tap = !far && impatient ? Math.pow(Math.max(0, Math.sin(time * 17)), 2) : 0;
+      const swing = .16 + Math.sin(wave) * (impatient ? .1 : eating ? .22 : .42);
+      const ankleX = kx + 14 * Math.sin(swing);
+      const ankleY = ky + 14 * Math.cos(swing) - 2 * tap;
+      leg(ctx, pose, [far ? 5 : 0, -34], [kx, ky], [ankleX, ankleY], far);
+      shoe(ctx, ankleX, ankleY + 3, -.09 - .18 * Math.sin(wave - .38) - .38 * tap, -1, skirt, false);
+    }
+  }
+  ctx.save();
+  try {
+    ctx.translate(moving ? Math.sin(phase) * 1.4 : 0, -32 + bob);
+    ctx.rotate(pose.lean);
+    ctx.translate(0, 32);
+    if (!pip) {
+      ctx.translate(0, -59);
+      ctx.rotate(moving ? -.055 * Math.sin(phase - .65) : Math.sin(time * 3) * .011);
+      ctx.translate(0, 59);
+    }
+    // The profile hides the far shoulder. Its arm can emerge beside the
+    // waist or under a tray, but never through the neckerchief.
+    const farHidden = crew === 2 || (moving && pose.side && !pip) ||
+      (!moving && !seated && !pip && pose.party?.moodTier !== 'critical' && pose.party?.moodTier !== 'flaming');
+    if (seated && pose.party?.state === 'READING_MENU') pose.menuGrips = [];
+    const overApron = farHidden ? arm(ctx, pose, suit, 1, true) : undefined;
+    oval(ctx, 0, -61, 6.6, 7.5, pose.shadow, 1.5);
+    drawTorso(ctx, suit);
+    if (!pose.back) oval(ctx, .6, -62, 4.6, 3, pose.shadow);
+    overApron?.();
+    if (!farHidden) arm(ctx, pose, suit, 1);
+    arm(ctx, pose, suit, -1);
+    // Chin and hair always overlap the neckline, including on the
+    // highest point of a stride. Menus stay low enough to see the face.
+    head();
+    if (pose.menuGrips) {
+      sprite(ctx, 'service', 9, 2, -43 + Math.sin(time * 4), 31, 26);
+      hand(ctx, ...pose.menuGrips[0], pose, 'menu', 1);
+      hand(ctx, ...pose.menuGrips[1], pose, 'menu', -1);
+    }
+    if (pose.cloth) sprite(ctx, 'service', 13, pose.cloth[0], pose.cloth[1] + 5, 25, 9);
+  } finally { ctx.restore(); }
+}
+
+const friendSkin = ['#ffcfad','#af5637','#ffb788','#eb9454','#b35832','#ffb783','#f9ba86','#d9874a',
+  '#ffd0a6','#b85d30','#fdb884','#ffbd8e','#9c4929','#fac292','#ffc196','#f7ba8e'];
+const friendClothes = [0,0,0,0,3,2,4,9,1,8,11,7,9,5,6,10];
+
+export function guestFigure(
+  ctx: Context, party: CustomerParty, member: number, color: SeatColor, time: number,
+  seated: boolean, skin: string, angry: boolean,
+) {
+  const index = portraits[party.archetype];
+  const id = Number(party.id.split('_').at(-1)) || 1;
+  const variant = party.archetype === 'poppy' ? (id - 1) % 5 : 0;
+  // The lead keeps the archetype's identifying silhouette. Companions have
+  // independent faces, outfits and gestures, with the original seat colors.
+  const friend = member === 0 ? variant - 1 : 4 + ((id * 7 + (member - 1) * 3 + Math.floor(member / 5)) % 12);
+  const cell = friend < 0 ? index : friendClothes[friend];
+  const tone = friend < 0 ? skin : friendSkin[friend];
+  const walking = !seated && party.state !== 'WAITING_IN_LINE' && party.state !== 'WAITING_BLUE_HEARTS';
+  const phase = (walking ? party.stateTimer * (party.state === 'JINX_ESCAPING' ? 22 : 14) : 0) + id * 1.84 + member;
+  const beat = time * 3.7 + id + member * 2.65;
+  const relieved = seated && party.state === 'EATING'
+    ? Math.max(0, 1 - party.stateTimer / .72) * Math.sin(party.stateTimer * 13) : 0;
+  const pose: Pose = {
+    cell, color, party, stance: (id - 1 + member * 3) % 4, moving: walking, phase, time, seated, skin: tone,
+    shadow: '#8c452d', side: party.facing === 'left' || party.facing === 'right',
+    bob: walking ? Math.cos(phase * 2) * 1.9 : Math.sin(beat) * 1.3 - 5 * relieved,
+    lean: walking ? .10 : Math.sin(beat * .57) * .041 + (member % 2 ? -.027 : .02),
+  };
+  body(ctx, pose, () => {
+    ctx.save();
+    try {
+      const nod = party.state === 'EATING' ? 1.8 * Math.sin(time * 6) : Math.cos(beat) * .7;
+      ctx.translate(1, -78.2 + nod);
+      ctx.rotate(party.state === 'READING_MENU' ? .14 : Math.sin(beat) * .048);
+      if (friend >= 0 && artwork('friends')) {
+        sprite(ctx, angry && artwork('impatient') ? 'impatient' : 'friends', friend, 0, 0, HEAD_SIZE);
+      }
+      else sprite(ctx, angry && artwork('frowns') ? 'frowns' : 'heads', index, 0, 0, HEAD_SIZE);
+      if (party.moodTier === 'ecstatic' || relieved > 0) glint(ctx, -21, -7, 5 + 2 * Math.sin(beat));
+    } finally { ctx.restore(); }
+  });
+}
+
+export function pipFigure(
+  ctx: Context, pip: WaitressState, time: number,
+  carry: (index: number, x: number, y: number) => void,
+) {
+  const moving = Math.hypot(pip.vel.x, pip.vel.y) > 12;
+  const side = pip.facing === 'left' || pip.facing === 'right';
+  const back = pip.facing === 'up';
+  const phase = stridePhase(pip);
+  const bob = moving ? 1.9 * Math.sin(phase * 2 + .27) : Math.sin(time * 3.4) * 1.2
+    + (pip.animState === 'mop_spill' ? 5 : 0);
+  const pose: Pose = {
+    cell: 15, color: 'red', skin: '#ffbc8e', shadow: '#bc5934', phase, moving, side,
+    bob, lean: pip.isVaulting ? .28 : moving ? .13 : pip.animState === 'mop_spill' ? .32 : pip.animState === 'serve' ? .17 : 0,
+    time, pip, back, trays: pip.hands.length ? [] : undefined,
+  };
+  const flip = pip.facing === 'left' ? -1 : 1;
+  ctx.save();
+  try {
+    ctx.scale(flip, 1);
+    body(ctx, pose, () => {
+      const blink = (side && time % 4.5 > 4.33) || pip.animState === 'celebrate';
+      const head = back ? 3 : blink ? 1 : side ? 0 : 2;
+      ctx.save();
+      try {
+        ctx.translate(0, -78 + (moving ? Math.cos(phase * 2 - .7) * 1.2 : 0));
+        ctx.rotate(moving ? -.07 + .035 * Math.sin(phase) : .032 * Math.sin(time * 2.5));
+        if (head < 2) ctx.scale(-1, 1);
+        drawPipHead(ctx, pip.equippedHat, head, HEAD_SIZE, time);
+      } finally { ctx.restore(); }
+    });
+  } finally { ctx.restore(); }
+  for (let i = 0; i < pip.hands.length; i++) {
+    // Project each wrist through the same torso transform. Tray height
+    // and the supporting hand stay together on turns and at full stride.
+    const side = i % 2 ? 1 : -1;
+    const contact = pose.trays?.[i % 2];
+    if (!contact) continue;
+    const wristY = contact[1] + 32;
+    const x = flip * (contact[0] * Math.cos(pose.lean) - wristY * Math.sin(pose.lean)
+      + (moving ? Math.sin(phase) * 1.4 : 0));
+    const y = -32 + bob + contact[0] * Math.sin(pose.lean) + wristY * Math.cos(pose.lean)
+      - (i < 2 ? 9 : 41);
+    if (i >= 2) {
+      const post = x + side * flip * 14;
+      metalRod(ctx, [post, y + 36], [post, y + 21], [post, y + 5], 1.65, '#fffdf0', '#8198ae');
+    }
+    // The top shelf sits outboard so the ticket clears Pip's eyes.
+    const shelfX = i < 2 ? x : side * flip * Math.max(41, Math.abs(x) + 7);
+    carry(i, shelfX, y);
+  }
+}
+
+export function guestShadow(ctx: Context, x: number, y: number) {
+  drawShadowEllipse(ctx, x + 1, y + 1, 17, 4.2, .32);
+}

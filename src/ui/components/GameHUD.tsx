@@ -227,7 +227,7 @@ export function GameHUD({
 
       {showPortraitBanner && (
         <div className="portrait-rotate-banner" role="status" data-testid="portrait-rotate-banner">
-          <span>Swipe the floor to pan or tap a zone below.</span>
+          <span>Tap to walk. Swipe to pan. Pinch to zoom.</span>
           <button
             type="button"
             className="btn-enamel btn-gold btn-sm"

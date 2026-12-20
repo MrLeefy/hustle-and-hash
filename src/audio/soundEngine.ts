@@ -6,6 +6,7 @@ import type { AudioController, BgmPhase, PlaySfxOptions, SoundEffectId } from '.
 import type { GameEvent } from '../types/game';
 import { SwingBgmSequencer, isValidBgmPhase } from './music';
 import {
+  floorContact,
   SFX_COOLDOWNS_MS,
   isContextClosed,
   safeCurrentTime,
@@ -162,6 +163,12 @@ export class SoundEngine implements AudioController {
     } catch {
       // Never crash gameplay on transient Web Audio failure
     }
+  }
+
+  public playFootfall(right: boolean, skating: boolean): void {
+    if (!this.unlocked || this.suspended || this.sfxMuted || this.disposed ||
+        !this.ctx || !this.sfxBus || isContextClosed(this.ctx)) return;
+    floorContact(this.ctx, this.sfxBus, right, skating);
   }
 
   public setSfxMuted(muted: boolean): void {
@@ -480,7 +487,9 @@ export class SoundEngine implements AudioController {
     if (!this.bgmSequencer) {
       return;
     }
-    if (cue === 'star_unlock') {
+    if (cue === 'cook_ready_bell' || cue === 'cash_register') {
+      this.bgmSequencer.duck(.145, .78);
+    } else if (cue === 'star_unlock') {
       this.bgmSequencer.duck(0.62);
     } else if (cue === 'walkout_trombone') {
       this.bgmSequencer.duck(0.65);

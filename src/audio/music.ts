@@ -79,6 +79,8 @@ export class SwingBgmSequencer {
   private nextNoteTime = 0;
   private currentStep = 0;
   private duckHoldUntilSec = 0;
+  private duckLevel = 1;
+  private rushMix = 0;
   private disposed = false;
 
   constructor(ctx: AudioContext, duckGain: GainNode) {
@@ -137,12 +139,15 @@ export class SwingBgmSequencer {
    * Smoothly ducks the BGM bus branch by -6 dB during major fanfares without
    * altering the user's bgmBus volume or mute state.
    */
-  public duck(holdSec: number): void {
+  public duck(holdSec: number, level = BGM_DUCK_GAIN): void {
     if (this.disposed || isContextClosed(this.ctx)) {
       return;
     }
     try {
       const now = safeCurrentTime(this.ctx);
+      // A little order bell must never lift a deeper fanfare duck.
+      if (now < this.duckHoldUntilSec && level > this.duckLevel) return;
+      this.duckLevel = level;
       const safeHold =
         typeof holdSec === 'number' && Number.isFinite(holdSec) && holdSec > 0
           ? Math.min(DUCK_MAX_HOLD_SEC, Math.max(DUCK_MIN_HOLD_SEC, holdSec))
@@ -158,8 +163,8 @@ export class SwingBgmSequencer {
 
       param.cancelScheduledValues(now);
       param.setValueAtTime(currentVal, now);
-      param.linearRampToValueAtTime(BGM_DUCK_GAIN, attackEnd);
-      param.setValueAtTime(BGM_DUCK_GAIN, holdEnd);
+      param.linearRampToValueAtTime(level, attackEnd);
+      param.setValueAtTime(level, holdEnd);
       param.linearRampToValueAtTime(1.0, holdEnd + DUCK_RELEASE_SEC);
       this.duckHoldUntilSec = holdEnd;
     } catch {
@@ -220,6 +225,10 @@ export class SwingBgmSequencer {
     const space = this.venue === 'moonbase_malt';
     const rush = this.phase === 'rush';
     const isMenu = this.phase === 'menu';
+    // Keep the bass and swing clock intact. Bring in the stronger ride,
+    // answering notes and brush accents over a bar, then ease them out.
+    this.rushMix = isMenu ? 0 : Math.min(1, Math.max(0, this.rushMix + (rush ? .125 : -.125)));
+    const energy = this.rushMix;
 
     // 1. Walking upright bass on every quarter-note beat (even eighth-note steps)
     if (barStep % 2 === 0) {
@@ -235,14 +244,14 @@ export class SwingBgmSequencer {
         time,
         tiki && !isMenu ? 5100 : space && !isMenu ? 7900 : 7200,
         isEven ? 0.045 : 0.030,
-        isMenu ? 0.028 : rush ? 0.052 : 0.044,
+        isMenu ? .028 : .041 + energy * .011,
         (stepIndex * 0.07) % 0.85,
       );
     }
 
     // 3. Brushed snare backbeat on beats 2 & 4 (gentle lounge omits snare in 'menu')
     if (!isMenu && SNARE_STEPS.has(barStep)) {
-      this.schedulePercussionHit(time, 2400, 0.070, 0.075, (stepIndex * 0.13) % 0.85);
+      this.schedulePercussionHit(time, 2400, 0.070, .064 + .011 * energy, (stepIndex * 0.13) % 0.85);
     }
 
     // 4. Vibraphone / electric piano comping chords (C6 - Am7 - Dm7 - G7)
@@ -261,14 +270,15 @@ export class SwingBgmSequencer {
       const tones = tiki ? [2,-1,-1,1,3,-1,-1,2]
         : space ? [0,2,1,3,2,1,3,2] : [-1,2,-1,3,-1,-1,1,-1];
       const note = tones[barStep];
-      if (note !== -1 && (rush || space || barIndex % 2 === 1 || tiki)) {
+      const answer = space || barIndex % 2 === 1 || tiki ? 1 : energy;
+      if (note !== -1 && answer > 0) {
         const hz = chord[note] * (space && barStep % 2 === 0 ? 1 : 2);
-        this.scheduleCompTone(hz, time, space ? .49 : tiki ? .17 : .29, space ? .037 : .059, 'sine');
+        this.scheduleCompTone(hz, time, space ? .49 : tiki ? .17 : .29, (space ? .037 : .059) * answer, 'sine');
         if (tiki) this.scheduleCompTone(hz * 2.97, time + .008, .061, .019, 'sine');
         if (space && barStep % 2) this.scheduleCompTone(hz / 2, time + beatSec * .62, .34, .019, 'sine');
       }
-      if (rush && (barStep === 3 || barStep === 7)) {
-        this.schedulePercussionHit(time, 1250, .047, .043, .26);
+      if (energy && (barStep === 3 || barStep === 7)) {
+        this.schedulePercussionHit(time, 1250, .047, .043 * energy, .26);
       }
       const compPattern = barIndex < 4 ? COMP_STEPS_FIRST_HALF : COMP_STEPS_SECOND_HALF;
       if (compPattern.has(barStep)) {

@@ -38,6 +38,7 @@ export interface PlaySfxOptions {
 
 export interface AudioController {
   unlock(): void;
+  playFootfall?(right: boolean, skating: boolean): void;
   playSfx(cue: SoundEffectId, opts?: PlaySfxOptions): void;
   setSfxMuted(muted: boolean): void;
   setBgmMuted(muted: boolean): void;

@@ -169,21 +169,21 @@ function drawEntranceRunnerAndDoor(
     ctx.lineCap = 'round';
 
   // Carpet runner behind 5 waiting slots
-  drawInkedRoundedRect(ctx, 56, 218, 78, 450, 8, {
+  drawInkedRoundedRect(ctx, 6, 211, 170, 457, 8, {
     fill: palette.runner.fill,
     shadow: palette.runner.fillDark,
     lineWidth: 2.2,
   });
 
-  const velvet = ctx.createLinearGradient(56,0,134,0);
+  const velvet = ctx.createLinearGradient(6,0,176,0);
   velvet.addColorStop(0,'#350a2570');
   velvet.addColorStop(.18,'#ffe1a322');
   velvet.addColorStop(.36,'#ffb56922');
   velvet.addColorStop(1,'#2b092755');
   ctx.fillStyle = velvet;
-  ctx.fillRect(58,222,74,440);
+  ctx.fillRect(8,215,166,447);
   // Inner runner decorative border
-  traceRoundedRectPath(ctx, 63, 225, 64, 436, 5);
+  traceRoundedRectPath(ctx, 13, 218, 156, 443, 5);
   ctx.strokeStyle = palette.runner.border;
   ctx.lineWidth = 2.4;
   if (palette.runner.style === 'pier_rope') {
@@ -2296,7 +2296,7 @@ export function drawBoothComposite(
     // Stacking both icons obscures the color when the camera is close.
     const seatColor = table.tableColors[i] ?? null;
     const hasChestBadge = showColorBadges && seatedParty && i < seatedParty.size && isPartySeatedAtBooth(seatedParty);
-    if (seatColor !== null && !hasChestBadge) {
+    if (seatColor !== null && showColorBadges && !hasChestBadge) {
       const badgeX = isLeft ? cx - cushionW * 0.34 : cx + cushionW * 0.34;
       drawColorblindBadge(ctx, badgeX, cy, seatColor, showColorBadges ? 7.5 : 6, {
         style: showColorBadges ? 'full' : 'subtle',

@@ -18,6 +18,7 @@ function HatPreview({hat}: {hat: HatId}) {
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const opened = performance.now();
     let last = -1000;
     let id = 0;
     const frame = (ms: number) => {
@@ -25,10 +26,14 @@ function HatPreview({hat}: {hat: HatId}) {
         last = ms;
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.clearRect(0, 0, canvas.width, canvas.height);
-        ctx.setTransform(2.25, 0, 0, 2.25, 96, 205);
+        ctx.setTransform(1.68, 0, 0, 1.68, 96, 148);
+        // Show how the fitted cap wraps around the head, with a longer
+        // front view so shoppers can compare the faces at a glance.
+        const phase = motion.matches ? 0 : (Math.max(0, ms - opened) / 1000) % 10;
+        const facing = phase < 5.5 ? 'down' : phase < 7 ? 'right' : phase < 8.5 ? 'up' : 'left';
         drawWaitress(ctx, {
           pos: {x: 0, y: 0}, vel: {x: 0, y: 0}, speed: 0, animState: 'idle',
-          facing: 'down', maxHands: 2, hands: [], queue: [], currentTask: null,
+          facing, maxHands: 2, hands: [], queue: [], currentTask: null,
           waypoints: [], taskTimer: 0, animTimer: 0, vaultProgress: 0,
           isVaulting: false, shoeTier: 0, equippedHat: hat,
         }, motion.matches ? 0 : ms / 1000);

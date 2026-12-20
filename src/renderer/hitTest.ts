@@ -1,3 +1,4 @@
+import { lineOffset, lineWidth } from './figureLayout';
 import {
   HUD_SAFE_TOP_Y,
   MIN_HITBOX_SIZE,
@@ -815,6 +816,7 @@ export function hitTestWorld(
   state: GameState,
   worldX: number,
   worldY: number,
+  tapScale?: number,
 ): HitTarget | null {
   if (
     !Number.isFinite(worldX) ||
@@ -830,6 +832,7 @@ export function hitTestWorld(
   const entries = getWorldInteractiveEntries(state);
   for (const entry of entries) {
     const r = entry.rect;
+    if (tapScale && entry.kind === 'waiting_party' && Math.abs(worldY - entry.worldPos.y - lineOffset(entry.slotIndex)) > 47) continue;
     if (
       worldX >= r.x &&
       worldX <= r.x + r.width &&
@@ -845,6 +848,38 @@ export function hitTestWorld(
     }
   }
 
+  // Preserve exact hit priority. In the gaps, include the full group,
+  // speech bubble and a thumb-sized margin around small station buttons.
+  if (tapScale && tapScale > 0) {
+    const radius = Math.min(44, 22 / tapScale);
+    let near: WorldHitEntry | undefined;
+    let best = Infinity;
+    for (const entry of entries) {
+      const dx = Math.abs(worldX - entry.worldPos.x);
+      const dy = worldY - entry.worldPos.y - (entry.kind === 'waiting_party' ? lineOffset(entry.slotIndex) : 0);
+      let distance = Math.hypot(dx, dy);
+      if (entry.kind === 'table' && entry.meta?.occupied) {
+        const bubbleY = dy + entry.rect.height / 2 + 24;
+        if (dx <= 32 && Math.abs(bubbleY) <= Math.max(24, radius * .75)) {
+          distance = Math.hypot(dx, bubbleY);
+        } else if (dx > entry.rect.width / 2 + 22 || Math.abs(dy) > entry.rect.height / 2 + 35) continue;
+      } else if (entry.kind === 'waiting_party') {
+        const width = lineWidth(Number(entry.meta?.size), entry.slotIndex);
+        if (worldX < entry.worldPos.x - 95 || worldX > entry.worldPos.x - 95 + width ||
+            Math.abs(dy) > 47) continue;
+        distance = Math.abs(dy);
+      } else if (dx > Math.max(radius, entry.rect.width / 2) ||
+          Math.abs(dy) > Math.max(radius, entry.rect.height / 2)) continue;
+      if (distance < best) {
+        best = distance;
+        near = entry;
+      }
+    }
+    if (near) {
+      const { kind, id, slotIndex, worldPos } = near;
+      return { kind, id, slotIndex, worldPos: { ...worldPos } };
+    }
+  }
   return null;
 }
 

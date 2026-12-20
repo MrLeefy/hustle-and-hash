@@ -727,12 +727,34 @@ export function assignCurrentTaskWithPath(state: GameState, task: QueuedAction):
   );
 }
 
+/** A floor destination is replaceable. A tap never discards outstanding
+ * orders, never spends an action ID, and never leaves Pip inside a booth. */
+export function walkToFloor(state: GameState, point: Vec2): void {
+  const pip = state.waitress;
+  const bounds = VENUE_LAYOUTS[state.venueId].walkableBounds;
+  const destination = escapeFromObstacles(point, bounds, buildVenueObstacles(state));
+  const task: QueuedAction = {
+    id: 'walk', actionType: 'WALK_TO', targetId: 'floor', targetPos: destination,
+  };
+  pip.queue = pip.queue.filter(item => item.actionType !== 'WALK_TO');
+  if (pip.currentTask?.actionType === 'WALK_TO' || (!pip.currentTask && !pip.queue.length && !pip.taskTimer)) {
+    assignCurrentTaskWithPath(state, task);
+  } else if (pip.queue.length < MAX_WAITRESS_ACTION_QUEUE) {
+    pip.queue.push(task);
+  }
+}
+
 /**
  * Enqueues a task onto Pip's FIFO queue (or assigns immediately as currentTask if idle).
  * Enforces MAX_WAITRESS_ACTION_QUEUE (8) and emits ACTION_REJECTED('queue_full') on overflow.
  */
 export function enqueueWaitressTask(state: GameState, task: QueuedAction): boolean {
   const waitress = state.waitress;
+  // Service taps take priority over walking to an unused patch of floor.
+  if (waitress.currentTask?.actionType === 'WALK_TO') clearCurrentTaskSafely(state);
+  if (waitress.queue.some(q => q.actionType === 'WALK_TO')) {
+    waitress.queue = waitress.queue.filter(q => q.actionType !== 'WALK_TO');
+  }
   if (waitress.currentTask === null && waitress.queue.length === 0 && waitress.taskTimer <= 0) {
     assignCurrentTaskWithPath(state, task);
     return true;
@@ -827,6 +849,9 @@ function computeFacingDir(dx: number, dy: number, fallback: FacingDir): FacingDi
 
 function executeArrivedTask(state: GameState, task: QueuedAction): void {
   switch (task.actionType) {
+    case 'WALK_TO':
+      state.waitress.animState = 'idle';
+      break;
     case 'INTERACT_TABLE':
     case 'TAKE_ORDER':
     case 'DELIVER_FOOD':
@@ -1014,11 +1039,12 @@ export function stepWaitress(state: GameState, dt: number): void {
   }
 
   // 5. Check immediate arrival before stepping
+  const arrivalRadius = waitress.currentTask.actionType === 'WALK_TO' ? .15 : WAITRESS_INTERACT_RADIUS;
   const distToGoal = Math.hypot(
     waitress.currentTask.targetPos.x - waitress.pos.x,
     waitress.currentTask.targetPos.y - waitress.pos.y,
   );
-  if (distToGoal <= WAITRESS_INTERACT_RADIUS && !waitress.isVaulting) {
+  if (distToGoal <= arrivalRadius && !waitress.isVaulting) {
     const arrivedTask = waitress.currentTask;
     waitress.currentTask = null;
     waitress.waypoints = [];
@@ -1083,7 +1109,7 @@ export function stepWaitress(state: GameState, dt: number): void {
         waitress.currentTask.targetPos.x - waitress.pos.x,
         waitress.currentTask.targetPos.y - waitress.pos.y,
       );
-      if (remainingToGoal <= WAITRESS_INTERACT_RADIUS && !waitress.isVaulting) {
+      if (remainingToGoal <= arrivalRadius && !waitress.isVaulting) {
         const arrivedTask = waitress.currentTask;
         waitress.currentTask = null;
         waitress.waypoints = [];

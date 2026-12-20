@@ -1,11 +1,15 @@
+import { pipPortraitStyle } from '../../renderer/art';
+import type { HatId } from '../../types';
+import { SEAT_COLOR_TOKENS } from '../../data';
 import { useEffect } from 'react';
 import { hasShortcutModifierKey } from '../helpers/inputMapping';
 
 export interface HowToPlayModalProps {
+  hat?: HatId;
   onClose: () => void;
 }
 
-export function HowToPlayModal({ onClose }: HowToPlayModalProps) {
+export function HowToPlayModal({ onClose, hat = 'none' }: HowToPlayModalProps) {
   useEffect(() => {
     const handleKey = (event: KeyboardEvent) => {
       if (hasShortcutModifierKey(event)) return;
@@ -41,66 +45,68 @@ export function HowToPlayModal({ onClose }: HowToPlayModalProps) {
             <article className="htp-panel">
               <div className="htp-step-head">
                 <span className="htp-step-num">1</span>
-                <h3>Seat &amp; Color-Match Booths</h3>
+                <h3>Seat your guests</h3>
               </div>
               <div className="service-steps" aria-hidden="true">
                 <i className="step-guest" /> → <i className="step-booth" />
               </div>
               <p>
-                <strong>Drag-and-Drop</strong> waiting parties onto booths OR <strong>Tap party → Tap booth</strong>.
-                Match outfit colors (◆ ● ▲ ★ ■) to booth seats to build huge <strong>Color Chains</strong> and restore +1 heart!
+                <strong>Tap a guest, then an empty booth.</strong> One tap selects the whole group. Choose enough seats.
               </p>
             </article>
 
             <article className="htp-panel">
               <div className="htp-step-head">
                 <span className="htp-step-num">2</span>
-                <h3>Take Orders &amp; Spin Order Wheel</h3>
+                <h3>Take the order</h3>
               </div>
               <div className="service-steps" aria-hidden="true">
                 <i className="step-menu" /> → <i className="step-wheel" />
               </div>
               <p>
-                Tap tables waving <strong>!</strong> to collect order tickets, then tap Chef Bram&apos;s{' '}
-                <strong>Chrome Order Wheel</strong> (or tap any ready plate to auto-drop tickets). Chef Bram cooks behind the pass with zero burning!
+                Tap <strong>!</strong> above the booth. Then tap the <strong>Order Wheel</strong> by Chef Bram.
               </p>
             </article>
 
             <article className="htp-panel">
               <div className="htp-step-head">
                 <span className="htp-step-num">3</span>
-                <h3>Bring Hot Plates Straight to Tables</h3>
+                <h3>Serve the food</h3>
               </div>
               <div className="service-steps" aria-hidden="true">
-                <i className="step-burger" /> → <i className="step-pip" /> → <i className="step-booth" />
+                <i className="step-burger" /> → <i className="step-pip" style={pipPortraitStyle(hat)} /> → <i className="step-booth" />
               </div>
               <p>
-                When the service bell rings, tap the numbered plate on Chef Bram&apos;s pass and tap the matching booth — Pip carries hot dishes{' '}
-                <strong>directly out to seated guests</strong>.
+                Tap a hot plate when the bell rings. Tap the booth with the same number.
               </p>
             </article>
 
             <article className="htp-panel">
               <div className="htp-step-head">
                 <span className="htp-step-num">4</span>
-                <h3>Check, Double-Tap Bus &amp; Chain!</h3>
+                <h3>Collect and clear</h3>
               </div>
               <div className="service-steps" aria-hidden="true">
                 <i className="step-check" /> → <i className="step-stack" /> → <i className="step-bin" />
               </div>
               <p>
-                <strong>Double-tap</strong> any <strong>$</strong> table to collect the check AND bus dishes in one trip! Repeat the same
-                service step (Order, Serve, Check, Bus) in a row to chain up to <strong>×5</strong>. Don&apos;t lose 5 walkouts!
+                <strong>Double-tap $</strong> to collect the check and clear the plates. Tap the blue dish bin.
               </p>
             </article>
           </div>
 
+          <div className="seat-legend">
+            <strong>Match outfits to seats for bonus points and up to one heart.</strong>
+            <span>Shapes show the same colors. Matching is optional.</span>
+            <div>
+              {Object.values(SEAT_COLOR_TOKENS).map(token => (
+                <span key={token.color}><b style={{color: token.fill}}>{token.shapeSymbol}</b> {token.color}</span>
+              ))}
+            </div>
+          </div>
           <div className="htp-tips-bar">
-            <strong>Pro Shortcuts &amp; Helpers:</strong> Use <strong>Coffee</strong> for seated hearts (and Fizz Malone!),{' '}
-            <strong>Podium Menus</strong> for waiting guests (cures gloomy Mopsy), <strong>Jukebox</strong> for the waiting line only
-            (watch out for Marlowe!), and tap <strong>Jinx / Paparazzi / Boss Attacks</strong> immediately without breaking your queue.
-            Pinch, scroll or tap Zoom for a closer view. Drag the floor or use arrow keys to pan. Tap Fit or press 0 for the whole room.{' '}
-            Desktop keys: <code>1–5</code> select queue · <code>Space/Esc</code> pause · <code>Backspace</code> clear queue · <code>M</code> mute.
+            <strong>Tap the floor to move Pip.</strong> Hold a booth for options. Tap a numbered task to cancel it. Pinch or use Zoom for a closer look.
+            Swipe the floor to pan. Tap Fit to see the whole room.
           </div>
         </div>
 

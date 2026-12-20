@@ -1,4 +1,4 @@
-import { portraits, prepareShiftArtwork } from '../../renderer/art';
+import { pipPortraitStyle, portraits, prepareShiftArtwork } from '../../renderer/art';
 import { useEffect, useMemo, useState } from 'react';
 import {
   BOOST_LIST,
@@ -44,7 +44,7 @@ export function PreShiftModal({
   const venueId: VenueId = careerLevel?.venueId ?? endlessCfg?.venueId ?? 'hustle_hash';
   const venue = VENUES[venueId];
 
-  useEffect(() => prepareShiftArtwork(venueId), [venueId]);
+  useEffect(() => prepareShiftArtwork(venueId, save.equippedHat), [venueId, save.equippedHat]);
 
   const featuredArchetypes: CustomerArchetypeId[] = useMemo(() => {
     if (careerLevel) return careerLevel.featuredArchetypes;
@@ -136,7 +136,8 @@ export function PreShiftModal({
 
         <div className="modal-body">
           <div className="comic-intro-card">
-            <div className="comic-avatar" data-speaker={comicIntro.speaker} aria-hidden="true" />
+            <div className="comic-avatar" data-speaker={comicIntro.speaker}
+              style={comicIntro.speaker === 'waitress' ? pipPortraitStyle(save.equippedHat) : undefined} aria-hidden="true" />
             <div className="comic-speech">
               <h3>
                 {comicIntro.speaker === 'chef' ? 'Chef Bram' : 'Pip'}: {comicIntro.headline}

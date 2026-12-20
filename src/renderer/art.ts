@@ -1,4 +1,4 @@
-import type { CustomerArchetypeId, VenueId } from '../types';
+import type { CustomerArchetypeId, HatId, VenueId } from '../types';
 
 export const portraits: Record<CustomerArchetypeId, number> = {
   poppy: 0, tilly: 1, bruno: 2, fizz: 3, jinx: 4, odo: 5,
@@ -12,16 +12,18 @@ export const roomPainting = {
   moonbase_malt: 'space',
 } as const;
 
-/** Decoded on demand. All art has a synchronous procedural fallback for
- * first paint, non-DOM renderers and environments without WebP support. */
-type Sheet = 'plates' | 'service' | 'props' | 'heads' | 'frowns' | 'pip';
-type Art = (typeof roomPainting)[VenueId] | 'splash' | Sheet;
+// Both loading paths use the same lossless RGBA sheets.
+export const characterSheets = ['pip', 'heads', 'friends', 'outfits', 'crew', 'details', 'frowns', 'impatient', 'gestures'] as const;
+const pngSheets = new Set<string>(characterSheets);
+type Sheet = typeof characterSheets[number] | 'plates' | 'service' | 'props';
+type Art = (typeof roomPainting)[VenueId] | 'splash' | 'wardrobe' | Sheet;
 const bitmaps = new Map<Art, HTMLImageElement>();
 
 /** Start loading during the briefing so the first frame uses the same
  * illustrations as the rest of the shift, even on a cold cache. */
-export function prepareShiftArtwork(venueId: VenueId): void {
-  const keys: Art[] = [roomPainting[venueId], 'pip', 'heads', 'props', 'service', 'plates', 'frowns'];
+export function prepareShiftArtwork(venueId: VenueId, hat: HatId = 'none'): void {
+  if (hat !== 'none') artwork('wardrobe');
+  const keys: Art[] = [roomPainting[venueId], ...characterSheets, 'props', 'service', 'plates'];
   for (const key of keys) artwork(key);
 }
 
@@ -30,12 +32,27 @@ export function artwork(key: Art): HTMLImageElement | undefined {
   let image = bitmaps.get(key);
   if (!image) {
     image = new Image();
-    image.src = '/art/' + key + '.webp';
+    image.src = '/art/' + key + (pngSheets.has(key) ? '.png' : '.webp');
     void image.decode?.().catch(() => { /* keep the canvas fallback */ });
     bitmaps.set(key, image);
   }
   if (image.complete && image.naturalWidth) return image;
 }
+
+// Source rectangles exclude transparent padding so a costume change keeps
+// the same neckline and hem. Hand and shoe pivots are relative to the ink.
+const crew = [
+  [75,20,497,555], [681,20,500,555], [77,634,504,598], [629,683,612,498],
+];
+const gestures = [
+  [8,4,443,351], [468,4,395,328], [8,544,421,531], [468,544,450,332],
+];
+const details = [
+  [111,63,133,221], [375,93,197,152], [680,50,201,240], [976,114,239,123],
+  [77,367,166,216], [386,375,162,201], [651,383,253,181], [979,373,230,200],
+  [80,683,157,202], [393,694,145,181], [651,725,254,137], [983,690,229,184],
+  [77,1004,161,202], [392,1008,151,195], [644,1029,275,148], [976,1018,248,174],
+];
 
 /** Pip has four poses. The larger 4x4 atlases have transparent gutters. */
 export function sprite(
@@ -44,12 +61,52 @@ export function sprite(
 ): boolean {
   const image = artwork(sheet);
   if (!image || !ctx.drawImage) return false;
-  const count = sheet === 'pip' ? 2 : 4;
+  const count = sheet === 'pip' || sheet === 'crew' || sheet === 'gestures' ? 2 : 4;
   if (!Number.isInteger(cell) || cell < 0 || cell >= count * count) return false;
+  const crop = (sheet === 'crew' ? crew : sheet === 'details' ? details : sheet === 'gestures' ? gestures : undefined)?.[cell];
+  if (crop) {
+    ctx.drawImage(image, crop[0], crop[1], crop[2], crop[3], x - width / 2, y - height / 2, width, height);
+    return true;
+  }
   const w = image.naturalWidth / count;
   const h = image.naturalHeight / count;
+  // Matching expression sheets share the whole cell and its pivot.
   ctx.drawImage(image, (cell % count) * w, Math.floor(cell / count) * h, w, h,
     x - width / 2, y - height / 2, width, height);
+  return true;
+}
+
+// Each row is a complete hairstyle, with the same four directions and
+// expression anchors as pip.png. The bare head is never under the hat.
+export const hatRows: Record<Exclude<HatId, 'none'>, number> = {
+  diner_visor: 0, red_bandanna: 1, sailor_cap: 2, coffee_beanie: 3, golden_crown: 4, astro_helmet: 5,
+};
+
+export function pipPortraitStyle(hat: HatId) {
+  if (!hat || hat === 'none') return undefined;
+  return {
+    backgroundImage: 'url(/art/wardrobe.webp)',
+    backgroundSize: '400% 600%',
+    backgroundPosition: '66.666667% ' + hatRows[hat] * 20 + '%',
+  };
+}
+
+export function drawPipHead(ctx: CanvasRenderingContext2D, hat: HatId, frame: number, size: number, time: number) {
+  const image = hat && hat !== 'none' && artwork('wardrobe');
+  if (!image || hatRows[hat] === undefined) {
+    return sprite(ctx, 'pip', frame, 0, 0, size);
+  }
+  const row = hatRows[hat];
+  const tile = image.naturalWidth / 4;
+  const helmet = hat === 'astro_helmet';
+  const extent = size * (helmet ? 1.17 : 1.14);
+  // Match the chin to the collar despite the deeper helmet seal. Center
+  // the gathered hair on the rear beanie frame independently of its pom.
+  const x = frame === 3 && hat === 'coffee_beanie' ? 1.8 : 0;
+  const y = (frame < 2 ? -.25 : .65) - (helmet ? 1.4 : 0);
+  ctx.drawImage(image, frame * tile, row * tile, tile, tile, x - extent / 2, y - extent / 2, extent, extent);
+  if (hat === 'golden_crown' && frame !== 3) glint(ctx, frame === 2 ? 8 : -8, -17, Math.max(0, Math.sin(time * 3.6)) ** 8 * 3.3);
+  if (helmet && frame !== 3) glint(ctx, -14, -12, 1.2 + Math.sin(time * 3));
   return true;
 }
 

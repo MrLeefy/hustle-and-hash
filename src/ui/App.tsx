@@ -527,6 +527,7 @@ function AppShell({ save, saveRef, setSave }: AppShellProps) {
 
       {showHowToPlay && (
         <HowToPlayModal
+          hat={save.equippedHat}
           onClose={() => {
             playUiSfx('seat_pop', { volumeScale: 0.65 });
             setShowHowToPlay(false);

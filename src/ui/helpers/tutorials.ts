@@ -8,6 +8,7 @@ export interface TutorialToastItem {
   readonly title: string;
   readonly body: string;
   readonly highlightTargetId?: string;
+  readonly zone?: 'line' | 'tables' | 'pass' | 'bin';
 }
 
 const SPECIAL_ARCHETYPES: ReadonlySet<CustomerArchetypeId> = new Set<CustomerArchetypeId>([
@@ -123,4 +124,49 @@ export function extractTutorialToastsFromEvents(
   }
 
   return items;
+}
+
+// The opening shift teaches one action at a time. Nothing pauses the clock,
+// changes a task, or assumes the player picked a particular table.
+export const FIRST_SERVICE = 'first_table_service';
+
+export function firstServiceHint(state: GameState): TutorialToastItem | null {
+  const tip = (body: string, zone?: TutorialToastItem['zone'], highlightTargetId?: string) =>
+    ({ key: FIRST_SERVICE, title: '', body, zone, highlightTargetId });
+  const { hands, currentTask, queue } = state.waitress;
+  const tasks = [currentTask, ...queue];
+  const dirty = state.tables.find(t => t.cleanState === 'dirty');
+  if (hands.some(i => i.kind === 'DIRTY_DISHES')) {
+    return tasks.some(t => t?.actionType === 'DROP_DISH_BIN')
+      ? tip('Pip is clearing the dishes.')
+      : tip('Tap the blue dish bin.', 'bin', 'dish_bin');
+  }
+  if (dirty) return tip('Tap the used plates to clear them.', 'tables', dirty.id);
+  if (state.partiesServed) return null;
+  if (state.selectedPartyId) {
+    const size = state.parties.find(p => p.id === state.selectedPartyId)?.size;
+    const booth = state.tables.find(t => !t.occupiedByPartyId && t.capacity >= (size ?? 1));
+    return booth ? tip('Tap a booth for ' + size + '. Match colors for +1 ♥.', 'tables', booth.id)
+      : tip('Tap the floor to deselect.');
+  }
+  if (tasks.some(t => t && t.actionType !== 'WALK_TO')) return tip('Pip is on her way.');
+  const plate = hands.find(i => i.kind === 'COOKED_DISH');
+  if (plate) {
+    const t = state.tables.find(t => t.id === plate.tableId);
+    if (t) return tip('Tap booth #' + t.tableNumber + ' to serve.', 'tables', t.id);
+  }
+  if (hands.some(i => i.kind === 'ORDER_TICKET')) return tip('Tap the ticket wheel by the chef.', 'pass', 'order_wheel');
+  const ready = state.kitchen.passSlots.find(slot => slot.dishId);
+  if (ready) return tip('Tap plate #' + ready.tableNumber + ' by the chef.', 'pass', 'pass_slot_' + ready.slotIndex);
+  const check = state.parties.find(p => p.state === 'READY_FOR_CHECK');
+  if (check) return tip('Double-tap $ to collect and clear.', 'tables', check.assignedTableId ?? undefined);
+  const order = state.parties.find(p => p.state === 'READY_TO_ORDER');
+  if (order) return tip('Tap ! to take the order.', 'tables', order.assignedTableId ?? undefined);
+  if (state.parties.some(p => p.state === 'WAITING_FOR_FOOD')) return tip('Bram is cooking. Watch for a plate.', 'pass');
+  if (state.parties.some(p => p.state === 'EATING')) return tip('Watch for $ when they finish.', 'tables');
+  if (state.parties.some(p => p.state === 'READING_MENU' || p.state === 'WALKING_TO_TABLE')) {
+    return tip('Tap ! when it appears.', 'tables');
+  }
+  const first = state.parties.find(p => p.state === 'WAITING_IN_LINE');
+  return first ? tip('Tap a guest in line.', 'line', first.id) : tip('Tap the floor to move Pip.');
 }

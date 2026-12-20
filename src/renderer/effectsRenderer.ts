@@ -1,4 +1,5 @@
-import { sprite } from './art';
+import { lineOffset, lineWidth } from './figureLayout';
+import { artwork, sprite } from './art';
 import {
   HUD_SAFE_TOP_Y,
   INK_DEEP,
@@ -1426,10 +1427,10 @@ export function drawSelectionAndDragOverlays(
       if (!overlay.dragPreview) {
         ctx.save();
         try {
-          ctx.translate(safeNum(activeParty.pos.x), safeNum(activeParty.pos.y));
-          ctx.rotate(timeSec * 1.6);
-          ctx.beginPath();
-          ctx.arc(0, 0, 30, 0, Math.PI * 2);
+          const rowWidth = lineWidth(activeParty.size, activeParty.queueSlot);
+          traceRoundedRectPath(ctx, activeParty.pos.x - 92,
+            activeParty.pos.y + lineOffset(activeParty.queueSlot) - 52, rowWidth - 4, 97, 15);
+          ctx.lineDashOffset = -timeSec * 32;
           ctx.strokeStyle = '#FFB703';
           ctx.lineWidth = 3.5;
           setLineDashSafe(ctx, [8, 6]);
@@ -1558,7 +1559,12 @@ export function drawSelectionAndDragOverlays(
         const booth = overlay.hoveredTarget.kind === 'table'
           ? state.tables.find(t => t.id === overlay.hoveredTarget?.id)
           : null;
-        if (booth) {
+        const group = overlay.hoveredTarget.kind === 'waiting_party'
+          ? state.parties.find(p => p.id === overlay.hoveredTarget?.id) : undefined;
+        if (group) {
+          traceRoundedRectPath(ctx, group.pos.x - 92, group.pos.y + lineOffset(group.queueSlot) - 52,
+            lineWidth(group.size, group.queueSlot) - 4, 97, 15);
+        } else if (booth) {
           const {width,height} = booth.size;
           traceRoundedRectPath(ctx, booth.pos.x - width / 2 - 12, booth.pos.y - height / 2 - 6,
             width + 24, height + 13, 14);
@@ -1596,7 +1602,10 @@ export function drawSelectionAndDragOverlays(
       if (tbl) tPos = tbl.pos;
       if (!tPos) {
         const party = state.parties.find((p) => p.id === targetId);
-        if (party) tPos = party.pos;
+        if (party) tPos = { x: party.pos.x, y: party.pos.y + lineOffset(party.queueSlot) };
+        if (targetId.startsWith('pass_slot_')) {
+          tPos = state.kitchen.passSlots.find(slot => 'pass_slot_' + slot.slotIndex === targetId)?.pos ?? null;
+        }
       }
       if (!tPos) {
         if (targetId === 'order_wheel') tPos = state.kitchen.orderWheelPos;
@@ -1616,13 +1625,16 @@ export function drawSelectionAndDragOverlays(
           const hw = tbl.size.width / 2 + 14 * pulse, hh = tbl.size.height / 2 + 9 * pulse;
           traceRoundedRectPath(ctx, px-hw, py-hh, hw*2, hh*2, 16);
         } else {
-          ctx.arc(px, py, 38 * pulse, 0, Math.PI * 2);
+          if (targetId.startsWith('party_')) {
+            const group = state.parties.find(p => p.id === targetId);
+            traceRoundedRectPath(ctx, px - 92, py - 52, lineWidth(group?.size ?? 2, group?.queueSlot) - 4, 97, 15);
+          } else ctx.arc(px, py, 38 * pulse, 0, Math.PI * 2);
         }
         ctx.strokeStyle = '#FFE066';
         ctx.lineWidth = 4;
         ctx.stroke();
 
-        const arrowY = Math.max(HUD_SAFE_TOP_Y + 18, py - (tbl ? 94 : 56) + Math.sin(timeSec * 8) * 6);
+        const arrowY = Math.max(HUD_SAFE_TOP_Y + 18, py - (tbl ? 94 : targetId.startsWith('party_') ? 67 : 56) + Math.sin(timeSec * 8) * 6);
         ctx.beginPath();
         ctx.moveTo(px - 10, arrowY - 12);
         ctx.lineTo(px + 10, arrowY - 12);
@@ -1718,10 +1730,11 @@ export function drawHeartMeters(
         party.assignedTableId !== null && HEART_VISIBLE_SEATED_STATES.has(party.state);
       if (!inLine && !seated) continue;
 
-      // Waiting-line pill (height=19) at py - 45 spans [py - 54.5 .. py - 35.5]:
-      // strictly ABOVE centered standing heads (<= py - 33) and BELOW queueSlot[i-1] feet (py - 60)!
-      let anchorX = safeNum(party.pos.x);
-      let anchorY = Math.max(HUD_SAFE_TOP_Y + 14, safeNum(party.pos.y) - 45);
+      // Keep the patience meter beside the party, clear of the face.
+      const sideTicket = inLine && !!artwork('outfits') && !!artwork('heads');
+      const vertical = sideTicket && party.size > 2;
+      let anchorX = safeNum(party.pos.x) + (vertical ? lineWidth(party.size, party.queueSlot) - 106 : sideTicket ? 36 : 0);
+      let anchorY = Math.max(HUD_SAFE_TOP_Y + 14, safeNum(party.pos.y) + (sideTicket ? lineOffset(party.queueSlot) - (vertical ? 0 : 22) : -45));
       if (seated && party.assignedTableId) {
         const table = tableById.get(party.assignedTableId);
         if (table) {
@@ -1735,7 +1748,7 @@ export function drawHeartMeters(
 
       const { isFlashing } = resolvePartyMoodFlags(party);
       const heartCount = clamp(Math.ceil(Math.max(1, safeNum(party.maxHearts, 3))), 1, 5);
-      const spacing = 16.5;
+      const spacing = sideTicket ? (heartCount > 3 ? 11 : 13) : 16.5;
       const totalW = heartCount * spacing + 10;
       const jitterX = isFlashing ? Math.sin(timeSec * 42) * 1.5 : 0;
       const units = Math.ceil(party.hearts * 2);
@@ -1750,10 +1763,10 @@ export function drawHeartMeters(
       // Dark translucent backing pill for legibility across all floor decors
       drawInkedRoundedRect(
         ctx,
-        anchorX - totalW / 2 + jitterX,
-        anchorY - 9.5,
-        totalW,
-        19,
+        anchorX - (vertical ? 9.5 : totalW / 2) + jitterX,
+        anchorY - (vertical ? totalW / 2 : 9.5),
+        vertical ? 19 : totalW,
+        vertical ? totalW : 19,
         9,
         {
           fill: 'rgba(31, 20, 16, 0.56)',
@@ -1763,12 +1776,13 @@ export function drawHeartMeters(
       );
 
       const heartColor = party.blueHearts ? '#4A90E2' : '#FF4D6D';
-      const r = 6.8 * pulseScale;
+      const r = (sideTicket ? 5.8 : 6.8) * pulseScale;
       const heartsSafe = Math.max(0, safeNum(party.hearts, 0));
 
       for (let i = 0; i < heartCount; i++) {
-        const hx = anchorX + jitterX + (i - (heartCount - 1) / 2) * spacing;
-        const hy = anchorY + 0.5;
+        const offset = (i - (heartCount - 1) / 2) * spacing;
+        const hx = anchorX + jitterX + (vertical ? 0 : offset);
+        const hy = anchorY + 0.5 + (vertical ? offset : 0);
         const fill = clamp(heartsSafe - i, 0, 1);
 
         // Empty recessed heart base
@@ -1919,6 +1933,8 @@ export function drawSpeechBubbles(
           : py - 52;
       const bob = Math.sin(timeSec * 4.5 + baseAnchorX * 0.03) * 2.5;
       const pop = springPop(party.stateTimer, 0.18);
+      const lineY = py + lineOffset(party.queueSlot);
+      const promptX = px + (party.size > 2 ? lineWidth(party.size, party.queueSlot) - 109 : 43);
 
       switch (party.state) {
         case 'ARRIVING':
@@ -1928,17 +1944,15 @@ export function drawSpeechBubbles(
           break;
 
         case 'WAITING_IN_LINE': {
-          // Positioned cleanly to the right beside shoulder/torso (y = py - 10, x = px + 50..52):
-          // strictly below overhead heart pill ([py - 54.5 .. py - 35.5]) and clear of Podium (x >= 185)!
           if (party.archetype === 'fizz') {
-            const pos = deconflictAnchor(px + 50, py - 10 + bob);
+            const pos = deconflictAnchor(promptX, lineY + 11 + bob);
             drawBubbleShell(ctx, pos.x, pos.y, 34, 28, { stroke: '#FFB703' });
             drawCoffeeMug(ctx, pos.x, pos.y, 0.78, { steam: true, timeMs });
           } else if (
             party.archetype === 'marlowe' &&
             party.jukeboxAnnoyedTimer > 0
           ) {
-            const pos = deconflictAnchor(px + 50, py - 10);
+            const pos = deconflictAnchor(promptX, lineY + 11);
             drawBubbleShell(ctx, pos.x, pos.y, 34, 28, {
               fill: '#F3E8FF',
               stroke: '#9B4DCA',
@@ -1956,8 +1970,8 @@ export function drawSpeechBubbles(
             ctx.stroke();
           } else if (party.archetype === 'otto' || party.archetype === 'nook') {
             const tag = party.archetype === 'otto' ? '4/6' : '2/4';
-            const tagCx = clamp(px + 48, 42, WORLD_WIDTH - 42);
-            const tagCy = Math.max(HUD_SAFE_TOP_Y + 12, py - 10);
+            const tagCx = clamp(promptX, 42, WORLD_WIDTH - 42);
+            const tagCy = Math.max(HUD_SAFE_TOP_Y + 12, lineY + 10);
             drawInkedRoundedRect(ctx, tagCx - 13, tagCy - 7.5, 26, 15, 5, {
               fill: '#FFFDF7',
               lineWidth: 1.5,
@@ -1972,8 +1986,7 @@ export function drawSpeechBubbles(
         }
 
         case 'WAITING_BLUE_HEARTS': {
-          // Mopsy Blue-Heart Menu Prompt — right beside shoulder/torso (x: 120..174 < 185, y: py-24..py+4 < py-35.5)
-          const pos = deconflictAnchor(px + 52, py - 10 + bob);
+          const pos = deconflictAnchor(promptX, lineY + 12 + bob);
           ctx.save();
           try {
             ctx.translate(pos.x, pos.y);

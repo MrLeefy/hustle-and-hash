@@ -6,7 +6,7 @@ export interface RoomCamera extends Vec2 {
 }
 
 export const OVERVIEW: RoomCamera = { x: WORLD_WIDTH / 2, y: WORLD_HEIGHT / 2, zoom: 1 };
-export const MAX_ZOOM = 3.5;
+export const MAX_ZOOM = 5;
 
 function axisOffset(size: number, span: number, center: number): number {
   if (span <= size) return (size - span) / 2;

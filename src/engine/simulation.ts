@@ -64,6 +64,7 @@ import {
 } from './customers';
 import {
   assignCurrentTaskWithPath,
+  walkToFloor,
   clearCurrentTaskSafely,
   countUncommittedMenusAtTail,
   createInitialWaitressState,
@@ -453,6 +454,13 @@ export function dispatchAction(state: GameState, action: GameAction): GameState 
   const layout = VENUE_LAYOUTS[next.venueId];
 
   switch (action.type) {
+    case 'TAP_FLOOR': {
+      if (!Number.isFinite(action.pos.x) || !Number.isFinite(action.pos.y)) return state;
+      next.selectedPartyId = null;
+      walkToFloor(next, action.pos);
+      return next;
+    }
+
     case 'SELECT_WAITING_PARTY': {
       if (action.partyId !== null && next.waitingQueueIds.includes(action.partyId)) {
         const party = next.parties.find((p) => p.id === action.partyId);

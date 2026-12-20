@@ -1048,3 +1048,20 @@ export function synthesizeSfx(
     }
   }
 }
+
+// Very short, low-level floor contact synced to the planted foot. The
+// roller upgrade replaces the heel with a longer glide over the tiles.
+export function floorContact(ctx: AudioContext, bus: AudioNode, right: boolean, skating: boolean) {
+  const now = safeCurrentTime(ctx) + .005;
+  scheduleNoiseBurst(ctx, bus, {
+    startTime: now, endTime: now + (skating ? .135 : .044), attackSec: .004,
+    peakGain: skating ? .019 : .035, filterType: 'bandpass',
+    freqStart: skating ? 3100 : right ? 1170 : 1320, freqEnd: skating ? 1250 : 580,
+    freqRampEnd: now + (skating ? .106 : .036), q: .86, bufferOffsetSec: right ? .27 : .61,
+  });
+  if (!skating) scheduleToneVoice(ctx, bus, {
+    type: 'sine', startTime: now, endTime: now + .052, attackSec: .004,
+    freqStart: right ? 245 : 217, freqEnd: 102, freqRampEnd: now + .04,
+    peakGain: right ? .039 : .032,
+  });
+}

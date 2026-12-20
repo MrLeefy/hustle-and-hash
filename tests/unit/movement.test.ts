@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_VENUE_DECOR, DEFAULT_VENUE_UPGRADES, VENUE_LAYOUTS } from '../../src/data';
+import { createInitialState, dispatchAction, stepSimulation } from '../../src/engine';
+import { hitTestWorld } from '../../src/renderer';
+import { lineMember, seatAnchor } from '../../src/renderer/figureLayout';
+import { firstServiceHint } from '../../src/ui/helpers/tutorials';
+import type { GameState } from '../../src/types';
+
+function shift() {
+  return createInitialState({
+    levelId: 'hustle_hash_1', seed: 2014, upgrades: { ...DEFAULT_VENUE_UPGRADES },
+    decor: { ...DEFAULT_VENUE_DECOR.hustle_hash }, activeBoosts: [], equippedHat: 'none',
+  });
+}
+
+function walk(state: GameState, x: number, y: number) {
+  return dispatchAction(state, { type: 'TAP_FLOOR', pos: { x, y } });
+}
+
+describe('Walking between tables', () => {
+  it('redirects the current walk and stops on the exact new floor point', () => {
+    const before = shift();
+    let s = stepSimulation(walk(before, 730, 290), .15);
+    expect(s.waitress.pos).not.toEqual(before.waitress.pos);
+    expect(s.waitress.animState).toBe('walk');
+    s = walk(s, 659, 515);
+    expect(s.waitress.queue).toHaveLength(0);
+    expect(s.waitress.currentTask?.targetPos).toEqual({ x: 659, y: 515 });
+    s = stepSimulation(s, 1);
+    expect(s.waitress.pos).toEqual({ x: 659, y: 515 });
+    expect(s.waitress.currentTask).toBeNull();
+    expect(s.waitress.animState).toBe('idle');
+    expect(s.score).toBe(before.score);
+  });
+
+  it('keeps service tasks, replaces stale walks and prioritizes service', () => {
+    const s = walk(shift(), 940, 269);
+    const serving = dispatchAction(s, { type: 'TAP_PODIUM' });
+    expect(serving.waitress.currentTask?.actionType).toBe('PICK_UP_MENU');
+    const waiting = walk(walk(serving, 650, 450), 625, 369);
+    expect(waiting.waitress.currentTask).toEqual(serving.waitress.currentTask);
+    expect(waiting.waitress.queue).toHaveLength(1);
+    expect(waiting.waitress.queue[0].targetPos).toEqual({ x: 625, y: 369 });
+    const next = dispatchAction(waiting, { type: 'TAP_COFFEE_STATION' });
+    expect(next.waitress.queue.map(q => q.actionType)).toEqual(['PICK_UP_COFFEE']);
+  });
+
+  it('ignores invalid coordinates and paused taps, and stops at the room boundary', () => {
+    const s = shift();
+    const paused = dispatchAction(s, { type: 'SET_PAUSED', paused: true });
+    expect(walk(paused, 478, 290)).toBe(paused);
+    expect(walk(s, NaN, 290)).toBe(s);
+    expect(walk(s, 0, 0).waitress.currentTask?.targetPos).toEqual({ x: 135, y: 228 });
+  });
+
+  it('uses the aisle around occupied booths without disturbing guests', () => {
+    let s = stepSimulation(shift(), 5);
+    const partyId = s.parties[0].id;
+    s = dispatchAction(s, { type: 'SEAT_PARTY', partyId, tableId: 'table_1' });
+    s = walk(s, 320, 244);
+    for (let i = 0; i < 70; i++) {
+      s = stepSimulation(s, .04);
+      const { x, y } = s.waitress.pos;
+      expect(Math.abs(x - 485) < 54 && Math.abs(y - 360) < 42).toBe(false);
+    }
+    expect(s.waitress.pos).toEqual({ x: 320, y: 244 });
+    expect(s.tables[0].occupiedByPartyId).toBe(partyId);
+  });
+});
+
+describe('Full groups and touch guidance', () => {
+  it('selects all six illustrated members in each line position, preserving the podium', () => {
+    const s = stepSimulation(shift(), 5);
+    const p = s.parties[0];
+    p.size = 6;
+    for (const [index, pos] of VENUE_LAYOUTS.hustle_hash.stations.queueSlots.entries()) {
+      p.pos = { ...pos };
+      p.queueSlot = index;
+      for (let member = 0; member < 6; member++) {
+        const m = lineMember(6, index, member);
+        const hit = hitTestWorld(s, pos.x + m.x, pos.y + m.y - 25, .54);
+        expect(hit?.id).toBe(p.id);
+      }
+      expect(hitTestWorld(s, 215, 330, .54)?.kind).toBe('podium');
+    }
+  });
+
+  it('keeps every head separate at the largest table', () => {
+    const table = { ...shift().tables[0], ...VENUE_LAYOUTS.lagoon_luau.tables[4] };
+    const anchors = table.seatOffsets.map(o => seatAnchor(table, o));
+    expect(anchors).toHaveLength(6);
+    for (const [i, a] of anchors.entries()) {
+      for (const b of anchors.slice(i + 1)) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(42);
+    }
+  });
+
+  it('guides the first seat, lets floor taps deselect and makes order bubbles tappable', () => {
+    let s = shift();
+    expect(firstServiceHint(s)?.body).toMatch(/floor/);
+    s = stepSimulation(s, 5);
+    const partyId = s.parties[0].id;
+    expect(firstServiceHint(s)?.highlightTargetId).toBe(partyId);
+    s = dispatchAction(s, { type: 'TAP_WAITING_PARTY', partyId });
+    expect(firstServiceHint(s)?.zone).toBe('tables');
+    expect(walk(s, 640, 340).selectedPartyId).toBeNull();
+    s = dispatchAction(s, { type: 'TAP_TABLE', tableId: 'table_1' });
+    s = stepSimulation(s, 7);
+    expect(hitTestWorld(s, 485, 294, 1)?.id).toBe('table_1');
+    expect(firstServiceHint(s)?.highlightTargetId).toBe('table_1');
+  });
+});

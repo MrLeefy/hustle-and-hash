@@ -353,6 +353,7 @@ export class CanvasRenderer implements GameCanvasRenderer {
             subOrder: 30,
             draw: () =>
               drawStandingParty(ctx, party, timeSec, {
+                destination: party.assignedTableId ? state.tables.find(t => t.id === party.assignedTableId) : undefined,
                 showColorBadges,
                 monochrome: powerOutage,
               }),
