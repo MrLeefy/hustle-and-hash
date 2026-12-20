@@ -86,7 +86,7 @@ function segmentCrossesRawAabb(
   return tMin < tMax - 1e-5 && tMax > 1e-5 && tMin < 1 - 1e-5;
 }
 
-describe('src/engine/pathfinding — Navigation, Vaulting, Inventory, Queue & Shortcuts', () => {
+describe('src/engine/pathfinding — Navigation, Fast Pip, Inventory, Queue & Shortcuts', () => {
   it('routes cleanly inside WALKABLE_FLOOR_BOUNDS around tables and podium across all 3 venues', () => {
     const venueLevels: Array<{ venueId: VenueId; levelId: string }> = [
       { venueId: 'hustle_hash', levelId: 'hustle_hash_1' },
@@ -141,7 +141,7 @@ describe('src/engine/pathfinding — Navigation, Vaulting, Inventory, Queue & Sh
 
       for (const origin of origins) {
         for (const target of targets) {
-          const path = computePath(origin, target, wb, obstacles, false);
+          const path = computePath(origin, target, wb, obstacles);
           expect(path.length).toBeGreaterThanOrEqual(1);
           const last = path[path.length - 1];
           expect(Math.hypot(last.x - target.x, last.y - target.y)).toBeLessThan(2);
@@ -166,43 +166,34 @@ describe('src/engine/pathfinding — Navigation, Vaulting, Inventory, Queue & Sh
     }
   });
 
-  it('supports Fast Pip straight-line table vaulting with isVaulting and vaultProgress mid-jump', () => {
+  it('keeps Fast Pip at boosted speed but routes every leg of her trip around solid booths', () => {
     const state = makeState('hustle_hash_1', { activeBoosts: ['fast_waitress'] });
     expect(state.waitress.speed).toBe(Math.round(BASE_WAITRESS_SPEED * FAST_WAITRESS_SPEED_MULT));
-
-    // Place Pip directly below table_1 and target Order Wheel above table_1 so straight line vaults table_1
-    const table1 = state.tables[0]; // center (485, 360)
-    state.waitress.pos = { x: table1.pos.x, y: 460 };
+    state.waitress.pos = { x: state.tables[0].pos.x, y: 460 };
     const obstacles = buildVenueObstacles(state);
-    const goal = { x: table1.pos.x, y: 232 };
-
-    // Without vaulting, LOS is blocked by table_1
+    const goal = { x: 514, y: 232 };
     expect(hasLineOfSight(state.waitress.pos, goal, obstacles)).toBe(false);
-    // With vaulting, path is a direct 1-segment straight line!
-    const vaultPath = computePath(state.waitress.pos, goal, WALKABLE_FLOOR_BOUNDS, obstacles, true);
-    expect(vaultPath).toHaveLength(1);
-    expect(vaultPath[0]).toEqual(goal);
-
-    // Target pass slot 1 directly above table_1 (x=514, y=232) so Pip vaults across table_1
     state.kitchen.passSlots[1].dishId = 'gs_cheeseburger';
     state.kitchen.passSlots[1].tableId = 'table_1';
     state.kitchen.passSlots[1].tableNumber = 1;
     let s = dispatchAction(state, { type: 'TAP_PASS_SLOT', slotIndex: 1 });
-
-    let sawVaulting = false;
-    let sawMidProgress = false;
-    for (let i = 0; i < 40; i++) {
-      s = stepSimulation(s, 0.05);
-      if (s.waitress.isVaulting) {
-        sawVaulting = true;
-        expect(s.waitress.animState).toBe('vault');
-        if (s.waitress.vaultProgress > 0.05 && s.waitress.vaultProgress < 0.95) {
-          sawMidProgress = true;
-        }
+    let prev = state.waitress.pos;
+    expect(s.waitress.waypoints.length).toBeGreaterThan(1);
+    for (const wp of s.waitress.waypoints) {
+      expect(hasLineOfSight(prev, wp, obstacles)).toBe(true);
+      prev = wp;
+    }
+    expect(prev).toEqual(goal);
+    for (let i = 0; i < 120; i++) {
+      s = stepSimulation(s, 1 / 60);
+      expect(s.waitress.isVaulting).toBe(false);
+      expect(s.waitress.vaultProgress).toBe(0);
+      const { x, y } = s.waitress.pos;
+      for (const o of obstacles) {
+        expect(x <= o.x1 || x >= o.x2 || y <= o.y1 || y >= o.y2).toBe(true);
       }
     }
-    expect(sawVaulting).toBe(true);
-    expect(sawMidProgress).toBe(true);
+    expect(s.waitress.hands[0].kind).toBe('COOKED_DISH');
   });
 
   it('computes exact Pip movement speeds across all shoe tiers, hats, and Fast Pip boost', () => {
@@ -446,7 +437,7 @@ describe('src/engine/pathfinding — Navigation, Vaulting, Inventory, Queue & Sh
     expect(s.waitress.queue.map((q) => q.actionType)).toEqual(['PICK_UP_SNACK']);
   });
 
-  it('never strands Fast Pip idle on top of a booth when currentTask is pruned mid-vault', () => {
+  it('keeps Fast Pip clear of booths when currentTask is pruned in the aisle', () => {
     const isInsideAnyRawTable = (state: GameState): boolean =>
       state.tables.some((t) => {
         const halfW = t.size.width / 2;
@@ -459,33 +450,35 @@ describe('src/engine/pathfinding — Navigation, Vaulting, Inventory, Queue & Sh
         );
       });
 
-    // Scenario A: Target table's party walks out while Fast Pip is mid-vault over table_1
+    // Scenario A: Target table's party walks out while Fast Pip is mid-detour around table_1
     let s = makeState('hustle_hash_1', { activeBoosts: ['fast_waitress'] });
     s = stepSimulation(s, 3.5);
     const partyId = s.waitingQueueIds[0];
     s = dispatchAction(s, { type: 'SEAT_PARTY', partyId, tableId: 'table_3' });
     s = stepSimulation(s, 6.0); // party READY_TO_ORDER at table_3 (485, 566)
 
-    // Place Pip directly above table_1 (485, 360) so straight line to table_3 (485, 484) vaults table_1
+    // Place Pip directly above table_1 (485, 360) so straight line to table_3 (485, 484) passes table_1
     s.waitress.pos = { x: 485, y: 232 };
     s = dispatchAction(s, { type: 'TAP_TABLE', tableId: 'table_3' });
 
-    let reachedMidVault = false;
+    let reachedDetour = false;
     for (let i = 0; i < 60; i++) {
       s = stepSimulation(s, 0.02);
-      if (s.waitress.isVaulting && isInsideAnyRawTable(s)) {
-        reachedMidVault = true;
+      expect(s.waitress.isVaulting).toBe(false);
+      if (Math.abs(s.waitress.pos.y - 360) < 15) {
+        expect(Math.abs(s.waitress.pos.x - 485)).toBeGreaterThan(54);
+        reachedDetour = true;
         break;
       }
     }
-    expect(reachedMidVault).toBe(true);
+    expect(reachedDetour).toBe(true);
 
-    // Trigger angry walkout on table_3's party mid-vault -> table_3 becomes clean & empty, invalidating currentTask!
+    // Trigger angry walkout on table_3's party mid-detour -> table_3 becomes clean & empty, invalidating currentTask!
     const targetParty = s.parties.find((p) => p.id === partyId)!;
     triggerAngryWalkout(s, targetParty, pruneWaitressQueueTarget);
     s = stepSimulation(s, 1.0);
 
-    // Pip MUST have finished landing strictly outside every table AABB and settled to idle!
+    // Pip MUST remain strictly outside every table AABB and settled to idle!
     expect(isInsideAnyRawTable(s)).toBe(false);
     expect(s.waitress.isVaulting).toBe(false);
     expect(s.waitress.vaultProgress).toBe(0);
@@ -496,7 +489,7 @@ describe('src/engine/pathfinding — Navigation, Vaulting, Inventory, Queue & Sh
     expect(s.waitress.pos.y).toBeGreaterThanOrEqual(WALKABLE_FLOOR_BOUNDS.y);
     expect(s.waitress.pos.y).toBeLessThanOrEqual(WALKABLE_FLOOR_BOUNDS.y + WALKABLE_FLOOR_BOUNDS.height);
 
-    // Scenario B: Direct pruneWaitressQueueTarget mid-vault (e.g., Moppo cleans target spill while Pip vaults)
+    // Scenario B: Direct pruneWaitressQueueTarget mid-detour (e.g., Moppo cleans target spill while Pip moves)
     let sSpill = makeState('hustle_hash_4', { activeBoosts: ['fast_waitress'] });
     sSpill.waitress.pos = { x: 485, y: 232 };
     sSpill.hazards.spills.push({
@@ -510,15 +503,17 @@ describe('src/engine/pathfinding — Navigation, Vaulting, Inventory, Queue & Sh
     });
     sSpill = dispatchAction(sSpill, { type: 'TAP_SPILL', spillId: 'spill_vault_test' });
 
-    let reachedSpillVault = false;
+    let reachedSpillDetour = false;
     for (let i = 0; i < 60; i++) {
       sSpill = stepSimulation(sSpill, 0.02);
-      if (sSpill.waitress.isVaulting && isInsideAnyRawTable(sSpill)) {
-        reachedSpillVault = true;
+      expect(sSpill.waitress.isVaulting).toBe(false);
+      if (Math.abs(sSpill.waitress.pos.y - 360) < 15) {
+        expect(Math.abs(sSpill.waitress.pos.x - 485)).toBeGreaterThan(54);
+        reachedSpillDetour = true;
         break;
       }
     }
-    expect(reachedSpillVault).toBe(true);
+    expect(reachedSpillDetour).toBe(true);
 
     sSpill.hazards.spills = [];
     pruneWaitressQueueTarget(sSpill, (t) => t.actionType === 'CLEAN_SPILL' && t.targetId === 'spill_vault_test');
@@ -914,8 +909,8 @@ describe('src/engine/pathfinding — Navigation, Vaulting, Inventory, Queue & Sh
     expect(sWalk.waitress.queue.map((q) => q.actionType)).toEqual(['PICK_UP_COFFEE', 'DROP_DISH_BIN']);
   });
 
-  it('CLEAR_QUEUE cancels currentTask safely during Fast Pip mid-vault and during mid-walk auto-spill mop', () => {
-    // Subcase A: Mid-vault Fast Pip walking to bus dirty table_3
+  it('CLEAR_QUEUE cancels currentTask safely during Fast Pip mid-detour and during mid-walk auto-spill mop', () => {
+    // Subcase A: Mid-detour Fast Pip walking to bus dirty table_3
     let sVault = makeState('hustle_hash_1', {
       seed: 95001,
       activeBoosts: ['fast_waitress'],
@@ -935,18 +930,20 @@ describe('src/engine/pathfinding — Navigation, Vaulting, Inventory, Queue & Sh
     };
     sVault = dispatchAction(sVault, { type: 'TAP_TABLE', tableId: 'table_3' });
 
-    let caughtMidVault = false;
+    let caughtDetour = false;
     for (let i = 0; i < 80; i++) {
       sVault = stepSimulation(sVault, 0.02);
-      if (sVault.waitress.isVaulting) {
-        caughtMidVault = true;
+      expect(sVault.waitress.isVaulting).toBe(false);
+      if (Math.abs(sVault.waitress.pos.y - 360) < 15) {
+        expect(Math.abs(sVault.waitress.pos.x - 485)).toBeGreaterThan(54);
+        caughtDetour = true;
         break;
       }
     }
-    expect(caughtMidVault).toBe(true);
+    expect(caughtDetour).toBe(true);
     expect(sVault.waitress.currentTask?.actionType).toBe('INTERACT_TABLE');
 
-    // Dispatch CLEAR_QUEUE mid-vault -> currentTask cleared immediately, Pip safely lands outside raw table AABBs
+    // Dispatch CLEAR_QUEUE mid-detour -> currentTask cleared immediately, Pip stays outside raw table AABBs
     sVault = dispatchAction(sVault, { type: 'CLEAR_QUEUE' });
     expect(sVault.waitress.currentTask).toBeNull();
     expect(sVault.waitress.queue).toHaveLength(0);

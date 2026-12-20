@@ -72,7 +72,18 @@ export type MoodTier =
   | 'critical'
   | 'flaming';
 
+/** Immutable timed paths, built once per trip and shared by simulation snapshots. */
+export type Footpath = readonly (Readonly<Vec2> & { readonly at: number })[];
+export interface GuestWalk {
+  readonly tracks: readonly Footpath[];
+  readonly guide?: Footpath;
+  readonly duration: number;
+  readonly boarding: boolean;
+  readonly departingFrom?: string;
+}
+
 export interface CustomerParty {
+  walk?: GuestWalk;
   id: string;
   archetype: CustomerArchetypeId;
   isVip: boolean;
@@ -242,6 +253,8 @@ export type WaitressAnimState =
   | 'celebrate';
 
 export interface WaitressState {
+  /** An optional escort yields immediately to explicit service or movement taps. */
+  escortId?: string;
   pos: Vec2;
   vel: Vec2;
   facing: FacingDir;

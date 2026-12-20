@@ -396,6 +396,7 @@ function arm(ctx: Context, pose: Pose, suit: Costume, side: number, behind = fal
     ((time + phase) % 3.2 < 1.9 || party.size === 1)) || hello;
   const bite = seated && party?.state === 'EATING' && side > 0;
   const reads = seated && party?.state === 'READING_MENU';
+  const present = pip?.escortId && pip.animState === 'serve' && !pip.hands.length && side > 0;
   const serving = pip && (side < 0 ? pip.hands.length > 0 : pip.hands.length > 1);
   const wiping = pip?.animState === 'mop_spill' && side > 0;
   const raised = pip?.animState === 'celebrate';
@@ -408,6 +409,9 @@ function arm(ctx: Context, pose: Pose, suit: Costume, side: number, behind = fal
   if (serving) {
     elbow = [side * 16.5, -41];
     palm = [side * 25, -42 + (moving ? Math.sin(phase + (side > 0 ? 1 : 0)) * 1.25 : 0)];
+  } else if (present) {
+    elbow = [x + 6, cuff[1] + 9];
+    palm = [x + 15, cuff[1] + 3 + 2 * sway];
   } else if (wiping || (pip?.animState === 'scribble' && side > 0)) {
     palm = [12 + Math.sin(time * 19) * 8, wiping ? -23 : -50];
   } else if (wave || raised) {
@@ -464,7 +468,7 @@ function arm(ctx: Context, pose: Pose, suit: Costume, side: number, behind = fal
   if (reads) return;
   const angle = Math.atan2(palm[1] - elbow[1], palm[0] - elbow[0]);
   const drawHand = () => {
-    if (serving) hand(ctx, ...palm, pose, 'balance', side);
+    if (serving || present) hand(ctx, ...palm, pose, 'balance', side);
     else if (wave || raised) {
       hand(ctx, ...palm, pose, pose.back ? 'backWave' : 'wave', side, (angle + Math.PI / 2) * .6);
     } else if (relaxed || (moving && !pose.side) || (pip && !moving && !wiping && pip.animState !== 'scribble' && pose.side)) {
@@ -485,7 +489,49 @@ function arm(ctx: Context, pose: Pose, suit: Costume, side: number, behind = fal
   drawHand();
 }
 
-function body(ctx: Context, pose: Pose, head: () => void) {
+// Centre, depth and half-width at the opening of each individual collar.
+// Lapels end in a V. Scalloped and crew collars have a softer curve.
+const collars: readonly (readonly [number, number, number, boolean?])[] = [
+  [2,-57.8,4.25], [1,-59,3.95], [1,-61.1,4,true], [1,-58.4,4,true],
+  [1.4,-59.7,4.2], [1,-60.5,4.25], [.5,-59,4.7,true], [-.6,-57.1,4.25],
+  [2,-55.6,4.4,true], [1,-58.8,4,true], [1.9,-58,5.3,true], [.6,-60.3,3.8],
+  [0,-62,4], [0,-62,4], [0,-62,3.8,true], [0,-58.8,4],
+];
+
+export function drawNeck(ctx: Context, skin: string, cell: number, profile = false) {
+  const [cx, bottom, half, pointed] = profile ? [1.1,-59.1,3.85] as const : collars[cell];
+  // The bottom edge falls just inside the painted collar trim.
+  const l = cx - half, r = cx + half;
+  ctx.beginPath();
+  ctx.moveTo(-half, -72);
+  ctx.quadraticCurveTo(-half + .35, -65, l, -63);
+  if (pointed) {
+    ctx.lineTo(cx + 1, bottom);
+    ctx.lineTo(r, -62);
+  } else {
+    ctx.bezierCurveTo(l + .4, bottom + .5, r + .6, bottom + 1, r, -62);
+  }
+  ctx.quadraticCurveTo(half - .35, -66, half, -72);
+  ctx.closePath();
+  ctx.fillStyle = skin;
+  ctx.fill();
+  ctx.lineWidth = 1.15;
+  ctx.strokeStyle = ink;
+  ctx.stroke();
+  ctx.save();
+  try {
+    ctx.clip();
+    ctx.beginPath();
+    ctx.moveTo(-7, -73);
+    ctx.lineTo(7, -73);
+    ctx.lineTo(7, -60.7);
+    ctx.quadraticCurveTo(-1, -60.9, -7, -66);
+    ctx.fillStyle = 'rgba(113,35,36,.32)';
+    ctx.fill();
+  } finally { ctx.restore(); }
+}
+
+function body(ctx: Context, pose: Pose, head: (behind: boolean) => void) {
   const { pip, moving, seated, cell, bob, phase, time } = pose;
   const skirt = dresses.has(cell);
   const crew = pip && artwork('crew') ? pose.back ? 1 : pose.side ? 2 : 0 : -1;
@@ -529,17 +575,18 @@ function body(ctx: Context, pose: Pose, head: () => void) {
       (!moving && !seated && !pip && pose.party?.moodTier !== 'critical' && pose.party?.moodTier !== 'flaming');
     if (seated && pose.party?.state === 'READING_MENU') pose.menuGrips = [];
     const overApron = farHidden ? arm(ctx, pose, suit, 1, true) : undefined;
-    oval(ctx, 0, -61, 6.6, 7.5, pose.shadow, 1.5);
+    if (!pip) head(true);
     drawTorso(ctx, suit);
-    if (!pose.back) oval(ctx, .6, -62, 4.6, 3, pose.shadow);
+    if (!pose.back) drawNeck(ctx, pose.skin, cell, !!pip && !!pose.side);
     overApron?.();
     if (!farHidden) arm(ctx, pose, suit, 1);
     arm(ctx, pose, suit, -1);
     // Chin and hair always overlap the neckline, including on the
     // highest point of a stride. Menus stay low enough to see the face.
-    head();
+    head(false);
     if (pose.menuGrips) {
-      sprite(ctx, 'service', 9, 2, -43 + Math.sin(time * 4), 31, 26);
+      const open = Math.min(1, (pose.party?.stateTimer ?? 1) / .24);
+      sprite(ctx, 'service', 9, 2, -43 + Math.sin(time * 4), 30 + open, 17 + open * 9);
       hand(ctx, ...pose.menuGrips[0], pose, 'menu', 1);
       hand(ctx, ...pose.menuGrips[1], pose, 'menu', -1);
     }
@@ -550,6 +597,21 @@ function body(ctx: Context, pose: Pose, head: () => void) {
 const friendSkin = ['#ffcfad','#af5637','#ffb788','#eb9454','#b35832','#ffb783','#f9ba86','#d9874a',
   '#ffd0a6','#b85d30','#fdb884','#ffbd8e','#9c4929','#fac292','#ffc196','#f7ba8e'];
 const friendClothes = [0,0,0,0,3,2,4,9,1,8,11,7,9,5,6,10];
+
+// Translation from the cell centre to the throat, plus the lower hairline
+// behind the ear. Both expressions use exactly the same neck pivot.
+type NeckFit = readonly [x: number, y: number, hairEdge?: number];
+const guests: NeckFit[] = [
+  [-1,-77.7,-5], [-1,-77], [-1,-77.8], [-2,-77], [-2,-77],
+  [0,-77.6], [-1,-77.7], [-1,-76.3,-8], [-2,-75,-6], [-1,-77.3],
+  [0,-78], [-1,-74,-8], [-1,-78], [-1,-77,-6], [-2,-77.6],
+];
+const neckLift = [5, 5.35, 7.7, 6.7, 6.6, 5.8, 5.6, 5.4, 4, 5.7, 6.4, 6.2, 6.3, 5.3, 7.1];
+const friends: NeckFit[] = [
+  [-1,-77.7,-5], [-1,-77.7,-5], [-1,-77.7,-5], [-2,-77.7,-5],
+  [-2,-77.3], [-1,-77.3], [-1,-77.6], [-2,-77.4], [-1,-76.3,-6],
+  [-1,-77], [-1,-77,-6], [-2.6,-74.8,-6], [-1,-77.8], [0,-77.6], [-2,-77.1], [0,-77.8],
+];
 
 export function guestFigure(
   ctx: Context, party: CustomerParty, member: number, color: SeatColor, time: number,
@@ -574,17 +636,35 @@ export function guestFigure(
     bob: walking ? Math.cos(phase * 2) * 1.9 : Math.sin(beat) * 1.3 - 5 * relieved,
     lean: walking ? .10 : Math.sin(beat * .57) * .041 + (member % 2 ? -.027 : .02),
   };
-  body(ctx, pose, () => {
+  const [x, y, hairEdge] = friend < 0 ? guests[index] : friends[friend];
+  body(ctx, pose, behind => {
+    if (behind && hairEdge === undefined) return;
     ctx.save();
     try {
-      const nod = party.state === 'EATING' ? 1.8 * Math.sin(time * 6) : Math.cos(beat) * .7;
-      ctx.translate(1, -78.2 + nod);
-      ctx.rotate(party.state === 'READING_MENU' ? .14 : Math.sin(beat) * .048);
+      // Nodding and reading rotate at the neck. The jaw stays in front of
+      // the collar while the bottom curls tuck behind the shoulders.
+      const nod = party.state === 'EATING' ? 1.1 * Math.sin(time * 6) : Math.cos(beat) * .46;
+      ctx.translate(0, -61);
+      ctx.rotate(party.state === 'READING_MENU' ? .116 : Math.sin(beat) * .04);
+      ctx.translate(x, y + 61 - neckLift[cell] + nod);
+      if (!behind && hairEdge !== undefined) {
+        ctx.beginPath();
+        ctx.moveTo(-24, 10);
+        ctx.lineTo(hairEdge - 3, 10);
+        ctx.lineTo(hairEdge + 1, 16);
+        ctx.lineTo(hairEdge + 9, 21);
+        ctx.lineTo(hairEdge + 9, 24);
+        ctx.lineTo(24, 24);
+        ctx.lineTo(24, -24);
+        ctx.lineTo(-24, -24);
+        ctx.closePath();
+        ctx.clip();
+      }
       if (friend >= 0 && artwork('friends')) {
         sprite(ctx, angry && artwork('impatient') ? 'impatient' : 'friends', friend, 0, 0, HEAD_SIZE);
       }
       else sprite(ctx, angry && artwork('frowns') ? 'frowns' : 'heads', index, 0, 0, HEAD_SIZE);
-      if (party.moodTier === 'ecstatic' || relieved > 0) glint(ctx, -21, -7, 5 + 2 * Math.sin(beat));
+      if (!behind && (party.moodTier === 'ecstatic' || relieved > 0)) glint(ctx, -21, -7, 5 + 2 * Math.sin(beat));
     } finally { ctx.restore(); }
   });
 }
@@ -613,8 +693,10 @@ export function pipFigure(
       const head = back ? 3 : blink ? 1 : side ? 0 : 2;
       ctx.save();
       try {
-        ctx.translate(0, -78 + (moving ? Math.cos(phase * 2 - .7) * 1.2 : 0));
+        ctx.translate(0, -61);
+        const lift = moving ? Math.cos(phase * 2 - .7) * .58 : 0;
         ctx.rotate(moving ? -.07 + .035 * Math.sin(phase) : .032 * Math.sin(time * 2.5));
+        ctx.translate(side ? -.7 : 0, (back ? -19 : -21.7) + lift);
         if (head < 2) ctx.scale(-1, 1);
         drawPipHead(ctx, pip.equippedHat, head, HEAD_SIZE, time);
       } finally { ctx.restore(); }

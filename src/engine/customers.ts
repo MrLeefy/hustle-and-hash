@@ -54,11 +54,12 @@ import {
   syncLiveObjectiveState,
 } from './scoring';
 import { spawnVipBossAttack, triggerBaronCrumbTableWreck } from './hazards';
+import { startDeparture, startSeating, updateWalk } from './guestWalk';
 import { cleanupOrphanedKitchenOrders } from './kitchen';
 
 export const PARTY_ARRIVE_SPEED_PX = 380;
 export const PARTY_QUEUE_SLIDE_SPEED_PX = 240;
-export const PARTY_SEAT_WALK_SPEED_PX = 320;
+export { PARTY_SEAT_WALK_SPEED_PX } from './guestWalk';
 export const PARTY_LEAVE_SPEED_PX = 360;
 export const PARTY_WALKOUT_SPEED_PX = 420;
 export const WALKOUT_JINX_LINGER_SEC = 0.2;
@@ -302,6 +303,7 @@ export function triggerAngryWalkout(
   party.isFlashing = false;
   party.hasFlamingEyes = !party.blueHearts;
   party.moodTier = 'flaming';
+  startDeparture(state, party, PARTY_WALKOUT_SPEED_PX);
   party.state = 'WALKOUT_ANGRY';
   party.assignedTableId = null;
   party.queueSlot = null;
@@ -761,11 +763,10 @@ export function seatParty(state: GameState, partyId: string, tableId: string): b
   removeFromWaitingQueue(state, party.id);
   table.occupiedByPartyId = party.id;
   party.assignedTableId = table.id;
-  party.queueSlot = null;
   party.state = 'WALKING_TO_TABLE';
   party.stateTimer = 0;
-  party.stateDuration = 0;
-  party.targetPos = { x: table.pos.x, y: table.pos.y };
+  startSeating(state, party, table);
+  party.queueSlot = null;
 
   state.pendingEvents.push({
     type: 'PARTY_SEATED',
@@ -1021,6 +1022,7 @@ export function interactWithTable(
     table.dirtyDishCount = party.size;
     table.snackRequestedDishId = null;
 
+    startDeparture(state, party, PARTY_LEAVE_SPEED_PX);
     party.state = 'PAID_LEAVING';
     party.assignedTableId = null;
     party.stateTimer = 0;
@@ -1276,6 +1278,7 @@ export function catchEscapingSkip(state: GameState, partyId: string): boolean {
   state.partiesServed += 1;
   recordPartyServedForObjective(state, party);
 
+  startDeparture(state, party, PARTY_LEAVE_SPEED_PX);
   party.state = 'PAID_LEAVING';
   party.stateTimer = 0;
   party.stateDuration = 0;
@@ -1352,18 +1355,16 @@ export function stepCustomers(
       }
 
       case 'WALKING_TO_TABLE': {
-        const res = moveToward(party.pos, party.targetPos, PARTY_SEAT_WALK_SPEED_PX * dt);
-        party.facing = computeFacing(res.dx, res.dy, 'right');
         party.stateTimer += dt;
-        if (res.dist <= ARRIVAL_SNAP_RADIUS_PX) {
-          party.pos.x = party.targetPos.x;
-          party.pos.y = party.targetPos.y;
+        if (updateWalk(party)) {
+          party.walk = undefined;
           party.facing = 'down';
           party.stateTimer = 0;
-
-          const table = party.assignedTableId
-            ? state.tables.find((t) => t.id === party.assignedTableId)
-            : undefined;
+          const table = state.tables.find(t => t.id === party.assignedTableId);
+          if (table) {
+            party.pos = { ...table.pos };
+            party.targetPos = { ...table.pos };
+          }
           if (table && party.snackRequested && !party.snackServed) {
             table.snackRequestedDishId = party.snackRequestedDishId;
           }
@@ -1443,6 +1444,7 @@ export function stepCustomers(
               table.dirtyDishCount = party.size;
               table.snackRequestedDishId = null;
             }
+            startDeparture(state, party, PARTY_WALKOUT_SPEED_PX, JINX_ESCAPE_DURATION_SEC);
             party.assignedTableId = null;
             party.state = 'JINX_ESCAPING';
             party.stateDuration = JINX_ESCAPE_DURATION_SEC;
@@ -1475,15 +1477,10 @@ export function stepCustomers(
       }
 
       case 'JINX_ESCAPING': {
-        const prevTimer = party.stateTimer;
         const duration = party.stateDuration > 0 ? party.stateDuration : JINX_ESCAPE_DURATION_SEC;
+        if (!party.walk) startDeparture(state, party, PARTY_WALKOUT_SPEED_PX, duration);
         party.stateTimer += dt;
-        const frac = Math.min(1, dt / Math.max(dt, duration - prevTimer));
-        const dx = party.targetPos.x - party.pos.x;
-        const dy = party.targetPos.y - party.pos.y;
-        party.pos.x += dx * frac;
-        party.pos.y += dy * frac;
-        party.facing = computeFacing(dx, dy, 'left');
+        updateWalk(party);
         party.escapeProgress = Math.min(1, party.stateTimer / duration);
 
         if (party.stateTimer + TIMER_EPS >= duration) {
@@ -1515,23 +1512,12 @@ export function stepCustomers(
         break;
       }
 
-      case 'PAID_LEAVING': {
-        party.stateTimer += dt;
-        const res = moveToward(party.pos, doorPos, PARTY_LEAVE_SPEED_PX * dt);
-        party.facing = computeFacing(res.dx, res.dy, 'left');
-        if (res.dist <= EXIT_REMOVE_RADIUS_PX || party.stateTimer + TIMER_EPS >= 5.0) {
-          toRemove.add(party.id);
-        }
-        break;
-      }
-
+      case 'PAID_LEAVING':
       case 'WALKOUT_ANGRY': {
+        if (!party.walk) startDeparture(state, party,
+          party.state === 'PAID_LEAVING' ? PARTY_LEAVE_SPEED_PX : PARTY_WALKOUT_SPEED_PX);
         party.stateTimer += dt;
-        const res = moveToward(party.pos, doorPos, PARTY_WALKOUT_SPEED_PX * dt);
-        party.facing = computeFacing(res.dx, res.dy, 'left');
-        if (res.dist <= EXIT_REMOVE_RADIUS_PX || party.stateTimer + TIMER_EPS >= 5.0) {
-          toRemove.add(party.id);
-        }
+        if (updateWalk(party)) toRemove.add(party.id);
         break;
       }
 

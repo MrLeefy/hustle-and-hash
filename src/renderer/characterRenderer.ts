@@ -1,6 +1,7 @@
+import { samplePath, SIT_SECONDS } from '../engine/guestWalk';
 import { FIGURE_SCALE, HEAD_SIZE, lineMember, seatAnchor } from './figureLayout';
 import { costume, drawTorso } from './costumes';
-import { chefArm, chefChop, chefGrip, guestFigure, guestShadow, pipFigure } from './figures';
+import { chefArm, chefChop, chefGrip, drawNeck, guestFigure, guestShadow, pipFigure } from './figures';
 import { artwork, drawPipHead, sprite, glint, portraits } from './art';
 import {
   FLAMING_EYES_HEART_THRESHOLD,
@@ -43,6 +44,7 @@ import {
 
 export interface PartyRenderOptions {
   destination?: TableState;
+  walker?: WalkingMember;
   showColorBadges: boolean;
   monochrome?: boolean;
 }
@@ -1248,7 +1250,12 @@ export function drawChefUpperBody(
     const raised = cooking || action === 'celebrate' || action === 'plating';
     chefArm(ctx, suit, -1, cooking ? chefChop(timeSec) : 30, cooking);
     chefArm(ctx, suit, 1, raised ? 12 : 30, raised);
-    sprite(ctx, 'heads', 15, 0, -6, HEAD_SIZE);
+    ctx.save();
+    try {
+      ctx.translate(0, 73);
+      drawNeck(ctx, '#fcad77', 10);
+    } finally { ctx.restore(); }
+    sprite(ctx, 'heads', 15, 0, -11, HEAD_SIZE);
     return;
   }
   // Slate-blue double-breasted chef coat torso
@@ -2490,6 +2497,41 @@ function drawCustomerMember(
 
 const STANDING_FEET_ANCHOR_OFFSET_Y = 22;
 
+interface WalkingMember {
+  index: number;
+  x: number;
+  y: number;
+  left: boolean;
+  sit: number;
+}
+
+export function walkingMembers(party: CustomerParty, table?: TableState): WalkingMember[] {
+  const walk = party.walk!;
+  const members: WalkingMember[] = [];
+  for (let index = 0; index < walk.tracks.length; index++) {
+    const track = walk.tracks[index];
+    const t = party.stateTimer;
+    const end = track.at(-1)!.at;
+    if (!walk.boarding && t >= end) continue;
+    const pos = samplePath(track, t);
+    const seat = table && seatAnchor(table, table.seatOffsets[index]);
+    const transition = walk.boarding ? t - end : track[0].at - t;
+    const f = seat ? clamp(transition / SIT_SECONDS, 0, 1) : 0;
+    const sit = f * f * (3 - 2 * f);
+    // The final bend onto the cushion stays on the guest’s side of the
+    // booth. The shirt, face and shoes keep the same scale throughout.
+    if (walk.boarding && sit >= 1) continue;
+    const y = pos.y + 16;
+    members.push({
+      index, x: pos.x,
+      y: table && seat ? y + (table.pos.y + seat.y + 47 * FIGURE_SCALE - y) * sit : y,
+      left: seat && sit > 0 ? seat.x > 0 : pos.dx < 0,
+      sit,
+    });
+  }
+  return members;
+}
+
 export function drawStandingParty(
   ctx: CanvasRenderingContext2D,
   party: CustomerParty,
@@ -2522,28 +2564,20 @@ export function drawStandingParty(
   const { isFlashing, hasFlamingEyes } = resolvePartyMoodFlags(party);
   const angry = hasFlamingEyes || isFlashing || party.moodTier === 'annoyed';
   const distance = Math.hypot(party.targetPos.x - px, party.targetPos.y - py);
-  const toBooth = party.state === 'WALKING_TO_TABLE' && opts.destination;
-  const sit = toBooth ? clamp(1 - distance / 185, 0, 1) : 0;
-  const blend = sit * sit * (3 - 2 * sit);
-  const slot = toBooth ? clamp((py - 260) / 82, 0, 4) : party.queueSlot;
-  const stepOff = toBooth ? clamp(party.stateTimer / .38, 0, 1) : 0;
   const atDoor = party.state === 'ARRIVING' ? clamp(1 - party.stateTimer / .4, 0, 1)
-    : inLine || toBooth ? 0 : clamp(1 - distance / 125, 0, 1);
-  const members = Array.from({ length: count }, (_, index) => {
-    const line = lineMember(count, slot, index);
-    const seat = toBooth && seatAnchor(toBooth, toBooth.seatOffsets[index]);
-    // The same member index, outfit and color follow each guest from
-    // their spot in line to the matching painted cushion.
-    const side = index - (count - 1) / 2;
-    const strideX = line.x + (side * 36 - line.x) * stepOff;
-    const strideY = line.y + (side * 9 - line.y) * stepOff;
-    const x = Math.max(20, px + strideX * (1 - atDoor) * (1 - blend) + (seat ? seat.x * blend : 0));
-    const y = py + 41 + strideY * (1 - blend) + (seat ? seat.y * blend : 0) + index * 33 * atDoor;
-    return {index, x, y};
-  });
+    : inLine ? 0 : clamp(1 - distance / 125, 0, 1);
+  const members = opts.walker ? [opts.walker] : party.walk ? walkingMembers(party, opts.destination)
+    : Array.from({ length: count }, (_, index) => {
+      const line = lineMember(count, party.queueSlot, index);
+      return {
+        index, x: Math.max(20, px + line.x * (1 - atDoor)),
+        y: py + 41 + line.y + index * 33 * atDoor,
+        left: inLine ? index % 2 === 1 : party.facing === 'left', sit: 0,
+      };
+    });
   members.sort((a, b) => a.y - b.y);
   const illustrated = typeof ctx.drawImage === 'function' && artwork('heads') && artwork('outfits');
-  for (const {index, x, y} of members) {
+  for (const {index, x, y, left, sit} of members) {
     const color = party.seatColors[index] ?? party.seatColors[0] ?? 'red';
     if (!illustrated) {
       drawCustomerMember(ctx, party, x, y, FIGURE_SCALE, color, party.facing, false, timeSec, opts);
@@ -2561,9 +2595,8 @@ export function drawStandingParty(
         ctx.fill();
         glint(ctx, -22, -60, 5 + 2 * Math.sin(timeSec * 4));
       }
-      const left = inLine ? index % 2 === 1 : blend > .72 ? x > px : party.facing === 'left';
       ctx.scale(left ? -FIGURE_SCALE : FIGURE_SCALE, FIGURE_SCALE);
-      guestFigure(ctx, party, index, color, timeSec + index * .23, false,
+      guestFigure(ctx, party, index, color, timeSec + index * .23, sit >= .66,
         ARCHETYPE_STYLES[party.archetype].skin, angry);
       if (angry && index === 0) drawSteamWisps(ctx, -13, -99, timeSec * 1000, 2, 1.1);
       if (isFlashing && Math.sin(timeSec * 18) > 0) {
@@ -2602,6 +2635,8 @@ export function drawSeatedPartyMembers(
 
   const memberScale = FIGURE_SCALE;
   for (const { index, offset } of indexed) {
+    const track = party.walk?.tracks[index];
+    if (track && party.stateTimer < track.at(-1)!.at + SIT_SECONDS) continue;
     const color = party.seatColors[index] ?? party.seatColors[0] ?? 'red';
     const facing: FacingDir = safeNum(offset.x) < 0 ? 'right' : 'left';
     if (typeof ctx.drawImage === 'function' && artwork('heads') && artwork('outfits')) {

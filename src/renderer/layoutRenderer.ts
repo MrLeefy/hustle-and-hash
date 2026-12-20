@@ -2306,7 +2306,7 @@ export function drawBoothComposite(
   }
 
   // 3. Seated Party Members (strictly between cushions and tabletop, locked to booth shake!)
-  if (seatedParty && isPartySeatedAtBooth(seatedParty)) {
+  if (seatedParty && (isPartySeatedAtBooth(seatedParty) || seatedParty.walk?.boarding)) {
     ctx.save();
     try {
       ctx.translate(safeNum(shakeOffset.x), safeNum(shakeOffset.y));
@@ -2406,6 +2406,50 @@ export function drawBoothComposite(
       ctx.lineWidth=1.3; ctx.strokeStyle='#ab7361'; ctx.stroke();
       traceEllipsePath(ctx,x,y,6,4);
       ctx.strokeStyle='#c9c6c0'; ctx.stroke();
+    }
+  }
+  if (seatedParty && !isWrecked && (seatedParty.state === 'READING_MENU' ||
+      seatedParty.state === 'READY_TO_ORDER' || seatedParty.state === 'WAITING_FOR_FOOD' ||
+      seatedParty.walk?.boarding)) {
+    const remaining = seatedParty.walk?.boarding ? seatedParty.stateDuration - seatedParty.stateTimer : 0;
+    const laid = clamp(1 - remaining / .36, 0, 1);
+    // Rolled napkins, forks and menus slide in from the service side.
+    if (laid > 0) {
+      const rows = table.capacity / 2;
+      for (let i = 0; i < seatedParty.size; i++) {
+        const dir = i < rows ? -1 : 1;
+        const x = tx + dir * (tableW / 2 - 10) * laid;
+        const y = ty + (i % rows - (rows - 1) / 2) * 18 +
+          Math.sign(table.servicePos.y - table.pos.y) * (1 - laid) * 16 - 4;
+        ctx.save();
+        try {
+          ctx.globalAlpha *= laid;
+          ctx.translate(x, y);
+          ctx.rotate(dir * .14);
+          drawInkedRoundedRect(ctx, -5, -8, 10, 16, 2.5, {
+            fill: '#41bcb4', shadow: '#217280', highlight: '#bdf5db', lineWidth: 1.15,
+          });
+          ctx.strokeStyle = '#453043';
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.moveTo(0, 5);
+          ctx.lineTo(0, -4);
+          ctx.stroke();
+          ctx.lineWidth = 1.25;
+          ctx.strokeStyle = '#fff6df';
+          ctx.stroke();
+          for (const dx of [-1.6, 0, 1.6]) {
+            ctx.beginPath();
+            ctx.moveTo(dx, -7);
+            ctx.lineTo(dx, -4);
+            ctx.lineTo(0, -3);
+            ctx.stroke();
+          }
+        } finally { ctx.restore(); }
+      }
+      if (remaining > 0 && seatedParty.archetype !== 'fizz') {
+        sprite(ctx, 'service', 9, tx, ty - 7, 22 * laid, 18 * laid);
+      }
     }
   }
   // Tabletop State Content (Eating Plates / Check / Dirty Dishes / Wrecked)

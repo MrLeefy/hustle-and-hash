@@ -13,6 +13,7 @@ import {
   drawPaparazzi,
   drawSlingshotProjectiles,
   drawStandingParty,
+  walkingMembers,
   drawVipBossAttack,
 } from './characterRenderer';
 import {
@@ -348,6 +349,19 @@ export class CanvasRenderer implements GameCanvasRenderer {
         // Unseated / Queue / Walking / Escaping / Leaving Parties
         for (const party of state.parties) {
           if (isPartySeatedAtBooth(party)) continue;
+          if (party.walk) {
+            const tableId = party.assignedTableId ?? party.walk.departingFrom;
+            const table = state.tables.find(t => t.id === tableId);
+            for (const walker of walkingMembers(party, table)) {
+              drawList.push({
+                sortY: walker.y, subOrder: 30,
+                draw: () => drawStandingParty(ctx, party, timeSec, {
+                  walker, showColorBadges, monochrome: powerOutage,
+                }),
+              });
+            }
+            continue;
+          }
           drawList.push({
             sortY: party.pos.y + 22,
             subOrder: 30,
@@ -370,7 +384,7 @@ export class CanvasRenderer implements GameCanvasRenderer {
           });
         }
 
-        // Pip (leaps cleanly OVER booths when Fast Pip table-vaulting!)
+        // Pip stands at the same floor depth as the guests.
         drawList.push({
           sortY:
             state.waitress.isVaulting || state.waitress.animState === 'vault'

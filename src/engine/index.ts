@@ -28,10 +28,13 @@ export {
 export {
   OBSTACLE_MARGIN_PX,
   CORNER_EPSILON_PX,
-  VAULT_BOX_PAD_PX,
   buildVenueObstacles,
   computePath,
   hasLineOfSight,
+  type ObstacleRect,
+} from './navigation';
+
+export {
   computeWaitressSpeed,
   createInitialWaitressState,
   hasFreeHand,
@@ -45,7 +48,6 @@ export {
   countUncommittedMenusAtTail,
   hasPendingTicketAtTail,
   stepWaitress,
-  type ObstacleRect,
 } from './pathfinding';
 
 export {

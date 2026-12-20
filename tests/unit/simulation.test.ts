@@ -416,9 +416,11 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
     const files = fs.readdirSync(engineDir).filter((f) => f.endsWith('.ts'));
     expect(files.sort()).toEqual([
       'customers.ts',
+      'guestWalk.ts',
       'hazards.ts',
       'index.ts',
       'kitchen.ts',
+      'navigation.ts',
       'pathfinding.ts',
       'rng.ts',
       'scoring.ts',

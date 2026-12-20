@@ -1065,7 +1065,7 @@ describe('5. Upgrades, Decor, Boosts & Pip Hats', () => {
       expect(BOOSTS[id].costCoins).toBeGreaterThan(0);
       expect(BOOST_EFFECTS[id]).toBeDefined();
     }
-    expect(BOOST_EFFECTS.fast_waitress.canVaultTables).toBe(true);
+    expect(BOOST_EFFECTS.fast_waitress.canVaultTables).toBe(false);
     expect(BOOST_EFFECTS.carry_four.maxHands).toBe(4);
     expect(BOOST_EFFECTS.order_slingshot.slingshotActive).toBe(true);
     expect(BOOST_EFFECTS.patient_people.jinxGusChat).toBe(true);

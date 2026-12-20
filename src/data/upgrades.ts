@@ -513,7 +513,7 @@ export const BOOSTS: Readonly<Record<BoostId, BoostConfig>> = {
     id: 'fast_waitress',
     name: 'Fast Pip',
     shortLabel: 'Fast Pip',
-    description: 'Boosts Pip’s speed by 45% and lets her vault straight over booths to her target.',
+    description: 'Pip moves 45% faster through the aisles between booths.',
     costCoins: 75,
     iconKey: 'boost_fast_waitress',
   },
@@ -546,7 +546,7 @@ export const BOOSTS: Readonly<Record<BoostId, BoostConfig>> = {
 export const BOOST_LIST: readonly BoostConfig[] = Object.values(BOOSTS);
 
 export const BOOST_EFFECTS: Readonly<Record<BoostId, BoostEffectModifiers>> = {
-  fast_waitress: { waitressSpeedMult: FAST_WAITRESS_SPEED_MULT, canVaultTables: true },
+  fast_waitress: { waitressSpeedMult: FAST_WAITRESS_SPEED_MULT, canVaultTables: false },
   carry_four: { maxHands: CARRY_FOUR_HANDS },
   order_slingshot: { slingshotActive: true },
   patient_people: { patienceDecayMult: PATIENT_PEOPLE_DECAY_MULT, jinxGusChat: true },
