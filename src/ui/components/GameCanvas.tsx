@@ -110,6 +110,8 @@ function checkIsPortraitNarrow(): boolean {
   return window.innerWidth < window.innerHeight;
 }
 
+const CAMERA_TIP_KEY = 'hustle_hash_camera_tip_dismissed';
+
 export function GameCanvas({
   shiftInstanceId,
   levelId,
@@ -143,7 +145,10 @@ export function GameCanvas({
   const guideTarget = useRef<string | undefined>(undefined);
   guideTarget.current = guide?.highlightTargetId;
   const [isPortraitNarrow, setIsPortraitNarrow] = useState<boolean>(checkIsPortraitNarrow);
-  const [rotateBannerDismissed, setRotateBannerDismissed] = useState<boolean>(false);
+  const [rotateBannerDismissed, setRotateBannerDismissed] = useState(() => {
+    try { return localStorage.getItem(CAMERA_TIP_KEY) === '1'; }
+    catch { return false; }
+  });
 
   const colorblindRef = useRef<boolean>(save.settings.colorblindPatterns);
   colorblindRef.current = save.settings.colorblindPatterns;
@@ -163,7 +168,10 @@ export function GameCanvas({
   const dragPreviewRef = useRef<DragPreviewState | null>(null);
   const hoveredTargetRef = useRef<HitTarget | null>(null);
   const playable = hudState.status === 'active' || hudState.status === 'last_call';
-  const { zoom, controls: camera } = useRoomCamera(canvasRef, playable, isPortraitNarrow, dragRef, hoveredTargetRef, run.initial.views);
+  const deepBooths = run.initial.state.tables.some(t => t.capacity === 6 && t.pos.y > 500);
+  const { zoom, controls: camera } = useRoomCamera(
+    canvasRef, playable, isPortraitNarrow, dragRef, hoveredTargetRef, deepBooths, run.initial.views,
+  );
   const doubleTapRef = useRef<DoubleTapTracker | null>(null);
   const renderTimeMsRef = useRef(run.initial.state.elapsedSec * 1000);
   const nextCheckpointAt = useRef(0);
@@ -890,7 +898,10 @@ export function GameCanvas({
         onPause={handlePause}
         onToggleSfx={onToggleSfx}
         onToggleBgm={onToggleBgm}
-        onDismissPortraitBanner={() => setRotateBannerDismissed(true)}
+        onDismissPortraitBanner={() => {
+          setRotateBannerDismissed(true);
+          try { localStorage.setItem(CAMERA_TIP_KEY, '1'); } catch { /* session only */ }
+        }}
       />
 
       {!isTerminal && hudState.status !== 'paused' && (

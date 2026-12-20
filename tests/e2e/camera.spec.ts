@@ -6,6 +6,7 @@ import {
   isSeatReadyInLine,
   launchLevel,
   openGame,
+  seedProfile,
   tapSeatParty,
   waitForEntityBound,
   waitForSnapshot,
@@ -113,5 +114,52 @@ test('Portrait framing, station shortcuts and rotation preserve a live shift @ca
   await page.setViewportSize({ width: 375, height: 667 });
   await expect(fit).toContainText('2.4×');
   expect((await getSnapshot(page)).tables[0].occupiedByPartyId).toBe(party.id);
+  assertZeroRuntimeErrors(telemetry);
+});
+
+test('Small landscape HUD fits and the camera hint stays dismissed after reopening @camera', async ({page}) => {
+  const telemetry = attachTelemetry(page);
+  await openGame(page);
+  await launchLevel(page, 'hustle_hash_1');
+  for (const width of [568, 667, 844]) {
+    await page.setViewportSize({width, height: 320});
+    await expect.poll(() => page.locator('.game-hud').evaluate(bar => {
+      const band = bar.getBoundingClientRect();
+      return [...bar.querySelectorAll<HTMLElement>('.hud-group, .hud-pill, .hud-star-module, .hud-btn')].every(el => {
+        const rect = el.getBoundingClientRect();
+        return rect.top >= 0 && rect.bottom <= band.bottom && rect.right <= innerWidth &&
+          el.scrollWidth <= el.clientWidth + 1;
+      });
+    })).toBe(true);
+  }
+  await page.setViewportSize({width: 375, height: 667});
+  await page.getByTestId('btn-dismiss-rotate').click();
+  await page.getByTestId('btn-pause').click();
+  await page.reload();
+  await page.getByTestId('btn-continue-shift').click();
+  await expect(page.getByTestId('hud-clock')).toBeVisible();
+  await expect(page.getByTestId('btn-view-line')).toBeVisible();
+  await expect(page.getByTestId('portrait-rotate-banner')).toBeHidden();
+  assertZeroRuntimeErrors(telemetry);
+});
+
+test('A snack request above a six-top selects that table in Fit view @camera', async ({page}, info) => {
+  const telemetry = attachTelemetry(page);
+  await seedProfile(page, {
+    unlockedVenues: ['hustle_hash', 'lagoon_luau'], unlockLevels: ['lagoon_luau_11'],
+  }, {seed: 1005});
+  await launchLevel(page, 'lagoon_luau_11');
+  const line = await waitForSnapshot(page, s => s.waitingParties.some(isSeatReadyInLine), 8000);
+  const tableId = 'table_4';
+  await tapSeatParty(page, line.waitingParties.find(isSeatReadyInLine)!.id, tableId);
+  await waitForSnapshot(page, s => s.tables[3].partyState === 'READY_TO_ORDER', 10000);
+  const booth = await waitForEntityBound(page, 'table', tableId);
+  const scale = booth.width / 136;
+  const x = booth.cx + 23 * scale;
+  const y = booth.cy - 110 * scale;
+  if (info.project.use.hasTouch) await page.touchscreen.tap(x, y);
+  else await page.mouse.click(x, y);
+  await waitForSnapshot(page, s => s.waitress.hands.some(
+    item => item.kind === 'ORDER_TICKET' && item.tableId === tableId), 5000);
   assertZeroRuntimeErrors(telemetry);
 });

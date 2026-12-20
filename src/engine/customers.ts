@@ -122,7 +122,10 @@ export function createInitialTables(venueId: VenueId, tableCount: number): Table
     pos: { x: slot.pos.x, y: slot.pos.y },
     size: { width: slot.size.width, height: slot.size.height },
     servicePos: { x: slot.servicePos.x, y: slot.servicePos.y },
-    seatOffsets: slot.seatOffsets.map((o) => ({ x: o.x, y: o.y })),
+    // Pair opposite seats, starting in the middle of a six-top. Store this
+    // order once so paths, paint, meals and individual patience stay in sync.
+    seatOffsets: slot.seatOffsets.map(o => ({ ...o }))
+      .sort((a, b) => Math.abs(a.y) - Math.abs(b.y) || a.y - b.y || a.x - b.x),
     tableColors: Array<SeatColor | null>(slot.capacity).fill(slot.initialColor),
     colorStreak: slot.initialColor !== null ? 1 : 0,
     cleanState: 'clean',

@@ -216,6 +216,18 @@ describe('Full groups and touch guidance', () => {
     }
   });
 
+  it('routes both raised snack and order prompts to their booth', () => {
+    const s = stepSimulation(shift(), 5);
+    const table = s.tables[2];
+    const p = s.parties[0];
+    Object.assign(p, { assignedTableId: table.id, state: 'READY_TO_ORDER',
+      snackRequested: true, snackRequestedDishId: 'ds_key_lime_tart' });
+    table.occupiedByPartyId = p.id;
+    for (const x of [-21, 23]) {
+      expect(hitTestWorld(s, table.pos.x + x, table.pos.y - 97, .52)?.id).toBe(table.id);
+    }
+  });
+
   it('guides the first seat, lets floor taps deselect and makes order bubbles tappable', () => {
     let s = shift();
     expect(firstServiceHint(s)?.body).toMatch(/floor/);

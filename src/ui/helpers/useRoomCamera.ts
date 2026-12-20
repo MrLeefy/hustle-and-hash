@@ -25,6 +25,7 @@ export function useRoomCamera(
   portrait: boolean,
   dragging: RefObject<unknown>,
   hover: RefObject<HitTarget | null>,
+  deepBooths: boolean,
   initial?: RoomViews,
 ) {
   const view = useRef(OVERVIEW);
@@ -41,7 +42,7 @@ export function useRoomCamera(
     function move(request: number, from?: Vec2, to?: Vec2) {
       const rect = canvas.current?.getBoundingClientRect();
       if (!rect?.width || !rect.height) return;
-      const base = diningViewport(computeViewport(rect.width, rect.height, window.devicePixelRatio));
+      const base = diningViewport(computeViewport(rect.width, rect.height, window.devicePixelRatio), deepBooths);
       const center = from ?? { x: rect.width / 2, y: rect.height / 2 };
       const next = moveCamera(base, view.current, request, center, to ?? center);
       if (next.zoom !== view.current.zoom) setZoom(next.zoom);
@@ -125,9 +126,9 @@ export function useRoomCamera(
         ...saved.current,
         [orientation.current ? 'portrait' : 'landscape']: view.current,
       }),
-      project: (base: ViewportTransform) => cameraViewport(diningViewport(base), view.current),
+      project: (base: ViewportTransform) => cameraViewport(diningViewport(base, deepBooths), view.current),
     };
-  }, [canvas, dragging, hover]);
+  }, [canvas, dragging, hover, deepBooths]);
 
   // Each orientation keeps its own framing when the device turns.
   useLayoutEffect(() => {

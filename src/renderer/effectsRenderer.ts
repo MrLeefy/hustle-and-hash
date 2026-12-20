@@ -1,4 +1,4 @@
-import { lineMember, lineOffset, lineWidth, seatAnchor } from './figureLayout';
+import { boothPrompts, lineMember, lineOffset, lineWidth, seatAnchor } from './figureLayout';
 import { artwork, sprite } from './art';
 import {
   HUD_SAFE_TOP_Y,
@@ -1851,17 +1851,10 @@ export function drawSpeechBubbles(
         party.assignedTableId !== null ? tableById.get(party.assignedTableId) ?? null : null;
       const px = safeNum(party.pos.x);
       const py = safeNum(party.pos.y);
-      const tx = table ? safeNum(table.pos.x) : px;
-      const ty = table ? safeNum(table.pos.y) : py;
-      const tw = table ? Math.max(0, safeNum(table.size.width, 108)) : 108;
-      const th = table ? Math.max(0, safeNum(table.size.height, 84)) : 84;
-
-      const baseAnchorX =
-        table && HEART_VISIBLE_SEATED_STATES.has(party.state) ? tx : px;
-      const baseAnchorY =
-        table && HEART_VISIBLE_SEATED_STATES.has(party.state)
-          ? ty - th * 0.5 - 24
-          : py - 52;
+      const prompts = table && HEART_VISIBLE_SEATED_STATES.has(party.state)
+        ? boothPrompts(table, party) : undefined;
+      const baseAnchorX = prompts?.x ?? px;
+      const baseAnchorY = prompts?.y ?? py - 52;
       const bob = Math.sin(timeSec * 4.5 + baseAnchorX * 0.03) * 2.5;
       const pop = springPop(party.stateTimer, 0.18);
       const lineY = py + lineOffset(party.queueSlot);
@@ -2124,16 +2117,9 @@ export function drawSpeechBubbles(
         }
       }
 
-      // Secondary Snack Request Bubble (Venue 2+, offset cleanly on table top-right)
-      if (
-        table &&
-        party.snackRequested &&
-        !party.snackServed &&
-        party.snackRequestedDishId &&
-        HEART_VISIBLE_SEATED_STATES.has(party.state)
-      ) {
-        const sx = clamp(tx + tw * 0.44, 42, WORLD_WIDTH - 42);
-        const sy = Math.max(HUD_SAFE_TOP_Y + 22, ty - 46 + bob * 0.8);
+      if (prompts?.snackX != null && party.snackRequestedDishId) {
+        const sx = clamp(prompts.snackX, 42, WORLD_WIDTH - 42);
+        const sy = Math.max(HUD_SAFE_TOP_Y + 22, prompts.y + bob * 0.8);
         drawBubbleShell(ctx, sx, sy, 34, 28, {
           fill: '#FFF3D1',
           stroke: '#FFB703',

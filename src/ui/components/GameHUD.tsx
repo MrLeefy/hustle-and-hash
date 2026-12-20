@@ -21,6 +21,25 @@ export interface GameHUDProps {
   onDismissPortraitBanner: () => void;
 }
 
+// Keep the action and progress together even on short landscape screens.
+function shortGoal(state: GameState, progress: string) {
+  const goal = state.objective;
+  switch (goal.type) {
+    case 'serve_parties': return 'Serve ' + progress;
+    case 'color_matches': return 'Match ' + progress;
+    case 'serve_coffees': return 'Coffee ' + progress;
+    case 'serve_snacks': return 'Snacks ' + progress;
+    case 'clean_spills': return 'Clean ' + progress;
+    case 'shield_rockets': return 'Shield ' + progress;
+    case 'action_chain': return 'Chain ' + goal.current + '/' + goal.target;
+    case 'satisfy_vip':
+      if (goal.completed || goal.failed) return progress;
+      return goal.current > 0 ? 'VIP ' + progress : 'VIP ≥ ' + goal.target + '♥';
+    case 'survive_waves': return 'Wave ' + state.endlessWave;
+    case 'no_walkouts': return progress;
+  }
+}
+
 export function GameHUD({
   state,
   sfxMuted,
@@ -42,6 +61,9 @@ export function GameHUD({
     : endlessCfg
       ? `Endless · ${venue.name}`
       : venue.name;
+
+  const shortShift = careerLevel
+    ? (state.levelId.startsWith('extreme_') ? 'EX ' : 'S') + careerLevel.shiftNumber : '∞';
 
   const [star1, star2, star3] = state.starThresholds;
   const maxThreshold = Math.max(1, star3);
@@ -143,15 +165,17 @@ export function GameHUD({
             data-completed={String(objectiveDisp.isComplete)}
             title={`${state.objective.label}: ${objectiveDisp.progressText}`}
           >
-            <span>{objectiveDisp.progressText}</span>
-            <span style={{ opacity: 0.78, fontWeight: 700 }}>{state.objective.label}</span>
+            <span className="hud-compact">{shortGoal(state, objectiveDisp.progressText)}</span>
+            <span className="hud-full">{objectiveDisp.progressText}</span>
+            <span className="hud-full" style={{ opacity: 0.78, fontWeight: 700 }}>{state.objective.label}</span>
           </div>
         </div>
 
         {/* Top-Center: Shift Label + Clock / Last Call */}
         <div className="hud-group hud-center" data-closing={closing}>
           <div className="hud-pill hud-shift-label" data-testid="hud-shift-label" title={shiftLabel}>
-            {shiftLabel}
+            <span className="hud-compact">{shortShift}</span>
+            <span className="hud-full">{shiftLabel}</span>
           </div>
           {floorOnly ? (
             <button

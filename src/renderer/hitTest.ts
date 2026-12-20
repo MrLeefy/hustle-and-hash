@@ -1,5 +1,5 @@
 import { platePose } from './platePose';
-import { lineOffset, lineWidth } from './figureLayout';
+import { boothPrompts, lineOffset, lineWidth } from './figureLayout';
 import {
   HUD_SAFE_TOP_Y,
   MIN_HITBOX_SIZE,
@@ -877,6 +877,18 @@ export function hitTestWorld(
   // Preserve exact hit priority. In the gaps, include the full group,
   // speech bubble and a thumb-sized margin around small station buttons.
   if (tapScale && tapScale > 0) {
+    // Check visible requests first. On a six-top the top of an order bubble
+    // can reach the padding around the row above it.
+    for (const table of state.tables) {
+      if (!table.occupiedByPartyId) continue;
+      const party = state.parties.find(p => p.id === table.occupiedByPartyId);
+      if (!party || party.state === 'WALKING_TO_TABLE') continue;
+      const { x, y, half, snackX } = boothPrompts(table, party);
+      if (Math.abs(worldY - y) <= 28 && worldX >= x - half - 8 &&
+          worldX <= (snackX == null ? x + half : snackX + 17) + 8) {
+        return { kind: 'table', id: table.id, worldPos: { ...table.pos } };
+      }
+    }
     const booth = state.tables.find(t => onBoothArtwork(t, worldX, worldY));
     if (booth) return { kind: 'table', id: booth.id, worldPos: { ...booth.pos } };
 

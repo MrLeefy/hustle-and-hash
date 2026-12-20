@@ -2366,6 +2366,7 @@ canvas {
 .hud-clean::after { content: ''; position: absolute; inset: 50% 0 auto; height: 44px; transform: translateY(-50%); }
 .hud-clean:active { transform: translateY(1px); }
 .hud-clean:disabled { cursor: default; background: #b6f2e0; border-color: #74dfcb; }
+.hud-compact { display: none; }
 
 @media (max-width: 1050px) {
   .equipped-label { display:none; }
@@ -2417,6 +2418,36 @@ canvas {
   .modal-footer .btn-enamel { padding:5px 10px; font-size:13px; }
   .modal-body .btn-enamel { white-space:normal; }
 }
+/* Leave room for long VIP goals, high scores and the last-call controls. */
+@media (max-width: 1050px), (max-height: 460px) {
+  .hud-goal-pill .hud-full { display: none; }
+  .hud-goal-pill .hud-compact { display: inline; }
+  .hud-pill.hud-goal-pill { max-width: none; flex-shrink: 0; font-size: 12px; }
+  .hud-pill.hud-clock { flex-shrink: 0; font-size: 14px; }
+  .game-hud .hud-controls button { width: 44px; padding-inline: 0; }
+}
+@media (orientation: landscape) and (max-width: 909px) {
+  .game-hud { gap: 4px; padding-inline: 4px; }
+  .hud-pill.hud-shift-label { max-width: 17vw; white-space: normal; font-size: 11px; }
+  .game-hud .hud-pill, .hud-color-wheel { padding: 2px 5px; gap: 3px; border-width: 2px; }
+  .hud-star-module { padding: 2px 5px; gap: 5px; }
+  .hud-star-track { width: 64px; }
+  .hud-score-val { min-width: 0; font-size: 13px; }
+}
+@media (orientation: landscape) and (max-width: 799px) {
+  .hud-shift-label .hud-full { display: none; }
+  .hud-shift-label .hud-compact { display: inline; }
+}
+@media (orientation: landscape) and (max-width: 735px), (orientation: portrait) and (max-width: 365px) {
+  .hud-star-module { flex-direction: column; gap: 1px; padding: 1px 5px; border-radius: 9px; }
+  .hud-score-val { min-width: 0; font-size: 12px; line-height: 1; }
+  .hud-star-track { height: 10px; width: 63px; }
+  .hud-star-pip { font-size: 10px; }
+  .game-hud .hud-pill, .hud-color-wheel { font-size: 11px; padding-inline: 4px; }
+  .game-hud .hud-clock { font-size: 12px; }
+  .hud-group { gap: 3px; }
+}
+
 @media (prefers-reduced-motion:reduce) {
   *, *::before, *::after { animation:none !important; transition:none !important; }
 }

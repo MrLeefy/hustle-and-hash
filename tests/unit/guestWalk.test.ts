@@ -31,6 +31,21 @@ function verifyPath(state: GameState, path: Footpath, pip: boolean) {
 }
 
 describe('Escorting each guest through the aisle', () => {
+  it('seats each pair face to face at every booth size without moving a cushion', () => {
+    const tables = shift('lagoon_luau').tables;
+    expect(new Set(tables.map(t => t.capacity))).toEqual(new Set([2, 4, 6]));
+    for (const table of tables) {
+      const seen = new Set<number>();
+      for (let i = 0; i < table.capacity; i += 2) {
+        const left = table.seatOffsets[i], right = table.seatOffsets[i + 1];
+        expect(left.x).toBeLessThan(0);
+        expect(right).toEqual({ x: -left.x, y: left.y });
+        expect(seen.has(left.y)).toBe(false);
+        seen.add(left.y);
+      }
+    }
+  });
+
   for (const venue of Object.keys(VENUE_LAYOUTS) as VenueId[]) {
     it(venue + ' routes every line slot to every cushion and back out to the door', () => {
       const state = shift(venue);

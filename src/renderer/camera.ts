@@ -15,16 +15,18 @@ function axisOffset(size: number, span: number, center: number): number {
 
 // Fit the working floor from the top of the kitchen to the bottom
 // patience meters. Center any crop on the line, pass and dish bin.
-export function diningViewport(base: ViewportTransform): ViewportTransform {
+export function diningViewport(base: ViewportTransform, deepBooths = false): ViewportTransform {
   const { cssWidth, cssHeight } = base;
   if (cssWidth < cssHeight) return base;
-  const scale = Math.min(cssWidth / 1210, cssHeight / 610);
+  // Six-tops on the lower row have a third pair of guests. Their shoes
+  // reach world y=668. Keep the tighter framing everywhere else.
+  const scale = Math.min(cssWidth / 1210, cssHeight / (deepBooths ? 650 : 610));
   const width = cssWidth / scale;
   const height = cssHeight / scale;
   return {
     ...base, scale,
     offsetX: Math.max(0, (width - WORLD_WIDTH) / 2) * scale,
-    offsetY: Math.max(-29, (height - WORLD_HEIGHT) / 2) * scale,
+    offsetY: Math.max(deepBooths ? -26 : -29, (height - WORLD_HEIGHT) / 2) * scale,
   };
 }
 

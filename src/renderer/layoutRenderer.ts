@@ -2631,10 +2631,10 @@ export function drawBoothComposite(
   // Keep place settings and meals aligned with the actual seat order, even
   // for a smaller party in a larger booth. Leave the number plaque clear.
   const plateX = table.capacity === 2 ? 11.5 : table.capacity === 4 ? 13.5 : 15;
-  const rowSpacing = table.capacity === 6 ? 19 : 24;
-  const rows = table.capacity / 2;
+  // Use the actual cushion row, including older saves with side-first seats.
+  const rowOffset = table.capacity === 6 ? 19 : 12;
   const settingX = (i: number) => Math.sign(table.seatOffsets[i].x) * plateX;
-  const settingY = (i: number) => ty + (i % rows - (rows - 1) / 2) * rowSpacing - 2;
+  const settingY = (i: number) => ty + Math.sign(table.seatOffsets[i].y) * rowOffset - 2;
   traceRoundedRectPath(ctx,tx-tableW/2+3,ty-tableH/2+3,tableW-6,tableH-6,6);
   ctx.lineWidth=1.3;
   ctx.strokeStyle='#a15c455c';

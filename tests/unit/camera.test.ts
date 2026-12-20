@@ -1,11 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_ZOOM, OVERVIEW, cameraViewport, moveCamera } from '../../src/renderer/camera';
+import { MAX_ZOOM, OVERVIEW, cameraViewport, diningViewport, moveCamera } from '../../src/renderer/camera';
 import { clientToWorld, computeViewport, isValidViewport, worldToClient } from '../../src/renderer/viewport';
 
 describe('Dining room camera', () => {
   const base = computeViewport(844, 390, 2);
   const rect = { left: 0, top: 0, width: 844, height: 390 };
   const center = { x: 422, y: 195 };
+
+  it('keeps the front row of a six-top in frame on a wide phone', () => {
+    const fit = diningViewport(base, true);
+    const shoes = worldToClient(930, 668, rect, fit);
+    expect(shoes.y).toBeLessThan(rect.height);
+    expect(worldToClient(840, 150, rect, fit).y).toBeGreaterThan(36);
+    expect(clientToWorld(shoes.x, shoes.y, rect, fit).y).toBeCloseTo(668);
+    expect(diningViewport(base).scale).toBeGreaterThan(fit.scale);
+  });
 
   it('retains the world point under a moving pinch and inverts the new projection', () => {
     const from = { x: 305, y: 166 };
