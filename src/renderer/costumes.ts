@@ -133,8 +133,8 @@ export function costume(cell: number, color: SeatColor, skirt: boolean, crew = -
   }
   const size: Costume = {
     image,
-    width: crew === 3 ? 50 : crew >= 0 ? 40 : cell === 10 ? 49 : skirt ? 43 : 39,
-    height: crew === 3 ? 40 : crew >= 0 ? 44 : skirt ? 45 : 36,
+    width: crew === 3 ? 54 : crew >= 0 ? 40 : cell === 10 ? 59 : skirt ? 43 : 39,
+    height: crew === 3 ? 40 : crew >= 0 ? 44 : skirt ? 45 : cell === 10 ? 38 : 36,
     top: crew === 3 ? 3.5 : crew >= 0 ? -64.5 : -65,
   };
   const [left, right] = cuts[index];

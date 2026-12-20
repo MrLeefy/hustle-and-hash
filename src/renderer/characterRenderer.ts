@@ -1255,7 +1255,7 @@ export function drawChefUpperBody(
       ctx.translate(0, 73);
       drawNeck(ctx, '#fcad77', 10);
     } finally { ctx.restore(); }
-    sprite(ctx, 'heads', 15, 0, -11, HEAD_SIZE);
+    sprite(ctx, 'heads', 15, 0, -12.6, HEAD_SIZE);
     return;
   }
   // Slate-blue double-breasted chef coat torso
