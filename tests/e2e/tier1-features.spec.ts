@@ -83,7 +83,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     assertZeroExternalAudioRequests(telemetry);
   });
 
-  test('T1-03 Hashville Venue Map exposes all 3 venues, 15 shifts, Endless & navigation', async ({ page }) => {
+  test('T1-03 Hashville Venue Map exposes all 3 venues, 90 shifts, Endless & navigation', async ({ page }) => {
     const telemetry = attachTelemetry(page);
     await seedProfile(page, ALL_VENUES_PATCH, { seed: 1003 });
 
@@ -96,6 +96,12 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
 
     for (const venueId of ['hustle_hash', 'lagoon_luau', 'moonbase_malt'] as const) {
       await selectVenue(page, venueId);
+      for (const start of [6, 11, 16, 21, 26, 1]) {
+        await page.getByTestId('shift-range-' + start).click();
+        for (let n = start; n < start + 5; ++n) {
+          await expect(page.getByTestId('level-card-' + venueId + '_' + n)).toBeVisible();
+        }
+      }
       for (const levelId of VENUE_LEVEL_IDS[venueId]) {
         await expect(page.getByTestId(`level-card-${levelId}`)).toBeVisible();
       }
@@ -107,6 +113,24 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     await assertZeroOverflow(page);
     assertZeroRuntimeErrors(telemetry);
     assertZeroExternalAudioRequests(telemetry);
+  });
+
+  test('@growth Shift 21 unlocks the seventh booth and accepts an order there', async ({ page }) => {
+    const telemetry = attachTelemetry(page);
+    const completeLevels = Object.fromEntries(Array.from({ length: 20 }, (_, i) =>
+      ['hustle_hash_' + (i + 1), { stars: 2 as const, score: 8000 }]));
+    await seedProfile(page, { completeLevels });
+    await goToVenueMap(page);
+    await expect(page.getByTestId('level-card-hustle_hash_21')).toBeEnabled();
+    await expect(page.getByTestId('level-card-hustle_hash_22')).toBeDisabled();
+    await launchLevel(page, 'hustle_hash_21');
+    const s = await waitForSnapshot(page, snap => snap.waitingParties.some(isSeatReadyInLine), 10000);
+    expect(s.tables).toHaveLength(7);
+    await tapSeatParty(page, s.waitingParties.find(isSeatReadyInLine)!.id, 'table_7');
+    await waitForSnapshot(page, snap => snap.tables[6].partyState === 'READY_TO_ORDER', 14000);
+    await clickTable(page, 'table_7');
+    await waitForSnapshot(page, snap => snap.waitress.hands.some(h => h.kind === 'ORDER_TICKET'), 6500);
+    assertZeroRuntimeErrors(telemetry);
   });
 
   test('T1-04 Pre-Shift Clipboard briefing displays Shift 1 goal, star targets & navigation', async ({ page }) => {

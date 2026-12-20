@@ -159,7 +159,7 @@ describe('1. Fresh default save & schema invariants', () => {
     expect(save.unlockedVenues).toEqual(['hustle_hash']);
 
     // All 15 canonical campaign levels present; ONLY hustle_hash_1 unlocked
-    expect(Object.keys(save.levels)).toHaveLength(15);
+    expect(Object.keys(save.levels)).toHaveLength(90);
     for (const lvl of LEVELS) {
       const progress = save.levels[lvl.id];
       expect(progress).toBeDefined();
@@ -417,7 +417,7 @@ describe('3. Corrupt & adversarial JSON sanitization', () => {
     // Zero prototype pollution
     expect(({} as { polluted?: unknown }).polluted).toBeUndefined();
     expect(({} as { pollutedRoot?: unknown }).pollutedRoot).toBeUndefined();
-    expect(Object.keys(loaded.levels)).toHaveLength(15);
+    expect(Object.keys(loaded.levels)).toHaveLength(90);
     expect(Object.hasOwn(loaded.levels, 'evil_level')).toBe(false);
 
     // Numeric clamping & recomputed totals
@@ -724,7 +724,7 @@ describe('5. Endless shift records', () => {
 
     expect(save.coins).toBe(420);
     expect(save.totalStars).toBe(0);
-    expect(Object.keys(save.levels)).toHaveLength(15);
+    expect(Object.keys(save.levels)).toHaveLength(90);
     expect(Object.hasOwn(save.levels, 'endless_hustle_hash')).toBe(false);
     expect(save.endlessRecords.hustle_hash).toEqual({
       venueId: 'hustle_hash',

@@ -35,6 +35,7 @@ import {
   BARON_CRUMB_WRECK_HEART_THRESHOLD,
   VENUES,
   VENUE_LAYOUTS,
+  tablesForShift,
   VENUE_VIP_ARCHETYPE,
   getLevelById,
   getMaxTableCapacity,
@@ -115,7 +116,7 @@ function isActivelySeated(party: CustomerParty): boolean {
 // ============================================================================
 
 export function createInitialTables(venueId: VenueId, tableCount: number): TableState[] {
-  const slots = VENUE_LAYOUTS[venueId].tables.slice(0, tableCount);
+  const slots = tablesForShift(venueId, tableCount);
   return slots.map((slot) => ({
     id: slot.id,
     tableNumber: slot.tableNumber,

@@ -312,16 +312,17 @@ function reconcileProgression(
         isVenueUnlocked = true;
       } else {
         const prevVenue = VENUES[req.previousVenueId];
-        const finalShiftId = prevVenue.shiftIds[prevVenue.shiftIds.length - 1];
-        const finalShiftDone =
-          req.requireFinalShiftCompleted && levels[finalShiftId]?.completed === true;
+        // Completing the first critic visit still opens the next restaurant.
+        const criticShiftId = prevVenue.shiftIds[4];
+        const criticShiftDone =
+          req.requireFinalShiftCompleted && levels[criticShiftId]?.completed === true;
         const prevVenueStars = prevVenue.shiftIds.reduce(
           (sum, shiftId) => sum + (levels[shiftId]?.bestStars ?? 0),
           0,
         );
         const metStarThreshold =
           req.minStarsInPreviousVenue > 0 && prevVenueStars >= req.minStarsInPreviousVenue;
-        isVenueUnlocked = finalShiftDone || metStarThreshold;
+        isVenueUnlocked = criticShiftDone || metStarThreshold;
       }
     }
 
@@ -436,7 +437,7 @@ export function sanitizeSaveData(raw: unknown, now: () => string = defaultNowIso
 
   const coins = sanitizeNonNegativeSafeInt(raw.coins);
 
-  // 1. Levels (built strictly from canonical 15 LEVELS allowlist)
+  // 1. Levels (built strictly from canonical LEVELS allowlist)
   const rawLevels = isPlainObject(raw.levels) ? raw.levels : null;
   const sanitizedLevels: Record<string, LevelProgress> = {};
   for (const lvl of LEVELS) {

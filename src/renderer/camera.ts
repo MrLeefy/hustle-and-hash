@@ -13,7 +13,21 @@ function axisOffset(size: number, span: number, center: number): number {
   return Math.min(0, Math.max(size - span, size / 2 - center));
 }
 
-/** Keep the visible area inside the room. An axis that fits stays centered. */
+// Fit the working floor from the top of the kitchen to the bottom
+// patience meters. Center any crop on the line, pass and dish bin.
+export function diningViewport(base: ViewportTransform): ViewportTransform {
+  const { cssWidth, cssHeight } = base;
+  if (cssWidth < cssHeight) return base;
+  const scale = Math.min(cssWidth / 1210, cssHeight / 610);
+  const width = cssWidth / scale;
+  const height = cssHeight / scale;
+  return {
+    ...base, scale,
+    offsetX: Math.max(0, (width - WORLD_WIDTH) / 2) * scale,
+    offsetY: Math.max(-29, (height - WORLD_HEIGHT) / 2) * scale,
+  };
+}
+
 export function cameraViewport(base: ViewportTransform, view: RoomCamera): ViewportTransform {
   if (view.zoom <= 1) return base;
   const scale = base.scale * view.zoom;

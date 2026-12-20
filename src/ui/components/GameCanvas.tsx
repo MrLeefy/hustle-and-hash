@@ -1,3 +1,4 @@
+import { UpdateNotice } from './UpdateNotice';
 import type { ShiftRun } from '../../storage/shiftCheckpoint';
 import { useRoomCamera } from '../helpers/useRoomCamera';
 import { stridePhase } from '../../renderer/figureLayout';
@@ -799,6 +800,18 @@ export function GameCanvas({
     applyAction({ type: 'SET_PAUSED', paused: true });
   }, [applyAction, clearDragState]);
 
+  function prepareUpdate() {
+    if (!stateRef.current || stateRef.current.result) return false;
+    try {
+      if (!run.prepareUpdate(stateRef.current, camera.snapshot(), window.sessionStorage)) return false;
+    } catch {
+      return false;
+    }
+    clearDragState();
+    applyAction({ type: 'SET_PAUSED', paused: true }, false);
+    return true;
+  }
+
   const handleResume = useCallback(() => {
     applyAction({ type: 'SET_PAUSED', paused: false });
   }, [applyAction]);
@@ -821,6 +834,7 @@ export function GameCanvas({
         onContextMenu={handleContextMenu}
       />
 
+      {!isTerminal && <UpdateNotice prepare={prepareUpdate} />}
       {playable && (
         <div className="room-camera" role="group" aria-label="Room view">
           {isPortraitNarrow && (

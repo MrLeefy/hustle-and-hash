@@ -215,8 +215,7 @@ export interface NextCareerLevelInfo {
 
 /**
  * Resolves the next career shift after a shift finishes, explicitly honoring
- * `save.levels[nextLevel.id]?.unlocked` across Shift 5 -> Lagoon Luau and Shift 10 -> Moonbase Malt Shop
- * venue boundaries.
+ * `save.levels[nextLevel.id]?.unlocked` when advancing to another venue after Shift 30.
  */
 export function resolveNextCareerLevel(
   result: ShiftResult,

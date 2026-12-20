@@ -1,3 +1,4 @@
+import { LEVELS } from '../../data';
 import { useEffect, useRef } from 'react';
 import { MAX_DPR } from '../../data';
 import { renderStorefrontBackdrop } from '../../renderer';
@@ -88,7 +89,7 @@ export function TitleScreen({
       <div className="title-topbar">
         {(save.totalStars > 0 || save.coins > 0) && (
           <div className="title-profile-chip" aria-label="Player progress">
-            <span>★ {save.totalStars}/45</span>
+            <span>★ {save.totalStars}/{LEVELS.length * 3}</span>
             <span>🪙 {save.coins.toLocaleString()}</span>
           </div>
         )}

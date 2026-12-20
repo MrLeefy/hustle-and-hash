@@ -1,4 +1,4 @@
-import { getEndlessById, getLevelById, VENUE_LAYOUTS, BOOST_LIST } from '../data';
+import { getEndlessById, getLevelById, BOOST_LIST } from '../data';
 import { buildDebugSnapshot, cloneGameState, dispatchAction, stepSimulation } from '../engine';
 import type { RoomCamera } from '../renderer/camera';
 import type { GameState } from '../types';
@@ -6,6 +6,20 @@ import type { GameState } from '../types';
 // A live shift belongs to this installation. It should never replace the
 // player's career save or enter the cloud merge as a new purchase.
 export const SHIFT_KEY = 'hustle_hash_shift_v1';
+
+const UPDATE_KEY = 'hustle_hash_update_resume';
+
+export function takeUpdateResume(session: Store | null, store = localStore()) {
+  try {
+    const marker = session?.getItem(UPDATE_KEY);
+    if (!marker) return false;
+    session?.removeItem(UPDATE_KEY);
+    const raw = store?.getItem(SHIFT_KEY);
+    return !!raw && JSON.parse(raw).writer === marker;
+  } catch {
+    return false;
+  }
+}
 
 export interface RoomViews {
   landscape: RoomCamera;
@@ -42,7 +56,7 @@ export function loadShift(store = localStore()): ShiftCheckpoint | null {
         !['active', 'paused', 'last_call'].includes(state.status) ||
         !Number.isFinite(state.elapsedSec) || state.elapsedSec < 0 ||
         !Number.isFinite(state.score) || !Number.isInteger(state.rngState) ||
-        state.tables.length !== VENUE_LAYOUTS[state.venueId].tables.length ||
+        state.tables.length < 4 || state.tables.length > 7 ||
         state.activeBoosts.some(id => !BOOST_LIST.some(boost => boost.id === id)) ||
         state.waitress.maxHands !== (state.activeBoosts.includes('carry_four') ? 4 : 2)) return null;
 
@@ -80,13 +94,26 @@ export function beginShift(initial: ShiftCheckpoint, store = localStore()) {
     }
   }
   function write(state: GameState, views?: RoomViews) {
-    if (!store || state.result || !ownsShift()) return;
+    if (!store || state.result || !ownsShift()) return false;
     try {
       const next = JSON.stringify({ writer, state, views });
       if (lastWrite !== next) store.setItem(SHIFT_KEY, next);
       lastWrite = next;
+      return true;
     } catch {
       // Leave the previous valid checkpoint intact on quota errors.
+      return false;
+    }
+  }
+  // Never navigate away if storage is blocked, the checkpoint is invalid,
+  // or a different tab has taken over. The marker belongs to this tab only.
+  function prepareUpdate(state: GameState, views: RoomViews, session: Store | null) {
+    if (!session || !write(state, views) || !ownsShift() || !loadShift(store)) return false;
+    try {
+      session.setItem(UPDATE_KEY, writer);
+      return session.getItem(UPDATE_KEY) === writer;
+    } catch {
+      return false;
     }
   }
   function finish() {
@@ -96,7 +123,7 @@ export function beginShift(initial: ShiftCheckpoint, store = localStore()) {
     return true;
   }
   write(initial.state, initial.views);
-  return { initial, write, finish, ownsShift };
+  return { initial, write, finish, ownsShift, prepareUpdate };
 }
 
 export type ShiftRun = ReturnType<typeof beginShift>;

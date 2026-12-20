@@ -628,6 +628,36 @@ canvas {
   font-size: 13px;
 }
 
+.shift-ranges {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: clamp(4px, .7vw, 9px);
+}
+.shift-ranges button {
+  min-height: 46px;
+  border-radius: 12px;
+  border: 2px solid #623148;
+  background: linear-gradient(#fffdf5, #f5d6ab);
+  color: #4a2432;
+  box-shadow: 0 2px #773d38;
+  cursor: pointer;
+  padding: 3px 1px;
+  display: grid;
+  place-content: center;
+  font-size: clamp(13px, 2vw, 16px);
+  line-height: 1.15;
+}
+.shift-ranges button span { font-size: 12px; font-weight: 700; }
+.shift-ranges button[data-next=true] { border-color: #cb5617; box-shadow: 0 0 0 2px #ffc147; }
+.shift-ranges button[aria-current] {
+  background: linear-gradient(#07858b, #075261);
+  border-color: #30172e;
+  color: #fff8df;
+}
+@media(max-width: 510px) {
+  .shift-ranges { grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; }
+}
+
 .shift-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -2715,4 +2745,51 @@ canvas {
 }
 @media (max-width: 360px) {
   .map-topbar .bank-pill-stars { display:none; }
+}
+
+/* Keep booth numbers, guests and patience hearts clear of guide cards. */
+@media (orientation: landscape) {
+  .gameplay-screen[data-zoomed="false"] .tutorial-toast-wrap {
+    top: 32.5%;
+    bottom: auto;
+    transform: translate(-50%, -50%);
+    width: min(60vw, 600px);
+  }
+}
+
+.update-tab {
+  position: fixed;
+  z-index: 180;
+  top: max(6px, env(safe-area-inset-top));
+  right: max(8px, env(safe-area-inset-right));
+  display: flex;
+  overflow: hidden;
+  border: 2px solid #341929;
+  border-radius: 14px;
+  background: linear-gradient(#186579, #0f344a);
+  box-shadow: 0 2px 0 #32132075, inset 0 2px 0 #92fbef78;
+  animation: update-drop .24s ease-out;
+}
+.update-tab button {
+  background: transparent;
+  color: #fffbe8;
+  font: 800 13px/1.1 system-ui, sans-serif;
+  border: 0;
+  min-height: 40px;
+  padding: 0 10px;
+  cursor: pointer;
+}
+.update-tab button + button { color: #311b29; background: #ffda77; }
+.update-tab button:active { box-shadow: inset 0 2px 6px #35192799; }
+.gameplay-screen .update-tab { position: absolute; top: 55px; right: 8px; }
+.gameplay-screen[data-outage=true] .update-tab { filter: grayscale(1); }
+@keyframes update-drop {
+  from { transform: translateY(-12px); opacity: 0; }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  .gameplay-screen .update-tab { top: 38px; right: 4px; }
+  .update-tab button { padding-inline: 7px; font-size: 12px; }
+}
+@media (orientation: portrait) {
+  .gameplay-screen .update-tab { grid-area: 2 / 1; top: 3px; }
 }

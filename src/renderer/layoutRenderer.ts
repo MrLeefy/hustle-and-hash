@@ -1368,6 +1368,34 @@ function drawPassCounterAndBackStations(
   }
 }
 
+/** Continue the painted walls and floor past the playable rectangle on
+ * ultrawide phones and portrait Fit. Actors and hit testing keep one scale. */
+export function extendRoom(ctx: CanvasRenderingContext2D, venue: GameState['venueId'],
+  x: number, y: number, w: number, h: number, width: number, height: number) {
+  const plate = artwork(roomPainting[venue]);
+  if (!plate || !ctx.drawImage) return;
+  const sill = venue === 'moonbase_malt' ? 306 : 310;
+  const floorY = y + h * 207 / WORLD_HEIGHT;
+  // Mirror only the decorative edges of the background, never the playfield.
+  for (const left of [true, false]) {
+    const extent = left ? x : width - (x + w);
+    if (extent <= 0) continue;
+    const slice = Math.min(plate.width / 5, (extent + 1) * plate.width / w);
+    const u = left ? 0 : plate.width - slice;
+    ctx.save();
+    try {
+      ctx.translate(left ? x + 1 : width, 0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(plate, u, 0, slice, sill, 0, y, extent + 1, floorY - y + 1);
+      ctx.drawImage(plate, u, sill, slice, plate.height - sill, 0, floorY, extent + 1, y + h - floorY + 1);
+    } finally { ctx.restore(); }
+  }
+  if (y > 0) ctx.drawImage(plate, 0, 0, plate.width, 115, 0, 0, width, y + 1);
+  if (y + h < height) {
+    ctx.drawImage(plate, 0, plate.height - 198, plate.width, 198, 0, y + h - 1, width, height - y - h + 1);
+  }
+}
+
 // One full-resolution plate per live game. Never keep an atlas of all the floor
 // variants. Decoding completes asynchronously, so don't cache the loading frame.
 const rooms = new WeakMap<CanvasRenderingContext2D, {key: string; surface: HTMLCanvasElement}>();
@@ -1382,7 +1410,7 @@ function drawRoom(
     drawBackWallAndAmbientArt(ctx, venue, palette, timeMs);
     return;
   }
-  const key = [venue, ...Object.values(state.decor), ...Object.values(state.upgrades)].join('/');
+  const key = [venue, ...state.tables.map(t => [t.pos.x, t.pos.y, t.capacity].join()), ...Object.values(state.decor), ...Object.values(state.upgrades)].join('/');
   let room = rooms.get(ctx);
   if (room?.key !== key) {
     const surface = room?.surface ?? document.createElement('canvas');
@@ -1399,10 +1427,8 @@ function drawRoom(
     base.scale(surface.width / WORLD_WIDTH, surface.height / WORLD_HEIGHT);
     // Align painted sills and floor with the fixed 202px edge of the pass.
     const sill = venue === 'moonbase_malt' ? 306 : 310;
-    base.drawImage(plate, 0, 0, plate.width, sill, 0, 42, WORLD_WIDTH, 165);
+    base.drawImage(plate, 0, 0, plate.width, sill, 0, 0, WORLD_WIDTH, 207);
     base.drawImage(plate, 0, sill, plate.width, plate.height - sill, 0, 207, WORLD_WIDTH, 513);
-    base.fillStyle = palette.backdropMatte;
-    base.fillRect(0, 0, WORLD_WIDTH, 42);
     if (state.decor.floor === 'floor_cherry_check' || state.decor.floor === 'floor_starlight') {
       base.save();
       try {
@@ -1448,9 +1474,9 @@ function drawRoom(
         drawInkedRoundedRect(base,bx,by + 6,38,h + 4,12,{fill:'#511f30',shadow:'#32192a',lineWidth:2.5});
         drawChromeBevel(base,bx,by + 2,38,h + 4,11,{ribs:0,lineWidth:2});
         const fabric = base.createLinearGradient(bx,0,bx+38,0);
-        const colors = venue === 'hustle_hash' ? ['#862139','#ff6662','#de2439','#821332']
-          : venue === 'lagoon_luau' ? ['#135157','#74fff3','#129b95','#004950']
-          : ['#351668','#e295ff','#9651e5','#492490'];
+        // Neutral caramel bolsters cannot be mistaken for a painted red,
+        // blue or violet seat before a party has visited.
+        const colors = ['#754036','#f6cc9b','#c07b56','#703d39'];
         colors.forEach((color,i)=>fabric.addColorStop([0,.18,.47,1][i],color));
         traceRoundedRectPath(base,bx,by-3,38,h+4,10);
         base.fillStyle = fabric;
@@ -1528,6 +1554,7 @@ export function drawFloorSpills(
   spills: readonly SpillHazard[],
   palette: ResolvedVenuePalette,
   timeMs: number,
+  tables: readonly TableState[] = [],
 ): void {
   const timeSec = timeMs / 1000;
   for (const spill of spills) {
@@ -1541,6 +1568,32 @@ export function drawFloorSpills(
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
 
+      // A short stream leaves the side of the booth that caused the spill.
+      if (spill.ageSec < .62) {
+        const origin = tables.find(t => t.id === spill.nearTableId)?.pos;
+        if (origin) {
+          const dx = Math.sign(sx - origin.x) * 54;
+          for (let i = 0; i < 5; i++) {
+            const t = (spill.ageSec - .052 * i) / .4;
+            if (t <= 0 || t >= 1) continue;
+            const x = sx - dx * (1 - t);
+            const y = sy - 22 * (1 - t) - 24 * Math.sin(Math.PI * t) + (i % 2) * 7;
+            traceEllipsePath(ctx, x, y, 4.8 - .5 * i, 5.3 - .5 * i);
+            ctx.fillStyle = palette.spill.fill;
+            ctx.fill();
+            ctx.lineWidth = 1.8;
+            ctx.strokeStyle = INK_PRIMARY;
+            ctx.stroke();
+            traceEllipsePath(ctx, x - 1, y - 1.5, 1.6, 1.2);
+            ctx.fillStyle = '#fff9c1';
+            ctx.fill();
+          }
+        }
+        const spread = Math.min(1, .15 + spill.ageSec * 2);
+        ctx.translate(sx, sy);
+        ctx.scale(spread, spread);
+        ctx.translate(-sx, -sy);
+      }
       if (stinking) {
         const pulse = clampAlpha(0.14 + 0.08 * Math.sin(timeSec * 5));
         ctx.save();
@@ -2229,8 +2282,30 @@ export function drawBoothComposite(
       interpolatedSeatColors?.[i] ??
       getSeatColorVisual(table.tableColors[i] ?? null);
     const isLeft = off.x < 0;
-    const cx = tx + off.x + (isLeft ? -2 : 2);
+    const seatColor = table.tableColors[i] ?? null;
+    const cx = tx + off.x + (isLeft ? -5 : 5);
     const cy = ty + off.y;
+
+    // The whole outer seat reads as one saturated patch even at phone
+    // scale. Keep separate segments for mixed parties and unused seats.
+    if (seatColor) {
+      const height = table.capacity === 6 ? 24 : table.capacity === 4 ? 36 : 76;
+      const bx = cx + (isLeft ? -4 : 4);
+      drawInkedRoundedRect(ctx, bx - 18, cy - height / 2, 36, height, 6, {
+        fill: visual.fill, highlight: visual.highlight, shadow: visual.shadow, lineWidth: 2,
+      });
+      traceRoundedRectPath(ctx, bx - 15, cy - height / 2 + 3, 30, height - 6, 5);
+      ctx.strokeStyle = tier >= 3 ? '#ffdf82' : '#fff8e575';
+      ctx.lineWidth = tier >= 1 ? 1.65 : 1;
+      ctx.stroke();
+      const occupied = seatedParty && i < seatedParty.size && isPartySeatedAtBooth(seatedParty);
+      if (showColorBadges && !occupied) {
+        drawColorblindBadge(ctx, bx, cy, seatColor, table.capacity === 6 ? 10 : 13, {
+          style: powerOutage ? 'full' : 'stitched', monochrome: powerOutage,
+        });
+      }
+      continue;
+    }
 
     // Backrest bolster
     const backX = isLeft ? cx - cushionW * 0.56 : cx + cushionW * 0.14;
@@ -2265,9 +2340,9 @@ export function drawBoothComposite(
     );
 
     const trim = ctx.createLinearGradient(cx,cy-cushionH/2,cx,cy+cushionH/2);
-    trim.addColorStop(0,'#fff6cead');
+    trim.addColorStop(0, '#fff6cead');
     trim.addColorStop(.35,'#fff6ce1a');
-    trim.addColorStop(1,'#71223988');
+    trim.addColorStop(1, '#71223988');
     traceRoundedRectPath(ctx,cx-cushionW/2+1,cy-cushionH/2+2,cushionW-2,cushionH-4,6);
     ctx.fillStyle = trim;
     ctx.fill();
@@ -2275,7 +2350,7 @@ export function drawBoothComposite(
     ctx.strokeStyle='#fff4ccac';
     ctx.lineWidth=1;
     ctx.stroke();
-    if (!table.tableColors[i] && !seatedParty) {
+    if (!seatedParty) {
       ctx.fillStyle='#96354272';
       traceEllipsePath(ctx,cx,cy,2,2); ctx.fill();
     }
@@ -2297,17 +2372,6 @@ export function drawBoothComposite(
       ctx.fill();
     }
 
-    // An occupied seat already carries the guest's matching chest emblem.
-    // Stacking both icons obscures the color when the camera is close.
-    const seatColor = table.tableColors[i] ?? null;
-    const hasChestBadge = showColorBadges && seatedParty && i < seatedParty.size && isPartySeatedAtBooth(seatedParty);
-    if (seatColor !== null && showColorBadges && !hasChestBadge) {
-      const badgeX = isLeft ? cx - cushionW * 0.34 : cx + cushionW * 0.34;
-      drawColorblindBadge(ctx, badgeX, cy, seatColor, showColorBadges ? 7.5 : 6, {
-        style: showColorBadges ? 'full' : 'subtle',
-        monochrome: powerOutage,
-      });
-    }
   }
 
   // 3. Seated Party Members (strictly between cushions and tabletop, locked to booth shake!)

@@ -11,8 +11,8 @@ import {
 import { getAudioController } from '../audio';
 import { DECORS, ENDLESS_LEVELS, getEndlessById, getLevelById } from '../data';
 import { persistence } from '../storage';
-import { consumeEvents, createInitialState } from '../engine';
-import { beginShift, clearShift, loadShift, SHIFT_KEY, type ShiftRun } from '../storage/shiftCheckpoint';
+import { consumeEvents, createInitialState, dispatchAction } from '../engine';
+import { beginShift, clearShift, loadShift, takeUpdateResume, SHIFT_KEY, type ShiftRun } from '../storage/shiftCheckpoint';
 import type {
   BgmPhase,
   BoostId,
@@ -25,6 +25,7 @@ import type {
   UpgradeId,
   VenueId,
 } from '../types';
+import { UpdateNotice } from './components/UpdateNotice';
 import { GameCanvas } from './components/GameCanvas';
 import { HowToPlayModal } from './components/HowToPlayModal';
 import { CloudSyncProvider, useCloudSync } from '../cloud/CloudSyncContext';
@@ -356,15 +357,24 @@ function AppShell({ save, saveRef, setSave }: AppShellProps) {
     setScreen('gameplay');
   }, [commitSave, playUiSfx, preShiftLevelId, saveRef, selectedBoosts]);
 
-  const handleContinue = useCallback(() => {
+  const handleContinue = useCallback((afterUpdate = false) => {
     const checkpoint = loadShift();
     setCanContinue(false);
     if (!checkpoint) return;
+    if (afterUpdate) {
+      // Give the player time to get their bearings and unlock audio.
+      checkpoint.state = dispatchAction(checkpoint.state, { type: 'SET_PAUSED', paused: true });
+      setShowInstallGate(false);
+    }
     const { levelId } = checkpoint.state;
     setSelectedVenueId(checkpoint.state.venueId);
     setActiveShift({ instanceId: ++shiftCounterRef.current, levelId, run: beginShift(checkpoint) });
     setScreen('gameplay');
   }, []);
+
+  useEffect(() => {
+    if (takeUpdateResume(safeSessionStorage())) handleContinue(true);
+  }, [handleContinue]);
 
   const handleShiftEnded = useCallback(
     (instanceId: number, result: ShiftResult) => {
@@ -467,12 +477,13 @@ function AppShell({ save, saveRef, setSave }: AppShellProps) {
 
   return (
     <>
+      {screen !== 'gameplay' && !showInstallGate && <UpdateNotice />}
       {showInstallGate && <InstallGate onContinue={handleInstallGateContinue} />}
 
       {screen === 'title' && (
         <TitleScreen
           save={save}
-          onContinue={canContinue ? handleContinue : undefined}
+          onContinue={canContinue ? () => handleContinue() : undefined}
           onPlayCareer={() => {
             playUiSfx('seat_pop', { volumeScale: 0.65 });
             setScreen('map');

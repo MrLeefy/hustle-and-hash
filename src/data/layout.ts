@@ -346,3 +346,47 @@ export function getMaxTableCapacity(venueId: VenueId): TableCapacity {
   }
   return maxCap;
 }
+
+/** Floor plans are selected per shift. Endless keeps the original venue table count. */
+export function tableCountForShift(shift: number): number {
+  return shift <= 5 ? 4 : shift <= 10 ? 5 : shift <= 20 ? 6 : 7;
+}
+
+function booth(n: number, x: number, y: number, capacity: TableCapacity) {
+  const size = capacity === 2 ? BOOTH_SIZE_2 : capacity === 4 ? BOOTH_SIZE_4 : BOOTH_SIZE_6;
+  const offsets = capacity === 2 ? SEAT_OFFSETS_2 : capacity === 4 ? SEAT_OFFSETS_4 : SEAT_OFFSETS_6;
+  return {
+    id: 'table_' + n, tableNumber: n, capacity, pos: { x, y }, size: { ...size },
+    servicePos: { x, y: y === 360 ? 444 : 484 }, seatOffsets: cloneOffsets(offsets), initialColor: null,
+  };
+}
+
+export function tablesForShift(venueId: VenueId, count: number) {
+  const large = venueId === 'hustle_hash' ? 4 : 6;
+  // Base stations stay put. Close the gap between the booths first,
+  // then use the extra width for the new seats. Keep 110px for the aisles.
+  if (count === 7) {
+    return [
+      booth(1, 426, 360, 4), booth(2, 668, 360, large), booth(3, 910, 360, 4),
+      booth(4, 295, 560, 2), booth(5, 513, 560, 2), booth(6, 731, 560, 2), booth(7, 949, 560, 2),
+    ];
+  }
+  if (count === 6) {
+    return [
+      booth(1, 418, 360, 2), booth(2, 660, 360, 4), booth(3, 900, 360, 2),
+      booth(4, 418, 562, large), booth(5, 660, 562, 4), booth(6, 900, 562, large),
+    ];
+  }
+  if (count === 5) {
+    return [
+      booth(1, 418, 360, 2), booth(2, 660, 360, 2), booth(3, 900, 360, 4),
+      booth(4, 530, 562, 4), booth(5, 786, 562, large),
+    ];
+  }
+  if (count === 4) {
+    return venueId === 'hustle_hash'
+      ? [booth(1, 485, 360, 2), booth(2, 755, 360, 2), booth(3, 485, 558, 4), booth(4, 755, 558, 4)]
+      : [booth(1, 418, 360, 2), booth(2, 725, 360, 4), booth(3, 465, 562, 4), booth(4, 725, 562, 6)];
+  }
+  return VENUE_LAYOUTS[venueId].tables.slice(0, count);
+}

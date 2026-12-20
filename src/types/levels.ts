@@ -273,7 +273,7 @@ export interface LevelConfig {
   globalShiftIndex: number;
   title: string;
   isVipBossShift: boolean;
-  /** Active prefix count of VenueLayoutConfig.tables (4, 5, or 6). */
+  /** Number of booths in the floor plan for this shift (4 through 7). */
   tableCount: number;
   shiftDurationSec: number;
   starThresholds: [number, number, number];

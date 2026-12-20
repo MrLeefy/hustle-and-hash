@@ -184,6 +184,24 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     expect(sAuto.waitress.hands).toHaveLength(0);
   });
 
+  it('waits for a seated customer before spilling and lands beside that booth', () => {
+    let s = stepSimulation(makeState('hustle_hash_4'), 26);
+    expect(s.hazards.spills).toHaveLength(0);
+    const booth = s.tables[2];
+    const guest = s.parties.find(p => p.state === 'WAITING_IN_LINE')!;
+    s = dispatchAction(s, { type: 'SEAT_PARTY', partyId: guest.id, tableId: booth.id });
+    s.nextSpillAtSec = s.elapsedSec + .05;
+    s = stepSimulation(s, .1);
+    expect(s.parties.find(p => p.id === guest.id)?.state).toBe('WALKING_TO_TABLE');
+    expect(s.hazards.spills).toHaveLength(0);
+    s = stepSimulation(s, 9);
+    expect(s.hazards.spills).toHaveLength(1);
+    const spill = s.hazards.spills[0];
+    expect(spill.nearTableId).toBe(booth.id);
+    expect(Math.abs(spill.pos.x - booth.pos.x)).toBeGreaterThan(booth.size.width / 2 + spill.radius);
+    expect(Math.hypot(spill.pos.x - booth.pos.x, spill.pos.y - booth.pos.y)).toBeLessThan(120);
+  });
+
   it('keeps a hired Moppo cleaning after a stale claim, a pause and repeated trips to the dock', () => {
     let s = makeState('hustle_hash_5', { upgrades: { venue_helper: 1 } });
     const spill = spawnSpillAtAnchor(s)!;
@@ -195,7 +213,8 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     expect(paused.stations.helper).toEqual(s.stations.helper);
     s = dispatchAction(paused, { type: 'SET_PAUSED', paused: false });
     const cleaned = new Set<string>();
-    // The initial spill, then the three naturally occurring ones at 20, 40 and 60s.
+    // The initial spill, then three accidents by a seated guest at 20, 40 and 60s.
+    seatPartyDirectly(s, 'table_2', 'poppy', 'EATING').stateDuration = 90;
     for (const end of [10, 30, 50, 70]) {
       const result = consumeEvents(stepSimulation(s, end - s.elapsedSec));
       s = result.state;
@@ -249,9 +268,9 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     let sDiv = makeState('moonbase_malt_1', { upgrades: { venue_helper: 1 } });
     expect(sDiv.stations.helper?.kind).toBe('divert_o');
     seatPartyDirectly(sDiv, 'table_1', 'poppy', 'EATING', 3.0); // farthest from dock!
-    seatPartyDirectly(sDiv, 'table_6', 'poppy', 'EATING', 3.0);
+    seatPartyDirectly(sDiv, 'table_4', 'poppy', 'EATING', 3.0);
 
-    const w1 = spawnRocketWarning(sDiv, 'table_6')!;
+    const w1 = spawnRocketWarning(sDiv, 'table_4')!;
     const w2 = spawnRocketWarning(sDiv, 'table_1')!;
     sDiv = dispatchAction(sDiv, { type: 'TAP_ROCKET_WARNING', rocketId: w1.id });
 
@@ -565,9 +584,9 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     s.nextSpillAtSec = 0;
     s.nextRocketAtSec = 0;
     seatPartyDirectly(s, 'table_1', 'poppy', 'EATING', 3.0);
-    seatPartyDirectly(s, 'table_6', 'poppy', 'EATING', 3.0);
+    seatPartyDirectly(s, 'table_4', 'poppy', 'EATING', 3.0);
 
-    const w1 = spawnRocketWarning(s, 'table_6')!;
+    const w1 = spawnRocketWarning(s, 'table_4')!;
     const w2 = spawnRocketWarning(s, 'table_1')!;
 
     // Step 0.5s before player reacts -> Divert-O commits to w1 first
@@ -1085,14 +1104,14 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     expect(atk).not.toBeNull();
     expect(atk.targetId).toBe(walker.id);
 
-    // Advance most of flight, then seat walker at far table_5 so they are WALKING_TO_TABLE on impact
+    // Advance most of flight, then seat walker at far table_2 so they are WALKING_TO_TABLE on impact
     sWalk = stepSimulation(sWalk, BOSS_ATTACK_FLIGHT_DURATION_SEC - 0.15);
-    sWalk = dispatchAction(sWalk, { type: 'SEAT_PARTY', partyId: walker.id, tableId: 'table_5' });
+    sWalk = dispatchAction(sWalk, { type: 'SEAT_PARTY', partyId: walker.id, tableId: 'table_2' });
     expect(sWalk.parties.find((p) => p.id === walker.id)?.state).toBe('WALKING_TO_TABLE');
 
     sWalk = stepSimulation(sWalk, 0.25);
     expect(sWalk.walkouts).toBe(1);
-    const t5After = sWalk.tables.find((t) => t.id === 'table_5')!;
+    const t5After = sWalk.tables.find((t) => t.id === 'table_2')!;
     expect(t5After.occupiedByPartyId).toBeNull();
     expect(t5After.cleanState).toBe('clean');
     const walkerAfter = sWalk.parties.find((p) => p.id === walker.id);

@@ -36,6 +36,7 @@ import {
 import {
   drawBoothComposite,
   drawDinerBackLayer,
+  extendRoom,
   drawDisabledStationOverlays,
   drawDishBinStation,
   drawFloorSpills,
@@ -268,6 +269,9 @@ export class CanvasRenderer implements GameCanvasRenderer {
         const x = effectiveDpr * vp.offsetX;
         const y = effectiveDpr * vp.offsetY;
         const scale = effectiveDpr * vp.scale;
+        if (x > 0 || y > 0 || x + WORLD_WIDTH * scale < backing.width || y + WORLD_HEIGHT * scale < backing.height) {
+          extendRoom(ctx, state.venueId, x, y, scale * WORLD_WIDTH, scale * WORLD_HEIGHT, backing.width, backing.height);
+        }
         ctx.beginPath();
         ctx.rect(Math.floor(x), Math.floor(y),
           Math.ceil(x + scale * WORLD_WIDTH) - Math.floor(x),
@@ -285,7 +289,7 @@ export class CanvasRenderer implements GameCanvasRenderer {
         );
 
         // Pass 3: Floor Hazards (Spills strictly below feet/booths)
-        drawFloorSpills(ctx, state.hazards.spills, palette, safeTimeMs);
+        drawFloorSpills(ctx, state.hazards.spills, palette, safeTimeMs, state.tables);
 
         // Pass 4: Y-Sorted Dynamic Entities (Zero Z-Fighting & Zero Clipping)
         const partyById = new Map<string, CustomerParty>();

@@ -294,6 +294,10 @@ export function createInitialState(params: CreateInitialStateParams): GameState 
   const venueId = cfg.venueId;
   const layout = VENUE_LAYOUTS[venueId];
 
+  // Keep Pip in the aisle between the three upper booths on bigger floors.
+  const startPos = careerLevel && cfg.tableCount >= 5
+    ? { ...layout.stations.waitressStartPos, x: 545 }
+    : layout.stations.waitressStartPos;
   const seed = normalizeSeed(params.seed);
   const upgrades = sanitizeVenueUpgrades(params.upgrades, venueId);
   const decor = { ...params.decor };
@@ -344,7 +348,7 @@ export function createInitialState(params: CreateInitialStateParams): GameState 
       endless: endlessLevel,
     }),
     selectedPartyId: null,
-    waitress: createInitialWaitressState(layout.stations.waitressStartPos, upgrades, uniqueBoosts, params.equippedHat),
+    waitress: createInitialWaitressState(startPos, upgrades, uniqueBoosts, params.equippedHat),
     tables: createInitialTables(venueId, cfg.tableCount),
     parties: [],
     waitingQueueIds: [],

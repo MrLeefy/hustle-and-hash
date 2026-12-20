@@ -35,7 +35,6 @@ import {
   PAPARAZZI_TAPS_TO_SHOO,
   ROCKET_SHIELD_DURATION_SEC,
   ROCKET_WARNING_DURATION_SEC,
-  SPILL_ANCHORS_BY_VENUE,
   SPILL_HITBOX_RADIUS,
   SPILL_STINK_DELAY_SEC,
   SPILL_STINK_DRAIN_PER_SEC,
@@ -233,136 +232,40 @@ export function stepDisabledStations(state: GameState, dt: number): void {
 // Subsystem A: SlippyDishes Spills + Pip Auto-Clean + Moppo / Swabbo
 // ============================================================================
 
-function findNearestTableWithin(
-  tables: readonly TableState[],
-  x: number,
-  y: number,
-  maxRadius: number,
-): TableState | null {
-  let nearest: TableState | null = null;
-  let bestDist = Infinity;
-  for (const t of tables) {
-    const d = Math.hypot(t.pos.x - x, t.pos.y - y);
-    if (d <= maxRadius) {
-      if (d < bestDist - 1e-6 || (Math.abs(d - bestDist) <= 1e-6 && nearest && t.tableNumber < nearest.tableNumber)) {
-        bestDist = d;
-        nearest = t;
-      }
-    }
-  }
-  return nearest;
-}
-
+// Explicit hazard injection (e.g. a scripted accident). Normal service uses
+// spillFromGuest so a timer can never spill a drink in an empty room.
 export function spawnSpillAtAnchor(
   state: GameState,
   preferredTableId?: string | null,
 ): SpillHazard | null {
-  const anchors = SPILL_ANCHORS_BY_VENUE[state.venueId];
-  const freeAnchors = anchors.filter(
-    (a) =>
-      !state.hazards.spills.some(
-        (s) => Math.hypot(s.pos.x - a.x, s.pos.y - a.y) < SPILL_HITBOX_RADIUS * 2,
-      ),
-  );
-  if (freeAnchors.length === 0) {
-    return null;
-  }
-
-  let candidatePool = freeAnchors;
-  if (preferredTableId) {
-    const targetTable = state.tables.find((t) => t.id === preferredTableId);
-    if (targetTable) {
-      const nearPreferred = freeAnchors.filter(
-        (a) => Math.hypot(a.x - targetTable.pos.x, a.y - targetTable.pos.y) <= SPILL_STINK_RADIUS_PX,
-      );
-      if (nearPreferred.length > 0) {
-        candidatePool = nearPreferred;
-      }
-    }
-  } else {
-    // Prefer anchors near an occupied booth (prioritizing parties currently EATING)
-    const eatingTables = state.tables.filter((t) => {
-      if (!t.occupiedByPartyId) return false;
-      const party = state.parties.find((p) => p.id === t.occupiedByPartyId);
-      return party !== undefined && party.state === 'EATING';
-    });
-    const occupiedTables = state.tables.filter((t) => t.occupiedByPartyId !== null);
-
-    const nearEating = freeAnchors.filter((a) =>
-      eatingTables.some((t) => Math.hypot(t.pos.x - a.x, t.pos.y - a.y) <= SPILL_STINK_RADIUS_PX),
-    );
-    if (nearEating.length > 0) {
-      candidatePool = nearEating;
-    } else {
-      const nearOccupied = freeAnchors.filter((a) =>
-        occupiedTables.some((t) => Math.hypot(t.pos.x - a.x, t.pos.y - a.y) <= SPILL_STINK_RADIUS_PX),
-      );
-      if (nearOccupied.length > 0) {
-        candidatePool = nearOccupied;
-      }
-    }
-  }
-
-  const pick = pickOne(state.rngState, candidatePool);
+  const available = state.tables.filter(t => !state.hazards.spills.some(s => s.nearTableId === t.id));
+  if (!available.length) return null;
+  const pick = pickOne(state.rngState, available);
   state.rngState = pick.nextState;
-  const anchor = pick.value;
+  return spawnSpillNearTable(state, available.find(t => t.id === preferredTableId) ?? pick.value);
+}
 
-  const nearestTable = findNearestTableWithin(
-    state.tables,
-    anchor.x,
-    anchor.y,
-    SPILL_STINK_RADIUS_PX,
-  );
-
-  const spill: SpillHazard = {
-    id: allocateId(state, 'spill'),
-    pos: { x: anchor.x, y: anchor.y },
-    radius: SPILL_HITBOX_RADIUS,
-    ageSec: 0,
-    isStinking: false,
-    nearTableId: nearestTable?.id ?? null,
-    claimedByHelper: false,
-  };
-
-  state.hazards.spills.push(spill);
-  state.pendingEvents.push({
-    type: 'SPILL_SPAWNED',
-    spillId: spill.id,
-    pos: { x: spill.pos.x, y: spill.pos.y },
-  });
-
-  return spill;
+function spillFromGuest(state: GameState) {
+  const seated = state.parties.filter(p => isActivelySeated(p) && p.assignedTableId &&
+    !state.hazards.spills.some(s => s.nearTableId === p.assignedTableId));
+  if (!seated.length) return null;
+  const eating = seated.filter(p => p.state === 'EATING');
+  const pick = pickOne(state.rngState, eating.length ? eating : seated);
+  state.rngState = pick.nextState;
+  const table = state.tables.find(t => t.id === pick.value.assignedTableId && t.occupiedByPartyId === pick.value.id);
+  return table ? spawnSpillNearTable(state, table) : null;
 }
 
 export function spawnSpillNearTable(state: GameState, table: TableState): SpillHazard | null {
-  const anchors = SPILL_ANCHORS_BY_VENUE[state.venueId];
-  const freeNear = anchors
-    .filter(
-      (a) =>
-        Math.hypot(a.x - table.pos.x, a.y - table.pos.y) <= SPILL_STINK_RADIUS_PX &&
-        !state.hazards.spills.some(
-          (s) => Math.hypot(s.pos.x - a.x, s.pos.y - a.y) < SPILL_HITBOX_RADIUS * 2,
-        ),
-    )
-    .sort(
-      (a, b) =>
-        Math.hypot(a.x - table.servicePos.x, a.y - table.servicePos.y) -
-        Math.hypot(b.x - table.servicePos.x, b.y - table.servicePos.y),
-    );
-
-  let chosenPos = freeNear[0] ? { x: freeNear[0].x, y: freeNear[0].y } : null;
-  if (!chosenPos) {
-    const blockedAtService = state.hazards.spills.some(
-      (s) =>
-        Math.hypot(s.pos.x - table.servicePos.x, s.pos.y - table.servicePos.y) <
-        SPILL_HITBOX_RADIUS,
-    );
-    if (blockedAtService) {
-      return null;
-    }
-    chosenPos = { x: table.servicePos.x, y: table.servicePos.y };
-  }
-
+  // Land just outside the occupied booth, never on a service point, in
+  // the queue, or at an unrelated table across the restaurant.
+  const side = table.pos.x < 640 ? 1 : -1;
+  const chosenPos = [side, -side].map(dir => ({
+    x: table.pos.x + dir * (table.size.width / 2 + 43),
+    y: table.pos.y + 23,
+  })).find(pos => !state.hazards.spills.some(
+    other => Math.hypot(pos.x - other.pos.x, pos.y - other.pos.y) < SPILL_HITBOX_RADIUS * 2));
+  if (!chosenPos) return null;
   const spill: SpillHazard = {
     id: allocateId(state, 'spill'),
     pos: chosenPos,
@@ -1136,7 +1039,7 @@ function getHazardScheduleConfig(state: GameState): {
   spillIntervalSec: number;
   enableRocketBlasts: boolean;
   rocketIntervalSec: number;
-  globalShiftIndex: number;
+  shiftNumber: number;
 } {
   if (state.mode === 'career') {
     const level = getLevelById(state.levelId);
@@ -1146,7 +1049,7 @@ function getHazardScheduleConfig(state: GameState): {
         spillIntervalSec: level.spillIntervalSec,
         enableRocketBlasts: level.enableRocketBlasts,
         rocketIntervalSec: level.rocketIntervalSec,
-        globalShiftIndex: level.globalShiftIndex,
+        shiftNumber: level.shiftNumber,
       };
     }
   }
@@ -1156,7 +1059,7 @@ function getHazardScheduleConfig(state: GameState): {
     spillIntervalSec: endless.spillIntervalSec,
     enableRocketBlasts: endless.enableRocketBlasts,
     rocketIntervalSec: endless.rocketIntervalSec,
-    globalShiftIndex: 0,
+    shiftNumber: 0,
   };
 }
 
@@ -1189,10 +1092,10 @@ export function stepHazards(
     state.nextSpillAtSec > 0 &&
     state.elapsedSec + TIMER_EPS >= state.nextSpillAtSec
   ) {
-    if (state.hazards.spills.length < MAX_CONCURRENT_SPILLS) {
-      spawnSpillAtAnchor(state);
-    }
-    state.nextSpillAtSec = state.elapsedSec + cfg.spillIntervalSec;
+    // If the dining room is between seatings, wait without building up
+    // overdue spills. Keep cleanup goals possible even on a slow start.
+    const spawned = state.hazards.spills.length < MAX_CONCURRENT_SPILLS && spillFromGuest(state);
+    state.nextSpillAtSec = state.elapsedSec + (spawned ? cfg.spillIntervalSec : 2);
   }
 
   // 3. Spill aging & 6s stink heart drain
@@ -1241,7 +1144,7 @@ export function stepHazards(
         state.stations.helper.kind === 'divert_o' &&
         state.stations.helper.owned;
       const allowDoubleBlast =
-        cfg.globalShiftIndex >= 13 ||
+        cfg.shiftNumber >= 3 ||
         (state.mode === 'endless' && state.endlessWave >= 2) ||
         divertOwned;
       if (allowDoubleBlast) {
@@ -1295,12 +1198,11 @@ export function stepHazards(
 
     if (!table) continue;
 
-    spawnSpillNearTable(state, table);
-
     if (!table.occupiedByPartyId) continue;
     const party = state.parties.find((p) => p.id === table.occupiedByPartyId);
     if (!party || !isActivelySeated(party)) continue;
 
+    spawnSpillNearTable(state, table);
     const walkedOut = hooks.applyPartyHeartDelta(state, party, -ROCKET_SHOCK_HEART_PENALTY);
     if (state.status !== 'active' && state.status !== 'last_call') {
       return;

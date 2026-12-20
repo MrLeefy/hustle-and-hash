@@ -2,7 +2,7 @@ import type { WaitressState } from '../types';
 
 // One world scale for Pip, Bram and every guest. A seated character bends
 // at the hips behind the table. Only the camera may resize the figure.
-export const FIGURE_SCALE = .88;
+export const FIGURE_SCALE = 1;
 export const HEAD_SIZE = 46;
 
 export function stridePhase(pip: WaitressState) {

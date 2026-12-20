@@ -4,6 +4,7 @@ import {
   ENDLESS_LEVELS,
   HATS,
   VENUE_LIST,
+  LEVELS,
   VENUES,
   VENUE_VIP_ARCHETYPE,
   getLevelsForVenue,
@@ -42,6 +43,7 @@ export function VenueMapScreen({
   onToggleColorblind,
   onResetSave,
 }: VenueMapScreenProps) {
+  const [range, setRange] = useState<{ venue: VenueId; page: number } | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
 
   useEffect(() => {
@@ -52,6 +54,10 @@ export function VenueMapScreen({
 
   const activeVenue = VENUES[selectedVenueId];
   const venueLevels = getLevelsForVenue(selectedVenueId);
+  const next = venueLevels.findIndex(level => !save.levels[level.id]?.completed);
+  const suggestedPage = Math.floor((next === -1 ? venueLevels.length - 1 : next) / 5);
+  const page = range?.venue === selectedVenueId ? range.page : suggestedPage;
+  const first = page * 5;
   const venueUnlocked = isVenueUnlocked(save, selectedVenueId);
   const lockHint = getVenueUnlockHint(save, selectedVenueId);
   const endlessRecord = save.endlessRecords[selectedVenueId];
@@ -66,6 +72,7 @@ export function VenueMapScreen({
       return;
     }
     setConfirmReset(false);
+    setRange(null);
     onResetSave();
   };
 
@@ -94,7 +101,7 @@ export function VenueMapScreen({
             data-stars={save.totalStars}
           >
             <span>★</span>
-            <span>{save.totalStars} / 45</span>
+            <span>{save.totalStars} / {LEVELS.length * 3}</span>
           </div>
           <div
             className="bank-pill"
@@ -149,7 +156,7 @@ export function VenueMapScreen({
                   {venue.name}
                 </span>
                 <span className="venue-tab-meta">
-                  ★ {venueStars}/15 · {venue.helperName}
+                  ★ {venueStars}/{venue.shiftIds.length * 3} · {venue.helperName}
                 </span>
               </button>
             );
@@ -165,14 +172,31 @@ export function VenueMapScreen({
               </p>
             </div>
             <span className="vip-tag">
-              ★ {getVenueEarnedStars(save, selectedVenueId)}/15 Venue Stars
+              ★ {getVenueEarnedStars(save, selectedVenueId)}/{venueLevels.length * 3} Venue Stars
             </span>
           </div>
 
           {lockHint && <div className="map-lock-notice">🔒 {lockHint}</div>}
 
+          <nav className="shift-ranges" aria-label="Shift groups">
+            {venueLevels.filter((_, i) => i % 5 === 0).map((start, index) => (
+              <button
+                key={start.id}
+                type="button"
+                data-testid={'shift-range-' + start.shiftNumber}
+                aria-current={page === index ? 'page' : undefined}
+                data-next={suggestedPage === index && next !== -1}
+                aria-label={'Shifts ' + start.shiftNumber + ' to ' + (start.shiftNumber + 4) + ', ' + start.tableCount + ' tables'}
+                onClick={() => setRange({ venue: selectedVenueId, page: index })}
+              >
+                <b>{start.shiftNumber}–{start.shiftNumber + 4}</b>
+                <span>{start.tableCount} tables</span>
+              </button>
+            ))}
+          </nav>
           <div className="shift-grid">
-            {venueLevels.map((lvl, idx) => {
+            {venueLevels.slice(first, first + 5).map((lvl, offset) => {
+              const idx = first + offset;
               const prog = save.levels[lvl.id] ?? {
                 levelId: lvl.id,
                 unlocked: false,

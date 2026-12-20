@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_VENUE_DECOR, DEFAULT_VENUE_UPGRADES, VENUE_LAYOUTS } from '../../src/data';
 import { consumeEvents, createInitialState, dispatchAction, stepSimulation } from '../../src/engine';
 import { hitTestWorld } from '../../src/renderer';
-import { beginShift, clearShift, loadShift, SHIFT_KEY } from '../../src/storage/shiftCheckpoint';
+import { beginShift, clearShift, loadShift, takeUpdateResume, SHIFT_KEY } from '../../src/storage/shiftCheckpoint';
 
 function testStore() {
   const data = new Map<string, string>();
@@ -38,6 +38,34 @@ describe('Unfinished shifts', () => {
       expect(stepSimulation(saved.state, 2)).toEqual(stepSimulation(walking, 2));
     },
   );
+
+  it('auto-resumes only once on update, in the same tab and for the same shift', () => {
+    const store = testStore();
+    const session = testStore();
+    const state = game('hustle_hash_21');
+    const views = { portrait: { x: 627, y: 354, zoom: 2.25 }, landscape: { x: 500, y: 310, zoom: 1.6 } };
+    const run = beginShift({ state }, store);
+    expect(run.prepareUpdate(state, views, session)).toBe(true);
+    expect(takeUpdateResume(testStore(), store)).toBe(false);
+    expect(takeUpdateResume(session, store)).toBe(true);
+    expect(takeUpdateResume(session, store)).toBe(false);
+    expect(run.prepareUpdate(state, views, session)).toBe(true);
+    beginShift({ state: game() }, store);
+    expect(takeUpdateResume(session, store)).toBe(false);
+    expect(run.prepareUpdate(state, views, session)).toBe(false);
+  });
+
+  it('blocks update reload when the latest shift cannot be saved', () => {
+    const state = game();
+    const store = testStore();
+    const session = testStore();
+    const run = beginShift({ state }, store);
+    store.setItem = () => { throw Error('full'); };
+    const view = { x: 0, y: 360, zoom: 2.25 };
+    expect(run.prepareUpdate(stepSimulation(state, 8), { portrait: view, landscape: view }, session)).toBe(false);
+    expect(takeUpdateResume(session, store)).toBe(false);
+    expect(loadShift(store)?.state.elapsedSec).toBe(0);
+  });
 
   it('prevents a stale tab from replacing or paying out a resumed or finished shift', () => {
     const store = testStore();

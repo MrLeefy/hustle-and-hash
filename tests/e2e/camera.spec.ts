@@ -84,7 +84,7 @@ test('Portrait framing, station shortcuts and rotation preserve a live shift @ca
   const line = page.getByTestId('btn-view-line');
   const fit = page.getByTestId('btn-zoom-fit');
   await expect(line).toBeVisible();
-  await expect(fit).toContainText('1.9×');
+  await expect(fit).toContainText('2.25×');
   const ready = await waitForSnapshot(page, s => s.waitingParties.some(isSeatReadyInLine), 12000);
   const party = ready.waitingParties.find(isSeatReadyInLine)!;
   const bounds = await room.boundingBox();

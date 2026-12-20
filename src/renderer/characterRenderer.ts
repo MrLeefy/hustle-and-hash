@@ -2576,7 +2576,7 @@ export function drawStandingParty(
   }
   if (illustrated && inLine && opts.showColorBadges) {
     for (const {index, x, y} of members) {
-      drawColorblindBadge(ctx, x - 11, y - 30, party.seatColors[index] ?? 'red', 4.5,
+      drawColorblindBadge(ctx, x - 11, y - 30, party.seatColors[index] ?? 'red', 7.5,
         { style: 'full', monochrome: opts.monochrome });
     }
   }

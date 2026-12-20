@@ -78,6 +78,7 @@ import {
   UPGRADE_LIST,
   UPGRADES,
   VENUE_LAYOUTS,
+  tablesForShift,
   VENUE_LIST,
   VENUES,
   VIP_CUSTOMER_IDS,
@@ -294,7 +295,7 @@ function estimateShiftScoreBounds(level: LevelConfig): {
  * (matching ColorChainState.totalColorMatches and LevelObjectiveConfig 'color_matches').
  */
 function simulateNaturalColorMatches(level: LevelConfig): number {
-  const layoutTables = VENUE_LAYOUTS[level.venueId].tables.slice(0, level.tableCount);
+  const layoutTables = tablesForShift(level.venueId, level.tableCount);
   const booths = layoutTables.map((t) => ({
     tableNumber: t.tableNumber,
     capacity: t.capacity,
@@ -1092,26 +1093,26 @@ describe('5. Upgrades, Decor, Boosts & Pip Hats', () => {
 // Suite 6: 15 Campaign Shifts & 3 Endless Configs
 // ============================================================================
 
-describe('6. 15 Campaign Shifts & 3 Endless Configs', () => {
-  it('defines 15 sequential shifts (5 per venue) with VIP bosses on 5/10/15 and Power Outage on 14', () => {
-    expect(LEVELS).toHaveLength(15);
-    expect(getLevelsForVenue('hustle_hash')).toHaveLength(5);
-    expect(getLevelsForVenue('lagoon_luau')).toHaveLength(5);
-    expect(getLevelsForVenue('moonbase_malt')).toHaveLength(5);
+describe('6. 90 Campaign Shifts & 3 Endless Configs', () => {
+  it('defines 30 shifts per venue with milestone VIPs and Moonbase power outages', () => {
+    expect(LEVELS).toHaveLength(90);
+    expect(getLevelsForVenue('hustle_hash')).toHaveLength(30);
+    expect(getLevelsForVenue('lagoon_luau')).toHaveLength(30);
+    expect(getLevelsForVenue('moonbase_malt')).toHaveLength(30);
 
     const seenIds = new Set<string>();
     for (let idx = 0; idx < LEVELS.length; idx++) {
       const lvl = LEVELS[idx];
       expect(lvl.globalShiftIndex).toBe(idx + 1);
-      expect(lvl.shiftNumber).toBe((idx % 5) + 1);
+      expect(lvl.shiftNumber).toBe((idx % 30) + 1);
       expect(seenIds.has(lvl.id)).toBe(false);
       seenIds.add(lvl.id);
       expect(getLevelById(lvl.id)).toBe(lvl);
       expect(VENUES[lvl.venueId].shiftIds).toContain(lvl.id);
 
-      const isBoss = lvl.globalShiftIndex === 5 || lvl.globalShiftIndex === 10 || lvl.globalShiftIndex === 15;
+      const isBoss = [5, 10, 20, 30].includes(lvl.shiftNumber);
       expect(lvl.isVipBossShift).toBe(isBoss);
-      expect(lvl.isPowerOutageShift).toBe(lvl.globalShiftIndex === 14);
+      expect(lvl.isPowerOutageShift).toBe(lvl.venueId === 'moonbase_malt' && [4, 14, 29].includes(lvl.shiftNumber));
     }
 
     expect(getLevelById('hustle_hash_5')?.objective.vipArchetype).toBe('vip_marguerite');
@@ -1146,7 +1147,10 @@ describe('6. 15 Campaign Shifts & 3 Endless Configs', () => {
       // Wave schedule integrity
       const maxCap = getMaxTableCapacity(lvl.venueId);
       const allowedColorSet = new Set(lvl.allowedColors);
-      expect(lvl.tableCount).toBe(VENUE_LAYOUTS[lvl.venueId].tables.length);
+      expect(lvl.tableCount).toBe(lvl.shiftNumber <= 5 ? 4 : lvl.shiftNumber <= 10 ? 5 : lvl.shiftNumber <= 20 ? 6 : 7);
+      const plan = tablesForShift(lvl.venueId, lvl.tableCount);
+      expect(plan).toHaveLength(lvl.tableCount);
+      expect(Math.max(...lvl.waves.map(w => w.partySize))).toBeLessThanOrEqual(Math.max(...plan.map(t => t.capacity)));
       expect(lvl.waves.length).toBeGreaterThanOrEqual(6);
 
       let prevDelay = -1;

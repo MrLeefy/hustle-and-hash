@@ -1445,11 +1445,21 @@ export function drawSelectionAndDragOverlays(
             ctx.fillText(reasonText, tx, y - 10.5);
           }
         } else if (isValid) {
-          // A quiet tint keeps available seats readable without animated outlines.
-          const match = activeParty.seatColors.some(c => table.tableColors.includes(c));
-          traceRoundedRectPath(ctx, x, y, w, h, 12);
-          ctx.fillStyle = match ? 'rgba(255, 192, 32, .19)' : 'rgba(97, 255, 147, .11)';
-          ctx.fill();
+          // Use the same seat-by-seat comparison as scoring. No arrows
+          // or moving outlines, just an enamel check at a matching booth.
+          const match = activeParty.seatColors.some((color, i) => table.tableColors[i] === color);
+          if (match) {
+            drawInkedRoundedRect(ctx, tx - 17, ty - 18, 34, 32, 12, {
+              fill: '#087453', highlight: '#66ed99', shadow: '#035242', lineWidth: 2.5,
+            });
+            ctx.beginPath();
+            ctx.moveTo(tx - 9, ty - 2);
+            ctx.lineTo(tx - 3, ty + 4);
+            ctx.lineTo(tx + 9, ty - 8);
+            ctx.lineWidth = 5;
+            ctx.strokeStyle = '#fff9d7';
+            ctx.stroke();
+          }
         }
       }
     }

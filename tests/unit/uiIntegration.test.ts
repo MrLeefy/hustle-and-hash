@@ -567,7 +567,7 @@ describe('M5 UI Integration — Pre-Shift Boosts, Single-Record Latch & Progress
     expect(recorder.getLastRecordedInstanceId()).toBe(2);
   });
 
-  it('resolves next career shift across Shift 5 venue boundary & Endless / final shift', () => {
+  it('resolves next career shift after Shift 5, across the Shift 30 venue boundary & Endless / final shift', () => {
     const p = createPersistenceApi({ storage: null });
     const base = createDefaultSaveData();
 
@@ -579,18 +579,21 @@ describe('M5 UI Integration — Pre-Shift Boosts, Single-Record Latch & Progress
     });
     const afterShift5 = p.recordShiftResult(base, shift5Result);
     const nextAfter5 = resolveNextCareerLevel(shift5Result, afterShift5);
-    expect(nextAfter5.nextLevel?.id).toBe('lagoon_luau_1');
+    expect(nextAfter5.nextLevel?.id).toBe('hustle_hash_6');
+    expect(afterShift5.levels.lagoon_luau_1.unlocked).toBe(true);
+    const shift30Result = { ...shift5Result, levelId: 'hustle_hash_30' };
+    expect(resolveNextCareerLevel(shift30Result, afterShift5).nextLevel?.id).toBe('lagoon_luau_1');
     expect(nextAfter5.isUnlocked).toBe(true);
 
     // If lagoon_luau_1 is still locked in save, reports lockedMessage cleanly
-    const lockedCheck = resolveNextCareerLevel(shift5Result, base);
+    const lockedCheck = resolveNextCareerLevel(shift30Result, base);
     expect(lockedCheck.nextLevel?.id).toBe('lagoon_luau_1');
     expect(lockedCheck.isUnlocked).toBe(false);
     expect(lockedCheck.lockedMessage).toContain('Lagoon Luau Lounge');
 
-    // Final shift (moonbase_malt_5) and Endless mode return nextLevel: null
+    // Final shift (moonbase_malt_30) and Endless mode return nextLevel: null
     expect(
-      resolveNextCareerLevel(makeSampleShiftResult({ levelId: 'moonbase_malt_5', venueId: 'moonbase_malt' }), base)
+      resolveNextCareerLevel(makeSampleShiftResult({ levelId: 'moonbase_malt_30', venueId: 'moonbase_malt' }), base)
         .nextLevel,
     ).toBeNull();
     expect(

@@ -870,7 +870,7 @@ export function drawColorblindBadge(
   color: SeatColor,
   radius: number,
   opts?: {
-    style?: 'full' | 'subtle';
+    style?: 'full' | 'subtle' | 'stitched';
     monochrome?: boolean;
   },
 ): void {
@@ -930,7 +930,13 @@ export function drawColorblindBadge(
       }
     }
 
-    if (style === 'full') {
+    if (style === 'stitched') {
+      ctx.fillStyle = '#fffdf3';
+      ctx.fill();
+      ctx.strokeStyle = INK_PRIMARY;
+      ctx.lineWidth = 1.9;
+      ctx.stroke();
+    } else if (style === 'full') {
       ctx.fillStyle = monochrome ? INK_DEEP : token.fill;
       ctx.fill();
       ctx.strokeStyle = INK_PRIMARY;

@@ -1,3 +1,4 @@
+import { LEVELS } from '../../data';
 import { drawWaitress } from '../../renderer/characterRenderer';
 import { useEffect, useRef } from 'react';
 import { HAT_LIST } from '../../data';
@@ -79,7 +80,7 @@ export function HatWardrobeModal({
             Pip&apos;s Collectible Hat Wardrobe
           </h2>
           <div style={{ display: 'flex', gap: 8 }}>
-            <div className="bank-pill bank-pill-stars">★ {save.totalStars}/45</div>
+            <div className="bank-pill bank-pill-stars">★ {save.totalStars}/{LEVELS.length * 3}</div>
             <div className="bank-pill">🪙 {save.coins.toLocaleString()}</div>
           </div>
         </div>

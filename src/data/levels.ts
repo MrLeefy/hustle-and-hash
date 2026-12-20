@@ -1,3 +1,4 @@
+import { extraShifts } from './chapters';
 import type {
   CustomerArchetypeId,
   EndlessVenueConfig,
@@ -45,13 +46,7 @@ export const VENUES: Readonly<Record<VenueId, VenueConfig>> = {
     themeTag: 'americana_1950s',
     dishIds: MAIN_DISHES_BY_VENUE.hustle_hash.map((d) => d.id),
     snackDishId: null,
-    shiftIds: [
-      'hustle_hash_1',
-      'hustle_hash_2',
-      'hustle_hash_3',
-      'hustle_hash_4',
-      'hustle_hash_5',
-    ],
+    shiftIds: Array.from({ length: 30 }, (_, i) => 'hustle_hash_' + (i + 1)),
   },
   lagoon_luau: {
     id: 'lagoon_luau',
@@ -72,13 +67,7 @@ export const VENUES: Readonly<Record<VenueId, VenueConfig>> = {
     themeTag: 'nautical_pier',
     dishIds: MAIN_DISHES_BY_VENUE.lagoon_luau.map((d) => d.id),
     snackDishId: 'ds_key_lime_tart',
-    shiftIds: [
-      'lagoon_luau_1',
-      'lagoon_luau_2',
-      'lagoon_luau_3',
-      'lagoon_luau_4',
-      'lagoon_luau_5',
-    ],
+    shiftIds: Array.from({ length: 30 }, (_, i) => 'lagoon_luau_' + (i + 1)),
   },
   moonbase_malt: {
     id: 'moonbase_malt',
@@ -99,13 +88,7 @@ export const VENUES: Readonly<Record<VenueId, VenueConfig>> = {
     themeTag: 'googie_space',
     dishIds: MAIN_DISHES_BY_VENUE.moonbase_malt.map((d) => d.id),
     snackDishId: 'rd_starlight_parfait',
-    shiftIds: [
-      'moonbase_malt_1',
-      'moonbase_malt_2',
-      'moonbase_malt_3',
-      'moonbase_malt_4',
-      'moonbase_malt_5',
-    ],
+    shiftIds: Array.from({ length: 30 }, (_, i) => 'moonbase_malt_' + (i + 1)),
   },
 } as const;
 
@@ -125,7 +108,7 @@ export const VENUE_VIP_ARCHETYPE: Readonly<Record<VenueId, CustomerArchetypeId>>
 // 15 Handcrafted Campaign Shifts (5 Per Venue)
 // ============================================================================
 
-export const LEVELS: readonly LevelConfig[] = [
+const OPENING_SHIFTS: readonly LevelConfig[] = [
   // ── Venue 1: Hustle & Hash Diner (Shifts 1–5) ────────────────────────────────
   {
     id: 'hustle_hash_1',
@@ -364,7 +347,7 @@ export const LEVELS: readonly LevelConfig[] = [
     globalShiftIndex: 6,
     title: 'Welcome to the Pier!',
     isVipBossShift: false,
-    tableCount: 5,
+    tableCount: 4,
     shiftDurationSec: 100,
     starThresholds: [3400, 6800, 10600],
     objective: {
@@ -412,7 +395,7 @@ export const LEVELS: readonly LevelConfig[] = [
     globalShiftIndex: 7,
     title: 'Cheering Up Mopsy',
     isVipBossShift: false,
-    tableCount: 5,
+    tableCount: 4,
     shiftDurationSec: 108,
     starThresholds: [3700, 7400, 11400],
     objective: {
@@ -460,7 +443,7 @@ export const LEVELS: readonly LevelConfig[] = [
     globalShiftIndex: 8,
     title: 'Diva on Deck: Dahlia Arrives',
     isVipBossShift: false,
-    tableCount: 5,
+    tableCount: 4,
     shiftDurationSec: 114,
     starThresholds: [4100, 8200, 12400],
     objective: {
@@ -506,7 +489,7 @@ export const LEVELS: readonly LevelConfig[] = [
     globalShiftIndex: 9,
     title: 'High Tide Dinner Rush',
     isVipBossShift: false,
-    tableCount: 5,
+    tableCount: 4,
     shiftDurationSec: 120,
     starThresholds: [4600, 9200, 14000],
     objective: {
@@ -563,7 +546,7 @@ export const LEVELS: readonly LevelConfig[] = [
     globalShiftIndex: 10,
     title: 'VIP Boss: Lights, Camera, Lola!',
     isVipBossShift: true,
-    tableCount: 5,
+    tableCount: 4,
     shiftDurationSec: 124,
     starThresholds: [4600, 9200, 14000],
     objective: {
@@ -623,7 +606,7 @@ export const LEVELS: readonly LevelConfig[] = [
     globalShiftIndex: 11,
     title: 'Blast Off & Polite Guests',
     isVipBossShift: false,
-    tableCount: 6,
+    tableCount: 4,
     shiftDurationSec: 112,
     starThresholds: [4400, 8800, 13400],
     objective: {
@@ -673,7 +656,7 @@ export const LEVELS: readonly LevelConfig[] = [
     globalShiftIndex: 12,
     title: 'Booths Just Right: Otto & Nook',
     isVipBossShift: false,
-    tableCount: 6,
+    tableCount: 4,
     shiftDurationSec: 120,
     starThresholds: [4800, 9600, 14600],
     objective: {
@@ -723,7 +706,7 @@ export const LEVELS: readonly LevelConfig[] = [
     globalShiftIndex: 13,
     title: 'Orbital Snack Frenzy',
     isVipBossShift: false,
-    tableCount: 6,
+    tableCount: 4,
     shiftDurationSec: 124,
     starThresholds: [5400, 10800, 16200],
     objective: {
@@ -771,7 +754,7 @@ export const LEVELS: readonly LevelConfig[] = [
     globalShiftIndex: 14,
     title: 'Blackout! Lord Blackout Cuts the Power',
     isVipBossShift: false,
-    tableCount: 6,
+    tableCount: 4,
     shiftDurationSec: 124,
     starThresholds: [5000, 10200, 15400],
     objective: {
@@ -830,9 +813,9 @@ export const LEVELS: readonly LevelConfig[] = [
     venueId: 'moonbase_malt',
     shiftNumber: 5,
     globalShiftIndex: 15,
-    title: 'Grand Finale Boss: Baron Von Crumb!',
+    title: 'VIP Visit: Baron Von Crumb!',
     isVipBossShift: true,
-    tableCount: 6,
+    tableCount: 4,
     shiftDurationSec: 132,
     starThresholds: [5800, 11600, 17400],
     objective: {
@@ -882,7 +865,7 @@ export const LEVELS: readonly LevelConfig[] = [
     jukeboxUnlockedByDefault: true,
     comicIntro: {
       speaker: 'chef',
-      headline: 'Grand Finale Boss: Baron Von Crumb!',
+      headline: 'VIP Visit: Baron Von Crumb!',
       line: 'Rock star Baron Von Crumb is here! Tap his floating Boss Attack icons out of the air before they hit — let’s save Hashville!',
       highlightArchetype: 'vip_baron_crumb',
     },
@@ -890,6 +873,35 @@ export const LEVELS: readonly LevelConfig[] = [
 ] as const;
 
 // ============================================================================
+// The opening service uses four booths in every venue. Keep the original
+// introductions, then allow time for the first set of guests to finish.
+function openingShift(level: LevelConfig, venue: VenueConfig): LevelConfig {
+  const n = level.shiftNumber;
+  const globalShiftIndex = venue.orderIndex * 30 + n;
+  if (venue.id === 'hustle_hash') return { ...level, globalShiftIndex };
+  const match = level.objective.type === 'color_matches';
+  const boss = level.isVipBossShift;
+  const count = match ? 12 : boss ? 9 : n === 1 ? 10 : 11;
+  const waves = level.waves.slice(0, count).map((wave, i) => {
+    const delaySec = i <= 3 ? wave.delaySec :
+      level.waves[3].delaySec + (i - 3) * (boss || n === 3 ? 16 : 13) + (boss ? 14 : 4);
+    if (!match || i < 4) return { ...wave, delaySec };
+    // Repeat the first groups' color and size in later rounds.
+    const pattern = level.waves[i % 4];
+    return { ...wave, delaySec, partySize: pattern.partySize, colors: pattern.colors };
+  });
+  return {
+    ...level, globalShiftIndex, waves, featuredArchetypes: [...new Set(waves.map(w => w.archetype))],
+    shiftDurationSec: waves[waves.length - 1].delaySec + 13,
+    starThresholds: [count * 350, count * 550, count * 745],
+  };
+}
+
+export const LEVELS: readonly LevelConfig[] = VENUE_LIST.flatMap(venue => [
+  ...OPENING_SHIFTS.filter(s => s.venueId === venue.id).map(level => openingShift(level, venue)),
+  ...extraShifts(venue, VENUE_VIP_ARCHETYPE[venue.id]),
+]);
+
 // 3 Endless Shift Configs (1 Per Venue — Objective: 'survive_waves')
 // ============================================================================
 

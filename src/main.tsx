@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './ui/styles/retro-diner.css';
 import { App } from './ui/App';
+import { watchForUpdates, checkForUpdates } from './pwa/updates';
 import { initInstallCapture } from './pwa/installManager';
 import { shouldRegisterServiceWorker } from './pwa/installGate';
 
@@ -25,9 +26,11 @@ if (
   'serviceWorker' in navigator &&
   shouldRegisterServiceWorker(window.location.search, navigator.webdriver === true)
 ) {
+  watchForUpdates(navigator.serviceWorker);
   window.addEventListener('load', () => {
     navigator.serviceWorker
-      .register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL })
+      .register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL, updateViaCache: 'none' })
+      .then(checkForUpdates)
       .catch(() => {
         // Registration failure (private mode, blocked) is non-fatal: the game still runs online.
       });

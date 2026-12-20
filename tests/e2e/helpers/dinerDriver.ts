@@ -524,6 +524,8 @@ export async function openLevelBriefing(page: Page, levelId: string): Promise<vo
   } else {
     await goToVenueMap(page);
   }
+  const number = Number(levelId.split('_').at(-1));
+  await page.getByTestId('shift-range-' + (1 + Math.floor((number - 1) / 5) * 5)).click();
   await page.getByTestId(`level-card-${levelId}`).click();
   await expect(page.getByTestId('modal-pre-shift')).toBeVisible({ timeout: 8_000 });
 }

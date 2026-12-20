@@ -18,6 +18,27 @@ function walk(state: GameState, x: number, y: number) {
 }
 
 describe('Walking between tables', () => {
+  it('leaves clear aisles and a reachable service point at every career booth', () => {
+    for (const venue of ['hustle_hash', 'lagoon_luau', 'moonbase_malt'] as const) {
+      for (const [n, count] of [[1, 4], [6, 5], [11, 6], [21, 7]]) {
+        const s = createInitialState({
+          levelId: venue + '_' + n, seed: 2014, upgrades: { ...DEFAULT_VENUE_UPGRADES },
+          decor: { ...DEFAULT_VENUE_DECOR[venue] }, activeBoosts: [], equippedHat: 'none',
+        });
+        expect(s.tables).toHaveLength(count);
+        for (const [i, t] of s.tables.entries()) {
+          for (const other of s.tables.slice(i + 1)) {
+            const dx = Math.max(0, Math.abs(t.pos.x - other.pos.x) - (t.size.width + other.size.width) / 2);
+            const dy = Math.max(0, Math.abs(t.pos.y - other.pos.y) - (t.size.height + other.size.height) / 2);
+            expect(Math.hypot(dx, dy)).toBeGreaterThanOrEqual(110);
+          }
+          const end = stepSimulation(walk(s, t.servicePos.x, t.servicePos.y), 6);
+          expect(end.waitress.pos).toEqual(t.servicePos);
+        }
+      }
+    }
+  });
+
   it('redirects the current walk and stops on the exact new floor point', () => {
     const before = shift();
     let s = stepSimulation(walk(before, 730, 290), .15);

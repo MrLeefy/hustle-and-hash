@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { RoomViews } from '../../storage/shiftCheckpoint';
 import { computeViewport } from '../../renderer';
-import { MAX_ZOOM, OVERVIEW, cameraViewport, moveCamera } from '../../renderer/camera';
+import { MAX_ZOOM, OVERVIEW, cameraViewport, diningViewport, moveCamera } from '../../renderer/camera';
 import type { HitTarget, Vec2, ViewportTransform } from '../../types';
 
 type Contact = { pos: Vec2; start: Vec2; hit: HitTarget | null; moved: boolean };
@@ -31,7 +31,7 @@ export function useRoomCamera(
   const orientation = useRef(portrait);
   const saved = useRef<RoomViews>(initial ? { ...initial } : {
     landscape: OVERVIEW,
-    portrait: { x: 0, y: 360, zoom: 1.9 },
+    portrait: { x: 0, y: 360, zoom: 2.25 },
   });
   const [zoom, setZoom] = useState(1);
 
@@ -41,7 +41,7 @@ export function useRoomCamera(
     function move(request: number, from?: Vec2, to?: Vec2) {
       const rect = canvas.current?.getBoundingClientRect();
       if (!rect?.width || !rect.height) return;
-      const base = computeViewport(rect.width, rect.height, window.devicePixelRatio);
+      const base = diningViewport(computeViewport(rect.width, rect.height, window.devicePixelRatio));
       const center = from ?? { x: rect.width / 2, y: rect.height / 2 };
       const next = moveCamera(base, view.current, request, center, to ?? center);
       if (next.zoom !== view.current.zoom) setZoom(next.zoom);
@@ -125,7 +125,7 @@ export function useRoomCamera(
         ...saved.current,
         [orientation.current ? 'portrait' : 'landscape']: view.current,
       }),
-      project: (base: ViewportTransform) => cameraViewport(base, view.current),
+      project: (base: ViewportTransform) => cameraViewport(diningViewport(base), view.current),
     };
   }, [canvas, dragging, hover]);
 
