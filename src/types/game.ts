@@ -306,6 +306,7 @@ export interface CreateInitialStateParams {
   decor: VenueDecorSelection;
   activeBoosts: BoostId[];
   equippedHat: HatId;
+  pairedHat?: HatId;
 }
 
 export interface ConsumeEventsResult {
@@ -359,6 +360,7 @@ export interface GameState {
   decor: VenueDecorSelection;
   activeBoosts: BoostId[];
   equippedHat: HatId;
+  pairedHat?: HatId;
   /** True during final 25% of shift or high-urgency rush (lifts BGM 118 -> 132 BPM). */
   isRushHour: boolean;
   result: ShiftResult | null;
@@ -456,6 +458,7 @@ export interface GameCanvasRenderer {
 // ============================================================================
 
 export interface DebugPartySummary {
+  members?: CustomerParty['members'];
   id: string;
   archetype: CustomerArchetypeId;
   isVip: boolean;
@@ -477,6 +480,7 @@ export interface DebugPartySummary {
 }
 
 export interface DebugTableSummary {
+  members?: CustomerParty['members'];
   id: string;
   tableNumber: number;
   capacity: TableCapacity;
@@ -531,6 +535,7 @@ export interface DebugSnapshot {
     isVaulting: boolean;
     shoeTier: number;
     equippedHat: HatId;
+    pairedHat?: HatId;
   }>;
   waitingParties: readonly Readonly<DebugPartySummary>[];
   escapingParties: readonly Readonly<DebugPartySummary>[];

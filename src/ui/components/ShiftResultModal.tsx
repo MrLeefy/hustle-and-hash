@@ -61,7 +61,7 @@ export function ShiftResultModal({
 
         <div className="receipt-head">
           <div className="receipt-diner-name">
-            ★ GUEST CHECK — {venue.name} ★
+            ★ {result.levelId.startsWith('extreme_') ? 'EXTREME' : 'GUEST CHECK'} — {venue.name} ★
           </div>
           <h2
             id="receipt-heading"

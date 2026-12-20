@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   CUSTOMER_ARCHETYPES,
   ENDLESS_LEVELS,
+  EXTREME_LEVELS,
   HATS,
   VENUE_LIST,
   LEVELS,
@@ -20,6 +21,8 @@ import {
 
 export interface VenueMapScreenProps {
   save: SaveData;
+  extreme: boolean;
+  onModeChange: (extreme: boolean) => void;
   selectedVenueId: VenueId;
   onSelectVenue: (venueId: VenueId) => void;
   onSelectLevel: (levelId: string) => void;
@@ -32,7 +35,7 @@ export interface VenueMapScreenProps {
 }
 
 export function VenueMapScreen({
-  save,
+  save, extreme, onModeChange,
   selectedVenueId,
   onSelectVenue,
   onSelectLevel,
@@ -53,7 +56,16 @@ export function VenueMapScreen({
   }, [confirmReset]);
 
   const activeVenue = VENUES[selectedVenueId];
-  const venueLevels = getLevelsForVenue(selectedVenueId);
+  const canPlayExtreme = save.levels.hustle_hash_5.completed;
+  const venueLevels = extreme ? EXTREME_LEVELS.filter(l => l.venueId === selectedVenueId) : getLevelsForVenue(selectedVenueId);
+  const stars = (venueId?: VenueId) => EXTREME_LEVELS.reduce((sum, l) =>
+    !venueId || l.venueId === venueId ? sum + (save.levels[l.id]?.bestStars ?? 0) : sum, 0);
+  const total = extreme ? stars() : save.totalStars;
+  const venueTotal = (id: VenueId) => extreme ? stars(id) : getVenueEarnedStars(save, id);
+  const switchMode = (nextMode: boolean) => {
+    setRange(null);
+    onModeChange(nextMode);
+  };
   const next = venueLevels.findIndex(level => !save.levels[level.id]?.completed);
   const suggestedPage = Math.floor((next === -1 ? venueLevels.length - 1 : next) / 5);
   const page = range?.venue === selectedVenueId ? range.page : suggestedPage;
@@ -73,6 +85,7 @@ export function VenueMapScreen({
     }
     setConfirmReset(false);
     setRange(null);
+    onModeChange(false);
     onResetSave();
   };
 
@@ -98,10 +111,10 @@ export function VenueMapScreen({
           <div
             className="bank-pill bank-pill-stars"
             data-testid="map-star-total"
-            data-stars={save.totalStars}
+            data-stars={total}
           >
             <span>★</span>
-            <span>{save.totalStars} / {LEVELS.length * 3}</span>
+            <span>{total} / {LEVELS.length * 3}</span>
           </div>
           <div
             className="bank-pill"
@@ -133,12 +146,20 @@ export function VenueMapScreen({
 
       <div className="diner-checker-strip" aria-hidden="true" />
 
-      <div className="map-body">
+      <div className="map-body" data-extreme={extreme}>
+        <nav className="career-switch" aria-label="Career mode">
+          <button type="button" data-testid="btn-mode-story" aria-pressed={!extreme}
+            onClick={() => switchMode(false)}>Story</button>
+          <button type="button" data-testid="btn-mode-extreme" aria-pressed={extreme}
+            disabled={!canPlayExtreme} onClick={() => switchMode(true)}>
+            Extreme <small>{canPlayExtreme ? '1.5× tip coins' : 'Beat Diner Shift 5'}</small>
+          </button>
+        </nav>
         <div className="venue-tabs" role="tablist" aria-label="Hashville Venues">
           {VENUE_LIST.map((venue) => {
             const unlocked = isVenueUnlocked(save, venue.id);
             const active = venue.id === selectedVenueId;
-            const venueStars = getVenueEarnedStars(save, venue.id);
+            const venueStars = venueTotal(venue.id);
             return (
               <button
                 key={venue.id}
@@ -172,7 +193,7 @@ export function VenueMapScreen({
               </p>
             </div>
             <span className="vip-tag">
-              ★ {getVenueEarnedStars(save, selectedVenueId)}/{venueLevels.length * 3} Venue Stars
+              ★ {venueTotal(selectedVenueId)}/{venueLevels.length * 3} Venue Stars
             </span>
           </div>
 
@@ -205,7 +226,9 @@ export function VenueMapScreen({
                 bestScore: 0,
                 timesPlayed: 0,
               };
-              const prevShiftLabel = idx > 0 ? `Complete Shift ${idx}` : 'Unlock Venue';
+              const prevShiftLabel = extreme && !save.levels[lvl.id.slice(8)]?.completed
+                ? 'Beat Story ' + lvl.shiftNumber
+                : idx > 0 ? `Complete Shift ${idx}` : 'Unlock Venue';
 
               return (
                 <button

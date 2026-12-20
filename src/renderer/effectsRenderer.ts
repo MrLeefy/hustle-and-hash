@@ -1,4 +1,4 @@
-import { lineOffset, lineWidth } from './figureLayout';
+import { lineMember, lineOffset, lineWidth, seatAnchor } from './figureLayout';
 import { artwork, sprite } from './art';
 import {
   HUD_SAFE_TOP_Y,
@@ -1614,6 +1614,52 @@ export function drawHeartMeters(
         party.assignedTableId !== null && HEART_VISIBLE_SEATED_STATES.has(party.state);
       if (!inLine && !seated) continue;
 
+      if (party.members) {
+        const table = party.assignedTableId && tableById.get(party.assignedTableId);
+        party.members.forEach((guest, index) => {
+          const offset = table && table.seatOffsets[index];
+          const seat = table && offset ? seatAnchor(table, offset) : null;
+          const line = lineMember(party.size, party.queueSlot, index);
+          // Put every bar outside the widest pair of shoulders, including
+          // the middle row that fans out beyond the six-top's back seats.
+          const x = seat && table ? table.pos.x + Math.sign(seat.x) *
+            (table.capacity === 6 ? 106 : table.capacity === 4 ? 91 : 60)
+            : Math.max(17, party.pos.x + line.x);
+          const y = seat && table ? table.pos.y + seat.y + (seat.y < 0 ? 3 : 18) : party.pos.y + line.y - 63;
+          const value = clamp(guest.hearts / guest.maxHearts, 0, 1);
+          const w = seat && table ? (table.capacity === 6 ? 24 : 28) : party.size > 4 ? 24 : 32;
+          const menu = party.blueHearts && index === 0;
+          const ink = menu ? '#5edfff' : value < .34 ? '#ff3559' : value < .63 ? '#ffbf42' : '#66efae';
+          drawInkedRoundedRect(ctx, x - w / 2, y - 5, w, 10, 5, {
+            fill: '#3c1828', stroke: value < .34 && Math.sin(timeSec * 9) > 0 ? '#ffda57' : '#fff3d3', lineWidth: 1,
+          });
+          ctx.fillStyle = ink;
+          ctx.fillRect(x - w / 2 + 3, y - 2.7, (w - 6) * value, 5.4);
+          const quiet = inLine && guest.archetype === 'marlowe';
+          const size = guest.archetype === 'otto' ? '4+' : guest.archetype === 'nook' ? '≤4' : '';
+          if (quiet || (inLine && size) || (seat && guest.dislikesBooth)) {
+            const cy = y - 15;
+            drawInkedRoundedRect(ctx, x - 11, cy - 10, 22, 20, 7, {
+              fill: guest.dislikesBooth ? '#ffb797' : '#fff8de', lineWidth: 1.6,
+            });
+            ctx.fillStyle = '#321320';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.font = quiet ? 'bold 17px sans-serif' : 'bold 12px sans-serif';
+            ctx.fillText(quiet ? '♪' : size, x, cy);
+            if (quiet) {
+              ctx.strokeStyle = '#da2844';
+              ctx.lineWidth = 2.5;
+              ctx.beginPath();
+              ctx.moveTo(x - 7, cy - 7);
+              ctx.lineTo(x + 7, cy + 7);
+              ctx.stroke();
+            }
+          }
+        });
+        continue;
+      }
+
       // Keep the patience meter beside the party, clear of the face.
       const sideTicket = inLine && !!artwork('outfits') && !!artwork('heads');
       const vertical = sideTicket && party.size > 2;
@@ -1957,6 +2003,15 @@ export function drawSpeechBubbles(
           try {
             ctx.translate(pos.x, pos.y);
             ctx.scale(pop, pop);
+            const meals = party.members?.filter(m => m.meal === 'ordered' || m.meal === 'carried');
+            if (meals?.length) {
+              const cols = Math.min(3, meals.length);
+              drawBubbleShell(ctx, 0, 0, Math.max(39, 8 + cols * 22), meals.length > 3 ? 44 : 33);
+              meals.forEach((m, i) => drawDishIllustration(ctx, m.dishId!,
+                (i % cols - (cols - 1) / 2) * 22, meals.length <= 3 ? 0 : i < cols ? -9 : 9,
+                .68, { withPlate: false, timeMs }));
+              break;
+            }
             drawBubbleShell(ctx, 0, 0, 44, 34);
             if (party.archetype === 'fizz') {
               drawCoffeeMug(ctx, 0, 0, 0.85, { steam: true, timeMs });

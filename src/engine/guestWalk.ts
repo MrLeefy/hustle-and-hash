@@ -129,6 +129,42 @@ export function updateWalk(party: CustomerParty) {
   return party.stateTimer + 1e-6 >= walk.duration;
 }
 
+export const SLIP_SECONDS = .36;
+
+// Keep everyone on the original collision-safe route. A brief stumble
+// retimes the escort and party together, never dropping a carried item.
+export function stepFooting(state: GameState, dt: number) {
+  const pip = state.waitress;
+  const spills = state.hazards.spills;
+  if (!spills.length && !pip.slipRemaining && !state.parties.some(p => p.slipRemaining)) return;
+  const wet = (pos: Vec2, ignore?: string) => spills.some(spill =>
+    spill.id !== ignore && ((pos.x - spill.pos.x) / spill.radius) ** 2 +
+      ((pos.y - spill.pos.y) / (spill.radius * .64)) ** 2 <= 1);
+  if (pip.slipRemaining) pip.slipRemaining = Math.max(0, pip.slipRemaining - dt);
+  if (spills.length && !pip.slipRemaining && !pip.taskTimer && (pip.currentTask || pip.escortId) &&
+      wet(pip.pos, pip.currentTask?.actionType === 'CLEAN_SPILL' ? pip.currentTask.targetId : undefined)) {
+    pip.slipRemaining = SLIP_SECONDS;
+  }
+  for (const party of state.parties) {
+    if (party.slipRemaining) party.slipRemaining = Math.max(0, party.slipRemaining - dt);
+    if (!party.walk) continue;
+    if (!party.slipRemaining && spills.length) {
+      const index = party.walk.tracks.findIndex(track => {
+        const {x, y, dx, dy} = samplePath(track, party.stateTimer);
+        return !!(dx || dy) && wet({x, y});
+      });
+      if (index >= 0) {
+        party.slippingMember = index;
+        party.slipRemaining = SLIP_SECONDS;
+      }
+    }
+    if (pip.escortId === party.id && pip.slipRemaining && !party.slipRemaining) {
+      party.slipRemaining = pip.slipRemaining;
+      party.slippingMember = undefined;
+    }
+  }
+}
+
 export function stepEscort(state: GameState, dt: number): boolean {
   const pip = state.waitress;
   const party = state.parties.find(p => p.id === pip.escortId);
@@ -137,7 +173,7 @@ export function stepEscort(state: GameState, dt: number): boolean {
     pip.escortId = undefined;
     return false;
   }
-  const t = party.stateTimer + dt;
+  const t = party.stateTimer + dt * (party.slipRemaining ? .54 : 1);
   const { x, y, dx, dy } = samplePath(guide, t);
   pip.vel = { x: (x - pip.pos.x) / dt, y: (y - pip.pos.y) / dt };
   pip.pos = { x, y };

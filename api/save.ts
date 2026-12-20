@@ -38,6 +38,7 @@ interface SaveDataLike {
   ownedDecor: string[];
   unlockedHats: string[];
   equippedHat: string;
+  pairedHat?: string;
   endlessRecords: Record<string, EndlessRecordLike>;
   settings: {
     sfxMuted: boolean;
@@ -139,7 +140,7 @@ function mergeSavesServer(incoming: SaveDataLike, existing: SaveDataLike): SaveD
     const a = primary.levels[id];
     const b = secondary.levels[id];
     const bestStars = Math.min(3, Math.max(toSafeInt(a?.bestStars), toSafeInt(b?.bestStars)));
-    totalStars += bestStars;
+    if (!id.startsWith('extreme_')) totalStars += bestStars;
     levels[id] = {
       levelId: id,
       unlocked: Boolean(a?.unlocked || b?.unlocked),

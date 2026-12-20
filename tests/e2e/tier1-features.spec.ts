@@ -1448,11 +1448,11 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     await goToVenueMap(page);
     await openHatWardrobe(page);
     await expect(page.getByTestId('hat-card-diner_visor')).toBeVisible();
-    await buyAndEquipHat(page, 'diner_visor'); // 120 coins
+    await buyAndEquipHat(page, 'diner_visor'); // 180 coins
     await page.getByTestId('btn-close-hats').click();
     await expect(page.getByTestId('modal-hat-wardrobe')).toBeHidden();
 
-    // Launch hustle_hash_1 with carry_four (90c) + order_slingshot (110c) -> total 320c spent (1200 -> 880)
+    // Launch hustle_hash_1 with carry_four (90c) + order_slingshot (110c) -> total 380c spent (1200 -> 820)
     await launchLevel(page, 'hustle_hash_1', {
       boosts: ['carry_four', 'order_slingshot'],
     });
@@ -1463,7 +1463,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     expect(liveSnap.kitchen.slingshotActive).toBe(true);
 
     const saved = await readPersistedSave(page);
-    expect(saved?.coins).toBe(880);
+    expect(saved?.coins).toBe(820);
 
     assertZeroRuntimeErrors(telemetry);
     assertZeroExternalAudioRequests(telemetry);

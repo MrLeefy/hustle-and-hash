@@ -36,7 +36,7 @@ export function GameHUD({
   const endlessCfg = state.mode === 'endless' ? ENDLESS_BY_ID[state.levelId] : undefined;
 
   const shiftLabel = careerLevel
-    ? `${venue.name} · S${careerLevel.shiftNumber}`
+    ? `${state.levelId.startsWith('extreme_') ? 'Extreme' : venue.name} · S${careerLevel.shiftNumber}`
     : endlessCfg
       ? `Endless · ${venue.name}`
       : venue.name;
@@ -48,6 +48,10 @@ export function GameHUD({
   const star2Pct = Math.min(96, Math.max(star1Pct + 8, (star2 / maxThreshold) * 100));
 
   const objectiveDisp = formatObjectiveDisplay(state.objective, state.endlessWave);
+  const closing = state.status === 'last_call' && state.parties.length === 0;
+  const dirty = state.tables.some(table => table.cleanState === 'dirty');
+  const closingHint = dirty && state.waitress.hands.length < state.waitress.maxHands
+    ? 'Bus tables' : state.waitress.hands.some(h => h.kind === 'DIRTY_DISHES') || dirty ? 'Tap Dish Bin' : 'All clear!';
   const clockDisp = formatClockDisplay(state);
   const walkoutDanger = state.walkouts >= state.maxWalkouts - 1;
   const comboActive = state.actionChain.streak >= 2;
@@ -139,7 +143,7 @@ export function GameHUD({
         </div>
 
         {/* Top-Center: Shift Label + Clock / Last Call */}
-        <div className="hud-group hud-center">
+        <div className="hud-group hud-center" data-closing={closing}>
           <div className="hud-pill hud-shift-label" data-testid="hud-shift-label" title={shiftLabel}>
             {shiftLabel}
           </div>
@@ -147,7 +151,7 @@ export function GameHUD({
             className={`hud-pill hud-clock ${clockDisp.isLastCall ? 'hud-clock-lastcall' : ''}`}
             data-testid="hud-clock"
           >
-            {clockDisp.text}
+            {closing ? closingHint : clockDisp.text}
           </div>
         </div>
 

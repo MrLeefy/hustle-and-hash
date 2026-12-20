@@ -572,7 +572,7 @@ export const HATS: Readonly<Record<HatId, HatConfig>> = {
     name: 'Classic Diner Visor',
     description: 'Teal-and-cream striped soda jerk visor worn across Hashville.',
     perkLabel: '+8% Tips on all checks',
-    costCoins: 120,
+    costCoins: 180,
     requiredStars: 0,
     perk: { tipBonusPct: 8 },
     visualKey: 'hat_diner_visor',
@@ -582,7 +582,7 @@ export const HATS: Readonly<Record<HatId, HatConfig>> = {
     name: 'Retro Red Bandanna',
     description: 'Polka-dot 1950s headscarf tied for brisk lunch-rush sprints.',
     perkLabel: '+8% Pip walking speed',
-    costCoins: 160,
+    costCoins: 240,
     requiredStars: 3,
     perk: { speedBonusPct: 8 },
     visualKey: 'hat_red_bandanna',
@@ -592,7 +592,7 @@ export const HATS: Readonly<Record<HatId, HatConfig>> = {
     name: 'Barista Coffee Beanie',
     description: 'Cozy knit cap celebrating Hashville’s finest morning brews.',
     perkLabel: '+12% Color Match bonus',
-    costCoins: 200,
+    costCoins: 300,
     requiredStars: 6,
     perk: { colorBonusPct: 12 },
     visualKey: 'hat_coffee_beanie',
@@ -602,7 +602,7 @@ export const HATS: Readonly<Record<HatId, HatConfig>> = {
     name: 'Lagoon Luau Sailor Cap',
     description: 'Crisp white pier cap that keeps the whole dining floor relaxed.',
     perkLabel: '-10% Customer patience decay',
-    costCoins: 260,
+    costCoins: 390,
     requiredStars: 10,
     perk: { patienceDecayReductionPct: 10 },
     visualKey: 'hat_sailor_cap',
@@ -612,7 +612,7 @@ export const HATS: Readonly<Record<HatId, HatConfig>> = {
     name: 'Rocket Astro Helmet',
     description: 'Bubble-visor space dome that inspires Chef Bram to cook at warp speed.',
     perkLabel: '+12% Chef Bram cooking speed',
-    costCoins: 340,
+    costCoins: 510,
     requiredStars: 18,
     perk: { cookSpeedBonusPct: 12 },
     visualKey: 'hat_astro_helmet',
@@ -622,7 +622,7 @@ export const HATS: Readonly<Record<HatId, HatConfig>> = {
     name: 'Hashville Golden Crown',
     description: 'Awarded to legendary restaurateurs who outshined Lord Blackout himself.',
     perkLabel: '+12% Tips, +6% Speed, -8% Decay',
-    costCoins: 550,
+    costCoins: 825,
     requiredStars: 25,
     perk: {
       tipBonusPct: 12,
@@ -634,3 +634,21 @@ export const HATS: Readonly<Record<HatId, HatConfig>> = {
 } as const;
 
 export const HAT_LIST: readonly HatConfig[] = Object.values(HATS);
+
+
+/** The worn hat gives its full perk, a different paired hat gives half. */
+export function hatBonus(hat: HatId, paired: HatId | undefined, stat: keyof HatConfig['perk']) {
+  const base = HATS[hat]?.perk[stat] ?? 0;
+  return base + (paired && paired !== hat ? (HATS[paired]?.perk[stat] ?? 0) / 2 : 0);
+}
+
+export function outfitLabel(hat: HatId, paired?: HatId): string {
+  const labels: [keyof HatConfig['perk'], string][] = [
+    ['tipBonusPct', 'tips'], ['speedBonusPct', 'speed'], ['cookSpeedBonusPct', 'cooking'],
+    ['patienceDecayReductionPct', 'patience loss'], ['colorBonusPct', 'color bonus'],
+  ];
+  return labels.flatMap(([key, label]) => {
+    const amount = hatBonus(hat, paired, key);
+    return amount ? [(key === 'patienceDecayReductionPct' ? '−' : '+') + amount + '% ' + label] : [];
+  }).join(' · ') || 'No bonus';
+}

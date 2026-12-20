@@ -1,3 +1,4 @@
+import { stepFooting } from './guestWalk';
 // Pure Headless Deterministic Simulation Orchestrator (100% Table-Side Hustle & Hash).
 
 import type {
@@ -96,6 +97,7 @@ function cloneCarryItem(item: CarryItem): CarryItem {
     case 'COOKED_DISH':
       return {
         kind: 'COOKED_DISH',
+        ...(item.tray && { tray: [...item.tray] }),
         tableId: item.tableId,
         dishId: item.dishId,
         ...(item.tableNumber !== undefined ? { tableNumber: item.tableNumber } : {}),
@@ -177,6 +179,7 @@ export function cloneGameState(state: GameState): GameState {
     })),
     parties: state.parties.map((p) => ({
       ...p,
+      ...(p.members && { members: p.members.map(m => ({ ...m })) }),
       seatColors: [...p.seatColors],
       pos: cloneVec2(p.pos),
       targetPos: cloneVec2(p.targetPos),
@@ -251,6 +254,7 @@ export function cloneGameState(state: GameState): GameState {
     decor: { ...state.decor },
     activeBoosts: [...state.activeBoosts],
     equippedHat: state.equippedHat,
+    pairedHat: state.pairedHat,
     isRushHour: state.isRushHour,
     result: state.result
       ? {
@@ -348,11 +352,11 @@ export function createInitialState(params: CreateInitialStateParams): GameState 
       endless: endlessLevel,
     }),
     selectedPartyId: null,
-    waitress: createInitialWaitressState(startPos, upgrades, uniqueBoosts, params.equippedHat),
+    waitress: createInitialWaitressState(startPos, upgrades, uniqueBoosts, params.equippedHat, params.pairedHat),
     tables: createInitialTables(venueId, cfg.tableCount),
     parties: [],
     waitingQueueIds: [],
-    kitchen: createInitialKitchenState(venueId, upgrades, uniqueBoosts, params.equippedHat),
+    kitchen: createInitialKitchenState(venueId, upgrades, uniqueBoosts, params.equippedHat, params.pairedHat),
     stations: createInitialStationsState(venueId, upgrades, mode, cfg),
     hazards: createInitialHazards({
       venueId,
@@ -364,6 +368,7 @@ export function createInitialState(params: CreateInitialStateParams): GameState 
     decor,
     activeBoosts: uniqueBoosts,
     equippedHat: params.equippedHat,
+    pairedHat: params.pairedHat ?? 'none',
     isRushHour: false,
     result: null,
     pendingEvents: [],
@@ -1139,7 +1144,8 @@ export function stepSimulation(state: GameState, dtSec: number): GameState {
     stepStations(next, dt);
     stepKitchen(next, dt, kitchenHooks);
 
-    // Phase 4: Pip Movement, Vaulting, Auto-Spill Clean & Task Execution
+    // Phase 4: Wet floor contact, movement and queued interactions
+    stepFooting(next, dt);
     stepWaitress(next, dt);
     if (next.status !== 'active' && next.status !== 'last_call') {
       break;
@@ -1176,7 +1182,10 @@ export function stepSimulation(state: GameState, dtSec: number): GameState {
         next.pendingEvents.push({ type: 'LAST_CALL_STARTED' });
       }
 
-      if (next.status === 'last_call' && next.parties.length === 0) {
+      if (next.status === 'last_call' && next.parties.length === 0 &&
+          next.tables.every(table => table.cleanState === 'clean') &&
+          next.waitress.taskTimer <= TIMER_EPS &&
+          !next.waitress.hands.some(item => item.kind === 'DIRTY_DISHES')) {
         finalizeShift(next, 'completed_all_parties');
         break;
       }
@@ -1220,6 +1229,7 @@ function deepFreeze<T>(obj: T): Readonly<T> {
 function summarizeParty(party: GameState['parties'][number]): DebugPartySummary {
   return {
     id: party.id,
+    ...(party.members && { members: party.members.map(m => ({ ...m })) }),
     archetype: party.archetype,
     isVip: party.isVip,
     size: party.size,
@@ -1267,6 +1277,7 @@ export function buildDebugSnapshot(state: GameState): Readonly<DebugSnapshot> {
       wreckedTimer: t.wreckedTimer,
       rocketShielded: t.rocketShielded,
       snackRequestedDishId: t.snackRequestedDishId,
+      ...(seated?.members && { members: seated.members.map(m => ({ ...m })) }),
       partyState: seated?.state ?? null,
       partyArchetype: seated?.archetype ?? null,
       partyHearts: seated?.hearts ?? null,
@@ -1315,6 +1326,7 @@ export function buildDebugSnapshot(state: GameState): Readonly<DebugSnapshot> {
       isVaulting: state.waitress.isVaulting,
       shoeTier: state.waitress.shoeTier,
       equippedHat: state.waitress.equippedHat,
+      pairedHat: state.pairedHat,
     },
     waitingParties,
     escapingParties,

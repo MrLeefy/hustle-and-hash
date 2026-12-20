@@ -2793,3 +2793,112 @@ canvas {
 @media (orientation: portrait) {
   .gameplay-screen .update-tab { grid-area: 2 / 1; top: 3px; }
 }
+
+.career-switch {
+  display: flex;
+  margin-inline: auto;
+  width: min(100%, 448px);
+  padding: 3px;
+  border: 2px solid #321320;
+  border-radius: 28px;
+  background: #142339;
+  box-shadow: 0 2px 0 #fff7;
+}
+.career-switch button {
+  flex: 1;
+  min-height: 44px;
+  border: 0;
+  border-radius: 23px;
+  background: transparent;
+  color: #fff2d8;
+  font: inherit;
+  font-weight: 900;
+  cursor: pointer;
+}
+.career-switch button[aria-pressed=true] {
+  background: linear-gradient(#19bcbc, #05616d);
+  box-shadow: inset 0 0 0 2px #ffe5a0;
+  text-shadow: 0 2px #172038;
+}
+.career-switch button:last-child[aria-pressed=true] { background: linear-gradient(#d93350,#8c123b); }
+.career-switch small { display: block; color: #ffda7e; font-size: 12px; line-height: 1.15; }
+.career-switch button:disabled { color: #ebd9c6; cursor: default; }
+.map-body[data-extreme=true] .level-card:not(:disabled) { border-color: #961535; }
+
+.fit-rail {
+  position: relative;
+  z-index: 2;
+  container-type: size;
+  grid-area: 2 / 1;
+  width: 100%;
+  height: max(0px, calc((100% - 56.25vw) / 2 - 2px));
+  align-self: start;
+  display: grid;
+  place-content: center;
+  grid-template-columns: 100%;
+  gap: 5px;
+  text-align: center;
+  color: #fff2ce;
+  overflow: hidden;
+  pointer-events: none;
+}
+.fit-booths { align-self: end; }
+.fit-rail > div { display: flex; justify-content: center; gap: 3px; padding: 0 3px; }
+.fit-rail strong { font-size: 15px; text-shadow: 0 2px #24152e; }
+.fit-rail button {
+  flex: 1 0 44px;
+  max-width: 100px;
+  min-width: 0;
+  min-height: 47px;
+  padding: 2px 0;
+  border-radius: 12px;
+  border: 2px solid #441828;
+  background: linear-gradient(#fffbe0,#ffdbaa);
+  box-shadow: inset 0 2px #fff, 0 2px #38162b;
+  font: 750 11px/1.4 system-ui;
+  color: #331b29;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+.fit-rail button b { display: block; font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
+.fit-rail button:is([data-ready=true],[aria-pressed=true]) { background: #a81736; color: #fff; border-color: #ffcd66; }
+.fit-rail button:active { transform: translateY(2px); }
+.gameplay-screen[data-outage=true] .fit-rail { filter: grayscale(1); }
+@container (height < 85px) { .fit-rail > strong { display: none; } }
+@container (height < 54px) { .fit-rail > div { display: none; } }
+@container (width < 333px) { .fit-rail > div { overflow-x: auto; justify-content: safe center; pointer-events: auto; } }
+
+/* Keep the first row of wardrobe actions in view on short phones. */
+@media (orientation: landscape) and (max-height: 480px) {
+  [data-testid="modal-hat-wardrobe"] {
+    height: calc(100dvh - 10px);
+    max-height: calc(100dvh - 10px);
+  }
+  [data-testid="modal-hat-wardrobe"] .modal-body { padding: 8px; }
+  [data-testid="modal-hat-wardrobe"] .modal-footer { padding: 4px 10px; }
+  .hat-card { padding: 8px; gap: 6px; }
+  .hat-card-top { gap: 7px; }
+  .hat-card .hat-icon-badge { width: 72px; height: 72px; flex: 0 0 72px; }
+  .hat-card .upgrade-card-name { font-size: 14px; }
+  .hat-card .upgrade-summary { font-size: 12px; line-height: 1.2; }
+  .hat-card .btn-enamel { min-height: 44px; padding-block: 4px; }
+  .hat-perk-pill { font-size: 12px; }
+}
+
+.hat-actions { display: flex; gap: 5px; margin-block-start: auto; }
+.hat-actions .btn-enamel { min-width: 0; min-height: 44px; flex: 1; padding-inline: 5px; }
+.hat-card[data-paired=true] { border-color: #057b72; background: linear-gradient(#e8fff7, #a6eee0); }
+.hat-card[data-paired=true] .hat-perk-pill { background: #015c59; color: #fff9e8; }
+.modal-footer.wardrobe-footer { display: flex; flex-wrap: nowrap; justify-content: space-between; gap: 8px; align-items: center; }
+.wardrobe-footer > div { text-align: left; font-size: clamp(12px, 1.7vw, 16px); line-height: 1.3; }
+.wardrobe-footer span { display: block; color: #065552; font-weight: 850; }
+.wardrobe-footer .btn-enamel { flex-shrink: 0; min-height: 44px; }
+@media (max-width: 520px) {
+  .wardrobe-footer .btn-enamel { max-width: 101px; white-space: normal; }
+}
+
+@media (orientation: landscape) and (max-width: 1050px) {
+  .hud-clock-lastcall { font: 800 13px/1.1 system-ui; white-space: nowrap; padding: 5px 9px; }
+  .hud-center[data-closing=true] .hud-shift-label { display: none; }
+  .hud-goal-pill[data-completed=true] span:last-child { display: none; }
+}

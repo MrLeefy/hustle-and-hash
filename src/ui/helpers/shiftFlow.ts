@@ -4,6 +4,7 @@
 import {
   BOOSTS,
   LEVELS,
+  EXTREME_LEVELS,
   MAX_PRE_SHIFT_BOOSTS,
   UPGRADE_LIST,
   VENUE_UNLOCK_MIN_STARS,
@@ -224,14 +225,19 @@ export function resolveNextCareerLevel(
   if (result.mode !== 'career') {
     return { nextLevel: null, isUnlocked: false, lockedMessage: null };
   }
-  const idx = LEVELS.findIndex((lvl) => lvl.id === result.levelId);
-  if (idx < 0 || idx + 1 >= LEVELS.length) {
+  const ladder = result.levelId.startsWith('extreme_') ? EXTREME_LEVELS : LEVELS;
+  const idx = ladder.findIndex((lvl) => lvl.id === result.levelId);
+  if (idx < 0 || idx + 1 >= ladder.length) {
     return { nextLevel: null, isUnlocked: false, lockedMessage: null };
   }
-  const nextLevel = LEVELS[idx + 1];
+  const nextLevel = ladder[idx + 1];
   const unlocked = Boolean(save.levels[nextLevel.id]?.unlocked);
   if (unlocked) {
     return { nextLevel, isUnlocked: true, lockedMessage: null };
+  }
+  if (nextLevel.id.startsWith('extreme_') && !save.levels[nextLevel.id.slice(8)]?.completed) {
+    return { nextLevel, isUnlocked: false, lockedMessage:
+      'Beat Story Shift ' + nextLevel.shiftNumber + ' at ' + VENUES[nextLevel.venueId].name + ' to unlock it in Extreme.' };
   }
   const nextVenue = VENUES[nextLevel.venueId];
   const prevVenue = VENUES[result.venueId];
@@ -369,7 +375,7 @@ export function formatReceiptStatus(result: ShiftResult): {
     case 'objective_failed':
       return {
         headline: 'SHIFT FAILED — GOAL MISSED!',
-        subtext: `Story Goal not finished: ${result.objectiveLabel}`,
+        subtext: `${result.levelId.startsWith('extreme_') ? 'Extreme' : 'Story'} Goal not finished: ${result.objectiveLabel}`,
       };
     case 'score_too_low':
       return {

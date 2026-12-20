@@ -159,7 +159,7 @@ describe('1. Fresh default save & schema invariants', () => {
     expect(save.unlockedVenues).toEqual(['hustle_hash']);
 
     // All 15 canonical campaign levels present; ONLY hustle_hash_1 unlocked
-    expect(Object.keys(save.levels)).toHaveLength(90);
+    expect(Object.keys(save.levels)).toHaveLength(180);
     for (const lvl of LEVELS) {
       const progress = save.levels[lvl.id];
       expect(progress).toBeDefined();
@@ -417,7 +417,7 @@ describe('3. Corrupt & adversarial JSON sanitization', () => {
     // Zero prototype pollution
     expect(({} as { polluted?: unknown }).polluted).toBeUndefined();
     expect(({} as { pollutedRoot?: unknown }).pollutedRoot).toBeUndefined();
-    expect(Object.keys(loaded.levels)).toHaveLength(90);
+    expect(Object.keys(loaded.levels)).toHaveLength(180);
     expect(Object.hasOwn(loaded.levels, 'evil_level')).toBe(false);
 
     // Numeric clamping & recomputed totals
@@ -724,7 +724,7 @@ describe('5. Endless shift records', () => {
 
     expect(save.coins).toBe(420);
     expect(save.totalStars).toBe(0);
-    expect(Object.keys(save.levels)).toHaveLength(90);
+    expect(Object.keys(save.levels)).toHaveLength(180);
     expect(Object.hasOwn(save.levels, 'endless_hustle_hash')).toBe(false);
     expect(save.endlessRecords.hustle_hash).toEqual({
       venueId: 'hustle_hash',
@@ -851,7 +851,7 @@ describe('7. Collectible hats (purchaseHat & equipHat)', () => {
     let save = createDefaultSaveData();
     save = { ...save, coins: 1000, totalStars: 2 };
 
-    // diner_visor requires 0★ and 120 coins -> succeeds, does NOT auto-equip
+    // diner_visor requires 0★ and 180 coins -> succeeds, does NOT auto-equip
     save = purchaseHat(save, 'diner_visor');
     expect(save.coins).toBe(1000 - HATS.diner_visor.costCoins);
     expect(save.unlockedHats).toContain('diner_visor');
@@ -861,7 +861,7 @@ describe('7. Collectible hats (purchaseHat & equipHat)', () => {
     expect(purchaseHat(save, 'diner_visor')).toBe(save);
     expect(purchaseHat(save, 'none')).toBe(save);
 
-    // Star-gate check: red_bandanna requires 3★ (160c) -> blocked at 2★ even with 880 coins!
+    // Star-gate check: red_bandanna requires 3★ (240c) -> blocked at 2★ even with 820 coins!
     expect(purchaseHat(save, 'red_bandanna')).toBe(save);
 
     // Once totalStars >= 3 -> succeeds

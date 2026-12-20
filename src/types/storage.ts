@@ -51,6 +51,7 @@ export interface SaveData {
   ownedDecor: DecorId[];
   unlockedHats: HatId[];
   equippedHat: HatId;
+  pairedHat?: HatId;
   endlessRecords: Record<VenueId, EndlessRecord>;
   settings: UserSettings;
   updatedAtIso: string;
@@ -64,6 +65,7 @@ export interface PersistenceApi {
   purchaseUpgrade(data: SaveData, venueId: VenueId, upgradeId: UpgradeId): SaveData;
   purchaseHat(data: SaveData, hatId: HatId): SaveData;
   equipHat(data: SaveData, hatId: HatId): SaveData;
+  pairHat(data: SaveData, hatId: HatId): SaveData;
   /** Atomically buys (if unowned and affordable) and equips decor into its slot for venueId. */
   selectDecor(data: SaveData, venueId: VenueId, decorId: DecorId): SaveData;
   /** Deducts Coin cost for selected pre-shift boosts (no-op if insufficient coins). */

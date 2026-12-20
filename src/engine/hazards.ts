@@ -815,6 +815,10 @@ function resolveBossAttackImpact(
         target.transformedFrom = target.archetype;
       }
       target.archetype = nextArchetype;
+      if (target.members) {
+        target.members[0].archetype = nextArchetype;
+        target.members[0].maxHearts = nextArchCfg.baseHearts;
+      }
       target.maxHearts = nextArchCfg.baseHearts;
       target.hearts = Math.min(target.hearts, target.maxHearts);
       target.coursesRemaining = Math.min(target.coursesRemaining, nextArchCfg.defaultCourses);
@@ -826,6 +830,10 @@ function resolveBossAttackImpact(
         seatedTable && nextArchCfg.dislikedTableSizes?.includes(seatedTable.capacity),
       );
 
+      if (target.members) {
+        target.members[0].dislikesBooth = target.tableSizePenaltyActive;
+        target.tableSizePenaltyActive = target.members.some(m => m.dislikesBooth);
+      }
       // Sync moodTier / flashing / flaming flags cleanly
       hooks.applyPartyHeartDelta(state, target, 0, { suppressBossAttack: true });
     }

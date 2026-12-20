@@ -1,3 +1,4 @@
+import { PortraitOverview } from './PortraitOverview';
 import { UpdateNotice } from './UpdateNotice';
 import type { ShiftRun } from '../../storage/shiftCheckpoint';
 import { useRoomCamera } from '../helpers/useRoomCamera';
@@ -834,6 +835,8 @@ export function GameCanvas({
         onContextMenu={handleContextMenu}
       />
 
+      {playable && isPortraitNarrow && zoom === 1 &&
+        <PortraitOverview state={hudState} tap={hit => tapAt(stateRef.current!, hit, hit.worldPos)} />}
       {!isTerminal && <UpdateNotice prepare={prepareUpdate} />}
       {playable && (
         <div className="room-camera" role="group" aria-label="Room view">

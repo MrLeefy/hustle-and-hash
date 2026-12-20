@@ -26,6 +26,7 @@ import {
   HATS,
   LEVELS,
   LEVEL_BY_ID,
+  CAREER_LEVELS,
   MAX_PRE_SHIFT_BOOSTS,
   STARTING_COINS,
   UPGRADES,
@@ -200,7 +201,7 @@ function cloneVenueDecor(src: VenueDecorSelection): VenueDecorSelection {
 
 function cloneSaveData(data: SaveData): SaveData {
   const levels: Record<string, LevelProgress> = {};
-  for (const lvl of LEVELS) {
+  for (const lvl of CAREER_LEVELS) {
     const entry = Object.hasOwn(data.levels, lvl.id) ? data.levels[lvl.id] : undefined;
     levels[lvl.id] = entry
       ? {
@@ -259,6 +260,7 @@ function cloneSaveData(data: SaveData): SaveData {
     ownedDecor: [...data.ownedDecor],
     unlockedHats: [...data.unlockedHats],
     equippedHat: data.equippedHat,
+    pairedHat: data.pairedHat ?? 'none',
     endlessRecords,
     settings: {
       sfxMuted: data.settings.sfxMuted,
@@ -287,7 +289,7 @@ function reconcileProgression(
   totalStars: number;
 } {
   const levels: Record<string, LevelProgress> = {};
-  for (const lvl of LEVELS) {
+  for (const lvl of CAREER_LEVELS) {
     const existing = inputLevels[lvl.id];
     levels[lvl.id] = {
       levelId: lvl.id,
@@ -361,6 +363,14 @@ function reconcileProgression(
   }
 
   const unlockedVenues = VENUE_LIST.map((v) => v.id).filter((id) => unlockedVenueSet.has(id));
+  // Extreme is a parallel ladder within each venue. Its medals cannot skip Story gates.
+  for (const lvl of LEVELS) {
+    const record = levels['extreme_' + lvl.id];
+    const prior = levels['extreme_' + lvl.venueId + '_' + (lvl.shiftNumber - 1)];
+    record.unlocked = record.completed || (levels.hustle_hash_5.completed &&
+      levels[lvl.id].completed && (lvl.shiftNumber === 1 || !!prior?.completed));
+  }
+
   const totalStars = LEVELS.reduce((sum, lvl) => sum + levels[lvl.id].bestStars, 0);
 
   return { levels, unlockedVenues, totalStars };
@@ -371,7 +381,7 @@ function reconcileProgression(
  */
 export function createDefaultSaveData(nowIso?: string): SaveData {
   const levels: Record<string, LevelProgress> = {};
-  for (const lvl of LEVELS) {
+  for (const lvl of CAREER_LEVELS) {
     levels[lvl.id] = {
       levelId: lvl.id,
       unlocked: lvl.id === 'hustle_hash_1',
@@ -412,6 +422,7 @@ export function createDefaultSaveData(nowIso?: string): SaveData {
     ownedDecor: [...DEFAULT_OWNED_DECOR],
     unlockedHats: ['none'],
     equippedHat: 'none',
+    pairedHat: 'none',
     endlessRecords,
     settings: {
       sfxMuted: false,
@@ -440,7 +451,7 @@ export function sanitizeSaveData(raw: unknown, now: () => string = defaultNowIso
   // 1. Levels (built strictly from canonical LEVELS allowlist)
   const rawLevels = isPlainObject(raw.levels) ? raw.levels : null;
   const sanitizedLevels: Record<string, LevelProgress> = {};
-  for (const lvl of LEVELS) {
+  for (const lvl of CAREER_LEVELS) {
     const rawEntry =
       rawLevels && Object.hasOwn(rawLevels, lvl.id) && isPlainObject(rawLevels[lvl.id])
         ? (rawLevels[lvl.id] as Record<string, unknown>)
@@ -601,6 +612,8 @@ export function sanitizeSaveData(raw: unknown, now: () => string = defaultNowIso
     ownedDecor,
     unlockedHats,
     equippedHat,
+    pairedHat: typeof raw.pairedHat === 'string' && raw.pairedHat !== equippedHat &&
+      unlockedHatSet.has(raw.pairedHat as HatId) ? raw.pairedHat as HatId : 'none',
     endlessRecords,
     settings,
     updatedAtIso,
@@ -790,6 +803,8 @@ function equipHatInternal(data: SaveData, hatId: HatId, now: () => string): Save
   if (!next.unlockedHats.includes('none')) {
     next.unlockedHats.unshift('none');
   }
+  // Promoting the support hat swaps the two slots without losing either purchase.
+  if (next.pairedHat === hatId) next.pairedHat = hatId === 'none' ? 'none' : data.equippedHat;
   next.equippedHat = hatId;
   next.updatedAtIso = now();
   return next;
@@ -1011,6 +1026,12 @@ export function createPersistenceApi(options?: CreatePersistenceOptions): Persis
 
     equipHat(data: SaveData, hatId: HatId): SaveData {
       return equipHatInternal(data, hatId, now);
+    },
+
+    pairHat(data: SaveData, hatId: HatId): SaveData {
+      if (!Object.hasOwn(HATS, hatId) || hatId === (data.pairedHat ?? 'none') ||
+          (hatId !== 'none' && (hatId === data.equippedHat || !data.unlockedHats.includes(hatId)))) return data;
+      return { ...cloneSaveData(data), pairedHat: hatId, updatedAtIso: now() };
     },
 
     selectDecor(data: SaveData, venueId: VenueId, decorId: DecorId): SaveData {

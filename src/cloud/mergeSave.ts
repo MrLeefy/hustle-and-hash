@@ -3,7 +3,7 @@
 import {
   DEFAULT_OWNED_DECOR,
   DEFAULT_VENUE_UPGRADES,
-  LEVELS,
+  CAREER_LEVELS,
   STARTING_COINS,
   UPGRADE_LIST,
   VENUE_LIST,
@@ -32,7 +32,7 @@ export function hasPlayerProgress(save: SaveData): boolean {
   if (save.equippedHat !== 'none') return true;
   if (save.ownedDecor.some((d) => !DEFAULT_OWNED_DECOR.includes(d))) return true;
 
-  for (const lvl of LEVELS) {
+  for (const lvl of CAREER_LEVELS) {
     const entry = save.levels[lvl.id];
     if (entry && (entry.completed || entry.bestStars > 0 || entry.bestScore > 0 || entry.timesPlayed > 0)) {
       return true;
@@ -101,7 +101,7 @@ export function mergeSaveData(
   const secondary = localMs >= remoteMs ? remote : local;
 
   const levels: Record<string, LevelProgress> = {};
-  for (const lvl of LEVELS) {
+  for (const lvl of CAREER_LEVELS) {
     const a = primary.levels[lvl.id];
     const b = secondary.levels[lvl.id];
     levels[lvl.id] = {
@@ -156,6 +156,7 @@ export function mergeSaveData(
     ownedDecor,
     unlockedHats,
     equippedHat: primary.equippedHat,
+    pairedHat: primary.pairedHat ?? 'none',
     endlessRecords,
     settings: {
       ...primary.settings,

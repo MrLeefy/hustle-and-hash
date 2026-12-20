@@ -1,9 +1,11 @@
+import { partyRoles } from '../../engine/extreme';
 import { pipPortraitStyle, portraits, prepareShiftArtwork } from '../../renderer/art';
 import { useEffect, useMemo, useState } from 'react';
 import {
   BOOST_LIST,
   CUSTOMER_ARCHETYPES,
   HATS,
+  outfitLabel,
   MAX_PRE_SHIFT_BOOSTS,
   VENUES,
   getEndlessById,
@@ -49,6 +51,10 @@ export function PreShiftModal({
   useEffect(() => prepareShiftArtwork(venueId, save.equippedHat), [venueId, save.equippedHat]);
 
   const featuredArchetypes: CustomerArchetypeId[] = useMemo(() => {
+    if (careerLevel?.id.startsWith('extreme_')) {
+      return [...new Set(careerLevel.waves.flatMap((w, i) =>
+        partyRoles({ archetype: w.archetype, size: w.partySize }, i)))];
+    }
     if (careerLevel) return careerLevel.featuredArchetypes;
     if (endlessCfg) {
       const unique = new Set<CustomerArchetypeId>();
@@ -153,7 +159,7 @@ export function PreShiftModal({
 
           <div className="preshift-goals-grid">
             <div className="preshift-box" data-testid="pre-shift-goal">
-              <div className="preshift-box-label">Story Goal &amp; Hazards</div>
+              <div className="preshift-box-label">{levelId.startsWith('extreme_') ? 'Extreme' : endlessCfg ? 'Endless' : 'Story'} Goal &amp; Hazards</div>
               <div className="preshift-goal-text">{goalText}</div>
               <div style={{ marginTop: 4, fontSize: 11, fontWeight: 700, color: '#5c4134' }}>
                 Tables: {careerLevel?.tableCount ?? endlessCfg?.tableCount ?? 4} · Fail at 5 Walkouts
@@ -171,7 +177,9 @@ export function PreShiftModal({
                 <span>★3: ${starThresholds[2].toLocaleString()}</span>
               </div>
               <div style={{ marginTop: 6, fontSize: 11, fontWeight: 800, color: '#137277' }}>
-                🎩 Hat: {equippedHat.name} ({equippedHat.perkLabel})
+                🎩 Hat: {equippedHat.name}{save.pairedHat && save.pairedHat !== 'none'
+                  ? ' + ' + HATS[save.pairedHat].name + ' (' + outfitLabel(save.equippedHat, save.pairedHat) + ')'
+                  : ' (' + equippedHat.perkLabel + ')'}
               </div>
             </div>
           </div>

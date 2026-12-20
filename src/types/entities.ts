@@ -82,7 +82,20 @@ export interface GuestWalk {
   readonly departingFrom?: string;
 }
 
+/** Only Extreme needs per-seat state. Story and Endless use CustomerParty directly. */
+export interface PartyMember {
+  archetype: CustomerArchetypeId;
+  hearts: number;
+  maxHearts: number;
+  dislikesBooth: boolean;
+  dishId: string | null;
+  meal: 'choosing' | 'ordered' | 'carried' | 'served';
+}
+
 export interface CustomerParty {
+  members?: PartyMember[];
+  slipRemaining?: number;
+  slippingMember?: number;
   walk?: GuestWalk;
   id: string;
   archetype: CustomerArchetypeId;
@@ -224,7 +237,7 @@ export type WaitressQueuedActionType =
 /** Exact 6 carryable hand item variants (PROJECT.md § Interface Contracts #2). */
 export type CarryItem =
   | { kind: 'ORDER_TICKET'; tableId: string; dishId: string; tableNumber?: number }
-  | { kind: 'COOKED_DISH'; tableId: string; dishId: string; tableNumber?: number }
+  | { kind: 'COOKED_DISH'; tableId: string; dishId: string; tray?: string[]; tableNumber?: number }
   | { kind: 'COFFEE_CUP' }
   | { kind: 'MENU' }
   | { kind: 'SNACK_PLATE'; dishId: string }
@@ -272,6 +285,7 @@ export interface WaitressState {
   taskTimer: number;
   /** Set only while actually scrubbing, so waiting tasks can be cleared independently. */
   moppingSpillId?: string;
+  slipRemaining?: number;
   /** True while Fast Pip is jumping directly across a table. */
   isVaulting: boolean;
   /** 0..1 parabolic jump arc progress while isVaulting is true. */

@@ -1117,9 +1117,17 @@ function drawPassCounterAndBackStations(
     }
     if (slot.dishId !== null) {
       if (slot.fromBurner === undefined) {
-        drawDishIllustration(ctx, slot.dishId, sx, sy - 5, 1.25, {
-          withPlate: true, steam: true, timeMs,
-        });
+        const meals = state.parties.find(p => p.id === slot.partyId)?.members?.filter(m => m.meal === 'ordered');
+        if (meals && meals.length > 1) {
+          const cols = Math.min(3, meals.length);
+          meals.forEach((m, i) => drawDishIllustration(ctx, m.dishId!,
+            sx + ((i % cols) - (cols - 1) / 2) * 15, sy - 7 + (i >= cols ? 9 : 0),
+            .72, { withPlate: true, steam: i === 0, timeMs }));
+        } else {
+          drawDishIllustration(ctx, slot.dishId, sx, sy - 5, 1.25, {
+            withPlate: true, steam: true, timeMs,
+          });
+        }
       }
       if (slot.tableNumber !== null) {
         drawInkedRoundedRect(ctx, sx - 15, sy + 10, 30, 15, 5, {
@@ -1390,6 +1398,30 @@ export function extendRoom(ctx: CanvasRenderingContext2D, venue: GameState['venu
       ctx.drawImage(plate, u, 0, slice, sill, 0, y, extent + 1, floorY - y + 1);
       ctx.drawImage(plate, u, sill, slice, plate.height - sill, 0, floorY, extent + 1, y + h - floorY + 1);
     } finally { ctx.restore(); }
+  }
+  if (height > width && (y > 0 || y + h < height)) {
+    // A portrait overview has room for an order rail on either side. Do
+    // not stretch another copy of the kitchen into these margins.
+    ctx.save();
+    try {
+      const tint = venue === 'lagoon_luau' ? '#135850' : venue === 'moonbase_malt' ? '#433263' : '#175166';
+      for (const [edge, outer] of [[y, 0], [y + h, height]]) {
+        if (Math.abs(edge - outer) < .5) continue;
+        const rail = ctx.createLinearGradient(0, edge, 0, outer);
+        rail.addColorStop(0, '#0f1e34');
+        rail.addColorStop(1, tint);
+        ctx.fillStyle = rail;
+        ctx.fillRect(0, outer, width, edge - outer);
+        const step = width / 22;
+        ctx.fillStyle = '#fff1cc17';
+        for (let i = 0; i < 22; i++) {
+          ctx.fillRect(i * step, outer + (i % 2) * (outer ? -step : step), step, outer ? -step : step);
+        }
+        ctx.fillStyle = '#f2b956';
+        ctx.fillRect(0, edge, width, outer ? 3 : -3);
+      }
+    } finally { ctx.restore(); }
+    return;
   }
   if (y > 0) ctx.drawImage(plate, 0, 0, plate.width, 115, 0, 0, width, y + 1);
   if (y + h < height) {
@@ -2591,7 +2623,8 @@ export function drawBoothComposite(
       fillColor: '#E63946',
       lineWidth: 3.2,
     });
-  } else if (seatedParty && seatedParty.state === 'EATING') {
+  } else if (seatedParty && (seatedParty.state === 'EATING' ||
+    (seatedParty.state === 'WAITING_FOR_FOOD' && seatedParty.members?.some(m => m.meal === 'served')))) {
     // Served plates on tabletop shrinking bite-by-bite via eatProgress!
     const biteStage = Math.min(
       3,
@@ -2605,7 +2638,9 @@ export function drawBoothComposite(
     for (let i = 0; i < Math.min(seatedParty.size, seatCount); i++) {
       const x = tx + settingX(i);
       const y = settingY(i);
-      drawDishIllustration(ctx, dishId, x, y, mealScale, {
+      const guest = seatedParty.members?.[i];
+      if (guest && guest.meal !== 'served') continue;
+      drawDishIllustration(ctx, guest?.dishId ?? dishId, x, y, mealScale, {
         withPlate: true,
         biteStage,
         steam: biteStage === 0,
@@ -2940,6 +2975,47 @@ export function drawDisabledStationOverlays(
 // 6. Storefront Backdrop Helper for M5 Title Screen (renderStorefrontBackdrop)
 // ============================================================================
 
+// A soft density stamp follows the air above the hot food. Reuse it across
+// all plumes so the title never pays for a full-screen blur or particle pool.
+let vaporStamp: HTMLCanvasElement | undefined;
+function drawTraySteam(ctx: CanvasRenderingContext2D, seconds: number) {
+  if (typeof document === 'undefined' || !ctx.drawImage) return;
+  if (!vaporStamp) {
+    const tile = document.createElement('canvas');
+    tile.width = tile.height = 96;
+    const pen = tile.getContext('2d');
+    if (!pen) return;
+    const vapor = pen.createRadialGradient(48, 48, 0, 48, 48, 48);
+    vapor.addColorStop(0, '#fffced');
+    vapor.addColorStop(.25, '#fff9e7ac');
+    vapor.addColorStop(.62, '#fff3dd32');
+    vapor.addColorStop(1, '#ffeed900');
+    pen.fillStyle = vapor;
+    pen.fillRect(0, 0, 96, 96);
+    vaporStamp = tile;
+  }
+  ctx.save();
+  try {
+    for (const [x, y, rise, phase, density] of [
+      [984, 480, 116, 1, .96], [1016, 468, 142, 4, 1], [1068, 466, 98, 6, .78],
+      [1183, 474, 76, 2, .5], [1220, 465, 86, 5, .55],
+    ]) {
+      const time = seconds * (1.35 + phase * .062);
+      for (let i = 0; i < 42; i++) {
+        const t = i / 42;
+        const air = time - 5.7 * t + phase;
+        const eddy = 11 * Math.sin(air) + 6 * Math.sin(air * 1.9 + phase);
+        const dx = t * (eddy * 1.65 - 17 + Math.sin(seconds * .63) * 12);
+        const dy = t * (rise + 7 * Math.cos(air * 1.6));
+        const r = 5 + t * (19 + 6 * Math.cos(air)) + 2 * Math.sin(air * 2);
+        const pulse = .7 + .3 * Math.sin(air * 1.4);
+        ctx.globalAlpha = density * pulse * .16 * Math.min(1, i / 5) * (1 - t) ** 1.75;
+        ctx.drawImage(vaporStamp, x + dx - r, y - dy - r * 1.5, 2 * r, 3 * r);
+      }
+    }
+  } finally { ctx.restore(); }
+}
+
 export function renderStorefrontBackdrop(
   ctx: CanvasRenderingContext2D,
   width: number,
@@ -2968,6 +3044,13 @@ export function renderStorefrontBackdrop(
       ctx.fillRect(0, 0, width, height);
       ctx.translate((width - w) * (portrait ? .978 : .89), 0);
       ctx.scale(w / 1280, h / 720);
+      // Gently push in toward the tray, keeping the lights, street scenery
+      // and steam registered with the painting. The UI stays still.
+      const drift = .5 - .5 * Math.cos(timeSec * .48);
+      const dolly = 1.008 + .022 * drift;
+      ctx.translate(965 * (1 - dolly) + Math.sin(timeSec * .48) * 4,
+        292 * (1 - dolly) + Math.sin(timeSec * .96) * 1.6);
+      ctx.scale(dolly, dolly);
       ctx.drawImage(splash, 0, 0, 1280, 720);
       streetScene(ctx, 438, 352, 263, timeSec);
       for (const [x, y, phase] of [[506,100,0],[633,166,1],[709,209,2],[1224,65,3]]) {
@@ -2978,8 +3061,14 @@ export function renderStorefrontBackdrop(
         ctx.fillStyle = light;
         ctx.fillRect(x-115,y-115,230,230);
       }
+      const glow = ctx.createRadialGradient(630, 262, 10, 630, 262, 299);
+      glow.addColorStop(0, '#ffcd77');
+      glow.addColorStop(1, '#ff894100');
+      ctx.globalAlpha = .11 + .09 * drift;
+      ctx.fillStyle = glow;
+      ctx.fillRect(327, 0, 606, 566);
       ctx.globalAlpha = .55;
-      drawSteamWisps(ctx, 1020, 438, safeTimeMs, 3, 3.4);
+      drawTraySteam(ctx, timeSec);
       for (let i = 0; i < 24; i++) {
         const x = (i * 319.8 + 33 * Math.sin(timeSec * .45 + i)) % 1280;
         const y = 720 - ((timeSec * 14 + i * 131) % 720);

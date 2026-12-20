@@ -1,0 +1,49 @@
+import { CUSTOMER_ARCHETYPES } from '../../data';
+import type { GameState, HitTarget, TableState } from '../../types';
+
+function boothLabel(state: GameState, table: TableState) {
+  if (table.wreckedTimer > 0) return 'Repair';
+  if (table.cleanState === 'dirty') return 'Bus';
+  const party = state.parties.find(p => p.id === table.occupiedByPartyId);
+  if (!party) return table.capacity + ' seats';
+  switch (party.state) {
+    case 'READY_TO_ORDER': return party.archetype === 'fizz' ? 'Coffee' : 'Order';
+    case 'READY_FOR_CHECK': return 'Check';
+    case 'WAITING_FOR_FOOD':
+      if (state.waitress.hands.some(h => h.kind === 'COOKED_DISH' && h.tableId === table.id)) return 'Serve';
+      if (state.kitchen.passSlots.some(h => h.tableId === table.id)) return 'Pass';
+      if (state.waitress.hands.some(h => h.kind === 'ORDER_TICKET' && h.tableId === table.id)) return 'Ticket';
+      return 'Cook';
+    case 'EATING': return 'Eating';
+    case 'READING_MENU': return 'Menu';
+    default: return 'Seating';
+  }
+}
+
+/** Fit mode only. Keep the exact same input rules and double-taps as the canvas. */
+export function PortraitOverview({state, tap}: {state: GameState; tap: (hit: HitTarget) => void}) {
+  const line = state.waitingQueueIds.map(id => state.parties.find(p => p.id === id))
+    .filter(p => p && (p.state === 'WAITING_IN_LINE' || p.state === 'WAITING_BLUE_HEARTS'));
+  return <>
+    <div className="fit-rail fit-line">
+      <strong>{line.length ? 'Waiting parties' : 'Line clear'}</strong>
+      <div>{line.map(p => p && (
+        <button key={p.id} type="button" aria-pressed={state.selectedPartyId === p.id}
+          onClick={() => tap({kind: 'waiting_party', id: p.id, worldPos: p.pos})}>
+          <b>{CUSTOMER_ARCHETYPES[p.archetype].name.replace('VIP ', '').split(' ')[0]}</b>
+          {p.blueHearts ? 'Menu' : p.size + ' guests'}
+        </button>
+      ))}</div>
+    </div>
+    <div className="fit-rail fit-booths">
+      <strong>{state.selectedPartyId ? 'Choose a booth' : 'Tap a booth'}</strong>
+      <div>{state.tables.map(t => {
+        const label = boothLabel(state, t);
+        return <button key={t.id} type="button" data-ready={['Bus','Serve','Check','Order','Coffee'].includes(label)}
+          onClick={() => tap({kind: 'table', id: t.id, worldPos: t.pos})}>
+          <b>#{t.tableNumber}</b>{label}
+        </button>;
+      })}</div>
+    </div>
+  </>;
+}

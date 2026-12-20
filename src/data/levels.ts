@@ -1012,8 +1012,21 @@ export const ENDLESS_LEVELS: Readonly<Record<VenueId, EndlessVenueConfig>> = {
 // Lookup Maps & Helper Functions
 // ============================================================================
 
+// The floor and waves belong to the original shift. Each mode owns its medals and records.
+export const EXTREME_LEVELS: readonly LevelConfig[] = LEVELS.map(level => ({
+  ...level,
+  id: 'extreme_' + level.id,
+  title: 'Extreme · ' + level.title,
+  comicIntro: {
+    speaker: 'waitress',
+    headline: 'Watch every guest!',
+    line: 'One empty meter loses the party. Music upsets quiet guests. Each tray holds three meals. Bring both trays for a big party!',
+  },
+}));
+export const CAREER_LEVELS = [...LEVELS, ...EXTREME_LEVELS];
+
 export const LEVEL_BY_ID: Readonly<Record<string, LevelConfig>> = Object.fromEntries(
-  LEVELS.map((level) => [level.id, level]),
+  CAREER_LEVELS.map((level) => [level.id, level]),
 );
 
 export const ENDLESS_BY_ID: Readonly<Record<string, EndlessVenueConfig>> = Object.fromEntries(

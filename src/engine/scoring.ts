@@ -24,7 +24,7 @@ import {
   COLOR_MATCH_BASE_POINTS,
   CUSTOMER_ARCHETYPES,
   ENDLESS_LEVELS,
-  HATS,
+  hatBonus,
   HAZARD_INTERRUPT_BONUS_POINTS,
   HEART_TIP_POINTS_PER_HEART,
   MAX_ACTION_CHAIN,
@@ -232,11 +232,12 @@ export function computeHeartTip(
   party: CustomerParty,
   upgrades: VenueUpgrades,
   equippedHat: HatId,
+  pairedHat?: HatId,
 ): number {
   const cfg = CUSTOMER_ARCHETYPES[party.archetype];
   const plushTipMult =
     getUpgradeTierEffect('plush_booths', upgrades.plush_booths).statDelta.tipMult ?? 1.0;
-  const hatTipPct = HATS[equippedHat]?.perk.tipBonusPct ?? 0;
+  const hatTipPct = hatBonus(equippedHat, pairedHat, 'tipBonusPct');
   const hatTipMult = 1 + hatTipPct / 100;
 
   const rawHeartTip =
@@ -255,7 +256,7 @@ export function awardCheckCollected(
   party: CustomerParty,
 ): { totalPoints: number; heartTip: number; tipCoins: number; chainStreak: number } {
   const chainAward = awardChainableAction(state, 'PICK_UP_CHECK');
-  const heartTip = computeHeartTip(party, state.upgrades, state.equippedHat);
+  const heartTip = computeHeartTip(party, state.upgrades, state.equippedHat, state.pairedHat);
   state.breakdown.checkAndTipPoints += heartTip;
 
   recomputeTotalScore(state);
@@ -278,7 +279,7 @@ export function awardSkipCaught(
   state: GameState,
   party: CustomerParty,
 ): { totalPoints: number; tipCoins: number } {
-  const heartTip = computeHeartTip(party, state.upgrades, state.equippedHat);
+  const heartTip = computeHeartTip(party, state.upgrades, state.equippedHat, state.pairedHat);
   const catchBonus = HAZARD_INTERRUPT_BONUS_POINTS;
 
   state.breakdown.checkAndTipPoints += heartTip;
@@ -308,7 +309,7 @@ export function awardColorMatch(
   }
 
   table.colorStreak = Math.min(MAX_COLOR_STREAK, Math.max(1, table.colorStreak) + 1);
-  const hatColorPct = HATS[state.equippedHat]?.perk.colorBonusPct ?? 0;
+  const hatColorPct = hatBonus(state.equippedHat, state.pairedHat, 'colorBonusPct');
   const hatColorMult = 1 + hatColorPct / 100;
   const colorBonus = Math.round(
     COLOR_MATCH_BASE_POINTS * matchedSeats * table.colorStreak * hatColorMult,
@@ -555,7 +556,8 @@ export function finalizeShift(
 
   state.starsEarned = starsEarned;
 
-  const coinsFromTips = Math.floor(state.score / SCORE_PER_COIN);
+  const multiplier = state.levelId.startsWith('extreme_') ? 1.5 : 1;
+  const coinsFromTips = Math.floor(state.score * multiplier / SCORE_PER_COIN);
   const coinsFromStarBonus =
     starsEarned === 3 ? STAR_3_BONUS_COINS : starsEarned === 2 ? STAR_2_BONUS_COINS : 0;
   const totalCoinsEarned = coinsFromTips + coinsFromStarBonus;

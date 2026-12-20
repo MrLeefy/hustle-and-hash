@@ -76,6 +76,7 @@ function newShift(instanceId: number, levelId: string, save: SaveData, boosts: B
     decor: save.decorByVenue[venue],
     activeBoosts: boosts,
     equippedHat: save.equippedHat,
+    pairedHat: save.pairedHat,
   }));
   return { instanceId, levelId, run: beginShift({ state }) };
 }
@@ -138,6 +139,7 @@ function AppShell({ save, saveRef, setSave }: AppShellProps) {
   const cloudSync = useCloudSync();
 
   const [screen, setScreen] = useState<AppScreen>('title');
+  const [extreme, setExtreme] = useState(false);
   const [selectedVenueId, setSelectedVenueId] = useState<VenueId>('hustle_hash');
   const [showHowToPlay, setShowHowToPlay] = useState<boolean>(false);
   const [preShiftLevelId, setPreShiftLevelId] = useState<string | null>(null);
@@ -374,6 +376,7 @@ function AppShell({ save, saveRef, setSave }: AppShellProps) {
       setShowInstallGate(false);
     }
     const { levelId } = checkpoint.state;
+    setExtreme(levelId.startsWith('extreme_'));
     setSelectedVenueId(checkpoint.state.venueId);
     setActiveShift({ instanceId: ++shiftCounterRef.current, levelId, run: beginShift(checkpoint) });
     setScreen('gameplay');
@@ -492,6 +495,7 @@ function AppShell({ save, saveRef, setSave }: AppShellProps) {
           save={save}
           onContinue={canContinue ? () => handleContinue() : undefined}
           onPlayCareer={() => {
+            setExtreme(false);
             playUiSfx('seat_pop', { volumeScale: 0.65 });
             setScreen('map');
           }}
@@ -519,6 +523,8 @@ function AppShell({ save, saveRef, setSave }: AppShellProps) {
 
       {screen === 'map' && (
         <VenueMapScreen
+          extreme={extreme}
+          onModeChange={setExtreme}
           save={save}
           selectedVenueId={selectedVenueId}
           onSelectVenue={(venueId) => {
@@ -619,6 +625,9 @@ function AppShell({ save, saveRef, setSave }: AppShellProps) {
           save={save}
           onBuyHat={handleBuyHat}
           onEquipHat={handleEquipHat}
+          onPairHat={hatId => {
+            if (commitSave(persistence.pairHat(saveRef.current, hatId))) playUiSfx('seat_pop');
+          }}
           onClose={() => {
             playUiSfx('seat_pop', { volumeScale: 0.65 });
             setShowHats(false);

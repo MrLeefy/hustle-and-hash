@@ -3,6 +3,7 @@
 import type {
   BoostId,
   CustomerParty,
+  PartyMember,
   EndlessVenueConfig,
   GameMode,
   GameState,
@@ -21,7 +22,7 @@ import type {
 import {
   BASE_COFFEE_BREW_SEC,
   CUSTOMER_ARCHETYPES,
-  HATS,
+  hatBonus,
   JUKEBOX_SOOTHE_HEART_RELIEF,
   MARLOWE_JUKEBOX_HEART_PENALTY,
   VENUES,
@@ -108,12 +109,13 @@ export function createInitialKitchenState(
   upgrades: VenueUpgrades,
   activeBoosts: readonly BoostId[],
   equippedHat: HatId,
+  pairedHat?: HatId,
 ): KitchenState {
   const stationsLayout = VENUE_LAYOUTS[venueId].stations;
   const stoveDelta = getUpgradeTierEffect('stove_grill', upgrades.stove_grill).statDelta;
   const maxStoveSlots = stoveDelta.stoveSlots ?? 2;
   const baseCookSpeedMult = stoveDelta.cookSpeedMult ?? 1.0;
-  const hatCookBonusPct = HATS[equippedHat]?.perk.cookSpeedBonusPct ?? 0;
+  const hatCookBonusPct = hatBonus(equippedHat, pairedHat, 'cookSpeedBonusPct');
   const cookSpeedMultiplier = baseCookSpeedMult * (1 + hatCookBonusPct / 100);
 
   const passDelta = getUpgradeTierEffect('pass_heat_lamp', upgrades.pass_heat_lamp).statDelta;
@@ -335,6 +337,24 @@ export function pickUpCookedDish(state: GameState, slotIndex: number): boolean {
     return false;
   }
 
+  const party = state.parties.find(p => p.id === slot.partyId);
+  if (party?.members) {
+    const waiting = party.members.filter(m => m.meal === 'ordered');
+    // Balance four plates as 2+2, five as 3+2, six as 3+3. One tap
+    // takes as many full trays as Pip can carry. Keep the same pad lit.
+    while (waiting.length && state.waitress.hands.length < state.waitress.maxHands) {
+      const portion = waiting.splice(0, waiting.length === 4 ? 2 : 3);
+      const tray = portion.map(m => m.dishId!);
+      for (const guest of portion) guest.meal = 'carried';
+      state.waitress.hands.push({
+        kind: 'COOKED_DISH', tableId: slot.tableId, tableNumber: slot.tableNumber ?? undefined,
+        dishId: tray[0], tray,
+      });
+    }
+    if (waiting.length) slot.dishId = waiting[0].dishId;
+    else clearPassSlot(slot);
+    return true;
+  }
   state.waitress.hands.push({
     kind: 'COOKED_DISH',
     tableId: slot.tableId,
@@ -421,7 +441,13 @@ export function stepKitchen(state: GameState, dt: number, hooks: KitchenStepHook
         continue;
       }
       const dish = getDishById(ticket.dishId);
-      const baseCook = dish?.cookTimeSec ?? VENUES[state.venueId].baseCookTimeSec;
+      let baseCook = dish?.cookTimeSec ?? VENUES[state.venueId].baseCookTimeSec;
+      if (active.party.members) {
+        const meals = active.party.members.filter(m => m.meal === 'ordered');
+        const recipes = new Set(meals.map(m => m.dishId!));
+        for (const id of recipes) baseCook = Math.max(baseCook, getDishById(id)?.cookTimeSec ?? 0);
+        baseCook += 1.5 * (recipes.size - 1) + .5 * (meals.length - recipes.size);
+      }
       const cookDuration = Math.max(0.5, baseCook / Math.max(0.1, kitchen.cookSpeedMultiplier));
 
       stove.ticketId = ticket.id;
@@ -787,7 +813,7 @@ export function pickUpSnack(state: GameState): boolean {
  */
 export function activateJukebox(
   state: GameState,
-  applyPartyHeartDelta: (state: GameState, party: CustomerParty, delta: number) => boolean,
+  applyPartyHeartDelta: (state: GameState, party: CustomerParty, delta: number, memberDelta?: (guest: PartyMember) => number) => boolean,
 ): boolean {
   const jukebox = state.stations.jukebox;
   if (!jukebox.unlocked) {
@@ -840,12 +866,9 @@ export function activateJukebox(
   const annoyedPartyIds: string[] = [];
 
   for (const party of lineParties) {
-    const arch = CUSTOMER_ARCHETYPES[party.archetype];
-    if (arch.dislikesJukebox) {
-      annoyedPartyIds.push(party.id);
-    } else {
-      calmedPartyIds.push(party.id);
-    }
+    const listeners = party.members ?? [party];
+    if (listeners.some(m => CUSTOMER_ARCHETYPES[m.archetype].dislikesJukebox)) annoyedPartyIds.push(party.id);
+    if (listeners.some(m => !CUSTOMER_ARCHETYPES[m.archetype].dislikesJukebox)) calmedPartyIds.push(party.id);
   }
 
   jukebox.cooldownTimer = jukebox.cooldownDuration;
@@ -865,7 +888,12 @@ export function activateJukebox(
       break;
     }
     const arch = CUSTOMER_ARCHETYPES[party.archetype];
-    if (arch.dislikesJukebox) {
+    if (party.members) {
+      if (annoyedPartyIds.includes(party.id)) party.jukeboxAnnoyedTimer = MARLOWE_ANNOYED_SEC;
+      if (calmedPartyIds.includes(party.id)) party.sootheSparkleTimer = SOOTHE_SPARKLE_SEC;
+      applyPartyHeartDelta(state, party, 0, m => CUSTOMER_ARCHETYPES[m.archetype].dislikesJukebox
+        ? -MARLOWE_JUKEBOX_HEART_PENALTY : JUKEBOX_SOOTHE_HEART_RELIEF);
+    } else if (arch.dislikesJukebox) {
       party.jukeboxAnnoyedTimer = MARLOWE_ANNOYED_SEC;
       applyPartyHeartDelta(state, party, -MARLOWE_JUKEBOX_HEART_PENALTY);
     } else {

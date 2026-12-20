@@ -494,13 +494,13 @@ test.describe('Tier 3 — Cross-Feature Pairwise Combinations (@tier3)', () => {
       { seed: 30105 },
     );
 
-    // Buy & equip red_bandanna (160c, requiredStars: 3, +8% speed)
+    // Buy & equip red_bandanna (240c, requiredStars: 3, +8% speed)
     await goToVenueMap(page);
     await openHatWardrobe(page);
     await buyAndEquipHat(page, 'red_bandanna');
     await page.getByTestId('btn-close-hats').click();
 
-    // Toggle fast_waitress (75c) + carry_four (90c) -> total spent 325c (500 -> 175c)
+    // Toggle fast_waitress (75c) + carry_four (90c) -> total spent 405c (500 -> 95c)
     await launchLevel(page, 'hustle_hash_1', {
       boosts: ['fast_waitress', 'carry_four'],
       speed15x: true,
@@ -545,7 +545,7 @@ test.describe('Tier 3 — Cross-Feature Pairwise Combinations (@tier3)', () => {
     await page.getByTestId('btn-pause').click();
     await page.getByTestId('btn-quit-to-map').click();
     await expect(page.getByTestId('screen-venue-map')).toBeVisible();
-    expect(await readTestIdInt(page, 'map-coin-bank')).toBe(175);
+    expect(await readTestIdInt(page, 'map-coin-bank')).toBe(95);
 
     assertZeroRuntimeErrors(telemetry);
     assertZeroExternalAudioRequests(telemetry);

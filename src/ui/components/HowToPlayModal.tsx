@@ -90,7 +90,7 @@ export function HowToPlayModal({ onClose, hat = 'none' }: HowToPlayModalProps) {
                 <i className="step-check" /> → <i className="step-stack" /> → <i className="step-bin" />
               </div>
               <p>
-                <strong>Double-tap $</strong> to collect the check and clear the plates. Tap the blue dish bin.
+                <strong>Double-tap $</strong> to collect the check and clear the plates. Tap the blue dish bin. The shift ends once all tables are clean and the last dishes are in the bin.
               </p>
             </article>
           </div>
@@ -106,7 +106,7 @@ export function HowToPlayModal({ onClose, hat = 'none' }: HowToPlayModalProps) {
           </div>
           <div className="htp-tips-bar">
             <strong>Tap the floor to move Pip.</strong> Tap a numbered task to cancel it. Pinch or use Zoom for a closer look.
-            Swipe the floor to pan. Tap Fit to see the whole room. Tap a spill once to scrub for 3 seconds. A permanent helper cleans spills automatically.
+            Swipe the floor to pan. Tap Fit to see the whole room. Pip and guests can slip on spills. Tap one to scrub for 3 seconds. A permanent helper cleans spills automatically.
           </div>
         </div>
 

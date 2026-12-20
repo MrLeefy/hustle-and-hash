@@ -39,6 +39,38 @@ describe('Walking between tables', () => {
     }
   });
 
+  it('stumbles on a wet floor without losing items, clearing the spill or changing the destination', () => {
+    const wet = shift();
+    wet.waitress.hands.push({kind: 'COFFEE_CUP'});
+    wet.hazards.spills.push({id: 's', pos: {...wet.waitress.pos}, radius: 27, ageSec: 0,
+      isStinking: false, nearTableId: null, claimedByHelper: false});
+    const slow = stepSimulation(walk(wet, 730, 290), .12);
+    const fast = stepSimulation(walk(shift(), 730, 290), .12);
+    expect(slow.waitress.slipRemaining).toBeGreaterThan(0);
+    expect(slow.waitress.pos).not.toEqual(fast.waitress.pos);
+    const end = stepSimulation(slow, 2);
+    expect(end.waitress.pos).toEqual({x:730, y:290});
+    expect(end.waitress.hands).toEqual(wet.waitress.hands);
+    expect(end.hazards.spills).toHaveLength(1);
+  });
+
+  it('keeps the escort together when a walking guest slips', () => {
+    let s = stepSimulation(shift(), 5);
+    const partyId = s.parties[0].id;
+    s = dispatchAction(s, {type:'SEAT_PARTY',partyId,tableId:'table_1'});
+    const path = s.parties[0].walk!.tracks[1];
+    const {x,y} = path[0];
+    s.hazards.spills.push({id:'s',pos:{x,y},radius:27,ageSec:0,
+      isStinking:false, nearTableId:null, claimedByHelper:false});
+    s = stepSimulation(s, .08);
+    expect(s.parties[0].slipRemaining).toBeGreaterThan(0);
+    expect(s.parties[0].stateTimer).toBeLessThan(.08);
+    s = stepSimulation(s, 5);
+    expect(s.parties[0].assignedTableId).toBe('table_1');
+    expect(s.waitress.escortId).toBeUndefined();
+    expect(s.parties[0].walk).toBeUndefined();
+  });
+
   it('redirects the current walk and stops on the exact new floor point', () => {
     const before = shift();
     let s = stepSimulation(walk(before, 730, 290), .15);

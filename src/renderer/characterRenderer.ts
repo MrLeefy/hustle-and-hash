@@ -1,3 +1,4 @@
+import { computeMoodTier } from '../engine/customers';
 import { samplePath, SIT_SECONDS } from '../engine/guestWalk';
 import { FIGURE_SCALE, HEAD_SIZE, lineMember, seatAnchor } from './figureLayout';
 import { costume, drawTorso } from './costumes';
@@ -465,11 +466,10 @@ function drawCarryItem(
     }
 
     case 'COOKED_DISH': {
-      drawDishIllustration(ctx, item.dishId, x, y, 0.94, {
-        withPlate: true,
-        steam: true,
-        timeMs,
-      });
+      const dishes = item.tray ?? [item.dishId];
+      dishes.forEach((id, i) => drawDishIllustration(ctx, id, x + (i - (dishes.length - 1) / 2) * 12,
+        y + (i % 2) * 3, dishes.length === 1 ? .94 : .62,
+        { withPlate: true, steam: i === 0, timeMs }));
       if (item.tableNumber !== undefined) {
         drawInkedRoundedRect(ctx, x - 10, y + 8, 20, 11, 4, {
           fill: '#FFE066',
@@ -2500,6 +2500,19 @@ export function walkingMembers(party: CustomerParty, table?: TableState): Walkin
   return members;
 }
 
+function guestAt(party: CustomerParty, index: number): CustomerParty {
+  const guest = party.members?.[index];
+  if (!guest) return party;
+  const blue = guest.archetype === 'mopsy' && party.blueHearts;
+  const hatesMusic = guest.archetype === 'marlowe' && party.jukeboxAnnoyedTimer > 0;
+  const moodTier = hatesMusic ? 'annoyed' : computeMoodTier(guest.hearts, blue, party.sootheSparkleTimer);
+  return {
+    ...party, archetype: guest.archetype, hearts: guest.hearts, maxHearts: guest.maxHearts,
+    moodTier, blueHearts: blue, isFlashing: moodTier === 'critical',
+    hasFlamingEyes: moodTier === 'flaming', tableSizePenaltyActive: guest.dislikesBooth,
+  };
+}
+
 export function drawStandingParty(
   ctx: CanvasRenderingContext2D,
   party: CustomerParty,
@@ -2529,8 +2542,6 @@ export function drawStandingParty(
   }
 
   const inLine = party.state === 'WAITING_IN_LINE' || party.state === 'WAITING_BLUE_HEARTS';
-  const { isFlashing, hasFlamingEyes } = resolvePartyMoodFlags(party);
-  const angry = hasFlamingEyes || isFlashing || party.moodTier === 'annoyed';
   const distance = Math.hypot(party.targetPos.x - px, party.targetPos.y - py);
   const atDoor = party.state === 'ARRIVING' ? clamp(1 - party.stateTimer / .4, 0, 1)
     : inLine ? 0 : clamp(1 - distance / 125, 0, 1);
@@ -2546,9 +2557,12 @@ export function drawStandingParty(
   members.sort((a, b) => a.y - b.y);
   const illustrated = typeof ctx.drawImage === 'function' && artwork('heads') && artwork('outfits');
   for (const {index, x, y, left, sit} of members) {
+    const guest = guestAt(party, index);
+    const { isFlashing, hasFlamingEyes } = resolvePartyMoodFlags(guest);
+    const angry = hasFlamingEyes || isFlashing || guest.moodTier === 'annoyed';
     const color = party.seatColors[index] ?? party.seatColors[0] ?? 'red';
     if (!illustrated) {
-      drawCustomerMember(ctx, party, x, y, FIGURE_SCALE, color, party.facing, false, timeSec, opts);
+      drawCustomerMember(ctx, guest, x, y, FIGURE_SCALE, color, party.facing, false, timeSec, opts);
       continue;
     }
     ctx.save();
@@ -2564,9 +2578,9 @@ export function drawStandingParty(
         glint(ctx, -22, -60, 5 + 2 * Math.sin(timeSec * 4));
       }
       ctx.scale(left ? -FIGURE_SCALE : FIGURE_SCALE, FIGURE_SCALE);
-      guestFigure(ctx, party, index, color, timeSec + index * .23, sit >= .66,
-        ARCHETYPE_STYLES[party.archetype].skin, angry);
-      if (angry && index === 0) drawSteamWisps(ctx, -13, -99, timeSec * 1000, 2, 1.1);
+      guestFigure(ctx, guest, index, color, timeSec + index * (party.members ? .23 : .045), sit >= .66,
+        ARCHETYPE_STYLES[guest.archetype].skin, angry);
+      if (angry) drawSteamWisps(ctx, -13, -99, timeSec * 1000, 2, 1.1);
       if (isFlashing && Math.sin(timeSec * 18) > 0) {
         traceEllipsePath(ctx, 0, -56, 27, 46);
         ctx.fillStyle = '#ff302636';
@@ -2608,8 +2622,9 @@ export function drawSeatedPartyMembers(
     const color = party.seatColors[index] ?? party.seatColors[0] ?? 'red';
     const facing: FacingDir = safeNum(offset.x) < 0 ? 'right' : 'left';
     if (typeof ctx.drawImage === 'function' && artwork('heads') && artwork('outfits')) {
-      const { isFlashing, hasFlamingEyes } = resolvePartyMoodFlags(party);
-      const angry = isFlashing || hasFlamingEyes || party.moodTier === 'annoyed';
+      const guest = guestAt(party, index);
+      const { isFlashing, hasFlamingEyes } = resolvePartyMoodFlags(guest);
+      const angry = isFlashing || hasFlamingEyes || guest.moodTier === 'annoyed';
       const { x, y } = seatAnchor(table, offset);
       const dir = x < 0 ? 1 : -1;
       const shoulderX = table.pos.x + x;
@@ -2630,8 +2645,8 @@ export function drawSeatedPartyMembers(
         ctx.lineJoin = 'round';
         ctx.translate(shoulderX, seatY + 47 * FIGURE_SCALE);
         ctx.scale(dir * FIGURE_SCALE, FIGURE_SCALE);
-        guestFigure(ctx, party, index, color, timeSec + index * .23, true,
-          ARCHETYPE_STYLES[party.archetype].skin, angry);
+        guestFigure(ctx, guest, index, color, timeSec + index * (party.members ? .23 : .045), true,
+          ARCHETYPE_STYLES[guest.archetype].skin, angry);
         if (angry) drawSteamWisps(ctx, -17, -90, timeSec * 1000, 2, 1.1);
       } finally { ctx.restore(); }
       if (opts.showColorBadges) {

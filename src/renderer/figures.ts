@@ -1,3 +1,4 @@
+import { SLIP_SECONDS } from '../engine/guestWalk';
 import { fitArm } from './armPose';
 import { costume, drawTorso, rollSleeve, type Costume } from './costumes';
 import { HEAD_SIZE, stridePhase } from './figureLayout';
@@ -552,7 +553,8 @@ function body(ctx: Context, pose: Pose, head: (behind: boolean) => void) {
     const impatient = pose.party?.moodTier === 'annoyed' || pose.party?.moodTier === 'critical' ||
       pose.party?.moodTier === 'flaming';
     const eating = pose.party?.state === 'EATING';
-    const beat = time * (eating ? 2.8 : 4.1) + phase * .036;
+    const quick = pose.party?.archetype === 'tilly' || pose.party?.archetype === 'fizz';
+    const beat = time * (eating ? 2.8 : quick ? 6.4 : 4.1) + phase * .036;
     for (const far of [true, false]) {
       const kx = far ? 24 : 17;
       const ky = far ? -32 : -29;
@@ -639,28 +641,39 @@ const friends: NeckFit[] = [
   [-2.9,-77], [-2.4,-77,-6], [-3.3,-75.5,-6], [-2.15,-77.8], [-2,-77.6], [-1.85,-77.1], [.8,-77.8],
 ];
 
+function stumble(remaining = 0) {
+  const t = remaining / SLIP_SECONDS;
+  return .34 * Math.sin(t * Math.PI) * Math.sin(t * Math.PI * 2);
+}
+
 export function guestFigure(
   ctx: Context, party: CustomerParty, member: number, color: SeatColor, time: number,
   seated: boolean, skin: string, angry: boolean,
 ) {
   const index = portraits[party.archetype];
   const id = Number(party.id.split('_').at(-1)) || 1;
-  const variant = party.archetype === 'poppy' ? (id - 1) % 5 : 0;
-  // The lead keeps the archetype's identifying silhouette. Companions have
-  // independent faces, outfits and gestures, with the original seat colors.
-  const friend = member === 0 ? variant - 1 : 4 + ((id * 7 + (member - 1) * 3 + Math.floor(member / 5)) % 12);
+  // Story guests share a recognizable uniform, stance and gestures. Keep the
+  // everyday Poppy crowd varied. A boss always has the same supporting cast.
+  const escort = party.isVip && member > 0;
+  const leader = party.members?.[0].archetype ?? party.archetype;
+  const cast = leader === 'vip_marguerite' ? 6 : leader === 'vip_lola' ? 9 : 12;
+  const friend = escort ? 4 + (cast - 4 + member - 1) % 12
+    : party.archetype === 'poppy' && !party.members ? (id - 1 + member) % 5 - 1 : -1;
   const cell = friend < 0 ? index : friendClothes[friend];
   const tone = friend < 0 ? skin : friendSkin[friend];
   const walking = !seated && party.state !== 'WAITING_IN_LINE' && party.state !== 'WAITING_BLUE_HEARTS';
   const phase = (walking ? party.stateTimer * (party.state === 'JINX_ESCAPING' ? 22 : 14) : 0) + id * 1.84 + member;
-  const beat = time * 3.7 + id + member * 2.65;
+  const lively = index === 1 || index === 3 || index === 4 || index === 8;
+  const calm = index === 2 || index === 5 || index === 6;
+  const beat = time * (lively ? 5.7 : calm ? 2.3 : 3.7) + id + member * (party.members ? 2.65 : .18);
+  const fidget = !walking && !seated && lively ? Math.max(0, Math.sin(beat)) ** 4 : 0;
   const relieved = seated && party.state === 'EATING'
     ? Math.max(0, 1 - party.stateTimer / .72) * Math.sin(party.stateTimer * 13) : 0;
   const pose: Pose = {
-    cell, color, party, stance: (id - 1 + member * 3) % 4, moving: walking, phase, time, seated, skin: tone,
+    cell, color, party, stance: lively ? 2 : index % 4, moving: walking, phase, time, seated, skin: tone,
     shadow: '#8c452d', side: party.facing === 'left' || party.facing === 'right',
-    bob: walking ? Math.cos(phase * 2) * 1.9 : Math.sin(beat) * 1.3 - 5 * relieved,
-    lean: walking ? .067 : Math.sin(beat * .57) * .023 + (member % 2 ? -.008 : .006),
+    bob: walking ? Math.cos(phase * 2) * 1.9 : Math.sin(beat) * (calm ? .8 : 1.3) - 5 * relieved - 2.2 * fidget,
+    lean: walking ? .067 + (party.slippingMember === member ? stumble(party.slipRemaining) : 0) : Math.sin(beat * .57) * .023 + (member % 2 ? -.008 : .006),
   };
   const [x, y, hairEdge] = friend < 0 ? guests[index] : friends[friend];
   body(ctx, pose, behind => {
@@ -690,6 +703,20 @@ export function guestFigure(
         sprite(ctx, angry && artwork('impatient') ? 'impatient' : 'friends', friend, 0, 0, HEAD_SIZE);
       }
       else sprite(ctx, angry && artwork('frowns') ? 'frowns' : 'heads', index, 0, 0, HEAD_SIZE);
+      if (!behind && escort) {
+        ctx.fillStyle = '#fabe2d';
+        ctx.strokeStyle = '#531932';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        for (let k = 0; k < 10; k++) {
+          const a = k * Math.PI / 5;
+          const r = k % 2 ? 2.6 : 5.7;
+          ctx.lineTo(-14 + Math.sin(a) * r, -12 - Math.cos(a) * r);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
       if (!behind && (party.moodTier === 'ecstatic' || relieved > 0)) glint(ctx, -21, -7, 5 + 2 * Math.sin(beat));
     } finally { ctx.restore(); }
   });
@@ -707,7 +734,7 @@ export function pipFigure(
     + (pip.animState === 'mop_spill' ? 5 : 0);
   const pose: Pose = {
     cell: 15, color: 'red', skin: '#ffbc8e', shadow: '#bc5934', phase, moving, side,
-    bob, lean: pip.isVaulting ? .28 : moving ? .13 : pip.animState === 'mop_spill' ? .32 : pip.animState === 'serve' ? .17 : 0,
+    bob, lean: pip.isVaulting ? .28 : moving ? .13 + stumble(pip.slipRemaining) : pip.animState === 'mop_spill' ? .32 : pip.animState === 'serve' ? .17 : 0,
     time, pip, back, trays: pip.hands.length ? [] : undefined,
   };
   const flip = pip.facing === 'left' ? -1 : 1;

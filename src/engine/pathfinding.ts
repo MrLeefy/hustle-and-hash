@@ -20,7 +20,7 @@ import {
   FAST_WAITRESS_SPEED_MULT,
   WAITRESS_INTERACT_RADIUS,
   WAITRESS_MOP_DURATION_SEC,
-  HATS,
+  hatBonus,
   MAX_WAITRESS_ACTION_QUEUE,
   VENUE_LAYOUTS,
   getUpgradeTierEffect,
@@ -57,10 +57,11 @@ export function computeWaitressSpeed(
   upgrades: VenueUpgrades,
   activeBoosts: readonly BoostId[],
   equippedHat: HatId,
+  pairedHat?: HatId,
 ): number {
   const shoeEffect = getUpgradeTierEffect('waitress_shoes', upgrades.waitress_shoes);
   const baseSpeed = shoeEffect.statDelta.waitressSpeed ?? BASE_WAITRESS_SPEED;
-  const hatPct = HATS[equippedHat]?.perk.speedBonusPct ?? 0;
+  const hatPct = hatBonus(equippedHat, pairedHat, 'speedBonusPct');
   const hatMult = 1 + hatPct / 100;
   const boostMult = activeBoosts.includes('fast_waitress')
     ? (BOOST_EFFECTS.fast_waitress.waitressSpeedMult ?? FAST_WAITRESS_SPEED_MULT)
@@ -73,6 +74,7 @@ export function createInitialWaitressState(
   upgrades: VenueUpgrades,
   activeBoosts: readonly BoostId[],
   equippedHat: HatId,
+  pairedHat?: HatId,
 ): WaitressState {
   const maxHands: 2 | 4 = activeBoosts.includes('carry_four')
     ? CARRY_FOUR_HANDS
@@ -81,7 +83,7 @@ export function createInitialWaitressState(
     pos: { x: startPos.x, y: startPos.y },
     vel: { x: 0, y: 0 },
     facing: 'down',
-    speed: computeWaitressSpeed(upgrades, activeBoosts, equippedHat),
+    speed: computeWaitressSpeed(upgrades, activeBoosts, equippedHat, pairedHat),
     maxHands,
     hands: [],
     queue: [],
@@ -453,6 +455,7 @@ function computeFacingDir(dx: number, dy: number, fallback: FacingDir): FacingDi
 function executeArrivedTask(state: GameState, task: QueuedAction): void {
   switch (task.actionType) {
     case 'WALK_TO':
+      state.waitress.pos = { ...task.targetPos };
       state.waitress.animState = 'idle';
       break;
     case 'INTERACT_TABLE':
@@ -494,8 +497,8 @@ function executeArrivedTask(state: GameState, task: QueuedAction): void {
       break;
 
     case 'ACTIVATE_JUKEBOX':
-      activateJukebox(state, (s, party, delta) =>
-        applyPartyHeartDelta(s, party, delta, { pruneWaitressQueueTarget }),
+      activateJukebox(state, (s, party, delta, memberDelta) =>
+        applyPartyHeartDelta(s, party, delta, { pruneWaitressQueueTarget, memberDelta }),
       );
       break;
 
@@ -640,7 +643,8 @@ export function stepWaitress(state: GameState, dt: number): void {
     assignCurrentTaskWithPath(state, waitress.currentTask);
   }
 
-  let budget = waitress.speed * dt;
+  const speed = waitress.speed * (waitress.slipRemaining ? .54 : 1);
+  let budget = speed * dt;
   let lastDir: Vec2 = { x: 0, y: 0 };
 
   while (budget > 1e-6 && waitress.waypoints.length > 0) {
@@ -668,7 +672,7 @@ export function stepWaitress(state: GameState, dt: number): void {
       budget = 0;
     }
 
-    waitress.vel = { x: lastDir.x * waitress.speed, y: lastDir.y * waitress.speed };
+    waitress.vel = { x: lastDir.x * speed, y: lastDir.y * speed };
     waitress.animState = waitress.shoeTier >= 3 || state.activeBoosts.includes('fast_waitress')
       ? 'skate_dash' : 'walk';
 

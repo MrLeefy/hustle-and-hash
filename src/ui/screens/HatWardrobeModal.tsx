@@ -1,4 +1,4 @@
-import { LEVELS } from '../../data';
+import { HATS, LEVELS, outfitLabel } from '../../data';
 import { drawWaitress } from '../../renderer/characterRenderer';
 import { useEffect, useRef } from 'react';
 import { HAT_LIST } from '../../data';
@@ -9,6 +9,7 @@ export interface HatWardrobeModalProps {
   save: SaveData;
   onBuyHat: (hatId: HatId) => void;
   onEquipHat: (hatId: HatId) => void;
+  onPairHat: (hatId: HatId) => void;
   onClose: () => void;
 }
 
@@ -51,6 +52,7 @@ export function HatWardrobeModal({
   save,
   onBuyHat,
   onEquipHat,
+  onPairHat,
   onClose,
 }: HatWardrobeModalProps) {
   useEffect(() => {
@@ -77,7 +79,7 @@ export function HatWardrobeModal({
       >
         <div className="modal-header">
           <h2 id="hats-heading" className="modal-title">
-            Pip&apos;s Collectible Hat Wardrobe
+            Pip&apos;s Wardrobe
           </h2>
           <div style={{ display: 'flex', gap: 8 }}>
             <div className="bank-pill bank-pill-stars">★ {save.totalStars}/{LEVELS.length * 3}</div>
@@ -90,6 +92,7 @@ export function HatWardrobeModal({
             {HAT_LIST.map((hat) => {
               const isOwned = save.unlockedHats.includes(hat.id);
               const isEquipped = save.equippedHat === hat.id;
+              const isPaired = save.pairedHat === hat.id && hat.id !== 'none';
               const meetsStars = save.totalStars >= hat.requiredStars;
               const canAfford = save.coins >= hat.costCoins;
 
@@ -103,7 +106,7 @@ export function HatWardrobeModal({
                 buttonDisabled = true;
                 buttonClass = 'btn-gold';
               } else if (isOwned) {
-                buttonLabel = 'Equip';
+                buttonLabel = isPaired && save.equippedHat !== 'none' ? 'Swap' : 'Equip';
                 buttonDisabled = false;
                 buttonClass = 'btn-teal';
                 handleClick = () => onEquipHat(hat.id);
@@ -129,6 +132,7 @@ export function HatWardrobeModal({
                   data-testid={`hat-card-${hat.id}`}
                   data-owned={String(isOwned)}
                   data-equipped={String(isEquipped)}
+                  data-paired={String(isPaired)}
                 >
                   <div className="hat-card-top">
                     <span className="hat-icon-badge"><HatPreview hat={hat.id} /></span>
@@ -140,26 +144,40 @@ export function HatWardrobeModal({
                     </div>
                   </div>
 
-                  <span className="hat-perk-pill">{hat.perkLabel}</span>
+                  <span className="hat-perk-pill">{isPaired ? 'Paired · ' + outfitLabel('none', hat.id) : hat.perkLabel}</span>
                   <div className="upgrade-summary">{hat.description}</div>
 
-                  <button
-                    type="button"
-                    style={{ marginTop: 'auto' }}
-                    className={`btn-enamel btn-sm ${buttonClass}`}
-                    data-testid={`btn-hat-action-${hat.id}`}
-                    disabled={buttonDisabled}
-                    onClick={handleClick}
-                  >
-                    {buttonLabel}
-                  </button>
+                  <div className="hat-actions">
+                    <button
+                      type="button"
+                      className={`btn-enamel btn-sm ${buttonClass}`}
+                      data-testid={`btn-hat-action-${hat.id}`}
+                      disabled={buttonDisabled}
+                      onClick={handleClick}
+                    >
+                      {buttonLabel}
+                    </button>
+                    {isOwned && !isEquipped && hat.id !== 'none' &&
+                      <button type="button" className="btn-enamel btn-sm btn-gold"
+                        data-testid={'btn-pair-' + hat.id} aria-pressed={isPaired}
+                        title={isPaired ? 'Remove this bonus' : 'Pair for ' + outfitLabel('none', hat.id)}
+                        onClick={() => onPairHat(isPaired ? 'none' : hat.id)}>
+                        {isPaired ? 'Unpair' : 'Pair'}
+                      </button>}
+                  </div>
                 </article>
               );
             })}
           </div>
         </div>
 
-        <div className="modal-footer" style={{ justifyContent: 'flex-end' }}>
+        <div className="modal-footer wardrobe-footer">
+          <div aria-live="polite" data-testid="wardrobe-bonus">
+            <strong>{save.pairedHat && save.pairedHat !== 'none'
+              ? HATS[save.equippedHat].name + ' + ' + HATS[save.pairedHat].name
+              : 'Wear one hat. Pair another for half its perks.'}</strong>
+            <span>{outfitLabel(save.equippedHat, save.pairedHat)}</span>
+          </div>
           <button
             type="button"
             className="btn-enamel btn-cherry"
