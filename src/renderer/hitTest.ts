@@ -880,6 +880,14 @@ export function hitTestWorld(
     const booth = state.tables.find(t => onBoothArtwork(t, worldX, worldY));
     if (booth) return { kind: 'table', id: booth.id, worldPos: { ...booth.pos } };
 
+    // The tub and the stack above it are one destination. Extend onto
+    // empty floor only, so a direct hit on a spill or booth still wins.
+    const bin = state.stations.dishBin.pos;
+    const binRadius = Math.max(60, Math.min(100, 42 / tapScale));
+    if (Math.abs(worldX - bin.x) <= binRadius && Math.abs(worldY - bin.y + 6) <= binRadius) {
+      return { kind: 'dish_bin', id: 'dish_bin', worldPos: { ...bin } };
+    }
+
     const radius = Math.min(44, 22 / tapScale);
     let near: WorldHitEntry | undefined;
     let best = Infinity;

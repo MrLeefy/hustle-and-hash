@@ -1,4 +1,3 @@
-import { HomeButton } from '../components/HomeAccess';
 import { useEffect, useState } from 'react';
 import {
   CUSTOMER_ARCHETYPES,
@@ -122,7 +121,6 @@ export function VenueMapScreen({
           >
             Hats<span className="equipped-label"> · {equippedHat.id === 'none' ? 'Default' : equippedHat.name}</span>
           </button>
-          <HomeButton />
         </div>
       </header>
 

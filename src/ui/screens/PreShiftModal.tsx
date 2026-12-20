@@ -21,6 +21,7 @@ import {
 export interface PreShiftModalProps {
   levelId: string;
   save: SaveData;
+  replacingShift?: boolean;
   selectedBoosts: readonly BoostId[];
   suppressEscape?: boolean;
   onChangeBoosts: (next: BoostId[], opts?: { silent?: boolean }) => void;
@@ -32,6 +33,7 @@ export interface PreShiftModalProps {
 export function PreShiftModal({
   levelId,
   save,
+  replacingShift,
   selectedBoosts,
   suppressEscape = false,
   onChangeBoosts,
@@ -135,6 +137,9 @@ export function PreShiftModal({
         </div>
 
         <div className="modal-body">
+          {replacingShift && (
+            <strong>Starting a new shift replaces your saved shift and its boosts.</strong>
+          )}
           <div className="comic-intro-card">
             <div className="comic-avatar" data-speaker={comicIntro.speaker}
               style={comicIntro.speaker === 'waitress' ? pipPortraitStyle(save.equippedHat) : undefined} aria-hidden="true" />

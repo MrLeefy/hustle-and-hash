@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_VENUE_DECOR, DEFAULT_VENUE_UPGRADES, VENUE_LAYOUTS } from '../../src/data';
+import { consumeEvents, createInitialState, dispatchAction, stepSimulation } from '../../src/engine';
+import { hitTestWorld } from '../../src/renderer';
+import { beginShift, clearShift, loadShift, SHIFT_KEY } from '../../src/storage/shiftCheckpoint';
+
+function testStore() {
+  const data = new Map<string, string>();
+  return {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => { data.set(key, value); },
+    removeItem: (key: string) => { data.delete(key); },
+  };
+}
+
+function game(levelId = 'hustle_hash_5') {
+  return consumeEvents(createInitialState({
+    levelId, seed: 78, upgrades: { ...DEFAULT_VENUE_UPGRADES, venue_helper: 1 },
+    decor: { ...DEFAULT_VENUE_DECOR.hustle_hash }, activeBoosts: ['carry_four', 'fast_waitress'],
+    equippedHat: 'diner_visor',
+  })).state;
+}
+
+describe('Unfinished shifts', () => {
+  it.each(['hustle_hash_5', 'endless_hustle_hash', 'moonbase_malt_4'])(
+    'continues %s at the same tick, preserving RNG, queue, zoom, helpers and boosts', level => {
+      const store = testStore();
+      const state = game(level);
+      const run = beginShift({ state }, store);
+      const next = consumeEvents(stepSimulation(state, 21)).state;
+      const walking = dispatchAction(next, { type: 'TAP_FLOOR', pos: { x: 658, y: 462 } });
+      const paused = dispatchAction(walking, { type: 'SET_PAUSED', paused: true });
+      const views = { portrait: { x: 632, y: 358, zoom: 2.25 }, landscape: { x: 633, y: 412, zoom: 1.6 } };
+      run.write(paused, views);
+      const saved = loadShift(store)!;
+      expect(saved.views).toEqual(views);
+      expect(saved.state).toEqual(walking);
+      expect(stepSimulation(saved.state, 2)).toEqual(stepSimulation(walking, 2));
+    },
+  );
+
+  it('prevents a stale tab from replacing or paying out a resumed or finished shift', () => {
+    const store = testStore();
+    const first = beginShift({ state: game() }, store);
+    const second = beginShift(loadShift(store)!, store);
+    first.write(game('endless_hustle_hash'));
+    expect(first.finish()).toBe(false);
+    expect(loadShift(store)?.state.mode).toBe('career');
+    expect(second.finish()).toBe(true);
+    expect(second.finish()).toBe(false);
+    second.write(game());
+    expect(loadShift(store)).toBeNull();
+  });
+
+  it('tolerates corrupt or unavailable storage, and clears recovery on a reset', () => {
+    const store = testStore();
+    for (const text of ['{', '{}', '{"state":{"levelId":"missing"}}', JSON.stringify({ state: { ...game(), status: 'won' } })]) {
+      store.setItem(SHIFT_KEY, text);
+      expect(loadShift(store)).toBeNull();
+    }
+    const run = beginShift({ state: game() }, store);
+    clearShift(store);
+    expect(run.ownsShift()).toBe(false);
+    expect(loadShift(store)).toBeNull();
+    expect(beginShift({ state: game() }, null).finish()).toBe(true);
+  });
+
+  it.each(['hustle_hash_5', 'lagoon_luau_1', 'moonbase_malt_4'])(
+    'allows a generous thumb margin around the bin without stealing booth or spill taps in %s', level => {
+      const state = game(level);
+      const { x, y } = VENUE_LAYOUTS[state.venueId].stations.dishBinPos;
+      for (const scale of [.54, 1, 1.6]) {
+        const pad = Math.max(55, 39 / scale);
+        for (const dir of [-1, 1]) {
+          expect(hitTestWorld(state, x + pad * dir, y - 5, scale)?.kind).toBe('dish_bin');
+          expect(hitTestWorld(state, x, y - 6 + pad * dir, scale)?.kind).toBe('dish_bin');
+        }
+        for (const booth of state.tables) {
+          expect(hitTestWorld(state, booth.pos.x, booth.pos.y, scale)?.kind).toBe('table');
+        }
+      }
+      state.hazards.spills.push({
+        id: 'near-bin', pos: { x: x - 65, y }, ageSec: 0, radius: 25,
+        nearTableId: 'table_1', claimedByHelper: false, isStinking: false,
+      });
+      expect(hitTestWorld(state, x - 65, y, .54)?.kind).toBe('spill');
+      expect(hitTestWorld(state, x - 110, y, .54)?.kind).not.toBe('dish_bin');
+    },
+  );
+});

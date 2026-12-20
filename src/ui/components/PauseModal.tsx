@@ -1,4 +1,3 @@
-import { HomeButton } from './HomeAccess';
 import { useEffect, useRef, useState } from 'react';
 import type { GameState } from '../../types';
 import { formatObjectiveDisplay } from '../helpers/shiftFlow';
@@ -45,7 +44,7 @@ export function PauseModal({
           <h2 id="pause-heading" className="modal-title">
             Paused
           </h2>
-          {showFloor ? (
+          {showFloor && (
             <button
               type="button"
               data-testid="btn-pause-menu"
@@ -54,7 +53,7 @@ export function PauseModal({
             >
               Menu
             </button>
-          ) : <HomeButton />}
+          )}
         </div>
         {!showFloor && (
           <div className="modal-body pause-goal" data-testid="pause-goal-reminder">

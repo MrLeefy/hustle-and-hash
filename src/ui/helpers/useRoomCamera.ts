@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import type { RoomViews } from '../../storage/shiftCheckpoint';
 import { computeViewport } from '../../renderer';
 import { MAX_ZOOM, OVERVIEW, cameraViewport, moveCamera } from '../../renderer/camera';
 import type { HitTarget, Vec2, ViewportTransform } from '../../types';
@@ -24,9 +25,11 @@ export function useRoomCamera(
   portrait: boolean,
   dragging: RefObject<unknown>,
   hover: RefObject<HitTarget | null>,
+  initial?: RoomViews,
 ) {
   const view = useRef(OVERVIEW);
-  const saved = useRef({
+  const orientation = useRef(portrait);
+  const saved = useRef<RoomViews>(initial ? { ...initial } : {
     landscape: OVERVIEW,
     portrait: { x: 0, y: 360, zoom: 1.9 },
   });
@@ -118,12 +121,17 @@ export function useRoomCamera(
     return {
       step, move, pan, down, drag, release, clear, scrollEdge, focus,
       hasContact: () => contacts.size > 0,
+      snapshot: (): RoomViews => ({
+        ...saved.current,
+        [orientation.current ? 'portrait' : 'landscape']: view.current,
+      }),
       project: (base: ViewportTransform) => cameraViewport(base, view.current),
     };
   }, [canvas, dragging, hover]);
 
   // Each orientation keeps its own framing when the device turns.
   useLayoutEffect(() => {
+    orientation.current = portrait;
     const key = portrait ? 'portrait' : 'landscape';
     const views = saved.current;
     controls.clear();

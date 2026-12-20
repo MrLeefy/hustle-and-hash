@@ -1,4 +1,3 @@
-import { HomeButton } from '../components/HomeAccess';
 import { useEffect, useRef } from 'react';
 import { MAX_DPR } from '../../data';
 import { renderStorefrontBackdrop } from '../../renderer';
@@ -7,8 +6,8 @@ import { CloudAccountChip } from '../components/CloudAccountChip';
 import { isDocumentHidden } from '../helpers/shiftFlow';
 
 export interface TitleScreenProps {
-  covered: boolean;
   save: SaveData;
+  onContinue?: () => void;
   onPlayCareer: () => void;
   onStartEndless: () => void;
   onOpenHowToPlay: () => void;
@@ -19,8 +18,8 @@ export interface TitleScreenProps {
 }
 
 export function TitleScreen({
-  covered,
   save,
+  onContinue,
   onPlayCareer,
   onStartEndless,
   onOpenHowToPlay,
@@ -31,7 +30,6 @@ export function TitleScreen({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
-    if (covered) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -81,14 +79,13 @@ export function TitleScreen({
       resizeObserver?.disconnect();
       window.removeEventListener('resize', syncSize);
     };
-  }, [covered]);
+  }, []);
 
   const { sfxMuted, bgmMuted } = save.settings;
 
   return (
     <main className="title-screen" data-testid="screen-title">
       <div className="title-topbar">
-        <HomeButton />
         {(save.totalStars > 0 || save.coins > 0) && (
           <div className="title-profile-chip" aria-label="Player progress">
             <span>★ {save.totalStars}/45</span>
@@ -148,20 +145,20 @@ export function TitleScreen({
             <button
               type="button"
               className="btn-enamel btn-cherry title-cta-hero"
-              data-testid="btn-play-career"
-              onClick={onPlayCareer}
+              data-testid={onContinue ? 'btn-continue-shift' : 'btn-play-career'}
+              onClick={onContinue ?? onPlayCareer}
             >
-              <svg viewBox="0 0 30 32" aria-hidden="true"><path d="M4 5Q4 1 8 3L27 14Q31 16 27 18L8 29Q4 31 4 27Z"/></svg> Play Career
+              <svg viewBox="0 0 30 32" aria-hidden="true"><path d="M4 5Q4 1 8 3L27 14Q31 16 27 18L8 29Q4 31 4 27Z"/></svg> {onContinue ? 'Resume Shift' : 'Play Career'}
             </button>
 
             <div className="title-cta-row">
               <button
                 type="button"
                 className="btn-enamel btn-teal"
-                data-testid="btn-endless-shift"
-                onClick={onStartEndless}
+                data-testid={onContinue ? 'btn-play-career' : 'btn-endless-shift'}
+                onClick={onContinue ? onPlayCareer : onStartEndless}
               >
-                <span aria-hidden="true">∞</span> Endless Shift
+                {onContinue ? 'Play Career' : <><span aria-hidden="true">∞</span> Endless Shift</>}
               </button>
               <button
                 type="button"

@@ -178,7 +178,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     const panel = (await pause.boundingBox())!;
     const screen = page.viewportSize()!;
     expect(panel.width * panel.height).toBeLessThan(screen.width * screen.height * 0.22);
-    await expect(pause.getByRole('button')).toHaveCount(4);
+    await expect(pause.getByRole('button')).toHaveCount(3);
     await page.getByTestId('pause-backdrop').click({ position: { x: 12, y: 12 } });
     await expect(page.getByTestId('pause-goal-reminder')).toBeHidden();
     await expect(page.getByTestId('btn-resume')).toBeVisible();
@@ -394,7 +394,11 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
       100,
       'dirty dishes picked up',
     );
-    await clickStation(page, 'dish_bin');
+    // Land on the floor beside the rim, well outside the original small rectangle.
+    const bin = await waitForEntityBound(page, 'dish_bin', 'dish_bin');
+    const x = bin.cx - Math.max(36, bin.width * .78);
+    if (test.info().project.use.hasTouch) await page.touchscreen.tap(x, bin.cy);
+    else await page.mouse.click(x, bin.cy);
     const afterBus = await waitForSnapshot(
       page,
       (s) => s.waitress.hands.length === 0,

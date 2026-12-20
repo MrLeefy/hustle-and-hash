@@ -11,6 +11,8 @@ import {
 import { getAudioController } from '../audio';
 import { DECORS, ENDLESS_LEVELS, getEndlessById, getLevelById } from '../data';
 import { persistence } from '../storage';
+import { consumeEvents, createInitialState } from '../engine';
+import { beginShift, clearShift, loadShift, SHIFT_KEY, type ShiftRun } from '../storage/shiftCheckpoint';
 import type {
   BgmPhase,
   BoostId,
@@ -23,7 +25,6 @@ import type {
   UpgradeId,
   VenueId,
 } from '../types';
-import { HomeDialog, OpenHome, useHomeAccess } from './components/HomeAccess';
 import { GameCanvas } from './components/GameCanvas';
 import { HowToPlayModal } from './components/HowToPlayModal';
 import { CloudSyncProvider, useCloudSync } from '../cloud/CloudSyncContext';
@@ -54,8 +55,7 @@ import { VenueMapScreen } from './screens/VenueMapScreen';
 interface ActiveShiftSession {
   readonly instanceId: number;
   readonly levelId: string;
-  readonly seed: number;
-  readonly activeBoosts: readonly BoostId[];
+  readonly run: ShiftRun;
 }
 
 function getVenueIdForLevelId(levelId: string): VenueId {
@@ -64,6 +64,19 @@ function getVenueIdForLevelId(levelId: string): VenueId {
   const endless = getEndlessById(levelId);
   if (endless) return endless.venueId;
   return 'hustle_hash';
+}
+
+function newShift(instanceId: number, levelId: string, save: SaveData, boosts: BoostId[]): ActiveShiftSession {
+  const venue = getVenueIdForLevelId(levelId);
+  const { state } = consumeEvents(createInitialState({
+    levelId,
+    seed: resolveShiftSeed(window.location.search, instanceId),
+    upgrades: save.upgradesByVenue[venue],
+    decor: save.decorByVenue[venue],
+    activeBoosts: boosts,
+    equippedHat: save.equippedHat,
+  }));
+  return { instanceId, levelId, run: beginShift({ state }) };
 }
 
 function safeSessionStorage(): Storage | null {
@@ -123,7 +136,6 @@ function AppShell({ save, saveRef, setSave }: AppShellProps) {
   const audio = getAudioController();
   const cloudSync = useCloudSync();
 
-  const home = useHomeAccess();
   const [screen, setScreen] = useState<AppScreen>('title');
   const [selectedVenueId, setSelectedVenueId] = useState<VenueId>('hustle_hash');
   const [showHowToPlay, setShowHowToPlay] = useState<boolean>(false);
@@ -132,6 +144,21 @@ function AppShell({ save, saveRef, setSave }: AppShellProps) {
   const [shopVenueId, setShopVenueId] = useState<VenueId | null>(null);
   const [showHats, setShowHats] = useState<boolean>(false);
   const [activeShift, setActiveShift] = useState<ActiveShiftSession | null>(null);
+
+  const [canContinue, setCanContinue] = useState(() => !!loadShift());
+
+  useEffect(() => {
+    function syncShift(event: StorageEvent) {
+      if (event.key !== null && event.key !== SHIFT_KEY) return;
+      if (activeShift && !activeShift.run.ownsShift() && !activeShift.run.initial.state.result) {
+        setActiveShift(null);
+        setScreen('title');
+      }
+      setCanContinue(!!event.newValue);
+    }
+    window.addEventListener('storage', syncShift);
+    return () => window.removeEventListener('storage', syncShift);
+  }, [activeShift]);
 
   // PWA: first-launch install gate (skipped for ?nopwa, navigator.webdriver, standalone and session dismissal).
   const installState = useSyncExternalStore(subscribeInstall, getInstallSnapshot, getInstallSnapshot);
@@ -262,6 +289,8 @@ function AppShell({ save, saveRef, setSave }: AppShellProps) {
   );
 
   const handleResetSave = useCallback(() => {
+    clearShift();
+    setCanContinue(false);
     const fresh = persistence.resetSaveData();
     saveRef.current = fresh;
     setSave(fresh);
@@ -315,24 +344,27 @@ function AppShell({ save, saveRef, setSave }: AppShellProps) {
       playUiSfx('door_chime', { volumeScale: 0.7 });
     }
 
-    const instanceId = ++shiftCounterRef.current;
-    const seed = resolveShiftSeed(window.location.search, instanceId);
-    const levelId = preShiftLevelId;
-    const boostsToLaunch = [...selectedBoosts];
-
+    // Save the purchased run in the launch gesture, before mounting the canvas.
+    const session = newShift(++shiftCounterRef.current, preShiftLevelId, saveRef.current, selectedBoosts);
+    setCanContinue(false);
     setPreShiftLevelId(null);
     setSelectedBoosts([]);
     setShopVenueId(null);
     setShowHats(false);
-    setSelectedVenueId(getVenueIdForLevelId(levelId));
-    setActiveShift({
-      instanceId,
-      levelId,
-      seed,
-      activeBoosts: boostsToLaunch,
-    });
+    setSelectedVenueId(getVenueIdForLevelId(preShiftLevelId));
+    setActiveShift(session);
     setScreen('gameplay');
   }, [commitSave, playUiSfx, preShiftLevelId, saveRef, selectedBoosts]);
+
+  const handleContinue = useCallback(() => {
+    const checkpoint = loadShift();
+    setCanContinue(false);
+    if (!checkpoint) return;
+    const { levelId } = checkpoint.state;
+    setSelectedVenueId(checkpoint.state.venueId);
+    setActiveShift({ instanceId: ++shiftCounterRef.current, levelId, run: beginShift(checkpoint) });
+    setScreen('gameplay');
+  }, []);
 
   const handleShiftEnded = useCallback(
     (instanceId: number, result: ShiftResult) => {
@@ -355,16 +387,8 @@ function AppShell({ save, saveRef, setSave }: AppShellProps) {
   const handleRestartShift = useCallback(() => {
     if (!activeShift) return;
     playUiSfx('seat_pop', { volumeScale: 0.65 });
-    const instanceId = ++shiftCounterRef.current;
-    const seed = resolveShiftSeed(window.location.search, instanceId);
-    // Single-shift boosts are NOT double-charged or granted free on instant restart/replay
-    setActiveShift({
-      instanceId,
-      levelId: activeShift.levelId,
-      seed,
-      activeBoosts: [],
-    });
-  }, [activeShift, playUiSfx]);
+    setActiveShift(newShift(++shiftCounterRef.current, activeShift.levelId, saveRef.current, []));
+  }, [activeShift, playUiSfx, saveRef]);
 
   const handleNextShift = useCallback(
     (nextLevelId: string) => {
@@ -381,6 +405,7 @@ function AppShell({ save, saveRef, setSave }: AppShellProps) {
 
   const handleQuitToMap = useCallback(() => {
     playUiSfx('seat_pop', { volumeScale: 0.65 });
+    setCanContinue(!!loadShift());
     setActiveShift(null);
     setShopVenueId(null);
     setScreen('map');
@@ -441,16 +466,13 @@ function AppShell({ save, saveRef, setSave }: AppShellProps) {
   );
 
   return (
-    <OpenHome.Provider value={() => {
-      playUiSfx('seat_pop', { volumeScale: 0.65 });
-      home.enter();
-    }}>
+    <>
       {showInstallGate && <InstallGate onContinue={handleInstallGateContinue} />}
 
       {screen === 'title' && (
         <TitleScreen
-          covered={home.visiting}
           save={save}
+          onContinue={canContinue ? handleContinue : undefined}
           onPlayCareer={() => {
             playUiSfx('seat_pop', { volumeScale: 0.65 });
             setScreen('map');
@@ -509,11 +531,10 @@ function AppShell({ save, saveRef, setSave }: AppShellProps) {
           key={activeShift.instanceId}
           shiftInstanceId={activeShift.instanceId}
           levelId={activeShift.levelId}
-          seed={activeShift.seed}
-          activeBoosts={activeShift.activeBoosts}
+          run={activeShift.run}
           save={save}
           audio={audio}
-          externalModalOpen={home.visiting || shopVenueId !== null || showHats || showHowToPlay}
+          externalModalOpen={shopVenueId !== null || showHats || showHowToPlay}
           onShiftEnded={handleShiftEnded}
           onToggleSfx={handleToggleSfx}
           onToggleBgm={handleToggleBgm}
@@ -544,6 +565,7 @@ function AppShell({ save, saveRef, setSave }: AppShellProps) {
         <PreShiftModal
           levelId={preShiftLevelId}
           save={save}
+          replacingShift={canContinue}
           selectedBoosts={selectedBoosts}
           suppressEscape={shopVenueId !== null}
           onChangeBoosts={handleChangeBoosts}
@@ -585,7 +607,6 @@ function AppShell({ save, saveRef, setSave }: AppShellProps) {
           }}
         />
       )}
-      {home.visiting && <HomeDialog onClose={home.leave} />}
-    </OpenHome.Provider>
+    </>
   );
 }

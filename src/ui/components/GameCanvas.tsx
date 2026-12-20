@@ -1,17 +1,15 @@
+import type { ShiftRun } from '../../storage/shiftCheckpoint';
 import { useRoomCamera } from '../helpers/useRoomCamera';
 import { stridePhase } from '../../renderer/figureLayout';
 import { MAX_ZOOM } from '../../renderer/camera';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ENDLESS_BY_ID,
   FIXED_STEP_MAX_DT,
   WORLD_HEIGHT,
   WORLD_WIDTH,
-  getLevelById,
 } from '../../data';
 import {
   consumeEvents,
-  createInitialState,
   dispatchAction,
   stepSimulation,
 } from '../../engine';
@@ -25,7 +23,6 @@ import {
 import type {
   AudioController,
   BgmPhase,
-  BoostId,
   DragPreviewState,
   GameAction,
   GameEvent,
@@ -34,7 +31,6 @@ import type {
   RendererOverlayState,
   SaveData,
   ShiftResult,
-  VenueId,
   Vec2,
   ViewportTransform,
 } from '../../types';
@@ -66,8 +62,7 @@ import { TutorialToast } from './TutorialToast';
 export interface GameCanvasProps {
   shiftInstanceId: number;
   levelId: string;
-  seed: number;
-  activeBoosts: readonly BoostId[];
+  run: ShiftRun;
   save: SaveData;
   audio: AudioController;
   externalModalOpen: boolean;
@@ -90,14 +85,6 @@ interface PendingDragState {
   startClientY: number;
   isDragging: boolean;
   client: { x: number; y: number };
-}
-
-function resolveVenueForLevel(levelId: string): VenueId {
-  const career = getLevelById(levelId);
-  if (career) return career.venueId;
-  const endless = ENDLESS_BY_ID[levelId];
-  if (endless) return endless.venueId;
-  return 'hustle_hash';
 }
 
 function syncCanvasViewport(
@@ -124,8 +111,7 @@ function checkIsPortraitNarrow(): boolean {
 export function GameCanvas({
   shiftInstanceId,
   levelId,
-  seed,
-  activeBoosts,
+  run,
   save,
   audio,
   externalModalOpen,
@@ -146,22 +132,7 @@ export function GameCanvas({
     rendererRef.current = new CanvasRenderer();
   }
 
-  // Construct fresh deterministic initial state once per mounted shiftInstanceId.
-  const stateRef = useRef<GameState | null>(null);
-  if (!stateRef.current) {
-    const venueId = resolveVenueForLevel(levelId);
-    const created = createInitialState({
-      levelId,
-      seed,
-      upgrades: save.upgradesByVenue[venueId],
-      decor: save.decorByVenue[venueId],
-      activeBoosts: [...activeBoosts],
-      equippedHat: save.equippedHat,
-    });
-    const drained = consumeEvents(created);
-    stateRef.current = drained.state;
-  }
-
+  const stateRef = useRef(run.initial.state);
   const [hudState, setHudState] = useState<GameState>(() => stateRef.current!);
   const [activeToast, setActiveToast] = useState<TutorialToastItem | null>(null);
   const [guiding, setGuiding] = useState(() => levelId === 'hustle_hash_1' &&
@@ -190,9 +161,14 @@ export function GameCanvas({
   const dragPreviewRef = useRef<DragPreviewState | null>(null);
   const hoveredTargetRef = useRef<HitTarget | null>(null);
   const playable = hudState.status === 'active' || hudState.status === 'last_call';
-  const { zoom, controls: camera } = useRoomCamera(canvasRef, playable, isPortraitNarrow, dragRef, hoveredTargetRef);
+  const { zoom, controls: camera } = useRoomCamera(canvasRef, playable, isPortraitNarrow, dragRef, hoveredTargetRef, run.initial.views);
   const doubleTapRef = useRef<DoubleTapTracker | null>(null);
-  const renderTimeMsRef = useRef<number>(0);
+  const renderTimeMsRef = useRef(run.initial.state.elapsedSec * 1000);
+  const nextCheckpointAt = useRef(0);
+  const saveProgress = useCallback(() => {
+    run.write(stateRef.current, camera.snapshot());
+    nextCheckpointAt.current = performance.now() + 750;
+  }, [run, camera]);
   const endedNotifiedRef = useRef<boolean>(false);
   const lastBgmPhaseRef = useRef<BgmPhase | null>(null);
 
@@ -298,10 +274,10 @@ export function GameCanvas({
         endedNotifiedRef.current = true;
         clearDragState();
         hoveredTargetRef.current = null;
-        callbacksRef.current.onShiftEnded(shiftInstanceId, state.result);
+        if (run.finish()) callbacksRef.current.onShiftEnded(shiftInstanceId, state.result);
       }
     },
-    [clearDragState, shiftInstanceId],
+    [clearDragState, shiftInstanceId, run],
   );
 
   const processSimulationEvents = useCallback(
@@ -330,10 +306,11 @@ export function GameCanvas({
       stateRef.current = consumed.state;
       processSimulationEvents(consumed.events, consumed.state);
       notifyIfShiftEnded(consumed.state);
+      if (next !== current) saveProgress();
       syncBgmPhase(consumed.state);
       setHudState(consumed.state);
     },
-    [audio, notifyIfShiftEnded, processSimulationEvents, syncBgmPhase],
+    [audio, notifyIfShiftEnded, processSimulationEvents, saveProgress, syncBgmPhase],
   );
 
   // Click, tap and zoomed tap all resolve through the same world coordinate.
@@ -422,17 +399,20 @@ export function GameCanvas({
     };
 
     const handleBlur = () => {
+      saveProgress();
       clearDragState();
       hoveredTargetRef.current = null;
     };
 
     document.addEventListener('visibilitychange', handleVisibility);
     window.addEventListener('blur', handleBlur);
+    window.addEventListener('pagehide', saveProgress);
     return () => {
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('blur', handleBlur);
+      window.removeEventListener('pagehide', saveProgress);
     };
-  }, [applyAction, audio, clearDragState]);
+  }, [applyAction, audio, clearDragState, saveProgress]);
 
   // Desktop keyboard shortcuts (Space/Esc pause, Backspace clear queue, M mute, 1-5 queue slot)
   useEffect(() => {
@@ -535,6 +515,7 @@ export function GameCanvas({
 
         processSimulationEvents(consumed.events, state);
         notifyIfShiftEnded(state);
+        if (performance.now() >= nextCheckpointAt.current) saveProgress();
         syncBgmPhase(state);
 
         // Cancel active drag cleanly if dragged party walked out mid-drag
@@ -583,7 +564,7 @@ export function GameCanvas({
       window.cancelAnimationFrame(rafId);
       resizeObserver?.disconnect();
     };
-  }, [audio, camera, clearDragState, notifyIfShiftEnded, processSimulationEvents, syncBgmPhase]);
+  }, [audio, camera, clearDragState, notifyIfShiftEnded, processSimulationEvents, saveProgress, syncBgmPhase]);
 
   // Unified Pointer Event Handlers
   const handlePointerDown = useCallback(
