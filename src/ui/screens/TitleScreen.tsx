@@ -87,55 +87,59 @@ export function TitleScreen({
 
   return (
     <main className="title-screen" data-testid="screen-title">
-      <canvas ref={canvasRef} className="title-backdrop-canvas" aria-hidden="true" />
-
-      <div className="title-overlay">
-        <div className="title-topbar">
-          <HomeButton />
-          {(save.totalStars > 0 || save.coins > 0) && (
-            <div className="title-profile-chip" aria-label="Player progress">
-              <span>★ {save.totalStars}/45</span>
-              <span>🪙 {save.coins.toLocaleString()}</span>
-            </div>
-          )}
-
-          <div className="title-audio-group">
-            <CloudAccountChip variant="topbar" />
-            {onInstallApp && (
-              <button
-                type="button"
-                className="btn-enamel btn-sm btn-pill btn-cherry"
-                data-testid="btn-install-title"
-                onClick={onInstallApp}
-              >
-                ⬇ Install
-              </button>
-            )}
-            <button
-              type="button"
-              className={`btn-enamel btn-sm btn-pill ${sfxMuted ? 'btn-chrome' : 'btn-teal'}`}
-              data-testid="btn-toggle-sfx"
-              aria-pressed={sfxMuted}
-              data-muted={String(sfxMuted)}
-              aria-label={sfxMuted ? "Enable sounds" : "Mute sounds"}
-              onClick={onToggleSfx}
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9h4l6-5v16l-6-5H2z"/><path d="M15 8q4 4 0 8M18 5q7 7 0 14" fill="none" stroke="currentColor" strokeWidth="2"/></svg>
-            </button>
-            <button
-              type="button"
-              className={`btn-enamel btn-sm btn-pill ${bgmMuted ? 'btn-chrome' : 'btn-teal'}`}
-              data-testid="btn-toggle-bgm"
-              aria-pressed={bgmMuted}
-              data-muted={String(bgmMuted)}
-              aria-label={bgmMuted ? "Enable music" : "Mute music"}
-              onClick={onToggleBgm}
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l13-3v14a4 3.5 0 1 1-2-3V8l-9 2v9a4 3.5 0 1 1-2-3z"/></svg>
-            </button>
+      <div className="title-topbar">
+        <HomeButton />
+        {(save.totalStars > 0 || save.coins > 0) && (
+          <div className="title-profile-chip" aria-label="Player progress">
+            <span>★ {save.totalStars}/45</span>
+            <span>🪙 {save.coins.toLocaleString()}</span>
           </div>
-        </div>
+        )}
 
+        <div className="title-audio-group">
+          <CloudAccountChip variant="topbar" />
+          {onInstallApp && (
+            <button
+              type="button"
+              className="btn-enamel btn-sm btn-pill btn-gold title-install"
+              aria-label="Install game"
+              data-testid="btn-install-title"
+              onClick={onInstallApp}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" />
+              </svg>
+              <span>Install</span>
+            </button>
+          )}
+          <button
+            type="button"
+            className={`btn-enamel btn-sm btn-pill ${sfxMuted ? 'btn-chrome' : 'btn-teal'}`}
+            data-testid="btn-toggle-sfx"
+            aria-pressed={sfxMuted}
+            data-muted={String(sfxMuted)}
+            aria-label={sfxMuted ? "Enable sounds" : "Mute sounds"}
+            onClick={onToggleSfx}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9h4l6-5v16l-6-5H2z"/><path d="M15 8q4 4 0 8M18 5q7 7 0 14" fill="none" stroke="currentColor" strokeWidth="2"/></svg>
+          </button>
+          <button
+            type="button"
+            className={`btn-enamel btn-sm btn-pill ${bgmMuted ? 'btn-chrome' : 'btn-teal'}`}
+            data-testid="btn-toggle-bgm"
+            aria-pressed={bgmMuted}
+            data-muted={String(bgmMuted)}
+            aria-label={bgmMuted ? "Enable music" : "Mute music"}
+            onClick={onToggleBgm}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l13-3v14a4 3.5 0 1 1-2-3V8l-9 2v9a4 3.5 0 1 1-2-3z"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div className="title-stage">
+        <canvas ref={canvasRef} className="title-backdrop-canvas" aria-hidden="true" />
+        <div className="title-overlay" aria-hidden="true" />
         <div className="title-hero">
           <h1 className="title-logo">
             <img src="/art/logo.webp" alt="Hustle & Hash" draggable={false} />
@@ -170,8 +174,6 @@ export function TitleScreen({
             </div>
           </div>
         </div>
-
-
       </div>
     </main>
   );

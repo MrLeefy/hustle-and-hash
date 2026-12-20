@@ -190,37 +190,42 @@ canvas {
 .title-screen {
   position: fixed;
   inset: 0;
-  width: 100%;
-  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   overflow: hidden;
-  background-color: #2b1d17;
+  background: #102942;
 }
 
-.title-backdrop-canvas {
+/* Draw the storefront only in the space left by the toolbar, including safe areas. */
+.title-stage {
+  container-type: size;
+  position: relative;
+  overflow: hidden;
+}
+.title-backdrop-canvas, .title-overlay {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  display: block;
 }
-
 .title-overlay {
-  position: relative;
-  z-index: 2;
-  width: 100%;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: clamp(10px, 2vh, 22px) clamp(12px, 2.5vw, 28px);
   background: linear-gradient(90deg, #100e2844, transparent 57%);
 }
-
+.title-topbar, .title-topbar button {
+  font-family: 'Trebuchet MS', system-ui, sans-serif;
+}
 .title-topbar {
+  --control: clamp(44px, 6vh, 54px);
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
+  padding: calc(6px + env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
+    9px max(14px, env(safe-area-inset-left));
+  background: linear-gradient(#235966, #123d50 49%, #112e44 50%, #171f35);
+  border-bottom: 3px solid #ffbe51;
+  box-shadow: 0 2px #47162a, 0 4px 12px #2b0b2866;
+  z-index: 1;
 }
 
 .title-profile-chip {
@@ -257,7 +262,7 @@ canvas {
 .title-logo {
   margin: 0;
   position: relative;
-  width: min(46vw, 80vh);
+  width: min(46vw, 85cqh);
   animation: light-sign 5s ease-in-out infinite;
 }
 .title-logo img { width: 100%; display: block; }
@@ -328,8 +333,8 @@ canvas {
 }
 .title-audio-group > button[data-muted] {
   padding: 0;
-  width: clamp(44px,7.6vh,58px);
-  height: clamp(44px,7.6vh,58px);
+  width: var(--control);
+  height: var(--control);
 }
 .title-audio-group > button[data-muted] svg { width: 56%; fill: currentColor; filter: drop-shadow(0 2px #13364c); }
 .title-audio-group > button[data-muted=true] { background: linear-gradient(#977e81,#4a3e59); }
@@ -341,23 +346,111 @@ canvas {
   background: #ff6a62;
   transform: rotate(-50deg);
 }
-.title-topbar { position: relative; z-index: 1; flex-wrap: wrap; }
-.title-audio-group { flex-wrap: wrap; justify-content: end; }
+
+.title-topbar .home-button {
+  border-radius: 999px;
+  padding: 0 15px 0 11px;
+  height: var(--control);
+  border: 3px solid #34182d;
+  font-size: clamp(16px, 2.2vh, 20px);
+  box-shadow: inset 0 0 0 2px #ffe49c, inset 0 6px 6px #fff8, 0 4px #461b35;
+  background: linear-gradient(#ff896d, #ec2847 50%, #ba092f 51%, #9b163d);
+}
+.title-topbar .home-button svg { width: 24px; height: 24px; }
+.title-audio-group > button { flex: none; }
+.title-topbar .title-install svg { width: 21px; height: 21px; }
+.title-topbar .account-toggle {
+  gap: 6px;
+  color: #fffbea;
+  height: var(--control);
+  text-shadow: 0 1px 2px #291128;
+  box-shadow: inset 0 0 0 2px #ffe7b4, inset 0 4px 6px #fff6, 0 3px #30162b;
+}
+.title-topbar .account-toggle.btn-green { background: linear-gradient(#35bd92, #098567 49%, #006351 51%, #085249); }
+.title-topbar .account-toggle.btn-chrome { color: var(--hh-ink); text-shadow: none; }
+.account-toggle svg { width: 11px; height: 8px; }
+.account-toggle .cloud-avatar { width: 24px; height: 24px; border-color: #ffe8b9; }
+.title-topbar .btn-google-signin { text-shadow: none; }
+.title-account-panel {
+  position: fixed;
+  width: min(354px, 94vw);
+  padding: 16px;
+  border-radius: 22px;
+  border: 4px solid var(--hh-ink);
+  color: var(--hh-ink);
+  background: #fff4d8;
+  box-shadow: 0 6px var(--hh-ink);
+  overflow-wrap: anywhere;
+}
+.title-account-panel::backdrop { background: #100922ab; }
+.title-account-panel form, .account-identity, .account-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.title-account-panel form {
+  justify-content: space-between;
+  margin: -16px -16px 16px;
+  padding: 8px 12px;
+  border-bottom: 3px solid #ffbe51;
+  font-size: 22px;
+  color: #fff4da;
+  background: linear-gradient(#166676, #102942);
+}
+.title-account-panel form button { width: 44px; }
+.account-identity .cloud-avatar { width: 36px; height: 36px; }
+.title-account-panel p { font-weight: 700; }
+.account-actions button { flex: 1; padding: 6px; }
+@media (max-width: 740px) {
+  .title-topbar:has(.account-toggle, .btn-google-signin, .cloud-status-pill, .title-install) .title-profile-chip {
+    display: none;
+  }
+  .title-topbar .btn-google-signin span span,
+  .title-topbar .title-install span, .title-topbar .cloud-status-pill span { display: none; }
+  .title-topbar .title-install { padding: 0; width: var(--control); }
+}
+@media (max-width: 480px) {
+  .title-topbar {
+    --control: 44px;
+    padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
+    gap: 4px;
+  }
+  .title-audio-group { gap: 4px; }
+  .title-topbar .home-button { padding: 0 10px; font-size: 15px; }
+  .title-topbar .home-button svg { width: 20px; }
+  .title-topbar .account-toggle, .title-topbar .btn-google-signin { padding: 0 8px; gap: 4px; font-size: 13px; }
+  .title-topbar .account-toggle .cloud-avatar { width: 20px; height: 20px; }
+  .title-topbar .cloud-status-pill { padding: 4px; }
+  .title-profile-chip { font-size: 11px; padding: 4px 8px; }
+}
+@media (max-width: 400px) {
+  .title-topbar:has(.title-install) .account-toggle :is(.cloud-avatar, .cloud-icon) { display: none; }
+  .title-profile-chip { gap: 5px; }
+}
+@media (max-width: 360px) {
+  .title-profile-chip { display: none; }
+  .title-topbar:has(.title-install) .home-button svg { display: none; }
+  .title-topbar .btn-google-signin { padding-inline: 6px; font-size: 12px; }
+  .title-topbar .account-toggle { padding-inline: 6px; font-size: 12px; }
+}
+
 @media (max-height: 490px) and (orientation: landscape) {
-  .title-logo { width: min(38vw, 69vh); }
+  .title-logo { width: min(38vw, max(100px, 144cqh - 186px)); }
   .title-cta-stack { width: min(88%, 80vh); }
   .title-profile-chip { font-size: 11px; padding: 3px 8px; }
-  .title-hero { inset: 7% auto 3% 3%; }
+  .title-hero { inset: 2% auto 2% 3%; gap: 9px; }
 }
-@media (max-aspect-ratio: 95/100) {
-  .title-overlay { background: linear-gradient(transparent 45%, #26133190 69%, #102942 80%); }
-  .title-hero { inset: auto 0 5%; width: 100%; }
-  .title-logo { width: min(77vw, 40vh); }
+@container (max-aspect-ratio: 95/100) {
+  .title-overlay {
+    /* Fade out exactly where the portrait artwork ends on tall screens. */
+    --art-height: min(79cqh, 130cqw);
+    background: linear-gradient(transparent calc(var(--art-height) - 20cqh), #102942 var(--art-height));
+  }
+  .title-hero { inset: auto 0 max(4%, env(safe-area-inset-bottom)) 0; width: 100%; gap: clamp(9px, 2cqh, 22px); }
+  .title-logo { width: min(77vw, 41cqh); }
   .title-cta-stack { width: min(94%, 420px); }
   .title-cta-stack .title-cta-hero { font-size: 28px; }
   .title-cta-row .btn-enamel { font-size: 16px; }
-  .title-profile-chip { font-size: 11px; padding: 4px 8px; }
-  .title-audio-group { gap: 4px; }
 }
 
 
@@ -1866,10 +1959,6 @@ canvas {
     border-radius: 8px;
   }
 
-  .title-overlay {
-    padding: 6px 14px;
-  }
-
   .map-topbar {
     padding: 6px 12px;
   }
@@ -2387,13 +2476,6 @@ canvas {
   .receipt-total-block { margin-top:2px; padding-top:3px; gap:2px; }
   .receipt-coins-row { padding:3px 8px; }
 }
-@media (max-width:640px) {
-  .title-audio-group .cloud-account-name { display:none; }
-  .title-audio-group .btn-enamel { padding:4px 7px; font-size:12px; }
-  .title-audio-group .btn-google-signin, .title-audio-group .cloud-account-topbar .btn-sm { padding:4px 9px; font-size:12px; }
-  .title-audio-group .cloud-avatar { width:16px; height:16px; }
-  .title-topbar:has(.btn-google-signin,.cloud-account-group) .title-profile-chip { display:none; }
-}
 .upgrade-card-head { align-items:center; }
 @media (max-height:460px) and (orientation:landscape) {
   .tutorial-toast-wrap { bottom:5px; width:min(626px,82vw); }
@@ -2405,9 +2487,6 @@ canvas {
   .map-title-group { display:flex; flex-direction:row; align-items:center; gap:8px; }
 }
 @media (max-width:680px) { .map-title-group { display:none; } }
-@media (max-aspect-ratio:95/100) {
-  .title-overlay { background:linear-gradient(transparent 43%,#26133197 59%,#102942 73%); }
-}
 
 
 /* Fixed screen-space controls stay clear of the pass, booths and guest queue. */
@@ -2661,16 +2740,6 @@ canvas {
 .home-dialog::backdrop { background: #103640; }
 .home-button { gap: 5px; min-height: 44px; }
 .home-button svg { width: 21px; height: 21px; filter: drop-shadow(0 2px #811d3d); }
-.title-topbar .home-button {
-  border-radius: 999px;
-  padding: 6px 16px 6px 12px;
-  min-height: clamp(46px, 7.6vh, 58px);
-  border: 3px solid #34182d;
-  font-size: clamp(16px, 2.2vh, 20px);
-  box-shadow: inset 0 0 0 2px #ffe49c, inset 0 6px 6px #fff8, 0 4px #461b35, 0 6px 10px #17092380;
-  background: linear-gradient(#ff896d, #ec2847 50%, #ba092f 51%, #9b163d);
-}
-.title-topbar .home-button svg { width: 26px; height: 26px; }
 @media (max-width: 850px) {
   .map-topbar .equipped-label, .map-subtitle { display:none; }
 }
@@ -2679,9 +2748,7 @@ canvas {
   .map-topbar .btn-enamel { min-width: 44px; min-height: 44px; }
   .receipt-panel .modal-footer { gap:4px; }
   .receipt-panel .modal-footer .btn-enamel { padding-inline:6px; min-width:44px; min-height:44px; }
-  .title-topbar:has([data-testid="btn-install-title"]) .title-profile-chip { display:none; }
 }
 @media (max-width: 360px) {
-  .title-topbar .title-profile-chip { display:none; }
   .map-topbar .bank-pill-stars { display:none; }
 }

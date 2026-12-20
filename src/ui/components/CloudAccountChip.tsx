@@ -1,5 +1,6 @@
 // Retro diner Google Sign-In & Cloud Save status controls for Title Screen and Venue Map.
 
+import { useRef } from 'react';
 import { useCloudSync } from '../../cloud/CloudSyncContext';
 
 export interface CloudAccountChipProps {
@@ -8,13 +9,7 @@ export interface CloudAccountChipProps {
 
 function GoogleMark() {
   return (
-    <svg
-      className="cloud-google-icon"
-      viewBox="0 0 18 18"
-      width="15"
-      height="15"
-      aria-hidden="true"
-    >
+    <svg className="cloud-google-icon" viewBox="0 0 18 18" width="15" height="15" aria-hidden="true">
       <path
         fill="#4285F4"
         d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62z"
@@ -37,6 +32,7 @@ function GoogleMark() {
 
 export function CloudAccountChip({ variant }: CloudAccountChipProps) {
   const cloud = useCloudSync();
+  const panel = useRef<HTMLDialogElement>(null);
 
   if (!cloud.available) {
     if (cloud.configured && cloud.status === 'offline') {
@@ -46,7 +42,7 @@ export function CloudAccountChip({ variant }: CloudAccountChipProps) {
           data-testid={`cloud-status-${variant}`}
           title="Playing offline — your progress is saved on this device and will sync once online"
         >
-          ☁ Offline · Local Save
+          ☁ Offline<span> · Local Save</span>
         </span>
       );
     }
@@ -56,7 +52,7 @@ export function CloudAccountChip({ variant }: CloudAccountChipProps) {
   if (!cloud.authLoaded) {
     return (
       <span className="cloud-status-pill" data-testid={`cloud-status-${variant}`}>
-        ☁ Checking account…
+        ☁ Checking<span>account…</span>
       </span>
     );
   }
@@ -67,23 +63,104 @@ export function CloudAccountChip({ variant }: CloudAccountChipProps) {
         type="button"
         className="btn-enamel btn-sm btn-pill btn-google-signin"
         data-testid={`btn-google-signin-${variant}`}
+        aria-label={variant === 'topbar' ? 'Sign in with Google' : 'Google Cloud Save'}
         onClick={cloud.signInWithGoogle}
         title="Sign in with Google to back up your saves across phones and browsers"
       >
         <GoogleMark />
-        <span>{variant === 'topbar' ? 'Sign in with Google' : 'Google Cloud Save'}</span>
+        {variant === 'topbar' ? (
+          <span>
+            Sign in<span> with Google</span>
+          </span>
+        ) : (
+          'Google Cloud Save'
+        )}
       </button>
     );
   }
 
-  const syncBadge =
+  const syncLabel =
     cloud.status === 'syncing'
-      ? '☁ Syncing…'
+      ? 'Syncing'
       : cloud.status === 'offline'
-        ? '☁ Offline'
+        ? 'Offline'
         : cloud.status === 'error'
-          ? '☁ Retry Sync'
-          : '☁ Synced';
+          ? 'Retry Sync'
+          : 'Synced';
+
+  const syncBadge = `☁ ${syncLabel}`;
+  const avatar = cloud.userAvatarUrl && (
+    <img
+      src={cloud.userAvatarUrl}
+      alt=""
+      className="cloud-avatar"
+      width={18}
+      height={18}
+      referrerPolicy="no-referrer"
+    />
+  );
+  const tone =
+    cloud.status === 'error' ? 'btn-cherry' : cloud.status === 'offline' ? 'btn-chrome' : 'btn-green';
+
+  if (variant === 'topbar') {
+    return (
+      <>
+        <button
+          type="button"
+          data-testid="cloud-account-topbar"
+          aria-label={`Cloud save, ${syncLabel}. Open account`}
+          aria-haspopup="dialog"
+          className={`btn-enamel btn-sm btn-pill account-toggle ${tone}`}
+          onClick={() => panel.current?.showModal()}
+        >
+          {avatar || (
+            <span aria-hidden="true" className="cloud-icon">
+              ☁
+            </span>
+          )}
+          <span>{cloud.status === 'error' ? 'Retry' : syncLabel}</span>
+          <svg viewBox="0 0 12 8" aria-hidden="true">
+            <path d="m1 1 5 5 5-5" fill="none" stroke="currentColor" strokeWidth="2" />
+          </svg>
+        </button>
+        <dialog ref={panel} aria-label="Cloud save" className="title-account-panel">
+          <form method="dialog">
+            <strong>Cloud save</strong>
+            <button className="btn-enamel btn-chrome btn-sm" aria-label="Close account">
+              ✕
+            </button>
+          </form>
+          <div className="account-identity">
+            {avatar}
+            <b>{cloud.userDisplayName ?? 'Player'}</b>
+          </div>
+          <p role="status">{cloud.errorMessage ?? syncBadge}</p>
+          <div className="account-actions">
+            <button
+              type="button"
+              className="btn-enamel btn-teal"
+              data-testid="btn-cloud-sync-topbar"
+              disabled={cloud.status === 'syncing'}
+              onClick={() => void cloud.syncNow()}
+            >
+              {cloud.status === 'error' ? 'Retry Sync' : 'Sync Now'}
+            </button>
+            <button
+              type="button"
+              className="btn-enamel btn-chrome"
+              data-testid="btn-google-signout-topbar"
+              onClick={() => {
+                panel.current?.close();
+                void cloud.signOut();
+              }}
+            >
+              Sign Out
+            </button>
+          </div>
+        </dialog>
+      </>
+    );
+  }
 
   return (
     <div
@@ -92,9 +169,7 @@ export function CloudAccountChip({ variant }: CloudAccountChipProps) {
     >
       <button
         type="button"
-        className={`btn-enamel btn-sm btn-pill ${
-          cloud.status === 'error' ? 'btn-cherry' : cloud.status === 'offline' ? 'btn-chrome' : 'btn-green'
-        }`}
+        className={`btn-enamel btn-sm btn-pill ${tone}`}
         data-testid={`btn-cloud-sync-${variant}`}
         onClick={() => void cloud.syncNow()}
         title={
@@ -104,16 +179,7 @@ export function CloudAccountChip({ variant }: CloudAccountChipProps) {
             : 'Click to sync save to Vercel Neon database')
         }
       >
-        {cloud.userAvatarUrl && (
-          <img
-            src={cloud.userAvatarUrl}
-            alt=""
-            className="cloud-avatar"
-            width={18}
-            height={18}
-            referrerPolicy="no-referrer"
-          />
-        )}
+        {avatar}
         <span className="cloud-account-name">{cloud.userDisplayName ?? 'Player'}</span>
         <span className="cloud-sync-tag">{syncBadge}</span>
       </button>
