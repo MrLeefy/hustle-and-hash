@@ -1,3 +1,4 @@
+import { sprite } from './art';
 import {
   DISHES,
   INK_DEEP,
@@ -568,7 +569,7 @@ export function setLineDashSafe(
 }
 
 export interface InkedRectOptions {
-  fill: string;
+  fill: string | CanvasGradient;
   stroke?: string;
   lineWidth?: number;
   highlight?: string;
@@ -1049,6 +1050,10 @@ export function drawCoffeeMug(
   const sy = safeNum(cy);
   const s = Math.max(0.2, safeNum(scale, 1));
   const empty = opts?.empty ?? false;
+  if (!empty && sprite(ctx, 'props', 10, sx, sy, s * 26)) {
+    if (opts?.steam) drawSteamWisps(ctx, sx, sy - 9 * s, opts.timeMs ?? 0, 2, s * .85);
+    return;
+  }
 
   ctx.save();
   try {
@@ -1114,6 +1119,13 @@ export interface DishIllustrationOptions {
  * Draws unmistakable  inked cartoon food illustrations for ALL 16 frozen
  * recipes in src/data/recipes.ts + diner_coffee + silver cloche fallback.
  */
+const dishCells = [
+  'cheeseburger', 'pancakes', 'club_sandwich', 'cherry_pie',
+  'clam_chowder', 'buttered_lobster', 'fish_and_chips', 'grilled_shrimp',
+  'astro_burger', 'cosmic_ribs', 'saturn_rings', 'meteorite_sundae',
+  'key_lime_tart', 'pretzel_bites', 'star_parfait', 'moon_donut',
+];
+
 export function drawDishIllustration(
   ctx: CanvasRenderingContext2D,
   dishId: string,
@@ -1188,7 +1200,7 @@ export function drawDishIllustration(
     try {
       ctx.scale(foodScale, foodScale);
 
-      switch (key) {
+      if (!sprite(ctx, 'plates', dishCells.indexOf(key), 0, -4, 35)) switch (key) {
     case 'cheeseburger': {
       // Golden fries peeking at right
       ctx.fillStyle = '#FFD166';

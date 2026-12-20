@@ -31,7 +31,7 @@ test.describe('Tier 6 — Installable PWA (@tier6)', () => {
     expect(manifest.scope).toBe('/');
     expect(manifest.display).toBe('standalone');
     expect(manifest.display_override).toEqual(['fullscreen', 'standalone']);
-    expect(manifest.orientation).toBe('landscape');
+    expect(manifest.orientation).toBe('any');
     const purposes = (manifest.icons as Array<{ sizes: string; purpose: string }>).map(
       (i) => `${i.sizes}:${i.purpose}`,
     );

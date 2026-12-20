@@ -1,3 +1,4 @@
+import { sprite } from './art';
 import {
   HUD_SAFE_TOP_Y,
   INK_DEEP,
@@ -399,7 +400,7 @@ function spawnFlyingCoins(
   }
 }
 
-function spawnShockwave(
+export function spawnShockwave(
   pool: EffectsPool,
   x: number,
   y: number,
@@ -502,6 +503,10 @@ export function ingestGameEvents(
             tok.highlight,
             '#FFE066',
           ], { speedMax: 130, gravity: 150, size: 6.5, life: 0.72 });
+          for(let k=1;k<=7;k++) {
+            spawnParticleBurst(pool, ev.pos.x - k * 17, ev.pos.y + 31 + Math.sin(k * .72) * 11,
+              2, 'star', [tok.fill,'#fff8c9'], {speedMax:20, gravity:-12,size:6,life:.85});
+          }
           spawnShockwave(pool, ev.pos.x, ev.pos.y, tok.fill, {
             endRadius: 72,
             lineWidth: 4.5,
@@ -1550,7 +1555,16 @@ export function drawSelectionAndDragOverlays(
       try {
         ctx.globalAlpha = 0.72;
         ctx.beginPath();
-        ctx.arc(hx, hy, 31, 0, Math.PI * 2);
+        const booth = overlay.hoveredTarget.kind === 'table'
+          ? state.tables.find(t => t.id === overlay.hoveredTarget?.id)
+          : null;
+        if (booth) {
+          const {width,height} = booth.size;
+          traceRoundedRectPath(ctx, booth.pos.x - width / 2 - 12, booth.pos.y - height / 2 - 6,
+            width + 24, height + 13, 14);
+        } else {
+          ctx.arc(hx, hy, 31, 0, Math.PI * 2);
+        }
         ctx.strokeStyle = '#FFF8E7';
         ctx.lineWidth = 4;
         ctx.stroke();
@@ -1598,12 +1612,17 @@ export function drawSelectionAndDragOverlays(
         const py = safeNum(tPos.y);
         const pulse = 1 + 0.1 * Math.sin(timeSec * 8);
         ctx.beginPath();
-        ctx.arc(px, py, 38 * pulse, 0, Math.PI * 2);
+        if (tbl) {
+          const hw = tbl.size.width / 2 + 14 * pulse, hh = tbl.size.height / 2 + 9 * pulse;
+          traceRoundedRectPath(ctx, px-hw, py-hh, hw*2, hh*2, 16);
+        } else {
+          ctx.arc(px, py, 38 * pulse, 0, Math.PI * 2);
+        }
         ctx.strokeStyle = '#FFE066';
         ctx.lineWidth = 4;
         ctx.stroke();
 
-        const arrowY = Math.max(HUD_SAFE_TOP_Y + 18, py - 56 + Math.sin(timeSec * 8) * 6);
+        const arrowY = Math.max(HUD_SAFE_TOP_Y + 18, py - (tbl ? 94 : 56) + Math.sin(timeSec * 8) * 6);
         ctx.beginPath();
         ctx.moveTo(px - 10, arrowY - 12);
         ctx.lineTo(px + 10, arrowY - 12);
@@ -1680,10 +1699,13 @@ export function drawHeartMeters(
   ctx: CanvasRenderingContext2D,
   state: GameState,
   timeSec: number,
+  heartChanges = new Map<string, { units: number; start: number }>(),
 ): void {
   const tableById = new Map<string, TableState>();
   for (const t of state.tables) tableById.set(t.id, t);
-
+  for (const id of heartChanges.keys()) {
+    if (!state.parties.some(p => p.id === id)) heartChanges.delete(id);
+  }
   ctx.save();
   try {
     ctx.lineJoin = 'round';
@@ -1716,7 +1738,14 @@ export function drawHeartMeters(
       const spacing = 16.5;
       const totalW = heartCount * spacing + 10;
       const jitterX = isFlashing ? Math.sin(timeSec * 42) * 1.5 : 0;
-      const pulseScale = isFlashing ? 1 + 0.14 * Math.sin(timeSec * 18) : 1;
+      const units = Math.ceil(party.hearts * 2);
+      let beat = heartChanges.get(party.id);
+      if (beat?.units !== units) {
+        beat = {units, start:timeSec};
+        heartChanges.set(party.id, beat);
+      }
+      const bump = Math.sin(Math.PI * clamp((timeSec - beat.start) / .35,0,1));
+      const pulseScale = isFlashing ? 1 + .14 * Math.sin(timeSec * 18) : 1 + .24 * bump;
 
       // Dark translucent backing pill for legibility across all floor decors
       drawInkedRoundedRect(
@@ -1825,8 +1854,10 @@ function drawBubbleShell(
   // Bubble body
   drawInkedRoundedRect(ctx, x, y, w, h, 10, {
     fill,
+    highlight: '#fff',
+    shadow: '#d5c0ac',
     stroke,
-    lineWidth: 2.3,
+    lineWidth: 2.6,
   });
 
   // Downward pointer tail
@@ -1973,15 +2004,17 @@ export function drawSpeechBubbles(
             ctx.translate(pos.x, pos.y);
             ctx.scale(pop, pop);
             drawBubbleShell(ctx, 0, 0, 42, 32);
-            // Open diner menu booklet icon
-            drawInkedRoundedRect(ctx, -12, -10, 11, 15, 1.5, {
-              fill: '#C93B3B',
-              lineWidth: 1.4,
-            });
-            drawInkedRoundedRect(ctx, 1, -10, 11, 15, 1.5, {
-              fill: '#FFF8E7',
-              lineWidth: 1.4,
-            });
+            if (!sprite(ctx, 'service', 9, 0, -3, 28, 21)) {
+              // Open diner menu booklet icon
+              drawInkedRoundedRect(ctx, -12, -10, 11, 15, 1.5, {
+                fill: '#C93B3B',
+                lineWidth: 1.4,
+              });
+              drawInkedRoundedRect(ctx, 1, -10, 11, 15, 1.5, {
+                fill: '#FFF8E7',
+                lineWidth: 1.4,
+              });
+            }
             // Thin readProgress bar at bottom
             const rp = clamp(party.readProgress, 0, 1);
             ctx.fillStyle = '#E5DDD0';
@@ -2053,15 +2086,17 @@ export function drawSpeechBubbles(
             ctx.translate(pos.x, pos.y);
             ctx.scale(pop, pop);
             drawBubbleShell(ctx, 0, 0, 34, 26, { fill: '#FFFDF7' });
-            // Crossed fork & knife icon
-            ctx.strokeStyle = INK_PRIMARY;
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.moveTo(-7, 6);
-            ctx.lineTo(7, -6);
-            ctx.moveTo(7, 6);
-            ctx.lineTo(-7, -6);
-            ctx.stroke();
+            if (!sprite(ctx, 'service', 8, 0, 0, 24)) {
+              // Crossed fork & knife icon
+              ctx.strokeStyle = INK_PRIMARY;
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.moveTo(-7, 6);
+              ctx.lineTo(7, -6);
+              ctx.moveTo(7, 6);
+              ctx.lineTo(-7, -6);
+              ctx.stroke();
+            }
           } finally {
             ctx.restore();
           }
@@ -2279,6 +2314,7 @@ export function drawEffectsPool(
       try {
         ctx.translate(cx, cy);
         ctx.scale(spinX, 1);
+        if (sprite(ctx,'props',12,0,0,26)) continue;
         ctx.beginPath();
         ctx.arc(0, 0, 8, 0, Math.PI * 2);
         ctx.fillStyle = '#FFD166';
@@ -2304,13 +2340,14 @@ export function drawEffectsPool(
       try {
         ctx.globalAlpha = alpha;
         ctx.translate(pop.x, pop.y);
-        ctx.scale(pop.scale, pop.scale);
-        ctx.font = 'bold 14px sans-serif';
+        const bounce = pop.scale * (1 + .2 * Math.sin(Math.min(1,(pop.maxLife-pop.life)/.23)*Math.PI));
+        ctx.scale(bounce,bounce);
+        ctx.font = 'italic 900 16px sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
 
         if (pop.bgColor) {
-          const pillW = Math.max(66, pop.text.length * 8.2 + 18);
+          const pillW = Math.max(66, pop.text.length * 9.6 + 18);
           drawInkedRoundedRect(ctx, -pillW / 2, -12, pillW, 24, 10, {
             fill: pop.bgColor,
             stroke: INK_PRIMARY,
@@ -2374,6 +2411,14 @@ export function drawEffectsPool(
 // 7. Shift 14 Monochrome Power-Outage Atmospheric Vignette
 // ============================================================================
 
+interface LampMask {
+  context: CanvasRenderingContext2D;
+  x: number;
+  y: number;
+}
+
+const lampMasks = new WeakMap<CanvasRenderingContext2D, LampMask>();
+
 export function drawPowerOutageVignette(
   ctx: CanvasRenderingContext2D,
   waitressPos: Vec2,
@@ -2381,20 +2426,47 @@ export function drawPowerOutageVignette(
   const fx = clamp(safeNum(waitressPos.x, WORLD_WIDTH / 2), 0, WORLD_WIDTH);
   const fy = clamp(safeNum(waitressPos.y, WORLD_HEIGHT / 2), 0, WORLD_HEIGHT);
 
+  // Only the soft light falloff is sampled at quarter resolution. Every
+  // outline, sprite and label stays at the full device pixel ratio.
+  if (typeof document !== 'undefined' && ctx.drawImage) {
+    let mask = lampMasks.get(ctx);
+    if (!mask) {
+      const surface = document.createElement('canvas');
+      surface.width = WORLD_WIDTH / 4;
+      surface.height = WORLD_HEIGHT / 4;
+      const context = surface.getContext('2d');
+      if (context) {
+        context.scale(.25, .25);
+        mask = { context, x: -1, y: -1 };
+        lampMasks.set(ctx, mask);
+      }
+    }
+    if (mask) {
+      if (mask.x !== fx || mask.y !== fy) {
+        mask.context.clearRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+        paintFalloff(mask.context, fx, fy);
+        mask.x = fx;
+        mask.y = fy;
+      }
+      ctx.drawImage(mask.context.canvas, 0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+      return;
+    }
+  }
+  paintFalloff(ctx, fx, fy);
+}
+
+function paintFalloff(ctx: CanvasRenderingContext2D, fx: number, fy: number): void {
   ctx.save();
   try {
-    // Moody outer dim vignette centered subtly on Pip's emergency lantern halo
+    // A single off-centre radial fill spreads light toward the pass.
     const grad = ctx.createRadialGradient(
-      fx,
-      fy - 18,
-      95,
-      WORLD_WIDTH / 2,
-      WORLD_HEIGHT / 2,
-      760,
+      fx, fy - 18, 47,
+      fx * .55 + WORLD_WIDTH * .225, fy * .6 - 84, 790,
     );
-    grad.addColorStop(0, 'rgba(255, 255, 255, 0.04)');
-    grad.addColorStop(0.55, 'rgba(16, 16, 16, 0.16)');
-    grad.addColorStop(1, 'rgba(14, 14, 14, 0.42)');
+    grad.addColorStop(0, 'rgba(255, 255, 255, 0.10)');
+    grad.addColorStop(.21, 'rgba(255, 255, 255, 0.01)');
+    grad.addColorStop(0.55, 'rgba(16, 16, 16, 0.22)');
+    grad.addColorStop(1, 'rgba(14, 14, 14, 0.50)');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
   } finally {

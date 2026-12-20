@@ -30,6 +30,7 @@ import {
   ingestGameEvents,
   resetEffectsPool,
   stepEffectsPool,
+  spawnShockwave,
 } from './effectsRenderer';
 import {
   drawBoothComposite,
@@ -134,6 +135,7 @@ function applyPowerOutageMonochromePass(
  * strictly capped pooled VFX.
  */
 export class CanvasRenderer implements GameCanvasRenderer {
+  private readonly heartChanges = new Map<string, {units:number; start:number}>();
   private readonly effects: EffectsPool;
   private readonly tableColorFades = new Map<string, SeatFadeState[]>();
   private lastTimeMs: number | null = null;
@@ -141,6 +143,10 @@ export class CanvasRenderer implements GameCanvasRenderer {
 
   constructor() {
     this.effects = createEffectsPool();
+  }
+
+  public pulseAt(x: number, y: number): void {
+    spawnShockwave(this.effects, x, y, '#fff5b3', { startRadius:6, endRadius:38, lineWidth:4, life:.29 });
   }
 
   public pushEvents(events: readonly GameEvent[]): void {
@@ -151,6 +157,7 @@ export class CanvasRenderer implements GameCanvasRenderer {
   public resetEffects(): void {
     resetEffectsPool(this.effects);
     this.tableColorFades.clear();
+    this.heartChanges.clear();
     this.lastTimeMs = null;
     this.lastSessionKey = null;
   }
@@ -254,17 +261,18 @@ export class CanvasRenderer implements GameCanvasRenderer {
       // Passes 1..8a: Clipped 1280x720 virtual diner stage
       ctx.save();
       try {
-        ctx.setTransform(
-          effectiveDpr * vp.scale,
-          0,
-          0,
-          effectiveDpr * vp.scale,
-          effectiveDpr * vp.offsetX,
-          effectiveDpr * vp.offsetY,
-        );
+        // A subpixel letterbox edge forces antialiased clipping on every
+        // draw. Snap only the outer scissor to backing pixels, leaving the
+        // projection shared with hit testing unrounded.
+        const x = effectiveDpr * vp.offsetX;
+        const y = effectiveDpr * vp.offsetY;
+        const scale = effectiveDpr * vp.scale;
         ctx.beginPath();
-        ctx.rect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+        ctx.rect(Math.floor(x), Math.floor(y),
+          Math.ceil(x + scale * WORLD_WIDTH) - Math.floor(x),
+          Math.ceil(y + scale * WORLD_HEIGHT) - Math.floor(y));
         ctx.clip();
+        ctx.setTransform(scale, 0, 0, scale, x, y);
 
         // Pass 1 & 2: Architecture, Kitchen Pass, Stove Burners, Chef Bram, Pass Counter & Back Stations
         drawDinerBackLayer(
@@ -403,7 +411,7 @@ export class CanvasRenderer implements GameCanvasRenderer {
           timeSec,
           showColorBadges,
         );
-        drawHeartMeters(ctx, state, timeSec);
+        drawHeartMeters(ctx, state, timeSec, this.heartChanges);
         drawSpeechBubbles(ctx, state, timeSec);
 
         // Pass 7: Pooled Juice VFX (Shockwaves, Particles, Flying Coins, Popups, Banners)

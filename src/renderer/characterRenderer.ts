@@ -1,3 +1,4 @@
+import { artwork, sprite, glint, portraits } from './art';
 import {
   FLAMING_EYES_HEART_THRESHOLD,
   FLASH_HEART_THRESHOLD,
@@ -23,6 +24,8 @@ import type {
 import {
   clamp,
   clampAlpha,
+  drawChromeBevel,
+  drawSteamWisps,
   drawCoffeeMug,
   drawColorblindBadge,
   drawDishIllustration,
@@ -456,7 +459,7 @@ function drawCarryItem(
     }
 
     case 'COOKED_DISH': {
-      drawDishIllustration(ctx, item.dishId, x, y, 0.78, {
+      drawDishIllustration(ctx, item.dishId, x, y, 0.94, {
         withPlate: true,
         steam: true,
         timeMs,
@@ -481,6 +484,7 @@ function drawCarryItem(
     }
 
     case 'MENU': {
+      if (sprite(ctx, 'props', 14, x, y, 24)) break;
       drawInkedRoundedRect(ctx, x - 7, y - 8.5, 14, 17, 2.5, {
         fill: '#C93B3B',
         highlight: '#E85D5D',
@@ -516,6 +520,7 @@ function drawCarryItem(
     }
 
     case 'DIRTY_DISHES': {
+      if (sprite(ctx, 'service', 3, x, y, 32)) break;
       const stack = Math.max(
         2,
         Math.min(4, Math.round(safeNum(item.dishCount ?? 2, 2))),
@@ -709,11 +714,22 @@ export function drawWaitress(
       }
     }
 
+    if (isMoving && !isVaulting && speedMag > 0) {
+      for (let i = 0; i < 4; i++) {
+        const p = posMod1(timeSec * 3.8 + i / 4);
+        traceEllipsePath(ctx, fx - vx / speedMag * 38 * p + (i % 2 ? -6 : 6),
+          fy - vy / speedMag * 38 * p - p * p * 8, 6 * (1-p), 4 * (1-p));
+        ctx.fillStyle = 'rgba(255,241,200,.64)';
+        ctx.fill();
+      }
+    }
     // Body transform at ground anchor + bob + jump + lean
     ctx.save();
     try {
       ctx.translate(fx, fy + bobY + jumpOffsetY);
-      ctx.rotate(tiltRad);
+      ctx.rotate(tiltRad * 1.28);
+      const spring = isMoving ? stride * .043 : Math.sin(timeSec * 3.2) * .012;
+      ctx.scale(1.12 - spring, 1.12 + spring);
 
       const faceFlipX = waitress.facing === 'left' ? -1 : 1;
       const facingUp = waitress.facing === 'up';
@@ -723,7 +739,7 @@ export function drawWaitress(
 
       // Side tail drawn behind head when facing down/left/right
       const ponySwing = isMoving ? -stride * 0.18 : Math.sin(timeSec * 3.2) * 0.06;
-      if (!facingUp) {
+      if (!facingUp && !artwork('pip')) {
         ctx.save();
         try {
           ctx.scale(faceFlipX, 1);
@@ -807,9 +823,13 @@ export function drawWaitress(
   ctx.fill();
   ctx.stroke();
 
+  ctx.save();
+  try {
+    ctx.translate(stride*1.8,0);
+    ctx.rotate(stride * .042);
   // Ruffled white waist apron (front pocket or rear bow if facingUp)
   if (facingUp) {
-    ctx.fillStyle = '#FFD35A';
+    ctx.fillStyle = '#fff0d7';
     ctx.strokeStyle = INK_PRIMARY;
     ctx.lineWidth = 1.8;
     ctx.fillRect(-10, -25, 20, 4);
@@ -823,23 +843,30 @@ export function drawWaitress(
     ctx.stroke();
   } else {
     ctx.beginPath();
-    ctx.moveTo(-10.5, -25);
-    ctx.lineTo(10.5, -25);
-    ctx.lineTo(12, -12.5);
-    ctx.quadraticCurveTo(6, -10, 0, -12.5);
-    ctx.quadraticCurveTo(-6, -10, -12, -12.5);
+    ctx.moveTo(-10, -25);
+    ctx.quadraticCurveTo(0,-23,10,-25);
+    ctx.lineTo(12,-15);
+    ctx.quadraticCurveTo(11,-10,6,-13);
+    ctx.quadraticCurveTo(0,-9,-6,-13);
+    ctx.quadraticCurveTo(-11,-10,-12,-15);
     ctx.closePath();
-    ctx.fillStyle = '#FFD35A';
+    ctx.fillStyle = '#fff9ed';
     ctx.fill();
-    ctx.strokeStyle = INK_PRIMARY;
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#5d2c44';
+    ctx.lineWidth = 1.6;
     ctx.stroke();
-    // Apron pocket
-    drawInkedRoundedRect(ctx, -4.5, -21, 9, 5.5, 1.5, {
-      fill: '#F0A92E',
-      lineWidth: 1.3,
-    });
+    ctx.fillStyle = '#efadc2';
+    ctx.fillRect(-9,-23,18,2);
+    ctx.beginPath();
+    ctx.moveTo(-3,-19);
+    ctx.quadraticCurveTo(0,-22,3,-19);
+    ctx.lineTo(0,-15);
+    ctx.closePath();
+    ctx.fillStyle='#eb2944';
+    ctx.fill();
   }
+
+  } finally { ctx.restore(); }
 
   // Arms (animated per WaitressAnimState, including natural arms whenever empty-handed / free-sided)
   const isArmOverride =
@@ -974,6 +1001,17 @@ export function drawWaitress(
   try {
     ctx.scale(faceFlipX, 1);
 
+    const blink = posMod1(timeSec / 4.2) > .96 || waitress.animState === 'celebrate';
+    const face = facingUp ? 3 : blink ? 1 : waitress.facing === 'down' ? 2 : 0;
+    const bounce = isMoving ? Math.sin(timeSec * 20 - .9) * 1.85 : .6 * Math.sin(timeSec * 3);
+    ctx.translate(0, bounce);
+    if (artwork('pip') && typeof ctx.drawImage === 'function') {
+      if (face < 2) ctx.scale(-1, 1);
+      sprite(ctx, 'pip', face, 0, -51, 43, 42);
+      if (face < 2) ctx.scale(-1, 1);
+      ctx.translate(0, -5);
+      ctx.scale(1.08, 1);
+    } else {
     // Head oval
     ctx.beginPath();
     ctx.arc(0, -48, 13.5, 0, Math.PI * 2);
@@ -1089,12 +1127,21 @@ export function drawWaitress(
       }
     }
 
+    }
     // Hat behind-face layer (diner_visor, red_bandanna, coffee_beanie, sailor_cap, golden_crown)
     drawWaitressHat(ctx, waitress.equippedHat, timeSec, 'behind_face');
     // Hat over-face layer (astro_helmet translucent dome)
     drawWaitressHat(ctx, waitress.equippedHat, timeSec, 'over_face');
   } finally {
     ctx.restore(); // end faceFlipX
+  }
+
+  if (!isMoving && waitress.currentTask?.actionType === 'CLEAR_DISHES') {
+    const wipe = Math.sin(timeSec * 21) * 11;
+    drawInkedRoundedRect(ctx, wipe - 8, -20, 16, 9, 4, { fill:'#bcf8ff', shadow:'#55adca' });
+    traceEllipsePath(ctx, wipe, -21, 5, 4);
+    ctx.fillStyle='#ffc392'; ctx.fill(); ctx.stroke();
+    glint(ctx, -wipe, -16, 4);
   }
 
   // Carried Items in 2-hand or 4-hand layout (unflipped so #N labels read cleanly!)
@@ -1140,7 +1187,13 @@ export function drawWaitress(
       ctx.lineWidth = 1.4;
       ctx.stroke();
     }
-    drawCarryItem(ctx, waitress.hands[i], anchor.x, anchor.y, timeMs);
+    ctx.save();
+    try {
+      ctx.translate(anchor.x, anchor.y);
+      ctx.rotate(-tiltRad + stride * .079);
+      drawChromeBevel(ctx, -16, 4, 32, 4, 2, {ribs:0, lineWidth:1.2});
+      drawCarryItem(ctx, waitress.hands[i], 0, 0, timeMs);
+    } finally { ctx.restore(); }
   }
 
     } finally {
@@ -1195,6 +1248,7 @@ export function drawChefUpperBody(
   ctx.lineWidth = 1.8;
   ctx.stroke();
 
+  if (sprite(ctx, 'heads', 15, 0, -6, 42)) return;
   // Head
   ctx.beginPath();
   ctx.arc(0, -4, 13.8, 0, Math.PI * 2);
@@ -1359,11 +1413,18 @@ export function drawChef(
       bobY = -Math.abs(Math.sin(timeSec * 10)) * 3.5;
     }
 
-    const chefScale = 0.72;
-    ctx.translate(cx + leanX, cy + 13.5 + bobY);
+    const chefScale = artwork('heads') ? .98 : .72;
+    ctx.translate(cx + leanX, cy + (artwork('heads') ? 6 : 13.5) + bobY);
     ctx.scale(chefScale, chefScale);
 
     drawChefUpperBody(ctx, neckerchiefColor);
+    if (kitchen.chefAnimState === 'cooking') {
+      const chop = Math.sin(timeSec * 21) * 6;
+      drawInkedRoundedRect(ctx, -41, chop - 2, 15, 10, 2, {fill:'#d6ecff',highlight:'#fff'});
+      drawInkedRoundedRect(ctx, -29, chop - 1, 12, 4, 2, {fill:'#663427'});
+      traceEllipsePath(ctx,-21,chop+1,5,5);
+      ctx.fillStyle='#ffb670'; ctx.fill(); ctx.stroke();
+    }
 
     // State-specific Chef Bram action props (positioned visibly above grill deck!)
     if (kitchen.chefAnimState === 'cooking') {
@@ -1768,6 +1829,50 @@ function drawCustomerMember(
   try {
     ctx.scale(flipX, 1);
 
+    const impatient = party.moodTier === 'annoyed' || isFlashing || hasFlamingEyes;
+    const eating = party.state === 'EATING';
+    const reading = party.state === 'READING_MENU';
+    const wave = party.state === 'READY_TO_ORDER';
+    const beat = timeSec * (impatient ? 12 : 5) + memberX * .3;
+    const bite = (1 + Math.sin(beat)) / 2;
+    const nod = reading ? 3 : eating ? 4 * bite : Math.sin(beat) * 1.1;
+    if (sprite(ctx, impatient ? 'frowns' : 'heads', portraits[party.archetype],
+      reading ? 2 : 0, headY + nod - 1, 37 * style.broadness, 36)) {
+      if (impatient) {
+        drawSteamWisps(ctx, -15, headY - 12, timeSec * 1000, 2, 1.3);
+        ctx.strokeStyle = '#d22930';
+        ctx.lineWidth = 2.5;
+        for (const dir of [-1,1]) {
+          ctx.beginPath();
+          ctx.moveTo(-11+dir*5,headY-8);
+          ctx.lineTo(-11+dir*2,headY-10);
+          ctx.lineTo(-11+dir*3,headY-14);
+          ctx.stroke();
+        }
+      } else if (party.moodTier === 'ecstatic') {
+        glint(ctx,-18,headY-9,5 + 3 * Math.sin(beat));
+      }
+      if (isSeated) {
+        const handX = wave ? -19 + Math.sin(beat * 2) * 4 : eating ? 13 : -14;
+        const handY = wave ? -42 + Math.cos(beat)*4 : eating ? -15 - 14*bite : -16 + Math.sin(beat)*3;
+        ctx.strokeStyle = INK_PRIMARY;
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(handX < 0 ? -10 : 10, -23);
+        ctx.lineTo(handX,handY);
+        ctx.stroke();
+        ctx.strokeStyle=token.fill; ctx.lineWidth=5; ctx.stroke();
+        if (eating) {
+          ctx.beginPath(); ctx.moveTo(handX, handY);
+          ctx.lineTo(handX-6,handY-10); ctx.lineWidth=4; ctx.strokeStyle=INK_PRIMARY; ctx.stroke();
+          ctx.lineWidth=2; ctx.strokeStyle='#fffcdd'; ctx.stroke();
+          traceEllipsePath(ctx,handX-6,handY-10,3,3); ctx.fillStyle='#ffa339';ctx.fill();
+        }
+        if (reading) sprite(ctx,'props',14, -6, -23 + Math.cos(beat),20,22);
+        traceEllipsePath(ctx,handX,handY,wave ? 5 : 4,4.4);
+        ctx.fillStyle=style.skin; ctx.fill(); ctx.lineWidth=1.7; ctx.strokeStyle=INK_PRIMARY; ctx.stroke();
+      }
+    } else {
     // Back hair silhouettes for voluminous styles (Poppy, Dahlia, Lola, Mopsy)
     if (party.archetype === 'dahlia' || party.archetype === 'vip_lola') {
       ctx.fillStyle = style.hair;
@@ -2232,6 +2337,7 @@ function drawCustomerMember(
     }
   }
 
+    }
   } finally {
     ctx.restore(); // end flipX
   }
@@ -2337,7 +2443,7 @@ function drawCustomerMember(
 
   // Colorblind / Shift-14 Monochrome Chest Badge (unflipped!)
   if (opts.showColorBadges) {
-    drawColorblindBadge(ctx, 0, torsoTop + torsoH * 0.54, seatColor, 5.8, {
+    drawColorblindBadge(ctx, 0, torsoTop + torsoH * 0.60, seatColor, 6.5, {
       style: 'full',
       monochrome: opts.monochrome ?? false,
     });
@@ -2472,14 +2578,14 @@ export function drawSeatedPartyMembers(
   // Draw back-row seats before front-row seats for clean 3/4 depth sorting
   indexed.sort((a, b) => safeNum(a.offset.y) - safeNum(b.offset.y));
 
-  const memberScale = table.capacity === 6 ? 0.78 : table.capacity === 4 ? 0.85 : 0.92;
+  const memberScale = table.capacity === 6 ? .84 : table.capacity === 4 ? .96 : 1.06;
   for (const { index, offset } of indexed) {
     const color = party.seatColors[index] ?? party.seatColors[0] ?? 'red';
     const facing: FacingDir = safeNum(offset.x) < 0 ? 'right' : 'left';
     drawCustomerMember(
       ctx,
       party,
-      safeNum(table.pos.x) + safeNum(offset.x),
+      safeNum(table.pos.x) + safeNum(offset.x) * 1.12,
       safeNum(table.pos.y) + safeNum(offset.y) + 12,
       memberScale,
       color,

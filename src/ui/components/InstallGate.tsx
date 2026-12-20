@@ -40,7 +40,7 @@ export function InstallGate({ onContinue }: InstallGateProps) {
   return (
     <div className="install-gate" data-testid="install-gate" role="dialog" aria-modal="true" aria-label="Install Hustle & Hash">
       <div className="install-gate-card">
-        <img className="install-gate-logo" src="/icons/icon-192.png" alt="" width={96} height={96} />
+        <img className="install-gate-logo" src="/art/logo.webp" alt="" width={180} height={120} />
         <h1 className="install-gate-title">HUSTLE &amp; HASH</h1>
         <p className="install-gate-sub">
           Install the game for a full-screen experience that plays offline, right from your home screen.

@@ -7,6 +7,18 @@ import { buildServiceWorkerSource } from './src/pwa/swSource';
 /** Static public files that are always part of the offline app shell. */
 const SHELL_FILES = [
   './',
+  'art/splash.webp',
+  'art/logo.webp',
+  'art/venues.webp',
+  'art/diner.webp',
+  'art/beach.webp',
+  'art/space.webp',
+  'art/plates.webp',
+  'art/props.webp',
+  'art/service.webp',
+  'art/heads.webp',
+  'art/frowns.webp',
+  'art/pip.webp',
   'index.html',
   'manifest.webmanifest',
   'favicon.svg',
@@ -26,6 +38,10 @@ function serviceWorkerPlugin(): Plugin {
       const hash = createHash('sha256');
       for (const name of assetFiles.sort()) hash.update(name);
       for (const name of ['index.html', 'manifest.webmanifest']) hash.update(name);
+      // A repaint of a public asset must invalidate installed offline copies too.
+      for (const file of SHELL_FILES.slice(1)) {
+        hash.update(readFileSync(file === 'index.html' ? file : 'public/' + file));
+      }
       const version = hash.digest('hex').slice(0, 12);
       const template = readFileSync(new URL('./src/pwa/sw.template.js', import.meta.url), 'utf8');
       this.emitFile({

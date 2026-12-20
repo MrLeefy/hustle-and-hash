@@ -1,3 +1,4 @@
+import type { VenueId } from './entities';
 // Wave-0 Frozen Contract — Layer 3 (imports from ./game only, 100% pure types).
 
 import type { GameEvent } from './game';
@@ -42,6 +43,7 @@ export interface AudioController {
   setBgmMuted(muted: boolean): void;
   setSfxVolume(volume: number): void;
   setBgmVolume(volume: number): void;
+  setVenue?(venueId: VenueId): void;
   setBgmContext(phase: BgmPhase): void;
   handleGameEvents(events: readonly GameEvent[]): void;
   suspend(): void;

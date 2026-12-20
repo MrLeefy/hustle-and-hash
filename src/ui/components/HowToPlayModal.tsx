@@ -43,15 +43,9 @@ export function HowToPlayModal({ onClose }: HowToPlayModalProps) {
                 <span className="htp-step-num">1</span>
                 <h3>Seat &amp; Color-Match Booths</h3>
               </div>
-              <svg viewBox="0 0 220 68" width="100%" height="56" aria-hidden="true">
-                <rect x="6" y="8" width="208" height="52" rx="10" fill="#F6EAD5" stroke="#2B1D17" strokeWidth="2.5" />
-                <circle cx="42" cy="34" r="14" fill="#E63946" stroke="#2B1D17" strokeWidth="2.5" />
-                <text x="42" y="39" textAnchor="middle" fill="#FFF" fontSize="12" fontWeight="900">◆</text>
-                <path d="M64 34 L124 34" stroke="#2B1D17" strokeWidth="3" strokeDasharray="5 4" />
-                <polygon points="124,28 136,34 124,40" fill="#2B1D17" />
-                <rect x="142" y="16" width="58" height="36" rx="8" fill="#E63946" stroke="#2B1D17" strokeWidth="2.5" />
-                <rect x="155" y="21" width="32" height="26" rx="4" fill="#FFF8E7" stroke="#2B1D17" strokeWidth="2" />
-              </svg>
+              <div className="service-steps" aria-hidden="true">
+                <i className="step-guest" /> → <i className="step-booth" />
+              </div>
               <p>
                 <strong>Drag-and-Drop</strong> waiting parties onto booths OR <strong>Tap party → Tap booth</strong>.
                 Match outfit colors (◆ ● ▲ ★ ■) to booth seats to build huge <strong>Color Chains</strong> and restore +1 heart!
@@ -63,16 +57,9 @@ export function HowToPlayModal({ onClose }: HowToPlayModalProps) {
                 <span className="htp-step-num">2</span>
                 <h3>Take Orders &amp; Spin Order Wheel</h3>
               </div>
-              <svg viewBox="0 0 220 68" width="100%" height="56" aria-hidden="true">
-                <rect x="6" y="8" width="208" height="52" rx="10" fill="#E7F6F5" stroke="#2B1D17" strokeWidth="2.5" />
-                <rect x="20" y="18" width="36" height="32" rx="6" fill="#FFFDF7" stroke="#2B1D17" strokeWidth="2.5" />
-                <text x="38" y="40" textAnchor="middle" fill="#E63946" fontSize="20" fontWeight="900">!</text>
-                <path d="M64 34 L104 34" stroke="#2B1D17" strokeWidth="3" />
-                <polygon points="104,28 114,34 104,40" fill="#2B1D17" />
-                <circle cx="146" cy="34" r="18" fill="#DCE4E8" stroke="#2B1D17" strokeWidth="2.5" />
-                <circle cx="146" cy="34" r="5" fill="#1FA2A8" stroke="#2B1D17" strokeWidth="2" />
-                <rect x="176" y="20" width="26" height="28" rx="5" fill="#FF7043" stroke="#2B1D17" strokeWidth="2.5" />
-              </svg>
+              <div className="service-steps" aria-hidden="true">
+                <i className="step-menu" /> → <i className="step-wheel" />
+              </div>
               <p>
                 Tap tables waving <strong>!</strong> to collect order tickets, then tap Chef Bram&apos;s{' '}
                 <strong>Chrome Order Wheel</strong> (or tap any ready plate to auto-drop tickets). Chef Bram cooks behind the pass with zero burning!
@@ -84,16 +71,9 @@ export function HowToPlayModal({ onClose }: HowToPlayModalProps) {
                 <span className="htp-step-num">3</span>
                 <h3>Bring Hot Plates Straight to Tables</h3>
               </div>
-              <svg viewBox="0 0 220 68" width="100%" height="56" aria-hidden="true">
-                <rect x="6" y="8" width="208" height="52" rx="10" fill="#FFF5DC" stroke="#2B1D17" strokeWidth="2.5" />
-                <circle cx="48" cy="36" r="16" fill="#FFFFFF" stroke="#2B1D17" strokeWidth="2.5" />
-                <circle cx="48" cy="36" r="9" fill="#FFB703" stroke="#2B1D17" strokeWidth="2" />
-                <text x="48" y="40" textAnchor="middle" fill="#2B1D17" fontSize="11" fontWeight="900">#1</text>
-                <path d="M72 34 L126 34" stroke="#2B1D17" strokeWidth="3" />
-                <polygon points="126,28 138,34 126,40" fill="#2B1D17" />
-                <rect x="144" y="18" width="56" height="32" rx="7" fill="#2EB85C" stroke="#2B1D17" strokeWidth="2.5" />
-                <text x="172" y="39" textAnchor="middle" fill="#FFF" fontSize="13" fontWeight="900">T#1</text>
-              </svg>
+              <div className="service-steps" aria-hidden="true">
+                <i className="step-burger" /> → <i className="step-pip" /> → <i className="step-booth" />
+              </div>
               <p>
                 When the service bell rings, tap the numbered plate on Chef Bram&apos;s pass and tap the matching booth — Pip carries hot dishes{' '}
                 <strong>directly out to seated guests</strong>.
@@ -105,14 +85,9 @@ export function HowToPlayModal({ onClose }: HowToPlayModalProps) {
                 <span className="htp-step-num">4</span>
                 <h3>Check, Double-Tap Bus &amp; Chain!</h3>
               </div>
-              <svg viewBox="0 0 220 68" width="100%" height="56" aria-hidden="true">
-                <rect x="6" y="8" width="208" height="52" rx="10" fill="#EAF9EE" stroke="#2B1D17" strokeWidth="2.5" />
-                <rect x="20" y="18" width="44" height="32" rx="7" fill="#2EB85C" stroke="#2B1D17" strokeWidth="2.5" />
-                <text x="42" y="40" textAnchor="middle" fill="#FFF" fontSize="18" fontWeight="900">$</text>
-                <text x="86" y="40" textAnchor="middle" fill="#2B1D17" fontSize="16" fontWeight="900">×2</text>
-                <rect x="108" y="16" width="92" height="36" rx="9" fill="#FFB703" stroke="#2B1D17" strokeWidth="2.5" />
-                <text x="154" y="39" textAnchor="middle" fill="#2B1D17" fontSize="13" fontWeight="900">COMBO ×5!</text>
-              </svg>
+              <div className="service-steps" aria-hidden="true">
+                <i className="step-check" /> → <i className="step-stack" /> → <i className="step-bin" />
+              </div>
               <p>
                 <strong>Double-tap</strong> any <strong>$</strong> table to collect the check AND bus dishes in one trip! Repeat the same
                 service step (Order, Serve, Check, Bus) in a row to chain up to <strong>×5</strong>. Don&apos;t lose 5 walkouts!
@@ -124,6 +99,7 @@ export function HowToPlayModal({ onClose }: HowToPlayModalProps) {
             <strong>Pro Shortcuts &amp; Helpers:</strong> Use <strong>Coffee</strong> for seated hearts (and Fizz Malone!),{' '}
             <strong>Podium Menus</strong> for waiting guests (cures gloomy Mopsy), <strong>Jukebox</strong> for the waiting line only
             (watch out for Marlowe!), and tap <strong>Jinx / Paparazzi / Boss Attacks</strong> immediately without breaking your queue.
+            Pinch, scroll or tap Zoom for a closer view. Drag the floor or use arrow keys to pan. Tap Fit or press 0 for the whole room.{' '}
             Desktop keys: <code>1–5</code> select queue · <code>Space/Esc</code> pause · <code>Backspace</code> clear queue · <code>M</code> mute.
           </div>
         </div>

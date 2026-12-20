@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { drawWaitress } from '../../renderer/characterRenderer';
+import { useEffect, useRef } from 'react';
 import { HAT_LIST } from '../../data';
 import type { HatId, SaveData } from '../../types';
 import { hasShortcutModifierKey } from '../helpers/inputMapping';
@@ -10,63 +11,34 @@ export interface HatWardrobeModalProps {
   onClose: () => void;
 }
 
-function renderHatGlyph(hatId: HatId) {
-  switch (hatId) {
-    case 'diner_visor':
-      return (
-        <svg viewBox="0 0 36 36" width="28" height="28" aria-hidden="true">
-          <path d="M5 20 Q18 8 31 20 Z" fill="#1FA2A8" stroke="#2B1D17" strokeWidth="2.4" />
-          <path d="M4 21 Q18 27 32 21" fill="#FFF8E7" stroke="#2B1D17" strokeWidth="2.4" />
-        </svg>
-      );
-    case 'red_bandanna':
-      return (
-        <svg viewBox="0 0 36 36" width="28" height="28" aria-hidden="true">
-          <path d="M6 21 Q18 11 30 21 Q18 26 6 21 Z" fill="#E63946" stroke="#2B1D17" strokeWidth="2.4" />
-          <circle cx="29" cy="18" r="3.5" fill="#E63946" stroke="#2B1D17" strokeWidth="2" />
-        </svg>
-      );
-    case 'coffee_beanie':
-      return (
-        <svg viewBox="0 0 36 36" width="28" height="28" aria-hidden="true">
-          <path d="M8 23 C8 11, 28 11, 28 23 Z" fill="#8B5A2B" stroke="#2B1D17" strokeWidth="2.4" />
-          <rect x="6" y="21" width="24" height="6" rx="3" fill="#FFF8E7" stroke="#2B1D17" strokeWidth="2.2" />
-        </svg>
-      );
-    case 'sailor_cap':
-      return (
-        <svg viewBox="0 0 36 36" width="28" height="28" aria-hidden="true">
-          <ellipse cx="18" cy="18" rx="13" ry="8" fill="#FFFFFF" stroke="#2B1D17" strokeWidth="2.4" />
-          <rect x="9" y="21" width="18" height="5" rx="2" fill="#2577E8" stroke="#2B1D17" strokeWidth="2" />
-        </svg>
-      );
-    case 'astro_helmet':
-      return (
-        <svg viewBox="0 0 36 36" width="28" height="28" aria-hidden="true">
-          <circle cx="18" cy="19" r="11" fill="#A5E7F5" stroke="#2B1D17" strokeWidth="2.4" />
-          <path d="M12 15 Q18 10 24 15" fill="none" stroke="#FFFFFF" strokeWidth="2.5" strokeLinecap="round" />
-        </svg>
-      );
-    case 'golden_crown':
-      return (
-        <svg viewBox="0 0 36 36" width="28" height="28" aria-hidden="true">
-          <path
-            d="M6 25 L8 12 L15 18 L18 9 L21 18 L28 12 L30 25 Z"
-            fill="#FFB703"
-            stroke="#2B1D17"
-            strokeWidth="2.4"
-            strokeLinejoin="round"
-          />
-        </svg>
-      );
-    default:
-      return (
-        <svg viewBox="0 0 36 36" width="28" height="28" aria-hidden="true">
-          <circle cx="18" cy="18" r="10" fill="#9C4221" stroke="#2B1D17" strokeWidth="2.4" />
-          <circle cx="27" cy="13" r="4" fill="#E63946" stroke="#2B1D17" strokeWidth="2" />
-        </svg>
-      );
-  }
+function HatPreview({hat}: {hat: HatId}) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let last = -1000;
+    let id = 0;
+    const frame = (ms: number) => {
+      if (ms - last >= 50) {
+        last = ms;
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.setTransform(2.25, 0, 0, 2.25, 96, 205);
+        drawWaitress(ctx, {
+          pos: {x: 0, y: 0}, vel: {x: 0, y: 0}, speed: 0, animState: 'idle',
+          facing: 'down', maxHands: 2, hands: [], queue: [], currentTask: null,
+          waypoints: [], taskTimer: 0, animTimer: 0, vaultProgress: 0,
+          isVaulting: false, shoeTier: 0, equippedHat: hat,
+        }, motion.matches ? 0 : ms / 1000);
+      }
+      id = requestAnimationFrame(frame);
+    };
+    frame(0);
+    return () => cancelAnimationFrame(id);
+  }, [hat]);
+  return <canvas aria-hidden="true" ref={ref} width={192} height={192} />;
 }
 
 export function HatWardrobeModal({
@@ -153,7 +125,7 @@ export function HatWardrobeModal({
                   data-equipped={String(isEquipped)}
                 >
                   <div className="hat-card-top">
-                    <span className="hat-icon-badge">{renderHatGlyph(hat.id)}</span>
+                    <span className="hat-icon-badge"><HatPreview hat={hat.id} /></span>
                     <div>
                       <div className="upgrade-card-name">{hat.name}</div>
                       <div style={{ fontSize: 11, fontWeight: 700, color: '#6b4b3b' }}>

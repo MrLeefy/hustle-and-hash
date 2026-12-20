@@ -1,3 +1,4 @@
+import { portraits, prepareShiftArtwork } from '../../renderer/art';
 import { useEffect, useMemo, useState } from 'react';
 import {
   BOOST_LIST,
@@ -42,6 +43,8 @@ export function PreShiftModal({
   const endlessCfg = getEndlessById(levelId);
   const venueId: VenueId = careerLevel?.venueId ?? endlessCfg?.venueId ?? 'hustle_hash';
   const venue = VENUES[venueId];
+
+  useEffect(() => prepareShiftArtwork(venueId), [venueId]);
 
   const featuredArchetypes: CustomerArchetypeId[] = useMemo(() => {
     if (careerLevel) return careerLevel.featuredArchetypes;
@@ -133,31 +136,7 @@ export function PreShiftModal({
 
         <div className="modal-body">
           <div className="comic-intro-card">
-            <div className="comic-avatar" aria-hidden="true">
-              {comicIntro.speaker === 'chef' ? (
-                <svg viewBox="0 0 48 48" width="42" height="42">
-                  <circle cx="24" cy="29" r="13" fill="#FAD0B4" stroke="#2B1D17" strokeWidth="2.5" />
-                  <path
-                    d="M12 20 C10 11, 18 7, 24 9 C30 7, 38 11, 36 20 Z"
-                    fill="#FFFFFF"
-                    stroke="#2B1D17"
-                    strokeWidth="2.5"
-                  />
-                  <circle cx="19" cy="28" r="2" fill="#2B1D17" />
-                  <circle cx="29" cy="28" r="2" fill="#2B1D17" />
-                  <path d="M18 34 Q24 37 30 34" fill="none" stroke="#6B3A23" strokeWidth="2.5" strokeLinecap="round" />
-                </svg>
-              ) : (
-                <svg viewBox="0 0 48 48" width="42" height="42">
-                  <circle cx="35" cy="18" r="7" fill="#9C4221" stroke="#2B1D17" strokeWidth="2.2" />
-                  <circle cx="23" cy="27" r="13" fill="#FAD0B4" stroke="#2B1D17" strokeWidth="2.5" />
-                  <path d="M11 23 Q23 11 35 23" fill="#9C4221" stroke="#2B1D17" strokeWidth="2.2" />
-                  <circle cx="18" cy="27" r="2" fill="#2B1D17" />
-                  <circle cx="28" cy="27" r="2" fill="#2B1D17" />
-                  <path d="M18 33 Q23 37 28 33" fill="none" stroke="#2B1D17" strokeWidth="2.2" strokeLinecap="round" />
-                </svg>
-              )}
-            </div>
+            <div className="comic-avatar" data-speaker={comicIntro.speaker} aria-hidden="true" />
             <div className="comic-speech">
               <h3>
                 {comicIntro.speaker === 'chef' ? 'Chef Bram' : 'Pip'}: {comicIntro.headline}
@@ -204,7 +183,10 @@ export function PreShiftModal({
                     className={`customer-chip ${isInspected ? 'customer-chip-active' : ''} ${cfg.isVip ? 'customer-chip-vip' : ''}`}
                     onClick={() => setInspectedArchetype(archId)}
                   >
-                    {cfg.isVip ? '👑 ' : ''}
+                    <span className="guest-face" aria-hidden="true" style={{
+                      backgroundPosition: (portraits[archId] % 4) * 100 / 3 + '% ' +
+                        Math.floor(portraits[archId] / 4) * 100 / 3 + '%',
+                    }} />
                     {cfg.name}
                   </button>
                 );

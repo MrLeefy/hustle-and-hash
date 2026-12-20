@@ -586,7 +586,7 @@ export function synthesizeSfx(
       });
       scheduleToneVoice(ctx, destination, {
         type: 'sine',
-        freqStart: 3135.96,
+        freqStart: 3141.2,
         startTime: t0 + 0.025,
         endTime: t0 + 0.145,
         attackSec: 0.003,
@@ -596,6 +596,13 @@ export function synthesizeSfx(
     }
 
     case 'kitchen_sizzle': {
+      for (const delay of [.006,.074,.102,.192]) {
+        scheduleNoiseBurst(ctx, destination, {
+          startTime:t0+delay, endTime:t0+delay+.017, attackSec:.002,
+          peakGain:g(.105), filterType:'bandpass', freqStart:1900+delay*15000,
+          q:2.5, bufferOffsetSec:.11+delay,
+        });
+      }
       // 5. High-passed grill sizzle envelope (260ms)
       scheduleNoiseBurst(ctx, destination, {
         startTime: t0,
@@ -614,7 +621,8 @@ export function synthesizeSfx(
     case 'cook_ready_bell': {
       // 6. Iconic chrome service bell inharmonic sine cluster (480ms)
       const partials: ReadonlyArray<{ freq: number; gain: number; dur: number }> = [
-        { freq: 1760, gain: 0.26, dur: 0.480 },
+        { freq: 880, gain: .14, dur: .31 },
+        { freq: 1760, gain: 0.24, dur: 0.480 },
         { freq: 2637, gain: 0.18, dur: 0.390 },
         { freq: 4186, gain: 0.11, dur: 0.280 },
         { freq: 5274, gain: 0.07, dur: 0.210 },
@@ -633,6 +641,12 @@ export function synthesizeSfx(
     }
 
     case 'dish_serve_clink': {
+      for (const hz of [2220, 3080]) {
+        scheduleToneVoice(ctx, destination, {
+          type:'sine', freqStart:hz, startTime:t0+.029, endTime:t0+.125,
+          attackSec:.002, peakGain:g(.073),
+        });
+      }
       // 7. Ceramic plate click + wooden booth knock + confirmation blip (140ms)
       scheduleNoiseBurst(ctx, destination, {
         startTime: t0,
@@ -706,6 +720,10 @@ export function synthesizeSfx(
         attackSec: 0.003,
         peakGain: g(0.20),
       });
+      scheduleNoiseBurst(ctx, destination, {
+        startTime:t0+.063, endTime:t0+.123, attackSec:.006,
+        peakGain:g(.16), filterType:'bandpass', freqStart:930, q:1.6, bufferOffsetSec:.41,
+      });
       const bellStart = t0 + 0.045;
       const bellNotes: ReadonlyArray<{ freq: number; gain: number }> = [
         { freq: 987.77, gain: 0.24 },
@@ -716,7 +734,7 @@ export function synthesizeSfx(
         scheduleToneVoice(ctx, destination, {
           type: 'sine',
           freqStart: note.freq,
-          startTime: bellStart,
+          startTime: bellStart + (note.freq > 1400 ? .039 : .0),
           endTime: t0 + 0.450,
           attackSec: 0.004,
           peakGain: g(note.gain),
@@ -778,12 +796,12 @@ export function synthesizeSfx(
         const start = t0 + offsets[i];
         const end = t0 + ends[i];
         scheduleToneVoice(ctx, destination, {
-          type: 'square',
-          freqStart: freq,
+          type: 'sine',
+          freqStart: freq * 2,
           startTime: start,
           endTime: end,
           attackSec: 0.004,
-          peakGain: g(0.14),
+          peakGain: g(0.09),
           filter: { type: 'lowpass', frequency: 3200, q: 0.9 },
         });
         scheduleToneVoice(ctx, destination, {

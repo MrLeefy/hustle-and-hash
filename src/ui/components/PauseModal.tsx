@@ -1,3 +1,4 @@
+import { OrientationPicker } from './OrientationPicker';
 import { useEffect, useRef } from 'react';
 import type { GameState } from '../../types';
 import { formatObjectiveDisplay } from '../helpers/shiftFlow';
@@ -95,6 +96,7 @@ export function PauseModal({
                 {colorblindPatterns ? 'Color Shapes ◆●▲: ON' : 'Color Shapes: OFF'}
               </button>
             </div>
+            <OrientationPicker />
           </div>
         </div>
 

@@ -82,8 +82,8 @@ export function VenueMapScreen({
             ← Title
           </button>
           <div className="map-title-group">
-            <h1 className="map-title">Hashville Street Map</h1>
-            <span className="map-subtitle">15 Table-Service Shifts + Endless Arcade</span>
+            <h1 className="map-title">Hashville</h1>
+            <span className="map-subtitle">Career Map</span>
           </div>
         </div>
 
@@ -101,7 +101,7 @@ export function VenueMapScreen({
             data-testid="map-coin-bank"
             data-coins={save.coins}
           >
-            <span>🪙</span>
+            <span><i className="coin-art" aria-hidden="true" /></span>
             <span>{save.coins.toLocaleString()}</span>
           </div>
           <button
@@ -119,7 +119,7 @@ export function VenueMapScreen({
             data-testid="btn-open-hats"
             onClick={onOpenHats}
           >
-            🎩 Hats ({equippedHat.id === 'none' ? 'Default' : equippedHat.name})
+            Hats<span className="equipped-label"> · {equippedHat.id === 'none' ? 'Default' : equippedHat.name}</span>
           </button>
         </div>
       </header>
@@ -143,12 +143,13 @@ export function VenueMapScreen({
                 data-unlocked={String(unlocked)}
                 onClick={() => onSelectVenue(venue.id)}
               >
+                <span className="venue-view" aria-hidden="true" />
                 <span className="venue-tab-name">
                   {!unlocked && <span aria-hidden="true">🔒</span>}
                   {venue.name}
                 </span>
                 <span className="venue-tab-meta">
-                  ★ {venueStars}/15 · Helper: {venue.helperName}
+                  ★ {venueStars}/15 · {venue.helperName}
                 </span>
               </button>
             );
@@ -249,7 +250,7 @@ export function VenueMapScreen({
         </div>
 
         <div className="map-settings-strip">
-          <span>Accessibility &amp; Cloud Save Profile</span>
+          <span>Settings</span>
           <div className="map-settings-actions">
             <CloudAccountChip variant="strip" />
             <button

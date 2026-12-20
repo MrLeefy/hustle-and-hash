@@ -18,6 +18,11 @@ export interface UpgradeShopModalProps {
   onClose: () => void;
 }
 
+const equipmentIcons = {
+  coffee_machine: 0, stove_grill: 1, pass_heat_lamp: 2, waitress_shoes: 3, host_podium: 4,
+  jukebox: 5, plush_booths: 6, dish_bin: 7, venue_helper: 8, snack_counter: 9,
+};
+
 export function UpgradeShopModal({
   save,
   initialVenueId,
@@ -123,6 +128,10 @@ export function UpgradeShopModal({
                   data-max-tier={cfg.maxTier}
                 >
                   <div className="upgrade-card-head">
+                    <span className="equipment-preview" aria-hidden="true" style={{
+                      backgroundPosition: (equipmentIcons[cfg.id] % 4) * 100 / 3 + '% ' +
+                        Math.floor(equipmentIcons[cfg.id] / 4) * 100 / 3 + '%',
+                    }} />
                     <span className="upgrade-card-name">{displayName}</span>
                     <div className="tier-pips" aria-label={`Tier ${currentTier} of ${cfg.maxTier}`}>
                       {Array.from({ length: cfg.maxTier }, (_, idx) => (

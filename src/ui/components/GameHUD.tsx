@@ -227,7 +227,7 @@ export function GameHUD({
 
       {showPortraitBanner && (
         <div className="portrait-rotate-banner" role="status" data-testid="portrait-rotate-banner">
-          <span>📱 Rotate device horizontally for the wide Hustle &amp; Hash view!</span>
+          <span>Swipe the floor to pan or tap a zone below.</span>
           <button
             type="button"
             className="btn-enamel btn-gold btn-sm"

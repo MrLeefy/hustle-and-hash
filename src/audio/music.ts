@@ -1,3 +1,4 @@
+import type { VenueId } from '../types';
 // 1950s Soda-Fountain Swing-Diner BGM Lookahead Sequencer (Procedural Web Audio API).
 // 8-bar C6-Am7-Dm7-G7 walking upright bass, 62% swung brushed snare/ride, and vibraphone/EP comping.
 
@@ -72,6 +73,7 @@ const MENU_COMP_STEPS = new Set<number>([0, 4]);
 export class SwingBgmSequencer {
   private readonly ctx: AudioContext;
   private readonly duckGain: GainNode;
+  private venue: VenueId = 'hustle_hash';
   private phase: BgmPhase = 'menu';
   private timerId: ReturnType<typeof globalThis.setInterval> | null = null;
   private nextNoteTime = 0;
@@ -82,6 +84,10 @@ export class SwingBgmSequencer {
   constructor(ctx: AudioContext, duckGain: GainNode) {
     this.ctx = ctx;
     this.duckGain = duckGain;
+  }
+
+  public setVenue(venue: VenueId): void {
+    this.venue = venue;
   }
 
   public setPhase(phase: BgmPhase): void {
@@ -210,6 +216,9 @@ export class SwingBgmSequencer {
   private scheduleStep(stepIndex: number, time: number, beatSec: number): void {
     const barIndex = Math.floor(stepIndex / STEPS_PER_BAR);
     const barStep = stepIndex % STEPS_PER_BAR;
+    const tiki = this.venue === 'lagoon_luau';
+    const space = this.venue === 'moonbase_malt';
+    const rush = this.phase === 'rush';
     const isMenu = this.phase === 'menu';
 
     // 1. Walking upright bass on every quarter-note beat (even eighth-note steps)
@@ -224,9 +233,9 @@ export class SwingBgmSequencer {
       const isEven = barStep % 2 === 0;
       this.schedulePercussionHit(
         time,
-        7200,
+        tiki && !isMenu ? 5100 : space && !isMenu ? 7900 : 7200,
         isEven ? 0.045 : 0.030,
-        isMenu ? 0.038 : 0.055,
+        isMenu ? 0.028 : rush ? 0.052 : 0.044,
         (stepIndex * 0.07) % 0.85,
       );
     }
@@ -247,10 +256,24 @@ export class SwingBgmSequencer {
         }
       }
     } else {
+      // Small answering phrases share the walking bass changes and swing clock.
+      // Tiki uses a double mallet attack, space lets arpeggios ring into each other.
+      const tones = tiki ? [2,-1,-1,1,3,-1,-1,2]
+        : space ? [0,2,1,3,2,1,3,2] : [-1,2,-1,3,-1,-1,1,-1];
+      const note = tones[barStep];
+      if (note !== -1 && (rush || space || barIndex % 2 === 1 || tiki)) {
+        const hz = chord[note] * (space && barStep % 2 === 0 ? 1 : 2);
+        this.scheduleCompTone(hz, time, space ? .49 : tiki ? .17 : .29, space ? .037 : .059, 'sine');
+        if (tiki) this.scheduleCompTone(hz * 2.97, time + .008, .061, .019, 'sine');
+        if (space && barStep % 2) this.scheduleCompTone(hz / 2, time + beatSec * .62, .34, .019, 'sine');
+      }
+      if (rush && (barStep === 3 || barStep === 7)) {
+        this.schedulePercussionHit(time, 1250, .047, .043, .26);
+      }
       const compPattern = barIndex < 4 ? COMP_STEPS_FIRST_HALF : COMP_STEPS_SECOND_HALF;
       if (compPattern.has(barStep)) {
-        for (const freq of chord) {
-          this.scheduleCompTone(freq, time, 0.26, 0.052);
+        for (const [i,freq] of chord.entries()) {
+          this.scheduleCompTone(freq, time + i * (tiki ? .013 : .004), tiki ? .18 : .32, .041);
         }
       }
     }
@@ -371,6 +394,7 @@ export class SwingBgmSequencer {
     startTime: number,
     durationSec: number,
     peakGain: number,
+    wave: OscillatorType = 'triangle',
   ): void {
     const nodes: AudioNode[] = [];
     let osc: OscillatorNode | null = null;
@@ -384,7 +408,7 @@ export class SwingBgmSequencer {
       const gain = this.ctx.createGain();
       nodes.push(gain);
 
-      osc.type = 'triangle';
+      osc.type = wave;
       osc.frequency.setValueAtTime(clampFreq(freqHz), startTime);
 
       filter.type = 'lowpass';

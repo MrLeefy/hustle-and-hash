@@ -189,7 +189,8 @@ export function getBackingStoreSize(vp: ViewportTransform): {
 
 /**
  * Validates that a ViewportTransform has finite positive rendering dimensions,
- * capped DPR (<= MAX_DPR), non-negative offsets, and a safe non-degenerate scale.
+ * capped DPR (<= MAX_DPR), bounded pan offsets, and a safe non-degenerate scale. A negative offset
+ * is valid only on axes where the zoomed room exceeds the screen.
  */
 export function isValidViewport(vp: ViewportTransform): boolean {
   return (
@@ -205,8 +206,8 @@ export function isValidViewport(vp: ViewportTransform): boolean {
     Number.isFinite(vp.scale) &&
     vp.scale >= MIN_VALID_SCALE &&
     Number.isFinite(vp.offsetX) &&
-    vp.offsetX >= 0 &&
+    vp.offsetX >= Math.min(0, vp.cssWidth - WORLD_WIDTH * vp.scale) &&
     Number.isFinite(vp.offsetY) &&
-    vp.offsetY >= 0
+    vp.offsetY >= Math.min(0, vp.cssHeight - WORLD_HEIGHT * vp.scale)
   );
 }

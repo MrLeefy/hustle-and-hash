@@ -7,6 +7,7 @@ import type {
   HustleDebugHandle,
   GameState,
   InteractiveBound,
+  ViewportTransform,
 } from '../../types';
 
 /**
@@ -19,6 +20,7 @@ export function createReadOnlyDebugHandle(
   getState: () => GameState,
   getCanvasRect: () => CanvasRectLike | null,
   getDpr: () => number,
+  project: (vp: ViewportTransform) => ViewportTransform = vp => vp,
 ): Readonly<HustleDebugHandle> {
   const handle: HustleDebugHandle = {
     getSnapshot() {
@@ -31,7 +33,7 @@ export function createReadOnlyDebugHandle(
       }
       const dpr = getDpr();
       const vp = computeViewport(rect.width, rect.height, Number.isFinite(dpr) && dpr > 0 ? dpr : 1);
-      const rawBounds = getInteractiveBounds(getState(), rect, vp);
+      const rawBounds = getInteractiveBounds(getState(), rect, project(vp));
       return Object.freeze(
         rawBounds.map((bound) =>
           Object.freeze({

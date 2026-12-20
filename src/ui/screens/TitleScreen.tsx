@@ -34,6 +34,8 @@ export function TitleScreen({
     if (!ctx) return;
 
     let rafId = 0;
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let lastFrame = -1000;
 
     const syncSize = () => {
       const rect = canvas.getBoundingClientRect();
@@ -49,10 +51,11 @@ export function TitleScreen({
     };
 
     const drawFrame = (nowMs: number) => {
-      if (!isDocumentHidden(document) && syncSize()) {
+      if (!isDocumentHidden(document) && nowMs - lastFrame >= (motion.matches ? 200 : 15) && syncSize()) {
+        lastFrame = nowMs;
         // CRITICAL: Identity transform + backing-store pixel dimensions (avoid dpr^2 double-scaling!)
         ctx.setTransform(1, 0, 0, 1, 0, 0);
-        renderStorefrontBackdrop(ctx, canvas.width, canvas.height, nowMs);
+        renderStorefrontBackdrop(ctx, canvas.width, canvas.height, motion.matches ? 0 : nowMs);
       }
       rafId = window.requestAnimationFrame(drawFrame);
     };
@@ -109,9 +112,10 @@ export function TitleScreen({
               data-testid="btn-toggle-sfx"
               aria-pressed={sfxMuted}
               data-muted={String(sfxMuted)}
+              aria-label={sfxMuted ? "Enable sounds" : "Mute sounds"}
               onClick={onToggleSfx}
             >
-              {sfxMuted ? 'SFX OFF' : 'SFX ON'}
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9h4l6-5v16l-6-5H2z"/><path d="M15 8q4 4 0 8M18 5q7 7 0 14" fill="none" stroke="currentColor" strokeWidth="2"/></svg>
             </button>
             <button
               type="button"
@@ -119,22 +123,18 @@ export function TitleScreen({
               data-testid="btn-toggle-bgm"
               aria-pressed={bgmMuted}
               data-muted={String(bgmMuted)}
+              aria-label={bgmMuted ? "Enable music" : "Mute music"}
               onClick={onToggleBgm}
             >
-              {bgmMuted ? 'BGM OFF' : 'BGM ON'}
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l13-3v14a4 3.5 0 1 1-2-3V8l-9 2v9a4 3.5 0 1 1-2-3z"/></svg>
             </button>
           </div>
         </div>
 
         <div className="title-hero">
-          <div className="title-marquee">
-            <span className="title-marquee-kicker">Original Table-Service Game</span>
-            <h1 className="title-logo">HUSTLE &amp; HASH</h1>
-            <p className="title-tagline">
-              Seat Guests · Chef Bram Cooks · Deliver Hot Plates Straight to Booths!
-            </p>
-          </div>
-
+          <h1 className="title-logo">
+            <img src="/art/logo.webp" alt="Hustle & Hash" draggable={false} />
+          </h1>
           <div className="title-cta-stack">
             <button
               type="button"
@@ -142,7 +142,7 @@ export function TitleScreen({
               data-testid="btn-play-career"
               onClick={onPlayCareer}
             >
-              ★ Play Career
+              <svg viewBox="0 0 30 32" aria-hidden="true"><path d="M4 5Q4 1 8 3L27 14Q31 16 27 18L8 29Q4 31 4 27Z"/></svg> Play Career
             </button>
 
             <div className="title-cta-row">
@@ -152,7 +152,7 @@ export function TitleScreen({
                 data-testid="btn-endless-shift"
                 onClick={onStartEndless}
               >
-                Endless Shift
+                <span aria-hidden="true">∞</span> Endless Shift
               </button>
               <button
                 type="button"
@@ -160,15 +160,13 @@ export function TitleScreen({
                 data-testid="btn-how-to-play"
                 onClick={onOpenHowToPlay}
               >
-                How to Play
+                <span aria-hidden="true">?</span> How to Play
               </button>
             </div>
           </div>
         </div>
 
-        <div className="title-footer-note">
-          Hustle &amp; Hash Diner · Lagoon Luau Lounge · Moonbase Malt Shop · 100% Skill-Earned Coins &amp; Unlimited Play
-        </div>
+
       </div>
     </main>
   );

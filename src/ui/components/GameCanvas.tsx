@@ -1,3 +1,5 @@
+import { useRoomCamera } from '../helpers/useRoomCamera';
+import { MAX_ZOOM } from '../../renderer/camera';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ENDLESS_BY_ID,
@@ -82,6 +84,7 @@ interface PendingDragState {
   startClientX: number;
   startClientY: number;
   isDragging: boolean;
+  client: { x: number; y: number };
 }
 
 function resolveVenueForLevel(levelId: string): VenueId {
@@ -94,6 +97,7 @@ function resolveVenueForLevel(levelId: string): VenueId {
 
 function syncCanvasViewport(
   canvas: HTMLCanvasElement,
+  project: (vp: ViewportTransform) => ViewportTransform,
 ): { rect: DOMRect; vp: ViewportTransform } | null {
   const rect = canvas.getBoundingClientRect();
   if (rect.width < 1 || rect.height < 1) return null;
@@ -104,12 +108,12 @@ function syncCanvasViewport(
     canvas.width = backing.width;
     canvas.height = backing.height;
   }
-  return { rect, vp };
+  return { rect, vp: project(vp) };
 }
 
 function checkIsPortraitNarrow(): boolean {
   if (typeof window === 'undefined') return false;
-  return window.innerWidth / Math.max(1, window.innerHeight) < 0.85;
+  return window.innerWidth < window.innerHeight;
 }
 
 export function GameCanvas({
@@ -176,6 +180,8 @@ export function GameCanvas({
   const dragRef = useRef<PendingDragState | null>(null);
   const dragPreviewRef = useRef<DragPreviewState | null>(null);
   const hoveredTargetRef = useRef<HitTarget | null>(null);
+  const playable = hudState.status === 'active' || hudState.status === 'last_call';
+  const { zoom, controls: camera } = useRoomCamera(canvasRef, playable, isPortraitNarrow, dragRef, hoveredTargetRef);
   const doubleTapRef = useRef<DoubleTapTracker | null>(null);
   const renderTimeMsRef = useRef<number>(0);
   const endedNotifiedRef = useRef<boolean>(false);
@@ -315,6 +321,7 @@ export function GameCanvas({
     rendererRef.current?.resetEffects();
     const current = stateRef.current;
     if (current) {
+      audio.setVenue?.(current.venueId);
       syncBgmPhase(current);
       const introToast = getShiftStartTutorial(levelId, seenTutorialsRef.current);
       if (introToast) {
@@ -325,7 +332,7 @@ export function GameCanvas({
         enqueueToasts(blackoutToasts);
       }
     }
-  }, [enqueueToasts, levelId, syncBgmPhase]);
+  }, [audio, enqueueToasts, levelId, syncBgmPhase]);
 
   // Mount strictly read-only window.__HUSTLE_DEBUG__ ONLY while screen-gameplay is active.
   useEffect(() => {
@@ -333,6 +340,7 @@ export function GameCanvas({
       () => stateRef.current!,
       () => canvasRef.current?.getBoundingClientRect() ?? null,
       () => window.devicePixelRatio || 1,
+      camera.project,
     );
     window.__HUSTLE_DEBUG__ = handle;
     return () => {
@@ -340,7 +348,7 @@ export function GameCanvas({
         delete window.__HUSTLE_DEBUG__;
       }
     };
-  }, []);
+  }, [camera]);
 
   // Viewport portrait aspect listener
   useEffect(() => {
@@ -440,7 +448,8 @@ export function GameCanvas({
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    // The matte covers every backing pixel, including the letterbox.
+    const ctx = canvas.getContext('2d', { alpha: false });
     if (!ctx) return;
 
     let rafId = 0;
@@ -451,11 +460,11 @@ export function GameCanvas({
     const resizeObserver =
       typeof ResizeObserver !== 'undefined'
         ? new ResizeObserver(() => {
-            syncCanvasViewport(canvas);
+            syncCanvasViewport(canvas, camera.project);
           })
         : null;
     resizeObserver?.observe(canvas);
-    syncCanvasViewport(canvas);
+    syncCanvasViewport(canvas, camera.project);
 
     const tick = (nowMs: number) => {
       const rawDtSec = Math.max(0, (nowMs - lastPerfMs) / 1000);
@@ -479,18 +488,20 @@ export function GameCanvas({
         if (dragRef.current && !isPartyDraggable(state, dragRef.current.partyId)) {
           clearDragState(dragRef.current.pointerId);
         } else if (dragRef.current?.isDragging && dragPreviewRef.current) {
-          dragPreviewRef.current = buildDragPreview(
-            state,
-            dragRef.current.partyId,
-            dragPreviewRef.current.pointerWorldPos,
-          );
+          const finger = dragRef.current.client;
+          camera.scrollEdge(finger, clampedDtSec);
+          const viewport = syncCanvasViewport(canvas, camera.project);
+          if (viewport) {
+            const point = clientToWorld(finger.x, finger.y, viewport.rect, viewport.vp);
+            dragPreviewRef.current = buildDragPreview(state, dragRef.current.partyId, point);
+          }
         }
       } else if (state.status !== 'paused') {
         // Keep gentle end-of-shift ambient VFX stepping while won/lost, freeze while paused!
         renderTimeMsRef.current += clampedDtSec * 1000;
       }
 
-      const synced = syncCanvasViewport(canvas);
+      const synced = syncCanvasViewport(canvas, camera.project);
       if (synced && rendererRef.current) {
         const overlay: RendererOverlayState = {
           selectedPartyId: state.selectedPartyId,
@@ -519,13 +530,23 @@ export function GameCanvas({
       window.cancelAnimationFrame(rafId);
       resizeObserver?.disconnect();
     };
-  }, [clearDragState, notifyIfShiftEnded, processSimulationEvents, syncBgmPhase]);
+  }, [camera, clearDragState, notifyIfShiftEnded, processSimulationEvents, syncBgmPhase]);
 
   // Unified Pointer Event Handlers
   const handlePointerDown = useCallback(
     (event: React.PointerEvent<HTMLCanvasElement>) => {
       if (event.pointerType === 'mouse' && event.button !== 0) return;
-      if (dragRef.current !== null && dragRef.current.pointerId !== event.pointerId) {
+      const pending = dragRef.current;
+      if (pending && pending.pointerId !== event.pointerId) {
+        // A pinch can start on a guest, but never take over a seat drag.
+        if (pending.isDragging || event.pointerType !== 'touch') return;
+        dragRef.current = null;
+        camera.down({
+          pointerId: pending.pointerId,
+          clientX: pending.client.x,
+          clientY: pending.client.y,
+        }, null);
+        camera.down(event, null);
         return;
       }
       audio.unlock();
@@ -535,19 +556,27 @@ export function GameCanvas({
       if (!cur || !canvas) return;
       if (cur.status !== 'active' && cur.status !== 'last_call') return;
 
-      const synced = syncCanvasViewport(canvas);
+      const synced = syncCanvasViewport(canvas, camera.project);
       if (!synced) return;
 
       const worldPos = clientToWorld(event.clientX, event.clientY, synced.rect, synced.vp);
       const hit = hitTestWorld(cur, worldPos.x, worldPos.y);
 
+      // A second finger belongs to a pinch. A party being carried by the
+      // first finger retains ownership via the early return above.
+      if (camera.hasContact()) {
+        camera.down(event, null);
+        return;
+      }
       if (hit?.kind === 'waiting_party' && isPartyDraggable(cur, hit.id)) {
+        rendererRef.current?.pulseAt(worldPos.x, worldPos.y);
         dragRef.current = {
           pointerId: event.pointerId,
           partyId: hit.id,
           startClientX: event.clientX,
           startClientY: event.clientY,
           isDragging: false,
+          client: { x: event.clientX, y: event.clientY },
         };
         dragPreviewRef.current = null;
         hoveredTargetRef.current = null;
@@ -559,7 +588,13 @@ export function GameCanvas({
         return;
       }
 
-      // All non-draggable targets fire immediately on pointerdown (fast targets never escape!)
+      // Resolve touch gestures on release. Capture the original target so
+      // even a moving spill or VIP attack can still be tapped accurately.
+      if (event.pointerType === 'touch' || zoom > 1) {
+        camera.down(event, hit);
+        return;
+      }
+      if (hit) rendererRef.current?.pulseAt(worldPos.x, worldPos.y);
       clearDragState();
       const mapped = mapHitTargetToAction(cur, hit, performance.now(), doubleTapRef.current);
       doubleTapRef.current = mapped.nextTableTap;
@@ -567,11 +602,12 @@ export function GameCanvas({
         applyAction(mapped.action);
       }
     },
-    [applyAction, audio, clearDragState],
+    [applyAction, audio, camera, clearDragState, zoom],
   );
 
   const handlePointerMove = useCallback(
     (event: React.PointerEvent<HTMLCanvasElement>) => {
+      if (camera.drag(event)) return;
       const drag = dragRef.current;
       if (drag && drag.pointerId !== event.pointerId) {
         return;
@@ -581,11 +617,12 @@ export function GameCanvas({
       const canvas = canvasRef.current;
       if (!cur || !canvas) return;
 
-      const synced = syncCanvasViewport(canvas);
+      const synced = syncCanvasViewport(canvas, camera.project);
       if (!synced) return;
       const worldPos = clientToWorld(event.clientX, event.clientY, synced.rect, synced.vp);
 
       if (drag && drag.pointerId === event.pointerId) {
+        drag.client = { x: event.clientX, y: event.clientY };
         if (
           (cur.status !== 'active' && cur.status !== 'last_call') ||
           !isPartyDraggable(cur, drag.partyId)
@@ -616,11 +653,25 @@ export function GameCanvas({
         hoveredTargetRef.current = null;
       }
     },
-    [applyAction, clearDragState],
+    [applyAction, camera, clearDragState],
   );
 
   const handlePointerUp = useCallback(
     (event: React.PointerEvent<HTMLCanvasElement>) => {
+      const contact = camera.release(event.pointerId);
+      if (contact) {
+        const state = stateRef.current;
+        const element = canvasRef.current;
+        if (contact.moved || !element || !state || (state.status !== 'active' && state.status !== 'last_call')) return;
+        const synced = syncCanvasViewport(element, camera.project);
+        if (!synced) return;
+        const point = clientToWorld(event.clientX, event.clientY, synced.rect, synced.vp);
+        if (contact.hit) rendererRef.current?.pulseAt(point.x, point.y);
+        const mapped = mapHitTargetToAction(state, contact.hit, performance.now(), doubleTapRef.current);
+        doubleTapRef.current = mapped.nextTableTap;
+        if (mapped.action) applyAction(mapped.action);
+        return;
+      }
       const drag = dragRef.current;
       if (!drag || drag.pointerId !== event.pointerId) return;
 
@@ -637,7 +688,7 @@ export function GameCanvas({
       if (cur.status !== 'active' && cur.status !== 'last_call') return;
 
       if (wasDragging) {
-        const synced = syncCanvasViewport(canvas);
+        const synced = syncCanvasViewport(canvas, camera.project);
         if (!synced) return;
         const worldPos = clientToWorld(event.clientX, event.clientY, synced.rect, synced.vp);
         const dropAction = resolvePartyDropAction(cur, draggedPartyId, worldPos);
@@ -652,27 +703,29 @@ export function GameCanvas({
         applyAction({ type: 'TAP_WAITING_PARTY', partyId: draggedPartyId });
       }
     },
-    [applyAction, clearDragState],
+    [applyAction, camera, clearDragState],
   );
 
   const handlePointerCancel = useCallback(
     (event: React.PointerEvent<HTMLCanvasElement>) => {
+      camera.release(event.pointerId);
       if (dragRef.current?.pointerId === event.pointerId) {
         clearDragState(event.pointerId);
       }
       hoveredTargetRef.current = null;
     },
-    [clearDragState],
+    [camera, clearDragState],
   );
 
   const handleLostPointerCapture = useCallback(
     (event: React.PointerEvent<HTMLCanvasElement>) => {
+      camera.release(event.pointerId);
       if (dragRef.current?.pointerId === event.pointerId) {
         clearDragState(event.pointerId);
         hoveredTargetRef.current = null;
       }
     },
-    [clearDragState],
+    [camera, clearDragState],
   );
 
   const handlePointerLeave = useCallback(() => {
@@ -684,6 +737,7 @@ export function GameCanvas({
   const handleContextMenu = useCallback(
     (event: React.MouseEvent<HTMLCanvasElement>) => {
       event.preventDefault();
+      camera.clear();
       if (dragRef.current !== null) {
         clearDragState();
         hoveredTargetRef.current = null;
@@ -694,7 +748,7 @@ export function GameCanvas({
       if (!cur || !canvas) return;
       if (cur.status !== 'active' && cur.status !== 'last_call') return;
 
-      const synced = syncCanvasViewport(canvas);
+      const synced = syncCanvasViewport(canvas, camera.project);
       if (!synced) return;
       const worldPos = clientToWorld(event.clientX, event.clientY, synced.rect, synced.vp);
       const hit = hitTestWorld(cur, worldPos.x, worldPos.y);
@@ -703,7 +757,7 @@ export function GameCanvas({
         applyAction(action);
       }
     },
-    [applyAction, clearDragState],
+    [applyAction, camera, clearDragState],
   );
 
   const handleToggleSpeed = useCallback(() => {
@@ -725,7 +779,7 @@ export function GameCanvas({
     (hudState.status === 'won' || hudState.status === 'lost') && hudState.result !== null;
 
   return (
-    <section className="gameplay-screen" data-testid="screen-gameplay">
+    <section className="gameplay-screen" data-outage={hudState.hazards.powerOutageActive} data-zoomed={zoom > 1} data-testid="screen-gameplay">
       <canvas
         ref={canvasRef}
         className="game-canvas"
@@ -738,6 +792,38 @@ export function GameCanvas({
         onPointerLeave={handlePointerLeave}
         onContextMenu={handleContextMenu}
       />
+
+      {playable && (
+        <div className="room-camera" role="group" aria-label="Room view">
+          {isPortraitNarrow && (
+            <div className="camera-zones">
+              <button type="button" data-testid="btn-view-line" onClick={() => camera.focus(0, 360)}>Line</button>
+              <button type="button" data-testid="btn-view-tables" onClick={() => camera.focus(640, 450)}>Booths</button>
+              <button type="button" data-testid="btn-view-pass" onClick={() => camera.focus(566, 0, 2.4)}>Pass</button>
+              <button type="button" data-testid="btn-view-bin" onClick={() => camera.focus(1280, 360)}>Bin</button>
+            </div>
+          )}
+          <button type="button" aria-label="Zoom in" data-testid="btn-zoom-in"
+            disabled={zoom >= MAX_ZOOM} title="Zoom in (+) or pinch. Drag the floor to pan."
+            onClick={() => camera.step(1)}>
+            <svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26" fill="none"
+              stroke="currentColor" strokeWidth="2.6" strokeLinecap="round">
+              <circle cx="10.5" cy="10.5" r="8" /><path d="M16.5 16.5 23 23 M7 10.5h7 M10.5 7v7" />
+            </svg>
+            {zoom === 1 && <span>Zoom</span>}
+          </button>
+          {zoom > 1 && (
+            <>
+              <button type="button" aria-label="Zoom out" data-testid="btn-zoom-out"
+                title="Zoom out (−)" onClick={() => camera.step(-1)}>−</button>
+              <button type="button" aria-label="Fit whole room" data-testid="btn-zoom-fit"
+                title="Fit whole room (0)" onClick={() => camera.step(0)}>
+                <span>{Number(zoom.toFixed(2))}×</span>Fit
+              </button>
+            </>
+          )}
+        </div>
+      )}
 
       <GameHUD
         state={hudState}

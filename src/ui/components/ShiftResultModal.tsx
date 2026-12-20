@@ -39,6 +39,17 @@ export function ShiftResultModal({
 
   return (
     <div className="modal-backdrop" role="presentation">
+      {result.won && (
+        <div className="confetti" aria-hidden="true">
+          {Array.from({length: 44}, (_, i) => (
+            <i key={i} style={{
+              left: ((i * 17) % 100) + '%',
+              animationDelay: (i * 23 % 17) / 13 + 's',
+              backgroundColor: ['#ffe360', '#ff5e52', '#40f7eb', '#ff99cc'][i%4],
+            }} />
+          ))}
+        </div>
+      )}
       <div
         className="modal-panel receipt-panel"
         role="dialog"

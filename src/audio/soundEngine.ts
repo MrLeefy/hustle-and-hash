@@ -1,3 +1,4 @@
+import type { VenueId } from '../types';
 // Procedural Web Audio API SoundEngine implementing the frozen AudioController contract.
 // Zero external audio assets; lazy AudioContext initialization; safe headless fallback.
 
@@ -82,6 +83,7 @@ export class SoundEngine implements AudioController {
   private bgmMuted = false;
   private sfxVolume = DEFAULT_AUDIO_SFX_VOLUME;
   private bgmVolume = DEFAULT_AUDIO_BGM_VOLUME;
+  private venueId: VenueId = 'hustle_hash';
   private bgmContext: BgmPhase = 'menu';
 
   private prevWallMs: number | null = null;
@@ -187,6 +189,11 @@ export class SoundEngine implements AudioController {
     }
     this.bgmVolume = Math.min(1, Math.max(0, volume));
     this.applyBgmBusGain();
+  }
+
+  public setVenue(venueId: VenueId): void {
+    this.venueId = venueId;
+    this.bgmSequencer?.setVenue(venueId);
   }
 
   public setBgmContext(phase: BgmPhase): void {
@@ -348,6 +355,7 @@ export class SoundEngine implements AudioController {
       this.bgmDuckGain = bgmDuckGain;
       this.compressor = compressor;
       this.bgmSequencer = new SwingBgmSequencer(ctx, bgmDuckGain);
+      this.bgmSequencer.setVenue(this.venueId);
       this.bgmSequencer.setPhase(this.bgmContext);
 
       const initialWall = this.readWallClockMs();

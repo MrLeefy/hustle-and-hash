@@ -89,7 +89,7 @@ describe('PWA manifest & service worker build', () => {
     expect(manifest.scope).toBe('/');
     expect(manifest.display).toBe('standalone');
     expect(manifest.display_override).toEqual(['fullscreen', 'standalone']);
-    expect(manifest.orientation).toBe('landscape');
+    expect(manifest.orientation).toBe('any');
     expect(manifest.background_color).toMatch(/^#[0-9a-fA-F]{6}$/);
     expect(manifest.theme_color).toMatch(/^#[0-9a-fA-F]{6}$/);
   });
