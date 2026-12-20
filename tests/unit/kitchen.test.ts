@@ -148,6 +148,32 @@ function addWaitingParty(
 }
 
 describe('src/engine/kitchen — 100% Table-Side Chef Bram Kitchen, Zero-Burn Backpressure, Slingshot & Stations', () => {
+  it.each([
+    { tier: 0, burners: 2, seconds: 18 },
+    { tier: 1, burners: 2, seconds: 12 },
+    { tier: 2, burners: 3, seconds: 9 },
+    { tier: 3, burners: 4, seconds: 6 },
+  ])('plates a burger in exactly $seconds seconds on the tier $tier grill', ({ tier, burners, seconds }) => {
+    let s = makeState('hustle_hash_1', { upgrades: { stove_grill: tier } });
+    const party = addSeatedParty(s, 'table_1', 'poppy', 'WAITING_FOR_FOOD');
+    s.kitchen.orderWheel.push({
+      id: 'ticket_grill',
+      tableId: 'table_1',
+      tableNumber: 1,
+      partyId: party.id,
+      dishId: 'gs_cheeseburger',
+      placedAtSec: 0,
+    });
+    s = stepSimulation(s, seconds - 0.1);
+    expect(s.kitchen.stoveSlots).toHaveLength(burners);
+    expect(s.kitchen.stoveSlots[0].status).toBe('cooking');
+    expect(s.kitchen.stoveSlots[0].cookDuration).toBeCloseTo(seconds, 5);
+    expect(s.kitchen.passSlots[0].dishId).toBeNull();
+    s = stepSimulation(s, 0.1);
+    expect(s.kitchen.passSlots[0].dishId).toBe('gs_cheeseburger');
+    expect(s.kitchen.stoveSlots[0].status).toBe('empty');
+  });
+
   it('bulk-drops all held tickets onto Order Wheel (chain-safe), cooks on upgraded stoves with astro_helmet, and rejects wrong-table delivery', () => {
     let s = makeState('hustle_hash_1', {
       upgrades: { stove_grill: 3, pass_heat_lamp: 2 },
@@ -157,7 +183,7 @@ describe('src/engine/kitchen — 100% Table-Side Chef Bram Kitchen, Zero-Burn Ba
     expect(s.kitchen.stoveSlots).toHaveLength(4);
     expect(s.kitchen.maxPassSlots).toBe(6);
     expect(s.kitchen.passSlots).toHaveLength(6);
-    expect(s.kitchen.cookSpeedMultiplier).toBeCloseTo(1.7 * 1.12, 5);
+    expect(s.kitchen.cookSpeedMultiplier).toBeCloseTo(3 * 1.12, 5);
 
     addSeatedParty(s, 'table_1', 'poppy', 'READY_TO_ORDER');
     addSeatedParty(s, 'table_2', 'poppy', 'READY_TO_ORDER');
@@ -175,9 +201,9 @@ describe('src/engine/kitchen — 100% Table-Side Chef Bram Kitchen, Zero-Burn Ba
     expect(s.actionChain.lastAction).toBe('TAKE_ORDER');
     expect(s.actionChain.streak).toBe(2);
 
-    // Wait for dishes to plate on pass slots (fast cook with tier 3 + astro_helmet ~3.1s)
+    // Wait for dishes to plate on pass slots (fast cook with tier 3 + astro_helmet at most 5.36s)
     s = consumeEvents(s).state;
-    s = stepSimulation(s, 4.0);
+    s = stepSimulation(s, 5.36);
     const readyEvs = consumeEvents(s).events.filter((e) => e.type === 'DISH_READY');
     expect(readyEvs).toHaveLength(2);
     const slotForTable1 = s.kitchen.passSlots.find((p) => p.tableId === 'table_1');
@@ -224,7 +250,7 @@ describe('src/engine/kitchen — 100% Table-Side Chef Bram Kitchen, Zero-Burn Ba
       tableId: 'table_1',
       tableNumber: 1,
       partyId: s.parties[0].id,
-      dishId: 'gs_cherry_pie', // 4.8s cook
+      dishId: 'gs_cherry_pie', // 14.4s cook
       placedAtSec: 0,
     });
 
@@ -259,11 +285,11 @@ describe('src/engine/kitchen — 100% Table-Side Chef Bram Kitchen, Zero-Burn Ba
       tableId: 'table_1',
       tableNumber: 1,
       partyId: p1.id,
-      dishId: 'gs_cherry_pie', // 4.8s
+      dishId: 'gs_cherry_pie', // 14.4s
       placedAtSec: 0,
     });
 
-    s = stepSimulation(s, 5.0);
+    s = stepSimulation(s, 14.6);
     const launchEvs = consumeEvents(s).events;
     expect(launchEvs.some((e) => e.type === 'SLINGSHOT_LAUNCH' && e.tableId === 'table_1')).toBe(
       true,

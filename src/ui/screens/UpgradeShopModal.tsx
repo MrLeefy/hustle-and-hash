@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import {
   DECOR_LIST,
+  MAIN_DISHES_BY_VENUE,
   UPGRADE_LIST,
   VENUE_LIST,
   VENUES,
   getUpgradeDisplayName,
 } from '../../data';
-import type { DecorId, SaveData, UpgradeId, VenueId } from '../../types';
+import type { DecorId, SaveData, UpgradeId, UpgradeTierEffect, VenueId } from '../../types';
 import { hasShortcutModifierKey } from '../helpers/inputMapping';
 import { isVenueUnlocked } from '../helpers/shiftFlow';
 
@@ -22,6 +23,16 @@ const equipmentIcons = {
   coffee_machine: 0, stove_grill: 1, pass_heat_lamp: 2, waitress_shoes: 3, host_podium: 4,
   jukebox: 5, plush_booths: 6, dish_bin: 7, venue_helper: 8, snack_counter: 9,
 };
+
+// Show the actual menu range for this venue, independent of temporary hat bonuses.
+function upgradeSummary(tier: UpgradeTierEffect, venueId: VenueId): string {
+  const { cookSpeedMult, stoveSlots } = tier.statDelta;
+  if (!cookSpeedMult) return tier.summary;
+  const times = MAIN_DISHES_BY_VENUE[venueId].map((dish) =>
+    Math.round((dish.cookTimeSec / cookSpeedMult) * 10) / 10,
+  );
+  return `${stoveSlots} burners · ${Math.min(...times)}–${Math.max(...times)}s per dish`;
+}
 
 export function UpgradeShopModal({
   save,
@@ -144,12 +155,12 @@ export function UpgradeShopModal({
                   </div>
 
                   <div className="upgrade-summary">
-                    <strong>Current:</strong> {curEffect.title} — {curEffect.summary}
+                    <strong>Current:</strong> {curEffect.title} — {upgradeSummary(curEffect, shopVenueId)}
                   </div>
 
                   {nextEffect ? (
                     <div className="upgrade-next">
-                      Next: {nextEffect.title} ({nextEffect.summary})
+                      Next: {nextEffect.title} ({upgradeSummary(nextEffect, shopVenueId)})
                     </div>
                   ) : (
                     <div className="upgrade-next" style={{ color: '#1b7f3c' }}>

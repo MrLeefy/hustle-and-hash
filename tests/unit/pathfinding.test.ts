@@ -290,7 +290,7 @@ describe('src/engine/pathfinding — Navigation, Fast Pip, Inventory, Queue & Sh
     s = stepSimulation(s, 6.0); // reaches READY_TO_ORDER
     s = dispatchAction(s, { type: 'TAP_TABLE', tableId: 'table_1' });
     s = dispatchAction(s, { type: 'TAP_ORDER_WHEEL' });
-    s = stepSimulation(s, 10.0); // cooked & plated on pass 0
+    s = stepSimulation(s, 22.0); // cooked & plated on pass 0
     s = dispatchAction(s, { type: 'TAP_PASS_SLOT', slotIndex: 0 });
     s = dispatchAction(s, { type: 'TAP_TABLE', tableId: 'table_1' });
     s = stepSimulation(s, 10.0); // served & finished eating -> READY_FOR_CHECK
@@ -333,7 +333,7 @@ describe('src/engine/pathfinding — Navigation, Fast Pip, Inventory, Queue & Sh
     // Take table_1 order and drop it to cook
     s = dispatchAction(s, { type: 'TAP_TABLE', tableId: 'table_1' });
     s = dispatchAction(s, { type: 'TAP_ORDER_WHEEL' });
-    s = stepSimulation(s, 9.0); // table_1 dish is ready on pass slot 0
+    s = stepSimulation(s, 21.0); // table_1 dish is ready on pass slot 0
     expect(s.kitchen.passSlots[0].dishId).not.toBeNull();
 
     // Now take table_2 order (chain streak -> TAKE_ORDER x2) so Pip holds ORDER_TICKET

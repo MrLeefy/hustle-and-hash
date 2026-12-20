@@ -586,7 +586,7 @@ test.describe('Tier 5 — Adversarial Hardening & Edge Resilience (@tier5)', () 
   test('T5-07 ShiftResultModal auto-focuses primary action and btn-replay-shift resets cleanly without double-charging prior boosts', async ({
     page,
   }) => {
-    test.setTimeout(95_000);
+    test.setTimeout(135_000);
     const telemetry = attachTelemetry(page);
     await seedProfile(page, { coins: 200 }, { seed: 50107 });
     await openLevelBriefing(page, 'hustle_hash_1');
@@ -598,13 +598,16 @@ test.describe('Tier 5 — Adversarial Hardening & Edge Resilience (@tier5)', () 
     expect(coinsAfterStart).toBe(125); // 200 - 75
 
     // Do not seat any guests -> 5 walkouts triggers immediate shift failure receipt
-    await waitForSnapshot(
+    // With double patience, the fifth Poppy party leaves around 151s (101s at 1.5×).
+    const lost = await waitForSnapshot(
       page,
       (s) => s.status === 'lost' && s.walkouts === 5,
-      75_000,
+      115_000,
       300,
       '5 walkouts trigger shift failure',
     );
+    expect(lost.elapsedSec).toBeGreaterThan(150);
+    expect(lost.elapsedSec).toBeLessThan(153);
     await expect(page.getByTestId('modal-shift-result')).toBeVisible({ timeout: 8_000 });
 
     // Primary button (btn-replay-shift on fail receipt) auto-focused on mount (G2-03)

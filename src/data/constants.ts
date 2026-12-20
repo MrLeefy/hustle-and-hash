@@ -218,7 +218,7 @@ export const VENUE_UNLOCK_MIN_STARS = 10;
 export const BASE_COFFEE_BREW_SEC = 4.5;
 
 export const VENUE_BASE_COOK_TIME_SEC: Readonly<Record<VenueId, number>> = {
-  hustle_hash: 5.5,
-  lagoon_luau: 6.0,
-  moonbase_malt: 6.5,
+  hustle_hash: 16.5,
+  lagoon_luau: 18,
+  moonbase_malt: 19.5,
 } as const;

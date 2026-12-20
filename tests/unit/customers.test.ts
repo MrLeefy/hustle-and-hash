@@ -145,7 +145,8 @@ describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 12 
     expect(s.parties.find((p) => p.id === pId)?.state).toBe('WAITING_FOR_FOOD');
 
     // Wait for Chef Bram to plate dish -> pick up & deliver -> EATING
-    s = stepSimulation(s, 8.0);
+    expect(s.kitchen.stoveSlots[0].status).toBe('cooking');
+    s = stepSimulation(s, s.kitchen.stoveSlots[0].cookDuration);
     expect(s.kitchen.passSlots[0].dishId).not.toBeNull();
     s = dispatchAction(s, { type: 'TAP_PASS_SLOT', slotIndex: 0 });
     s = dispatchAction(s, { type: 'TAP_TABLE', tableId: 'table_1' });
@@ -483,13 +484,13 @@ describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 12 
     sGor = stepSimulation(sGor, 5.5); // READY_TO_ORDER course 1
     sGor = dispatchAction(sGor, { type: 'TAP_TABLE', tableId: 'table_1' });
     sGor = dispatchAction(sGor, { type: 'TAP_ORDER_WHEEL' });
-    sGor = stepSimulation(sGor, 16.0); // slingshot serves course 1 -> finishes eating -> READY_TO_ORDER course 2!
+    sGor = stepSimulation(sGor, 28.0); // slingshot serves course 1 -> finishes eating -> READY_TO_ORDER course 2!
     expect(sGor.parties.find((p) => p.id === marguerite.id)?.state).toBe('READY_TO_ORDER');
     expect(sGor.parties.find((p) => p.id === marguerite.id)?.coursesRemaining).toBe(1);
 
     sGor = dispatchAction(sGor, { type: 'TAP_TABLE', tableId: 'table_1' });
     sGor = dispatchAction(sGor, { type: 'TAP_ORDER_WHEEL' });
-    sGor = stepSimulation(sGor, 16.0); // course 2 served & eaten -> READY_FOR_CHECK!
+    sGor = stepSimulation(sGor, 28.0); // course 2 served & eaten -> READY_FOR_CHECK!
     expect(sGor.parties.find((p) => p.id === marguerite.id)?.state).toBe('READY_FOR_CHECK');
     expect(sGor.parties.find((p) => p.id === marguerite.id)?.coursesRemaining).toBe(0);
 

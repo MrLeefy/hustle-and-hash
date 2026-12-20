@@ -934,6 +934,9 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
         allowSeating: false,
         enableInterrupts: true,
         enableSnacks: false,
+        // The longer starter cook overlaps Mopsy’s arrival. Keep the bot from
+        // queuing a menu pickup that would turn Tilly’s seating tap into a handoff.
+        enableMopsyCure: false,
         enableSoothe: false,
       },
     );

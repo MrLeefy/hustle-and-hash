@@ -570,7 +570,11 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
 
     // Scenario D: Targeted events (SLINGSHOT_LAUNCH, JUKEBOX_PLAYED, PARTY_CRITICAL, PARTY_WALKOUT,
     // ROCKET_HIT, BOSS_ATTACK_HIT, TABLE_WRECKED, ACTION_REJECTED, SOOTHE_COFFEE)
-    let sTgt = makeState('moonbase_malt_5', { activeBoosts: ['order_slingshot'] });
+    // Finish the launch before the first unshielded rocket can interrupt service.
+    let sTgt = makeState('moonbase_malt_5', {
+      activeBoosts: ['order_slingshot'],
+      upgrades: { stove_grill: 3 },
+    });
     sTgt = stepSimulation(sTgt, 3.0);
     sTgt = collect(sTgt);
 
