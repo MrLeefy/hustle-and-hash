@@ -526,11 +526,11 @@ function drawCarryItem(
     }
 
     case 'DIRTY_DISHES': {
-      if (sprite(ctx, 'service', 3, x, y, 32)) break;
       const stack = Math.max(
         2,
-        Math.min(4, Math.round(safeNum(item.dishCount ?? 2, 2))),
+        Math.min(6, Math.round(safeNum(item.dishCount ?? 2, 2))),
       );
+      if (sprite(ctx, 'service', 3, x, y, 32, 24 + stack * 2)) break;
       for (let i = 0; i < stack; i++) {
         const py = y + 5 - i * 4.2;
         const tilt = i % 2 === 0 ? -1.5 : 1.5;

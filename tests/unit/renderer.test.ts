@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { drawBoothComposite } from '../../src/renderer/layoutRenderer';
 import {
   CUSTOMER_ARCHETYPES,
   DECORS,
@@ -708,6 +709,27 @@ function createFixtureGameState(venueId: VenueId = 'hustle_hash'): GameState {
 
 describe('CanvasRenderer &  Art Modules — Exhaustive Mock-Canvas2D Verification', () => {
   const vp = computeViewport(1280, 720, 2);
+
+  it.each([2, 4, 6])('sets every place at a %i-seat booth and serves each diner', capacity => {
+    const state = createFixtureGameState('moonbase_malt');
+    const table = state.tables.find(t => t.capacity === capacity)!;
+    const palette = resolveVenuePalette(state.venueId, state.decor);
+    function draw(guest: CustomerParty | null) {
+      const mock = createMockCanvasContext();
+      const ellipses = vi.spyOn(mock.ctx, 'ellipse');
+      drawBoothComposite(mock.ctx, table, guest, palette, 0, undefined, true, false, { x: 0, y: 0 }, 0);
+      expect(mock.saveDepth).toBe(0);
+      return ellipses.mock.calls;
+    }
+    const settings = draw(null).filter(([, , rx, ry]) => rx === 9 && ry === 6);
+    expect(new Set(settings.map(([x, y]) => x + ',' + y)).size).toBe(capacity);
+    for (const size of new Set([2, table.capacity])) {
+      const party = createPartyFixture({ size, state: 'EATING', orderedDishId: 'gs_cheeseburger',
+        seatColors: Array(size).fill('red'), assignedTableId: table.id });
+      const meals = draw(party).filter(([, , rx, ry]) => rx === 16.5 && ry === 11.2);
+      expect(meals).toHaveLength(size);
+    }
+  });
 
   it('renders all 3 venues x all 9 DecorIds x all 10 UpgradeIds (0..maxTier) + all 3 helper bots cleanly', () => {
     const renderer = new CanvasRenderer();

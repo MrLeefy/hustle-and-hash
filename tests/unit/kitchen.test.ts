@@ -150,6 +150,22 @@ function addWaitingParty(
 }
 
 describe('src/engine/kitchen — 100% Table-Side Chef Bram Kitchen, Zero-Burn Backpressure, Slingshot & Stations', () => {
+  it('fits four full booth orders on the starter pass without collecting any early', () => {
+    let s = makeState('hustle_hash_1');
+    expect(s.kitchen.passSlots).toHaveLength(4);
+    for (const table of s.tables) {
+      const party = addSeatedParty(s, table.id, 'poppy', 'WAITING_FOR_FOOD');
+      party.size = table.capacity;
+      party.seatColors = Array(party.size).fill('red');
+      s.kitchen.orderWheel.push({ id: 'ticket_' + table.id, tableId: table.id, partyId: party.id,
+        tableNumber: table.tableNumber, dishId: 'gs_cheeseburger', placedAtSec: 0 });
+    }
+    s = stepSimulation(s, 41);
+    expect(s.kitchen.passSlots.map(slot => slot.tableId).sort()).toEqual(s.tables.map(t => t.id).sort());
+    expect(s.kitchen.passSlots.every(slot => slot.dishId && slot.fromBurner === undefined)).toBe(true);
+    expect(s.kitchen.orderWheel).toHaveLength(0);
+  });
+
   it('keeps simultaneous dishes in their own lanes and plates one at a time', () => {
     let s = makeState('hustle_hash_1');
     for (const n of [1, 2]) {

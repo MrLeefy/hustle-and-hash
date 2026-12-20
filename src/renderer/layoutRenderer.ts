@@ -2458,23 +2458,32 @@ export function drawBoothComposite(
     ctx.fill();
   }
 
-  // Inlaid edge and condiment caddy. Hide props while the table is in use.
+  // Keep place settings and meals aligned with the actual seat order, even
+  // for a smaller party in a larger booth. Leave the number plaque clear.
+  const plateX = table.capacity === 2 ? 11.5 : table.capacity === 4 ? 13.5 : 15;
+  const rowSpacing = table.capacity === 6 ? 19 : 24;
+  const rows = table.capacity / 2;
+  const settingX = (i: number) => Math.sign(table.seatOffsets[i].x) * plateX;
+  const settingY = (i: number) => ty + (i % rows - (rows - 1) / 2) * rowSpacing - 2;
   traceRoundedRectPath(ctx,tx-tableW/2+3,ty-tableH/2+3,tableW-6,tableH-6,6);
   ctx.lineWidth=1.3;
   ctx.strokeStyle='#a15c455c';
   ctx.stroke();
   if (!seatedParty && !isWrecked && table.dirtyDishCount === 0) {
-    const edge = ty-tableH/2;
-    sprite(ctx,'props',15,tx,edge+4,22);
-    for (const dir of [-1,1]) {
-      const y = ty + (table.capacity === 2 ? 3 : dir * 10);
-      const x = tx + dir * 11;
-      if (sprite(ctx,'service',8,x,y,21,16)) continue;
-      traceEllipsePath(ctx,x,y,9,6);
-      ctx.fillStyle='#fffef6'; ctx.fill();
-      ctx.lineWidth=1.3; ctx.strokeStyle='#ab7361'; ctx.stroke();
-      traceEllipsePath(ctx,x,y,6,4);
-      ctx.strokeStyle='#c9c6c0'; ctx.stroke();
+    sprite(ctx, 'props', 15, tx, ty - tableH / 2 + 3, table.capacity === 2 ? 22 : 17);
+    for (let i = 0; i < seatCount; i++) {
+      const x = tx + settingX(i);
+      const y = settingY(i);
+      if (sprite(ctx, 'service', 8, x, y, 22, 17)) continue;
+      traceEllipsePath(ctx, x, y, 9, 6);
+      ctx.fillStyle = '#fffef6';
+      ctx.fill();
+      ctx.lineWidth = 1.3;
+      ctx.strokeStyle = '#ab7361';
+      ctx.stroke();
+      traceEllipsePath(ctx, x, y, 6, 4);
+      ctx.strokeStyle = '#c9c6c0';
+      ctx.stroke();
     }
   }
   if (seatedParty && !isWrecked && (seatedParty.state === 'READING_MENU' ||
@@ -2484,17 +2493,16 @@ export function drawBoothComposite(
     const laid = clamp(1 - remaining / .36, 0, 1);
     // Rolled napkins, forks and menus slide in from the service side.
     if (laid > 0) {
-      const rows = table.capacity / 2;
-      for (let i = 0; i < seatedParty.size; i++) {
-        const dir = i < rows ? -1 : 1;
-        const x = tx + dir * (tableW / 2 - 10) * laid;
-        const y = ty + (i % rows - (rows - 1) / 2) * 18 +
-          Math.sign(table.servicePos.y - table.pos.y) * (1 - laid) * 16 - 4;
+      for (let i = 0; i < Math.min(seatedParty.size, seatCount); i++) {
+        const dx = settingX(i);
+        const x = tx + dx * laid;
+        const y = settingY(i) +
+          Math.sign(table.servicePos.y - table.pos.y) * (1 - laid) * 16;
         ctx.save();
         try {
           ctx.globalAlpha *= laid;
           ctx.translate(x, y);
-          ctx.rotate(dir * .14);
+          ctx.rotate(Math.sign(dx) * .14);
           drawInkedRoundedRect(ctx, -5, -8, 10, 16, 2.5, {
             fill: '#41bcb4', shadow: '#217280', highlight: '#bdf5db', lineWidth: 1.15,
           });
@@ -2567,22 +2575,11 @@ export function drawBoothComposite(
       seatedParty.archetype === 'fizz'
         ? 'diner_coffee'
         : seatedParty.orderedDishId ?? 'gs_cheeseburger';
-    const platePositions: Vec2[] =
-      seatedParty.size <= 1
-        ? [{ x: tx, y: ty }]
-        : seatedParty.size === 2
-          ? [
-              { x: tx - 11, y: ty },
-              { x: tx + 11, y: ty },
-            ]
-          : [
-              { x: tx - 11, y: ty - 11 },
-              { x: tx + 11, y: ty - 11 },
-              { x: tx - 11, y: ty + 11 },
-              { x: tx + 11, y: ty + 11 },
-            ];
-    for (const pp of platePositions) {
-      drawDishIllustration(ctx, dishId, pp.x, pp.y, 0.62, {
+    const mealScale = table.capacity === 6 ? .54 : table.capacity === 4 ? .66 : .61;
+    for (let i = 0; i < Math.min(seatedParty.size, seatCount); i++) {
+      const x = tx + settingX(i);
+      const y = settingY(i);
+      drawDishIllustration(ctx, dishId, x, y, mealScale, {
         withPlate: true,
         biteStage,
         steam: biteStage === 0,
@@ -2596,8 +2593,8 @@ export function drawBoothComposite(
         ctx,
         snackDish,
         tx,
-        ty + (seatedParty.size <= 2 ? 14 : 0),
-        0.52,
+        ty + (table.capacity === 2 ? 12 : -2),
+        table.capacity === 2 ? .46 : table.capacity === 4 ? .37 : .32,
         { withPlate: true, biteStage, timeMs },
       );
     }
@@ -2628,7 +2625,7 @@ export function drawBoothComposite(
     }
   } else if (table.cleanState === 'dirty' || table.dirtyDishCount > 0) {
     // Stacked crooked dirty dishes awaiting bussing
-    const count = clamp(Math.max(1, table.dirtyDishCount), 1, 4);
+    const count = clamp(table.dirtyDishCount, 1, table.capacity);
     if (!sprite(ctx, 'service', 3, tx, ty - 2, 42, 33 + count * 3)) {
       for (let i = 0; i < count; i++) {
         const py = ty + 6 - i * 4.5;
