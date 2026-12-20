@@ -1,3 +1,4 @@
+import { HomeButton } from './HomeAccess';
 import { useEffect, useRef } from 'react';
 import { VENUES } from '../../data';
 import type { SaveData, ShiftResult } from '../../types';
@@ -176,6 +177,8 @@ export function ShiftResultModal({
             {shopAffordable && <span className="badge-dot" aria-hidden="true" />}
             Shop
           </button>
+
+          <HomeButton />
 
           <button
             ref={!canProceedNext ? primaryActionBtnRef : undefined}

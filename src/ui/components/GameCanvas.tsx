@@ -519,6 +519,10 @@ export function GameCanvas({
     const tick = (nowMs: number) => {
       const rawDtSec = Math.max(0, (nowMs - lastPerfMs) / 1000);
       lastPerfMs = nowMs;
+      if (externalModalOpenRef.current) {
+        rafId = window.requestAnimationFrame(tick);
+        return;
+      }
       // CRITICAL: Pass raw clamped dt (<= 0.05s); stepSimulation already scales by speedMultiplier!
       const clampedDtSec = Math.min(FIXED_STEP_MAX_DT, rawDtSec);
 

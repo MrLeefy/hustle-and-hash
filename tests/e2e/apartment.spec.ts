@@ -1,10 +1,20 @@
 import { expect, test } from '@playwright/test';
 import { HOME_KEY, type Home } from '../../src/home/room';
-import { assertZeroRuntimeErrors, attachTelemetry } from './helpers/dinerDriver';
+import {
+  assertZeroRuntimeErrors,
+  attachTelemetry,
+  getSnapshot,
+  goToVenueMap,
+  launchLevel,
+  openGame,
+} from './helpers/dinerDriver';
 
 test('grab, rotate, move and expand without touching career data @home', async ({ page }) => {
   const telemetry = attachTelemetry(page);
-  await page.goto('/?home');
+  await openGame(page, { path: '/?home' });
+  const open = page.getByTestId('btn-home');
+  await expect(page.locator('.flat')).toHaveCount(0);
+  await open.click();
   const room = page.locator('.flat-viewport canvas');
   await expect(room).toBeVisible();
   const otherKeys = () =>
@@ -40,9 +50,44 @@ test('grab, rotate, move and expand without touching career data @home', async (
     expect(next.size).toBe(i);
     expect(next.items).toEqual(first.items);
   }
+  expect(await otherKeys()).toEqual(before);
   await page.reload();
+  await expect(page.getByTestId('screen-title')).toBeVisible();
+  await expect(room).toHaveCount(0);
+  await open.click();
   await expect(room).toBeVisible();
   expect((await saved()).items).toEqual(first.items);
-  expect(await otherKeys()).toEqual(before);
+  await page.getByTestId('btn-close-home').click();
+  await expect(room).toHaveCount(0);
+  await expect(page.getByTestId('btn-play-career')).toBeVisible();
+  assertZeroRuntimeErrors(telemetry);
+});
+
+test('Home returns to the map or a frozen shift without restarting @home', async ({ page }) => {
+  const telemetry = attachTelemetry(page);
+  await openGame(page);
+  await goToVenueMap(page);
+  const button = page.getByTestId('btn-home');
+  const room = page.locator('.flat-viewport canvas');
+  await button.click();
+  await expect(room).toBeVisible();
+  await page.goBack();
+  await expect(room).toHaveCount(0);
+  await expect(page.getByTestId('screen-venue-map')).toBeVisible();
+
+  await launchLevel(page, 'hustle_hash_1');
+  await page.getByTestId('btn-pause').click();
+  const pause = page.getByTestId('modal-pause');
+  await expect(pause).toBeVisible();
+  const before = await getSnapshot(page);
+  expect(before.status).toBe('paused');
+  await button.click();
+  await expect(room).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(room).toHaveCount(0);
+  await expect(pause).toBeVisible();
+  expect(await getSnapshot(page)).toEqual(before);
+  await page.getByTestId('btn-resume').click();
+  await expect.poll(async () => (await getSnapshot(page)).elapsedSec).toBeGreaterThan(before.elapsedSec);
   assertZeroRuntimeErrors(telemetry);
 });

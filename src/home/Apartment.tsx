@@ -93,7 +93,7 @@ function selection(home: Home, kind: number): Item | undefined {
   return choices.sort((a, b) => dist(a) - dist(b))[0];
 }
 let resources: Promise<string[]> | undefined;
-export default function Apartment() {
+export default function Apartment({ onClose }: { onClose: () => void }) {
   const [thumbnails, setThumbnails] = useState<string[]>([]);
   const [error, setError] = useState(false);
   const [home, setHome] = useState(loadHome);
@@ -129,7 +129,11 @@ export default function Apartment() {
   useEffect(() => {
     resources ??= loadArt().then(() => PIECES.map((_, i) => icon(i)));
     void resources.then(setThumbnails).catch(() => setError(true));
+    const previousTitle = document.title;
     document.title = 'Pip’s Place • Hustle & Hash';
+    return () => {
+      document.title = previousTitle;
+    };
   }, []);
   useEffect(() => {
     const c = canvas.current?.getContext('2d');
@@ -364,7 +368,9 @@ export default function Apartment() {
           <span>Test coins</span>
           <b>{money(balance(home))}</b>
         </div>
-        <a href="/?nopwa">Diner</a>
+        <button type="button" data-testid="btn-close-home" onClick={onClose}>
+          Back
+        </button>
       </header>
       <section className="flat-stage">
         <div className={'flat-viewport' + (zoom ? ' enlarged' : '')} ref={viewport}>

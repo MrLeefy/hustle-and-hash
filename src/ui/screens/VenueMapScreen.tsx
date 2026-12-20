@@ -1,3 +1,4 @@
+import { HomeButton } from '../components/HomeAccess';
 import { useEffect, useState } from 'react';
 import {
   CUSTOMER_ARCHETYPES,
@@ -111,7 +112,7 @@ export function VenueMapScreen({
             onClick={() => onOpenShop(venueUnlocked ? selectedVenueId : 'hustle_hash')}
           >
             {canAffordUpgrade && <span className="badge-dot" aria-hidden="true" />}
-            Upgrade Shop
+            <span><span className="map-upgrade-label">Upgrade </span>Shop</span>
           </button>
           <button
             type="button"
@@ -121,6 +122,7 @@ export function VenueMapScreen({
           >
             Hats<span className="equipped-label"> · {equippedHat.id === 'none' ? 'Default' : equippedHat.name}</span>
           </button>
+          <HomeButton />
         </div>
       </header>
 

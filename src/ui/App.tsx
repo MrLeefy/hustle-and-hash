@@ -23,6 +23,7 @@ import type {
   UpgradeId,
   VenueId,
 } from '../types';
+import { HomeDialog, OpenHome, useHomeAccess } from './components/HomeAccess';
 import { GameCanvas } from './components/GameCanvas';
 import { HowToPlayModal } from './components/HowToPlayModal';
 import { CloudSyncProvider, useCloudSync } from '../cloud/CloudSyncContext';
@@ -122,6 +123,7 @@ function AppShell({ save, saveRef, setSave }: AppShellProps) {
   const audio = getAudioController();
   const cloudSync = useCloudSync();
 
+  const home = useHomeAccess();
   const [screen, setScreen] = useState<AppScreen>('title');
   const [selectedVenueId, setSelectedVenueId] = useState<VenueId>('hustle_hash');
   const [showHowToPlay, setShowHowToPlay] = useState<boolean>(false);
@@ -439,11 +441,15 @@ function AppShell({ save, saveRef, setSave }: AppShellProps) {
   );
 
   return (
-    <>
+    <OpenHome.Provider value={() => {
+      playUiSfx('seat_pop', { volumeScale: 0.65 });
+      home.enter();
+    }}>
       {showInstallGate && <InstallGate onContinue={handleInstallGateContinue} />}
 
       {screen === 'title' && (
         <TitleScreen
+          covered={home.visiting}
           save={save}
           onPlayCareer={() => {
             playUiSfx('seat_pop', { volumeScale: 0.65 });
@@ -507,7 +513,7 @@ function AppShell({ save, saveRef, setSave }: AppShellProps) {
           activeBoosts={activeShift.activeBoosts}
           save={save}
           audio={audio}
-          externalModalOpen={shopVenueId !== null || showHats || showHowToPlay}
+          externalModalOpen={home.visiting || shopVenueId !== null || showHats || showHowToPlay}
           onShiftEnded={handleShiftEnded}
           onToggleSfx={handleToggleSfx}
           onToggleBgm={handleToggleBgm}
@@ -580,6 +586,7 @@ function AppShell({ save, saveRef, setSave }: AppShellProps) {
           }}
         />
       )}
-    </>
+      {home.visiting && <HomeDialog onClose={home.leave} />}
+    </OpenHome.Provider>
   );
 }

@@ -2643,3 +2643,45 @@ canvas {
 .booth-menu section button { padding: 5px; min-height: 44px; font-size: 14px; }
 .booth-menu section button:first-child:nth-last-child(3) { grid-column: span 2; }
 .gameplay-screen[data-outage=true] .booth-menu { filter: grayscale(1); }
+
+/* Pip's Place opens over its caller and leaves the running game mounted. */
+.home-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: #103640;
+}
+.home-dialog::backdrop { background: #103640; }
+.home-button { gap: 5px; min-height: 44px; }
+.home-button svg { width: 21px; height: 21px; filter: drop-shadow(0 2px #811d3d); }
+.title-topbar .home-button {
+  border-radius: 999px;
+  padding: 6px 16px 6px 12px;
+  min-height: clamp(46px, 7.6vh, 58px);
+  border: 3px solid #34182d;
+  font-size: clamp(16px, 2.2vh, 20px);
+  box-shadow: inset 0 0 0 2px #ffe49c, inset 0 6px 6px #fff8, 0 4px #461b35, 0 6px 10px #17092380;
+  background: linear-gradient(#ff896d, #ec2847 50%, #ba092f 51%, #9b163d);
+}
+.title-topbar .home-button svg { width: 26px; height: 26px; }
+@media (max-width: 850px) {
+  .map-topbar .equipped-label, .map-subtitle { display:none; }
+}
+@media (max-width: 600px) {
+  .map-upgrade-label, .map-topbar .home-button svg, .receipt-panel .home-button svg { display:none; }
+  .map-topbar .btn-enamel { min-width: 44px; min-height: 44px; }
+  .receipt-panel .modal-footer { gap:4px; }
+  .receipt-panel .modal-footer .btn-enamel { padding-inline:6px; min-width:44px; min-height:44px; }
+  .title-topbar:has([data-testid="btn-install-title"]) .title-profile-chip { display:none; }
+}
+@media (max-width: 360px) {
+  .title-topbar .title-profile-chip { display:none; }
+  .map-topbar .bank-pill-stars { display:none; }
+}

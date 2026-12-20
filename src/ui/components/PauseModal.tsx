@@ -1,3 +1,4 @@
+import { HomeButton } from './HomeAccess';
 import { OrientationPicker } from './OrientationPicker';
 import { useEffect, useRef } from 'react';
 import type { GameState } from '../../types';
@@ -49,7 +50,7 @@ export function PauseModal({
           <h2 id="pause-heading" className="modal-title">
             Shift Paused
           </h2>
-          <span className="vip-tag">Break Time</span>
+          <HomeButton />
         </div>
 
         <div className="modal-body">

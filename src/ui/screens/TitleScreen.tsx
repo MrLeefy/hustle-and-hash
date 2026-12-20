@@ -1,3 +1,4 @@
+import { HomeButton } from '../components/HomeAccess';
 import { useEffect, useRef } from 'react';
 import { MAX_DPR } from '../../data';
 import { renderStorefrontBackdrop } from '../../renderer';
@@ -6,6 +7,7 @@ import { CloudAccountChip } from '../components/CloudAccountChip';
 import { isDocumentHidden } from '../helpers/shiftFlow';
 
 export interface TitleScreenProps {
+  covered: boolean;
   save: SaveData;
   onPlayCareer: () => void;
   onStartEndless: () => void;
@@ -17,6 +19,7 @@ export interface TitleScreenProps {
 }
 
 export function TitleScreen({
+  covered,
   save,
   onPlayCareer,
   onStartEndless,
@@ -28,6 +31,7 @@ export function TitleScreen({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
+    if (covered) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -77,7 +81,7 @@ export function TitleScreen({
       resizeObserver?.disconnect();
       window.removeEventListener('resize', syncSize);
     };
-  }, []);
+  }, [covered]);
 
   const { sfxMuted, bgmMuted } = save.settings;
 
@@ -87,6 +91,7 @@ export function TitleScreen({
 
       <div className="title-overlay">
         <div className="title-topbar">
+          <HomeButton />
           {(save.totalStars > 0 || save.coins > 0) && (
             <div className="title-profile-chip" aria-label="Player progress">
               <span>★ {save.totalStars}/45</span>
