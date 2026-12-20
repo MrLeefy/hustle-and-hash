@@ -27,6 +27,9 @@ const equipmentIcons = {
 // Show the actual menu range for this venue, independent of temporary hat bonuses.
 function upgradeSummary(tier: UpgradeTierEffect, venueId: VenueId): string {
   const { cookSpeedMult, stoveSlots } = tier.statDelta;
+  if (tier.statDelta.active === 1) return venueId === 'moonbase_malt'
+    ? 'Permanent hire. Shields rockets first and mops between alerts.'
+    : 'Permanent hire. Automatically scrubs each spill in 1 second.';
   if (!cookSpeedMult) return tier.summary;
   const times = MAIN_DISHES_BY_VENUE[venueId].map((dish) =>
     Math.round((dish.cookTimeSec / cookSpeedMult) * 10) / 10,

@@ -101,7 +101,6 @@ export {
   spawnSpillAtAnchor,
   spawnSpillNearTable,
   cleanSpill,
-  tryAutoCleanSpillAtWaitress,
   spawnRocketWarning,
   shieldRocketWarning,
   spawnPaparazziForVip,

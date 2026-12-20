@@ -99,7 +99,7 @@ interface Pose {
   stance?: number;
   trays?: Point[];
   menuGrips?: Point[];
-  cloth?: Point;
+  mopGrip?: Point;
 }
 const dresses = new Set([0, 1, 7, 8, 11, 12, 13, 15]);
 
@@ -413,7 +413,7 @@ function arm(ctx: Context, pose: Pose, suit: Costume, side: number, behind = fal
     elbow = [x + 6, cuff[1] + 9];
     palm = [x + 15, cuff[1] + 3 + 2 * sway];
   } else if (wiping || (pip?.animState === 'scribble' && side > 0)) {
-    palm = [12 + Math.sin(time * 19) * 8, wiping ? -23 : -50];
+    palm = [12 + Math.sin(time * (wiping ? 9 : 19)) * 8, wiping ? -23 : -50];
   } else if (wave || raised) {
     elbow = [x + side * 9.5, cuff[1] + 1];
     const turn = .39 + Math.sin(time * 9) * .28;
@@ -458,7 +458,7 @@ function arm(ctx: Context, pose: Pose, suit: Costume, side: number, behind = fal
   elbow = reach.elbow;
   palm = reach.wrist;
   if (reads && pose.menuGrips) pose.menuGrips[side > 0 ? 1 : 0] = palm;
-  if (wiping && !serving) pose.cloth = palm;
+  if (wiping && !serving) pose.mopGrip = palm;
   if (serving && pose.trays) pose.trays[side > 0 ? 1 : 0] = [palm[0] + side * 6.5, palm[1] - 2.4];
   drawArm(ctx, shoulder.cuff, elbow, palm, pose);
   if (bite) {
@@ -602,7 +602,19 @@ function body(ctx: Context, pose: Pose, head: (behind: boolean) => void) {
       hand(ctx, ...pose.menuGrips[0], pose, 'menu', 1);
       hand(ctx, ...pose.menuGrips[1], pose, 'menu', -1);
     }
-    if (pose.cloth) sprite(ctx, 'service', 13, pose.cloth[0], pose.cloth[1] + 5, 25, 9);
+    if (pose.mopGrip) {
+      // Project the mop head back through Pip's lean so it hugs the floor.
+      const sweep = 3 + Math.sin(time * 9) * 15;
+      const [gx, gy] = pose.mopGrip;
+      const bottom = 39 - bob;
+      const end: Point = [sweep * Math.cos(pose.lean) + bottom * Math.sin(pose.lean),
+        bottom * Math.cos(pose.lean) - sweep * Math.sin(pose.lean) - 32];
+      metalRod(ctx, [gx, gy + 2], [(gx + end[0]) / 2, (gy + end[1]) / 2], end, 2.8, '#fff4ac', '#be612e');
+      ctx.translate(...end);
+      ctx.rotate(-pose.lean);
+      for (let i = -3; i <= 3; i++) oval(ctx, i * 4, 3 - Math.abs(i) * .5, 3, 4, '#e8fff5', 1.1);
+      drawInkedRoundedRect(ctx, -13, -4, 26, 7, 3, { fill: '#169cab', highlight: '#9afff4', lineWidth: 1.8 });
+    }
   } finally { ctx.restore(); }
 }
 

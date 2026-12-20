@@ -1337,6 +1337,9 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     const spillBound = await waitForEntityBound(page, 'spill', spill.id, 5_000);
     await clickBound(page, spillBound);
 
+    const working = await waitForSnapshot(page, s => s.waitress.animState === 'mop_spill', 6000);
+    expect(working.hazards.spills.some(sp => sp.id === spill.id)).toBe(true);
+    expect(working.score).toBe(scoreBefore);
     const afterClean = await waitForSnapshot(
       page,
       (s) => !s.hazards.spills.some((sp) => sp.id === spill.id),
@@ -1345,6 +1348,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
       'spill mopped cleanly',
     );
 
+    expect(afterClean.elapsedSec - working.elapsedSec).toBeGreaterThan(2.4);
     expect(afterClean.score).toBeGreaterThanOrEqual(scoreBefore + 50);
     assertZeroRuntimeErrors(telemetry);
     assertZeroExternalAudioRequests(telemetry);

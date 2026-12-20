@@ -935,7 +935,9 @@ export function dispatchAction(state: GameState, action: GameAction): GameState 
 
     case 'TAP_SPILL': {
       const spill = next.hazards.spills.find((s) => s.id === action.spillId);
-      if (!spill) return next;
+      if (!spill || next.waitress.moppingSpillId === spill.id) return next;
+      const helper = next.stations.helper;
+      if (helper?.state === 'working' && helper.targetHazardId === spill.id) return next;
       const alreadyQueued =
         (next.waitress.currentTask?.actionType === 'CLEAN_SPILL' &&
           next.waitress.currentTask.targetId === spill.id) ||

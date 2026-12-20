@@ -270,6 +270,8 @@ export interface WaitressState {
   waypoints: Vec2[];
   /** Remaining duration for active in-place interaction (scribble, mop, chat). */
   taskTimer: number;
+  /** Set only while actually scrubbing, so waiting tasks can be cleared independently. */
+  moppingSpillId?: string;
   /** True while Fast Pip is jumping directly across a table. */
   isVaulting: boolean;
   /** 0..1 parabolic jump arc progress while isVaulting is true. */

@@ -30,7 +30,6 @@ import {
   cleanSpill,
   isStationDisabled,
   shieldRocketWarning,
-  tryAutoCleanSpillAtWaitress,
 } from './hazards';
 import {
   activateJukebox,
@@ -509,12 +508,14 @@ function executeArrivedTask(state: GameState, task: QueuedAction): void {
       break;
 
     case 'CLEAN_SPILL': {
-      const cleaned = cleanSpill(state, task.targetId, false, pruneWaitressQueueTarget);
-      if (cleaned) {
-        state.waitress.animState = 'mop_spill';
-        state.waitress.taskTimer = WAITRESS_MOP_DURATION_SEC;
-        state.waitress.vel = { x: 0, y: 0 };
-      }
+      const helper = state.stations.helper;
+      if (helper?.state === 'working' && helper.targetHazardId === task.targetId) break;
+      if (!state.hazards.spills.some(spill => spill.id === task.targetId)) break;
+      state.waitress.moppingSpillId = task.targetId;
+      state.waitress.animState = 'mop_spill';
+      state.waitress.facing = 'down';
+      state.waitress.taskTimer = WAITRESS_MOP_DURATION_SEC;
+      state.waitress.vel = { x: 0, y: 0 };
       break;
     }
 
@@ -542,6 +543,13 @@ export function stepWaitress(state: GameState, dt: number): void {
     waitress.vel = { x: 0, y: 0 };
     if (waitress.taskTimer > 0) {
       return;
+    }
+    // The puddle, points and objective all change together on the last stroke.
+    if (waitress.moppingSpillId) {
+      const id = waitress.moppingSpillId;
+      waitress.moppingSpillId = undefined;
+      cleanSpill(state, id, false, pruneWaitressQueueTarget);
+      waitress.animState = 'idle';
     }
     // Just finished in-place task — transition cleanly
     if (!waitress.currentTask && !waitress.queue.length) {
@@ -578,7 +586,6 @@ export function stepWaitress(state: GameState, dt: number): void {
 
   if (waitress.currentTask === null) {
     if (waitress.escortId && stepEscort(state, dt)) {
-      if (tryAutoCleanSpillAtWaitress(state, pruneWaitressQueueTarget)) waitress.escortId = undefined;
       return;
     }
     waitress.waypoints = [];
@@ -608,7 +615,8 @@ export function stepWaitress(state: GameState, dt: number): void {
   }
 
   // 5. Check immediate arrival before stepping
-  const arrivalRadius = waitress.currentTask.actionType === 'WALK_TO' ? .15 : WAITRESS_INTERACT_RADIUS;
+  const arrivalRadius = waitress.currentTask.actionType === 'WALK_TO' ? .15
+    : waitress.currentTask.actionType === 'CLEAN_SPILL' ? 6 : WAITRESS_INTERACT_RADIUS;
   const distToGoal = Math.hypot(
     waitress.currentTask.targetPos.x - waitress.pos.x,
     waitress.currentTask.targetPos.y - waitress.pos.y,
@@ -663,15 +671,6 @@ export function stepWaitress(state: GameState, dt: number): void {
     waitress.vel = { x: lastDir.x * waitress.speed, y: lastDir.y * waitress.speed };
     waitress.animState = waitress.shoeTier >= 3 || state.activeBoosts.includes('fast_waitress')
       ? 'skate_dash' : 'walk';
-
-    // 7. Auto-Spill Clean on Contact during walk movement (Harmonized Decision #1!)
-    // Preserves Pip's currentTask (unless CLEAN_SPILL for this exact spill), waypoints, queue, and actionChain!
-    if (!waitress.isVaulting && waitress.taskTimer <= 0) {
-      const cleanedSpill = tryAutoCleanSpillAtWaitress(state, pruneWaitressQueueTarget);
-      if (cleanedSpill) {
-        return;
-      }
-    }
 
     // Check arrival at final goal after step
     if (waitress.currentTask) {

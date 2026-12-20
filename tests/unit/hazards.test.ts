@@ -102,7 +102,7 @@ function seatPartyDirectly(
 }
 
 describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Paparazzi, Boss Attacks & Power Outage', () => {
-  it('spawns spills only on spill-enabled shifts, stinks after 6s draining <=220px booths, and auto-cleans on Pip walk contact preserving queue & chain', () => {
+  it('spawns spills only on spill-enabled shifts, stinks after 6s draining <=220px booths, and only cleans after a tap and full scrub while preserving queue & chain', () => {
     // Zero spills on hustle_hash_1
     let sNo = makeState('hustle_hash_1');
     sNo = stepSimulation(sNo, 40.0);
@@ -137,7 +137,7 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     );
     expect(sStink.parties.find((p) => p.id === farParty.id)!.hearts).toBe(3.0);
 
-    // Pip auto-cleans spill in her walk path, preserving currentTask, queue, and actionChain!
+    // Walking past a spill never starts a cleaning task.
     let sAuto = makeState('hustle_hash_4');
     sAuto.waitress.pos = { x: 420, y: 462 };
     sAuto.actionChain = {
@@ -160,17 +160,23 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     sAuto = dispatchAction(sAuto, { type: 'TAP_DISH_BIN' });
     const binTaskId = sAuto.waitress.currentTask?.id;
 
-    let sawMopping = false;
-    for (let i = 0; i < 40; i++) {
-      sAuto = stepSimulation(sAuto, 0.05);
-      if (sAuto.waitress.animState === 'mop_spill' && sAuto.waitress.taskTimer > 0) {
-        sawMopping = true;
-        expect(sAuto.waitress.taskTimer).toBeLessThanOrEqual(WAITRESS_MOP_DURATION_SEC);
-        // Current task to Dish Bin stays intact!
-        expect(sAuto.waitress.currentTask?.id).toBe(binTaskId);
-      }
-    }
-    expect(sawMopping).toBe(true);
+    sAuto = stepSimulation(sAuto, .75);
+    expect(sAuto.waitress.currentTask?.id).toBe(binTaskId);
+    expect(sAuto.waitress.pos.x).toBeGreaterThan(520);
+    expect(sAuto.hazards.spills).toHaveLength(1);
+    expect(sAuto.objective.current).toBe(0);
+    sAuto = dispatchAction(sAuto, { type: 'CLEAR_QUEUE' });
+    sAuto = dispatchAction(sAuto, { type: 'TAP_SPILL', spillId: 'spill_path' });
+    sAuto = dispatchAction(sAuto, { type: 'TAP_DISH_BIN' });
+    for (let i = 0; i < 40 && !sAuto.waitress.moppingSpillId; i++) sAuto = stepSimulation(sAuto, .05);
+    expect(sAuto.waitress.animState).toBe('mop_spill');
+    expect(sAuto.waitress.taskTimer).toBeCloseTo(WAITRESS_MOP_DURATION_SEC, 1);
+    sAuto = dispatchAction(sAuto, { type: 'TAP_SPILL', spillId: 'spill_path' });
+    expect(sAuto.waitress.queue.map(q => q.actionType)).toEqual(['DROP_DISH_BIN']);
+    sAuto = stepSimulation(sAuto, 2.8);
+    expect(sAuto.hazards.spills).toHaveLength(1);
+    expect(sAuto.objective.current).toBe(0);
+    sAuto = stepSimulation(sAuto, .25);
     expect(sAuto.hazards.spills).toHaveLength(0);
     expect(sAuto.objective.current).toBe(1); // clean_spills incremented!
     expect(sAuto.actionChain.streak).toBe(3); // chain preserved!
@@ -255,12 +261,32 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     sRace = dispatchAction(sRace, { type: 'TAP_SPILL', spillId: spillRace.id });
     sRace = stepSimulation(sRace, 0.2);
 
+    expect(sRace.hazards.spills).toHaveLength(1);
+    expect(sRace.stations.helper?.targetHazardId).toBeNull();
+    expect(sRace.stations.helper?.state).toBe('returning');
+    sRace = stepSimulation(sRace, WAITRESS_MOP_DURATION_SEC);
     const raceEvs = consumeEvents(sRace).events.filter((e) => e.type === 'SPILL_CLEANED');
     expect(raceEvs).toHaveLength(1);
     expect(raceEvs[0].type === 'SPILL_CLEANED' && raceEvs[0].byHelper).toBe(false);
     expect(sRace.stations.helper?.targetHazardId).toBeNull();
-    expect(sRace.stations.helper?.state).toBe('returning');
+    expect(sRace.stations.helper?.state).toBe('docked');
     expect(sRace.breakdown.hazardBonusPoints).toBe(HAZARD_INTERRUPT_BONUS_POINTS);
+  });
+
+  it('lets Divert-O mop, interrupt for a rocket and then finish cleaning', () => {
+    let s = makeState('moonbase_malt_1', { upgrades: { venue_helper: 1 } });
+    seatPartyDirectly(s, 'table_1', 'poppy');
+    const spill = spawnSpillAtAnchor(s, 'table_2')!;
+    s = stepSimulation(s, .3);
+    expect(s.stations.helper?.targetHazardId).toBe(spill.id);
+    spawnRocketWarning(s, 'table_1');
+    s = stepSimulation(s, .1);
+    expect(s.hazards.spills[0].claimedByHelper).toBe(false);
+    s = stepSimulation(s, 9);
+    expect(s.hazards.spills).toHaveLength(0);
+    const events = consumeEvents(s).events;
+    expect(events.some(e => e.type === 'ROCKET_HIT')).toBe(false);
+    expect(events.filter(e => e.type === 'SPILL_CLEANED' && e.byHelper)).toHaveLength(1);
   });
 
   it('handles Moonbase Malt Shop warnings, Pip shielding, Divert-O 2nd-blast auto-shield, and unshielded ROCKET_HIT food drop + reorder', () => {
@@ -1004,8 +1030,9 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     sSimul.waitress.pos = { x: t1.servicePos.x - 90, y: t1.servicePos.y };
 
     sSimul = consumeEvents(sSimul).state;
+    sSimul = dispatchAction(sSimul, { type: 'TAP_SPILL', spillId: 'spill_at_service' });
     sSimul = dispatchAction(sSimul, { type: 'TAP_TABLE', tableId: 'table_1' });
-    sSimul = stepSimulation(sSimul, 3.0);
+    sSimul = stepSimulation(sSimul, 4.5);
     const evs = consumeEvents(sSimul).events;
     expect(evs.some((e) => e.type === 'SPILL_CLEANED')).toBe(true);
     expect(evs.some((e) => e.type === 'DISHES_CLEARED' && e.tableId === 'table_1')).toBe(true);
@@ -1019,6 +1046,7 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     });
     sRetarget.nextWaveIndex = sRetarget.totalPlannedParties;
     sRetarget.nextSpillAtSec = 0;
+    seatPartyDirectly(sRetarget, 'table_4', 'poppy');
     const spill1 = {
       id: 'spill_first',
       pos: { x: 420, y: 420 },
@@ -1048,10 +1076,13 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     sRetarget = dispatchAction(sRetarget, { type: 'TAP_SPILL', spillId: spill1.id });
     sRetarget = stepSimulation(sRetarget, 0.05);
 
-    expect(sRetarget.hazards.spills.map((sp) => sp.id)).toEqual(['spill_second']);
+    expect(sRetarget.hazards.spills.map((sp) => sp.id)).toEqual(['spill_first', 'spill_second']);
     expect(sRetarget.stations.helper!.state).toBe('moving_to_target');
     expect(sRetarget.stations.helper!.targetHazardId).toBe('spill_second');
-    expect(sRetarget.hazards.spills[0].claimedByHelper).toBe(true);
+    expect(sRetarget.hazards.spills[1].claimedByHelper).toBe(true);
+    sRetarget = stepSimulation(sRetarget, 4);
+    expect(sRetarget.hazards.spills).toHaveLength(0);
+    expect(consumeEvents(sRetarget).events.filter(e => e.type === 'SPILL_CLEANED')).toHaveLength(2);
   });
 
   it('unshielded Rocket Blast restores Fizz Malone coursesRemaining cleanly from EATING Coffee #1 (2) and READY_FOR_CHECK (1), and broken_heart handles WALKING_TO_TABLE walkout', () => {

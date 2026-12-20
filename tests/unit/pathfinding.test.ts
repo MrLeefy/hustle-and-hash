@@ -818,7 +818,7 @@ describe('src/engine/pathfinding — Navigation, Fast Pip, Inventory, Queue & Sh
     // Place Pip far from spill and place Moppo on spill about to finish cleaning on the next 1/60s tick
     sHazard.waitress.pos = { x: 200, y: 650 };
     sHazard.stations.helper!.pos = { ...spill.pos };
-    sHazard.stations.helper!.state = 'working';
+    sHazard.stations.helper!.state = 'moving_to_target';
     sHazard.stations.helper!.targetHazardId = spill.id;
     sHazard.stations.helper!.workTimer = 0.01;
     spill.claimedByHelper = true;
@@ -832,6 +832,7 @@ describe('src/engine/pathfinding — Navigation, Fast Pip, Inventory, Queue & Sh
       'PICK_UP_COFFEE',
     ]);
 
+    sHazard.stations.helper!.state = 'working';
     // Step 1/60s -> Phase 5 Moppo finishes spill and prunes Pip's currentTask
     sHazard = stepSimulation(sHazard, 1 / 60);
     expect(sHazard.status).toBe('active');
@@ -964,7 +965,7 @@ describe('src/engine/pathfinding — Navigation, Fast Pip, Inventory, Queue & Sh
     // Cancelled bus task MUST NEVER execute
     expect(sVault.tables.find((t) => t.id === 'table_3')!.cleanState).toBe('dirty');
 
-    // Subcase B: Mid-walk auto-spill mop (animState === 'mop_spill', taskTimer > 0, currentTask = DROP_DISH_BIN)
+    // Subcase B: Clearing queued work while scrubbing a tapped spill.
     let sMop = makeState('hustle_hash_4', { seed: 95002 });
     sMop.nextSpillAtSec = 0;
     sMop.waitress.hands = [{ kind: 'COFFEE_CUP' }];
@@ -979,8 +980,9 @@ describe('src/engine/pathfinding — Navigation, Fast Pip, Inventory, Queue & Sh
       claimedByHelper: false,
     });
 
+    sMop = dispatchAction(sMop, { type: 'TAP_SPILL', spillId: 'spill_midwalk' });
     sMop = dispatchAction(sMop, { type: 'TAP_DISH_BIN' });
-    expect(sMop.waitress.currentTask?.actionType).toBe('DROP_DISH_BIN');
+    expect(sMop.waitress.currentTask?.actionType).toBe('CLEAN_SPILL');
 
     let caughtMop = false;
     for (let i = 0; i < 60; i++) {
@@ -991,7 +993,7 @@ describe('src/engine/pathfinding — Navigation, Fast Pip, Inventory, Queue & Sh
       }
     }
     expect(caughtMop).toBe(true);
-    expect(sMop.waitress.currentTask?.actionType).toBe('DROP_DISH_BIN');
+    expect(sMop.waitress.queue[0]?.actionType).toBe('DROP_DISH_BIN');
 
     // CLEAR_QUEUE during mop_spill cancels DROP_DISH_BIN immediately without interrupting the mop finish
     sMop = dispatchAction(sMop, { type: 'CLEAR_QUEUE' });
@@ -1001,6 +1003,7 @@ describe('src/engine/pathfinding — Navigation, Fast Pip, Inventory, Queue & Sh
     sMop = stepSimulation(sMop, 5.0);
     expect(sMop.waitress.animState).toBe('idle');
     expect(sMop.waitress.taskTimer).toBe(0);
+    expect(sMop.hazards.spills).toHaveLength(0);
     // Held coffee cup MUST be preserved (cancelled Dish Bin dump never ran)
     expect(sMop.waitress.hands).toEqual([{ kind: 'COFFEE_CUP' }]);
   });

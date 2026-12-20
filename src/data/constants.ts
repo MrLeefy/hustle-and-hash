@@ -128,7 +128,7 @@ export const SPILL_STINK_DELAY_SEC = 6.0;
 export const SPILL_STINK_DRAIN_PER_SEC = 0.04;
 export const SPILL_STINK_RADIUS_PX = 220;
 export const SPILL_HITBOX_RADIUS = 28; // 56x56 interactive bounding box
-export const WAITRESS_MOP_DURATION_SEC = 0.6;
+export const WAITRESS_MOP_DURATION_SEC = 3;
 export const HELPER_MOVE_SPEED = 190;
 export const HELPER_MOP_DURATION_SEC = 1.0;
 

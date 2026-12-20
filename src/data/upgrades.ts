@@ -341,7 +341,7 @@ export const UPGRADES: Readonly<Record<UpgradeId, UpgradeConfig>> = {
       lagoon_luau: 'Swabbo',
       moonbase_malt: 'Divert-O',
     },
-    description: 'Hires the venue’s dedicated helper bot to automatically mop spills or shield rocket blasts.',
+    description: 'One permanent hire for this venue. Mops spills automatically every shift.',
     availableVenues: [...ALL_VENUES],
     maxTier: 1,
     tiers: [
@@ -356,7 +356,7 @@ export const UPGRADES: Readonly<Record<UpgradeId, UpgradeConfig>> = {
         tier: 1,
         costCoins: 900,
         title: 'Active Helper Bot',
-        summary: 'Auto-cleans spills (Moppo/Swabbo) or shields blasts (Divert-O)',
+        summary: 'Automatic cleanup in 1 second. Divert-O shields rockets first.',
         statDelta: { active: 1 },
       },
     ],

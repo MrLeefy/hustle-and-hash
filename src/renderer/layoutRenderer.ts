@@ -3,6 +3,7 @@ import { artwork, glint, roomPainting, sprite, streetScene } from './art';
 import {
   INK_PRIMARY,
   SPILL_STINK_DELAY_SEC,
+  WAITRESS_MOP_DURATION_SEC,
   BARON_CRUMB_WRECK_DURATION_SEC,
   VENUES,
   VENUE_LAYOUTS,
@@ -1549,6 +1550,30 @@ export function drawDinerBackLayer(
 // 2. Floor Spills (Layer 1 — strictly below Y-sorted characters & booths)
 // ============================================================================
 
+export function drawCleanupProgress(ctx: CanvasRenderingContext2D, state: GameState, timeMs: number) {
+  const pip = state.waitress;
+  const bot = state.stations.helper;
+  for (const spill of state.hazards.spills) {
+    const left = spill.id === pip.moppingSpillId ? pip.taskTimer / WAITRESS_MOP_DURATION_SEC
+      : bot?.state === 'working' && bot.targetHazardId === spill.id ? bot.workTimer / bot.workDuration : null;
+    if (left === null) continue;
+    const { x, y } = spill.pos;
+    for (let i = 0; i < 8; i++) {
+      const age = posMod1(timeMs * .0014 + i * .26);
+      traceEllipsePath(ctx, x + (i % 2 ? 1 : -1) * (13 + age * 17), y + 14 - age * 26, 4 - age, 4 - age);
+      ctx.fillStyle = '#9cfaffd9';
+      ctx.fill();
+      ctx.strokeStyle = '#fffef8';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    drawInkedRoundedRect(ctx, x - 31, y + 21, 62, 11, 5.5, { fill: '#351528', stroke: '#fff3c4', lineWidth: 2 });
+    traceRoundedRectPath(ctx, x - 28, y + 23, Math.max(2, 56 * (1 - left)), 7, 3);
+    ctx.fillStyle = '#39efd3';
+    ctx.fill();
+  }
+}
+
 export function drawFloorSpills(
   ctx: CanvasRenderingContext2D,
   spills: readonly SpillHazard[],
@@ -2071,6 +2096,7 @@ export function drawHelperBot(
   ctx: CanvasRenderingContext2D,
   helper: HelperBotState,
   timeMs: number,
+  scrubbing = false,
 ): void {
   if (!helper.owned) return;
   const hx = safeNum(helper.pos.x);
@@ -2094,7 +2120,7 @@ export function drawHelperBot(
   const scrub = Math.sin(timeSec * (working ? 18 : 3));
   ctx.rotate(scrub * (working ? .16 : .038));
   if (sprite(ctx, 'service', bot, working ? scrub * 5 : 0, -10, 55)) {
-    if (working && bot === 6) {
+    if (working && bot === 6 && !scrubbing) {
       ctx.beginPath();
       ctx.arc(0, -4, 36 + scrub * 3, Math.PI * 1.05, Math.PI * 1.95);
       ctx.strokeStyle = '#72F5E8';

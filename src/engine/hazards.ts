@@ -23,8 +23,6 @@ import {
   BOSS_STATION_BOMB_COOLDOWNS,
   CUSTOMER_ARCHETYPES,
   ENDLESS_LEVELS,
-  WAITRESS_INTERACT_RADIUS,
-  WAITRESS_MOP_DURATION_SEC,
   HAZARD_INTERRUPT_BONUS_POINTS,
   HELPER_MOP_DURATION_SEC,
   HELPER_MOVE_SPEED,
@@ -290,7 +288,7 @@ function retargetSpillHelper(state: GameState, helper: HelperBotState): void {
   // Each venue has one helper. When it needs a job, no existing claim is
   // live. Rebuild the flags from the oldest remaining spill so an orphaned
   // claim can never leave the cleaner sitting at the dock.
-  const nextSpill = state.hazards.spills[0];
+  const nextSpill = state.hazards.spills.find(s => s.id !== state.waitress.moppingSpillId);
   for (const spill of state.hazards.spills) spill.claimedByHelper = spill === nextSpill;
   if (nextSpill) {
     helper.targetHazardId = nextSpill.id;
@@ -347,51 +345,12 @@ export function cleanSpill(
     !byHelper &&
     helper &&
     helper.owned &&
-    (helper.kind === 'moppo' || helper.kind === 'swabbo') &&
     helper.targetHazardId === spill.id
   ) {
     retargetSpillHelper(state, helper);
   }
 
   return true;
-}
-
-/**
- * Pip auto-spill clean on contact during walk movement.
- * Removes spill atomically, sets mop_spill + 0.6s taskTimer, leaves Pip's currentTask
- * (unless targeting this exact spill), waypoints, queue, and actionChain completely intact.
- */
-export function tryAutoCleanSpillAtWaitress(
-  state: GameState,
-  pruneWaitressQueueTarget: HazardStepHooks['pruneWaitressQueueTarget'],
-): SpillHazard | null {
-  const waitress = state.waitress;
-  if (waitress.isVaulting || waitress.taskTimer > 0) {
-    return null;
-  }
-
-  const spill = state.hazards.spills.find(
-    (s) => Math.hypot(waitress.pos.x - s.pos.x, waitress.pos.y - s.pos.y) <= WAITRESS_INTERACT_RADIUS,
-  );
-  if (!spill) {
-    return null;
-  }
-
-  const cleaned = cleanSpill(state, spill.id, false, pruneWaitressQueueTarget);
-  if (!cleaned) {
-    return null;
-  }
-
-  waitress.animState = 'mop_spill';
-  waitress.taskTimer = WAITRESS_MOP_DURATION_SEC;
-  waitress.vel = { x: 0, y: 0 };
-
-  if (waitress.currentTask?.actionType === 'CLEAN_SPILL' && waitress.currentTask.targetId === spill.id) {
-    waitress.currentTask = null;
-    waitress.waypoints = [];
-  }
-
-  return spill;
 }
 
 // ============================================================================
@@ -902,15 +861,29 @@ function stepHelperBot(state: GameState, dt: number, hooks: HazardStepHooks): vo
     return;
   }
 
-  if (helper.kind === 'moppo' || helper.kind === 'swabbo') {
-    if ((helper.state === 'docked' || helper.state === 'returning') && state.hazards.spills.length) {
+  // All permanent hires clean spills. Divert-O drops its mop whenever an
+  // unshielded rocket needs attention and resumes cleanup after shielding.
+  const spills = state.hazards.spills;
+  const targetSpill = spills.find(s => s.id === helper.targetHazardId);
+  const free = helper.state === 'docked' || helper.state === 'returning';
+  const canClean = spills.some(s => s.id !== state.waitress.moppingSpillId);
+  const moonbase = helper.kind === 'divert_o';
+  const rocket = moonbase && (targetSpill || free) ? selectNextWarningForDivertO(state) : null;
+  if (targetSpill && rocket) {
+    targetSpill.claimedByHelper = false;
+    helper.targetHazardId = rocket.id;
+    helper.workTimer = 0;
+    helper.state = 'moving_to_target';
+  }
+  if (!moonbase || (!rocket && (targetSpill || (free && canClean)))) {
+    if (free && canClean) {
       retargetSpillHelper(state, helper);
       return;
     }
 
     if (helper.state === 'moving_to_target') {
-      const target = state.hazards.spills.find((s) => s.id === helper.targetHazardId);
-      if (!target) {
+      const target = targetSpill;
+      if (!target || target.id === state.waitress.moppingSpillId) {
         retargetSpillHelper(state, helper);
         return;
       }
@@ -919,14 +892,18 @@ function stepHelperBot(state: GameState, dt: number, hooks: HazardStepHooks): vo
         helper.pos.x = target.pos.x;
         helper.pos.y = target.pos.y;
         helper.state = 'working';
+        helper.workDuration = HELPER_MOP_DURATION_SEC;
         helper.workTimer = helper.workDuration;
+        // A queued manual clean is redundant once the robot starts.
+        hooks.pruneWaitressQueueTarget(state, task =>
+          task.actionType === 'CLEAN_SPILL' && task.targetId === target.id);
       }
       return;
     }
 
     if (helper.state === 'working') {
-      const target = state.hazards.spills.find((s) => s.id === helper.targetHazardId);
-      if (!target) {
+      const target = targetSpill;
+      if (!target || target.id === state.waitress.moppingSpillId) {
         retargetSpillHelper(state, helper);
         return;
       }
@@ -951,6 +928,7 @@ function stepHelperBot(state: GameState, dt: number, hooks: HazardStepHooks): vo
   }
 
   // Divert-O (Moonbase Malt Shop shield bot)
+  helper.workDuration = ROCKET_SHIELD_DURATION_SEC;
   if (helper.state === 'docked') {
     const nextWarn = selectNextWarningForDivertO(state);
     if (nextWarn) {

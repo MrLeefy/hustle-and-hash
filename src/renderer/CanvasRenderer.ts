@@ -40,6 +40,7 @@ import {
   drawDisabledStationOverlays,
   drawDishBinStation,
   drawFloorSpills,
+  drawCleanupProgress,
   drawHelperBot,
   drawJukeboxStation,
   drawPodiumStation,
@@ -384,7 +385,7 @@ export class CanvasRenderer implements GameCanvasRenderer {
           drawList.push({
             sortY: helper.pos.y + 16,
             subOrder: 35,
-            draw: () => drawHelperBot(ctx, helper, safeTimeMs),
+            draw: () => drawHelperBot(ctx, helper, safeTimeMs, state.hazards.spills.some(s => s.id === helper.targetHazardId)),
           });
         }
 
@@ -412,6 +413,8 @@ export class CanvasRenderer implements GameCanvasRenderer {
         for (const item of drawList) {
           item.draw();
         }
+
+        drawCleanupProgress(ctx, state, safeTimeMs);
 
         // Pass 5: Airborne Dishes, Rocket Warnings, VIP Boss Attacks & Bombed Station Lockdowns
         drawSlingshotProjectiles(ctx, state.kitchen, timeSec);

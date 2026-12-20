@@ -54,3 +54,33 @@ test('Offline reopen continues a paid shift twice without charging again @tier6 
   expect((await readPersistedSave(reopened))?.coins).toBe(1110);
   assertZeroRuntimeErrors(errors);
 });
+
+test('Permanent hire joins a suspended shift, cleans automatically and stays for the next shift @tier6 @mop', async ({ page }) => {
+  test.setTimeout(50000);
+  const telemetry = attachTelemetry(page);
+  await seedProfile(page, RICH_SHOP_PATCH, { seed: 539 });
+  await launchLevel(page, 'hustle_hash_4', { speed15x: true });
+  const line = await waitForSnapshot(page, s => s.waitingParties.some(isSeatReadyInLine), 8000);
+  expect(line.stations.helperKind).toBeNull();
+  await tapSeatParty(page, line.waitingParties.find(isSeatReadyInLine)!.id, 'table_1');
+  await waitForSnapshot(page, s => s.tables[0].partyState === 'READY_TO_ORDER', 10000);
+  const click = (id: string) => page.getByTestId(id).click();
+  await click('btn-pause');
+  await click('btn-quit-to-map');
+  await click('btn-open-shop');
+  await click('btn-buy-upgrade-venue_helper');
+  await expect(page.getByTestId('btn-buy-upgrade-venue_helper')).toBeDisabled();
+  const coins = (await readPersistedSave(page))!.coins;
+  await page.reload();
+  await click('btn-continue-shift');
+  const cleaning = await waitForSnapshot(page, s => s.stations.helperState === 'working', 20000, 80);
+  expect(cleaning.stations.helperKind).toBe('moppo');
+  expect(cleaning.hazards.spillCount).toBeGreaterThan(0);
+  await waitForSnapshot(page, s => s.hazards.spillCount === 0 && s.score >= cleaning.score + 50, 4000);
+  await click('btn-pause');
+  await click('btn-quit-to-map');
+  await launchLevel(page, 'hustle_hash_5');
+  expect((await getSnapshot(page)).stations.helperKind).toBe('moppo');
+  expect((await readPersistedSave(page))!.coins).toBe(coins);
+  assertZeroRuntimeErrors(telemetry);
+});

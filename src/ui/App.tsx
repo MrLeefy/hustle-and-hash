@@ -11,7 +11,7 @@ import {
 import { getAudioController } from '../audio';
 import { DECORS, ENDLESS_LEVELS, getEndlessById, getLevelById } from '../data';
 import { persistence } from '../storage';
-import { consumeEvents, createInitialState, dispatchAction } from '../engine';
+import { consumeEvents, createInitialHelperBot, createInitialState, dispatchAction } from '../engine';
 import { beginShift, clearShift, loadShift, takeUpdateResume, SHIFT_KEY, type ShiftRun } from '../storage/shiftCheckpoint';
 import type {
   BgmPhase,
@@ -361,6 +361,13 @@ function AppShell({ save, saveRef, setSave }: AppShellProps) {
     const checkpoint = loadShift();
     setCanContinue(false);
     if (!checkpoint) return;
+    // A permanent hire bought after leaving this shift also joins on resume.
+    const { state } = checkpoint;
+    const hired = saveRef.current.upgradesByVenue[state.venueId].venue_helper;
+    if (!state.stations.helper && (hired || state.upgrades.venue_helper)) {
+      state.upgrades.venue_helper = 1;
+      state.stations.helper = createInitialHelperBot(state.venueId, state.upgrades);
+    }
     if (afterUpdate) {
       // Give the player time to get their bearings and unlock audio.
       checkpoint.state = dispatchAction(checkpoint.state, { type: 'SET_PAUSED', paused: true });
@@ -370,7 +377,7 @@ function AppShell({ save, saveRef, setSave }: AppShellProps) {
     setSelectedVenueId(checkpoint.state.venueId);
     setActiveShift({ instanceId: ++shiftCounterRef.current, levelId, run: beginShift(checkpoint) });
     setScreen('gameplay');
-  }, []);
+  }, [saveRef]);
 
   useEffect(() => {
     if (takeUpdateResume(safeSessionStorage())) handleContinue(true);

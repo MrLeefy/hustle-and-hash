@@ -442,7 +442,7 @@ describe('1. Constants & Colorblind Accessibility', () => {
     expect(SPILL_STINK_DELAY_SEC).toBe(6.0);
     expect(SPILL_STINK_DRAIN_PER_SEC).toBe(0.04);
     expect(SPILL_HITBOX_RADIUS * 2).toBeGreaterThanOrEqual(MIN_HITBOX_SIZE);
-    expect(WAITRESS_MOP_DURATION_SEC).toBe(0.6);
+    expect(WAITRESS_MOP_DURATION_SEC).toBe(3);
     expect(JINX_ESCAPE_DURATION_SEC).toBe(4.0);
     expect(GUS_CHAT_DURATION_SEC).toBe(1.5);
     expect(MARLOWE_JUKEBOX_HEART_PENALTY).toBe(0.5);
