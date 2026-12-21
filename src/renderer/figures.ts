@@ -517,7 +517,9 @@ const collars: readonly (readonly [number, number, number, boolean?])[] = [
 export function drawNeck(ctx: Context, skin: string, cell: number, profile = false) {
   const [cx, bottom, opening, pointed] = profile ? [1.1,-59.1,3.85] as const : collars[cell];
   const broad = cell === 10;
-  const half = broad ? 9.1 : opening + .55;
+  // Dizzy's painted collar already supplies a strong dark edge.
+  const dizzy = cell === 15;
+  const half = broad ? 9.1 : dizzy ? opening : opening + .55;
   // The bottom edge falls just inside the painted collar trim.
   const l = cx - half, r = cx + half;
   ctx.beginPath();
@@ -536,8 +538,8 @@ export function drawNeck(ctx: Context, skin: string, cell: number, profile = fal
   ctx.closePath();
   ctx.fillStyle = skin;
   ctx.fill();
-  ctx.lineWidth = 1.15;
-  ctx.strokeStyle = ink;
+  ctx.lineWidth = dizzy ? .68 : 1.15;
+  ctx.strokeStyle = dizzy ? '#73363a' : ink;
   ctx.stroke();
   ctx.save();
   try {
