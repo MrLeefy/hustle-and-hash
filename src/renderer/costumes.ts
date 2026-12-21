@@ -1,3 +1,4 @@
+import { createLayerCanvas, onLayerReset } from './canvasLayers';
 import { tailorUniform } from './wardrobeArt';
 import type { SeatColor, OutfitSlots } from '../types';
 import { artwork, sprite } from './art';
@@ -52,6 +53,7 @@ export interface Costume {
 }
 
 const cache = new Map<string, Costume>();
+onLayerReset(() => cache.clear());
 const resolution = 192;
 
 function cutSleeve(body: Context, size: Costume, cut: Cut, side: number): Sleeve | undefined {
@@ -59,7 +61,7 @@ function cutSleeve(body: Context, size: Costume, cut: Cut, side: number): Sleeve
   const edge = side < 0 ? 0 : 256;
   const exitX = cut[10] ?? ex + side * 9;
   const exitY = cut[11] ?? Math.max(ey + 12, cy + 27);
-  const image = document.createElement('canvas');
+  const image = createLayerCanvas();
   image.width = image.height = resolution;
   const layer = image.getContext('2d');
   if (!layer) return;
@@ -121,7 +123,7 @@ export function costume(cell: number, color: SeatColor, skirt: boolean, crew = -
   const cached = cache.get(key);
   if (cached) return cached;
   if (typeof document === 'undefined' || !artwork(sheet)) return;
-  const image = document.createElement('canvas');
+  const image = createLayerCanvas();
   image.width = image.height = resolution;
   const paint = image.getContext('2d', { willReadFrequently: true });
   if (!paint) return;

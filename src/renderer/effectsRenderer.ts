@@ -1,3 +1,4 @@
+import { createLayerCanvas, onLayerReset } from './canvasLayers';
 import { evaluateSeatingPreview } from '../engine/customers';
 import { boothPrompts, matchBadgeY, lineMember, lineOffset, lineWidth, seatAnchor } from './figureLayout';
 import { artwork, sprite } from './art';
@@ -2304,7 +2305,8 @@ interface LampMask {
   y: number;
 }
 
-const lampMasks = new WeakMap<CanvasRenderingContext2D, LampMask>();
+let lampMasks = new WeakMap<CanvasRenderingContext2D, LampMask>();
+onLayerReset(() => { lampMasks = new WeakMap(); });
 
 export function drawPowerOutageVignette(
   ctx: CanvasRenderingContext2D,
@@ -2318,7 +2320,7 @@ export function drawPowerOutageVignette(
   if (typeof document !== 'undefined' && ctx.drawImage) {
     let mask = lampMasks.get(ctx);
     if (!mask) {
-      const surface = document.createElement('canvas');
+      const surface = createLayerCanvas();
       surface.width = WORLD_WIDTH / 4;
       surface.height = WORLD_HEIGHT / 4;
       const context = surface.getContext('2d');

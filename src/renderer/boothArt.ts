@@ -1,3 +1,4 @@
+import { createLayerCanvas, onLayerReset } from './canvasLayers';
 import type { SeatColor, TableState, VenueId } from '../types';
 import {
   drawColorblindBadge, getSeatColorVisual, traceEllipsePath, traceRoundedRectPath,
@@ -190,6 +191,7 @@ function upholster(c: Context, venue: VenueId, tier: number, panels: Panel[], w:
 // Both sides can share a supersampled image. Keep transient color
 // transitions out of the cache and support non-DOM canvas contexts.
 const swatches = new Map<string, HTMLCanvasElement>();
+onLayerReset(() => swatches.clear());
 function paintBench(c: Context, venue: VenueId, tier: number, panels: Panel[], w: number, pitch: number) {
   const stable = panels.every(p => getSeatColorVisual(p.color).fill.toLowerCase() === p.leather.fill.toLowerCase());
   if (stable && typeof document !== 'undefined' && typeof c.drawImage === 'function') {
@@ -197,7 +199,7 @@ function paintBench(c: Context, venue: VenueId, tier: number, panels: Panel[], w
     const width = w + 11, height = pitch * panels.length + 47;
     let canvas = swatches.get(key);
     if (!canvas) {
-      canvas = document.createElement('canvas');
+      canvas = createLayerCanvas();
       canvas.width = width * 3;
       canvas.height = height * 3;
       const brush = canvas.getContext('2d');

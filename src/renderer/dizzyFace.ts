@@ -1,3 +1,4 @@
+import { createLayerCanvas, onLayerReset } from './canvasLayers';
 import { type Mouth, type MouthPose, restingPose } from './dizzyMotion';
 import { drawDizzyHead } from './art';
 import { HEAD_SIZE } from './figureLayout';
@@ -204,6 +205,7 @@ function drawLids(ctx: Context, expression: 'blink' | 'squint' | 'lowered', helm
 
 // Cache only the moving features. The eyelids share a layer across hats.
 const layers = new Map<string, HTMLCanvasElement>();
+onLayerReset(() => layers.clear());
 function featureLayer(key: string, eyes: boolean, paint: (target: Context) => void) {
   const x = eyes ? -13 : -7;
   const y = eyes ? -12 : -2;
@@ -211,7 +213,7 @@ function featureLayer(key: string, eyes: boolean, paint: (target: Context) => vo
   let layer = layers.get(key);
   if (!layer) {
     if (typeof document === 'undefined') return;
-    layer = document.createElement('canvas');
+    layer = createLayerCanvas();
     layer.width = width * 8;
     layer.height = 80;
     const target = layer.getContext('2d');

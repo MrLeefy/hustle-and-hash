@@ -1,3 +1,4 @@
+import { createLayerCanvas, onLayerReset } from './canvasLayers';
 import type { DiningPose } from './dining';
 import type { DizzyMotion } from './dizzyMotion';
 import type { OutfitSlots } from '../types';
@@ -15,6 +16,7 @@ type Context = CanvasRenderingContext2D;
 type Point = [number, number];
 const ink = '#321320';
 const cache = new Map<string, HTMLCanvasElement>();
+onLayerReset(() => cache.clear());
 
 function oval(ctx: Context, x: number, y: number, w: number, h: number, fill: string, stroke = 0) {
   traceEllipsePath(ctx, x, y, w, h);
@@ -213,7 +215,7 @@ export function inkedParts(skin?: string, style?: OutfitSlots['shoes']) {
   const ready = cache.get(key);
   if (ready) return ready;
   const source = document.createElement('canvas');
-  const sheet = document.createElement('canvas');
+  const sheet = createLayerCanvas();
   const n = 48;
   const count = skin ? 8 : 12;
   source.width = sheet.width = n * count;

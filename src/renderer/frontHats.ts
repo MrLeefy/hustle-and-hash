@@ -1,3 +1,4 @@
+import { createLayerCanvas, onLayerReset } from './canvasLayers';
 import type { HatId } from '../types';
 
 export function hasFrontFit(hat: HatId): hat is 'diner_visor' | 'coffee_beanie' {
@@ -62,6 +63,7 @@ function drawVisor(ctx: Context, sheet: HTMLImageElement, tile: number, rows: Ro
 }
 
 const fronts = new Map<HatId, HTMLCanvasElement>();
+onLayerReset(() => fronts.clear());
 
 // Compose each front view just once. Side and back views stay on the atlas.
 export function frontHat(hat: 'diner_visor' | 'coffee_beanie', sheet: HTMLImageElement, rows: Rows) {
@@ -69,7 +71,7 @@ export function frontHat(hat: 'diner_visor' | 'coffee_beanie', sheet: HTMLImageE
   if (cached) return cached;
   if (typeof document === 'undefined' || typeof Path2D === 'undefined') return;
   const tile = sheet.naturalWidth / 4;
-  const canvas = document.createElement('canvas');
+  const canvas = createLayerCanvas();
   canvas.width = canvas.height = tile;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;

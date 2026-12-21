@@ -1,3 +1,4 @@
+import { createLayerCanvas, onLayerReset } from './canvasLayers';
 import { diningPose, placeAt, servingSize, snackAt } from './dining';
 import { drawBenches, drawDiningSurface, placeSetting } from './boothArt';
 import { platePose } from './platePose';
@@ -1439,7 +1440,11 @@ export function extendRoom(ctx: CanvasRenderingContext2D, venue: GameState['venu
 
 // One full-resolution plate per live game. Never keep an atlas of all the floor
 // variants. Decoding completes asynchronously, so don't cache the loading frame.
-const rooms = new WeakMap<CanvasRenderingContext2D, {key: string; surface: HTMLCanvasElement}>();
+let rooms = new WeakMap<CanvasRenderingContext2D, {key: string; surface: HTMLCanvasElement}>();
+// Keep the initial pixel grid across rebuilds. The pause overlay can change
+// the portrait viewport, and the camera may have moved since the first draw.
+const roomDensities = new WeakMap<CanvasRenderingContext2D, number>();
+onLayerReset(() => { rooms = new WeakMap(); });
 
 function drawRoom(
   ctx: CanvasRenderingContext2D, state: GameState, palette: ResolvedVenuePalette, timeMs: number,
@@ -1454,10 +1459,11 @@ function drawRoom(
   const key = [venue, ...Object.values(state.decor), ...Object.values(state.upgrades)].join('/');
   let room = rooms.get(ctx);
   if (room?.key !== key) {
-    const surface = room?.surface ?? document.createElement('canvas');
+    const surface = room?.surface ?? createLayerCanvas();
     // Match the initial backing scale to avoid downsampling a full HD room on
     // every frame. Retain at least world resolution if the phone is rotated.
-    const density = Math.min(1.5, Math.max(1, ctx.getTransform?.().a ?? 1));
+    const density = roomDensities.get(ctx) ?? Math.min(1.5, Math.max(1, ctx.getTransform?.().a ?? 1));
+    roomDensities.set(ctx, density);
     surface.width = Math.round(WORLD_WIDTH * density);
     surface.height = Math.round(WORLD_HEIGHT * density);
     const base = surface.getContext('2d', {alpha: false});
@@ -2853,10 +2859,11 @@ export function drawDisabledStationOverlays(
 // A soft density stamp follows the air above the hot food. Reuse it across
 // all plumes so the title never pays for a full-screen blur or particle pool.
 let vaporStamp: HTMLCanvasElement | undefined;
+onLayerReset(() => { vaporStamp = undefined; });
 function drawTraySteam(ctx: CanvasRenderingContext2D, seconds: number) {
   if (typeof document === 'undefined' || !ctx.drawImage) return;
   if (!vaporStamp) {
-    const tile = document.createElement('canvas');
+    const tile = createLayerCanvas();
     tile.width = tile.height = 96;
     const pen = tile.getContext('2d');
     if (!pen) return;

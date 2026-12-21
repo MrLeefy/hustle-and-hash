@@ -9,6 +9,7 @@ import {
   type SetStateAction,
 } from 'react';
 import { getAudioController } from '../audio';
+import { invalidateCanvasLayers } from '../renderer/canvasLayers';
 import { DECORS, ENDLESS_LEVELS, getEndlessById, getLevelById } from '../data';
 import { persistence } from '../storage';
 import { consumeEvents, createInitialHelperBot, createInitialState, dispatchAction } from '../engine';
@@ -211,6 +212,25 @@ function AppShell({ save, saveRef, setSave }: AppShellProps) {
     },
     [audio],
   );
+
+  // Restore shared drawing layers even if the app was suspended on a menu.
+  // Some mobile browsers drop backing stores without a context loss event.
+  useEffect(() => {
+    const onVisible = () => {
+      if (!isDocumentHidden(document)) invalidateCanvasLayers();
+    };
+    const onShow = (event: PageTransitionEvent) => {
+      if (event.persisted) invalidateCanvasLayers();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    document.addEventListener('resume', invalidateCanvasLayers);
+    window.addEventListener('pageshow', onShow);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      document.removeEventListener('resume', invalidateCanvasLayers);
+      window.removeEventListener('pageshow', onShow);
+    };
+  }, []);
 
   // First-gesture Web Audio unlock & app-wide tab-hide suspend/resume
   // NOTE: Never call audio.dispose() on unmount (React 19 StrictMode safe singleton).

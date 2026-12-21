@@ -4,6 +4,7 @@ import type { ShiftRun } from '../../storage/shiftCheckpoint';
 import { useRoomCamera } from '../helpers/useRoomCamera';
 import { stridePhase } from '../../renderer/figureLayout';
 import { MAX_ZOOM } from '../../renderer/camera';
+import { invalidateCanvasLayers } from '../../renderer/canvasLayers';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   FIXED_STEP_MAX_DT,
@@ -399,15 +400,19 @@ export function GameCanvas({
   // NOTE: App.tsx owns audio.resume() when visible; suspending here too ensures immediate suspend
   // regardless of listener registration order.
   useEffect(() => {
+    const canvas = canvasRef.current;
+    const pauseForInterruption = () => {
+      clearDragState();
+      hoveredTargetRef.current = null;
+      const cur = stateRef.current;
+      if (cur && (cur.status === 'active' || cur.status === 'last_call')) {
+        applyAction({ type: 'SET_PAUSED', paused: true }, false);
+      }
+    };
     const handleVisibility = () => {
       if (isDocumentHidden(document)) {
         audio.suspend();
-        clearDragState();
-        hoveredTargetRef.current = null;
-        const cur = stateRef.current;
-        if (cur && (cur.status === 'active' || cur.status === 'last_call')) {
-          applyAction({ type: 'SET_PAUSED', paused: true }, false);
-        }
+        pauseForInterruption();
       }
     };
 
@@ -417,10 +422,14 @@ export function GameCanvas({
       hoveredTargetRef.current = null;
     };
 
+    canvas?.addEventListener('contextlost', pauseForInterruption);
+    canvas?.addEventListener('contextrestored', invalidateCanvasLayers);
     document.addEventListener('visibilitychange', handleVisibility);
     window.addEventListener('blur', handleBlur);
     window.addEventListener('pagehide', saveProgress);
     return () => {
+      canvas?.removeEventListener('contextlost', pauseForInterruption);
+      canvas?.removeEventListener('contextrestored', invalidateCanvasLayers);
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('blur', handleBlur);
       window.removeEventListener('pagehide', saveProgress);
@@ -504,7 +513,9 @@ export function GameCanvas({
     const tick = (nowMs: number) => {
       const rawDtSec = Math.max(0, (nowMs - lastPerfMs) / 1000);
       lastPerfMs = nowMs;
-      if (externalModalOpenRef.current) {
+      // A suspended WebView can return with only a gap in animation frames.
+      if (rawDtSec > 2) invalidateCanvasLayers();
+      if (externalModalOpenRef.current || document.hidden || ctx.isContextLost?.()) {
         rafId = window.requestAnimationFrame(tick);
         return;
       }
