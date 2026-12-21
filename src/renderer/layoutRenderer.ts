@@ -930,7 +930,7 @@ function drawPassCounterAndBackStations(
   }
   ctx.fillStyle = palette.counter.trimStripe;
   ctx.fillRect(299,197,765,3);
-  glint(ctx,316 + (timeMs / 7) % 728,196,5);
+
   // ---- Chrome Order Wheel at kitchen.orderWheelPos (340, 168) ----
   {
     const wx = safeNum(state.kitchen.orderWheelPos.x, 340);

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { createEffectsPool, ingestGameEvents } from '../../src/renderer/effectsRenderer';
 import { drawBoothComposite } from '../../src/renderer/layoutRenderer';
 import {
   CUSTOMER_ARCHETYPES,
@@ -1222,6 +1223,21 @@ describe('CanvasRenderer &  Art Modules — Exhaustive Mock-Canvas2D Verificatio
         (r) => r.fillStyle === '#808080' && r.w === backing.width && r.h === backing.height,
       ),
     ).toEqual([]);
+  });
+
+  it('shows one simple heart gain per menu or coffee, without fractional numbers or false gains', () => {
+    const pool = createEffectsPool();
+    const pos = { x: 95, y: 260 };
+    const menu = { type: 'SOOTHE_MENU', partyId: 'p1', pos, curedMopsy: false } as const;
+    const coffee = { type: 'SOOTHE_COFFEE', partyId: 'p2', tableId: 'table_2', pos } as const;
+    ingestGameEvents(pool, [
+      { ...menu, heartsRestored: 0.14987499999999976 },
+      { ...coffee, heartsRestored: 1.1999999999999997 },
+      { ...menu, heartsRestored: 0 },
+      { ...coffee, heartsRestored: 0 },
+    ]);
+    expect(pool.popups.filter(p => p.active).map(p => p.text)).toEqual(['+♥', '+♥']);
+    expect(pool.particles.some(p => p.active)).toBe(false);
   });
 
   it('handles ALL 34 GameEvent variants and enforces hard pool caps under 1,200-event burst stress', () => {

@@ -333,6 +333,8 @@ function spawnParticleBurst(
   }
 }
 
+const HEART_GAIN = '+♥';
+
 function spawnPopup(
   pool: EffectsPool,
   text: string,
@@ -732,48 +734,18 @@ export function ingestGameEvents(
         break;
       }
 
-      case 'SOOTHE_COFFEE': {
-        spawnParticleBurst(pool, ev.pos.x, ev.pos.y - 18, 6, 'heart', [
-          '#FF4D6D',
-          '#FF758F',
-          '#FFE066',
-        ], { speedMax: 75, gravity: -35, size: 6.5, life: 0.72 });
-        spawnPopup(
-          pool,
-          `+${ev.heartsRestored} ♥`,
-          ev.pos.x,
-          ev.pos.y - 34,
-          '#FF758F',
-        );
-        break;
-      }
-
+      case 'SOOTHE_COFFEE':
       case 'SOOTHE_MENU': {
-        if (ev.curedMopsy) {
-          spawnParticleBurst(pool, ev.pos.x, ev.pos.y - 20, 8, 'heart', [
-            '#FF4D6D',
-            '#60A5FA',
-            '#FFE066',
-          ], { speedMax: 95, gravity: -35, size: 7, life: 0.78 });
-          spawnShockwave(pool, ev.pos.x, ev.pos.y - 14, '#60A5FA', {
-            endRadius: 58,
-          });
-          spawnPopup(pool, 'CHEERED UP!', ev.pos.x, ev.pos.y - 38, '#FFFDF7', {
-            bgColor: '#2577E8',
-            life: 1.15,
-          });
-        } else {
-          spawnParticleBurst(pool, ev.pos.x, ev.pos.y - 18, 5, 'heart', [
-            '#FF4D6D',
-            '#FF758F',
-          ], { speedMax: 70, gravity: -30, size: 6, life: 0.65 });
-          spawnPopup(
-            pool,
-            `+${ev.heartsRestored} ♥`,
-            ev.pos.x,
-            ev.pos.y - 32,
-            '#FF758F',
-          );
+        const menu = ev.type === 'SOOTHE_MENU';
+        const cured = menu && ev.curedMopsy;
+        if (cured) {
+          spawnShockwave(pool, ev.pos.x, ev.pos.y - 14, '#60A5FA', { endRadius: 58 });
+        }
+        // The meter shows how much patience was restored. Keep the feedback
+        // clear of faces and never print a fractional simulation value.
+        if (ev.heartsRestored > 0 || cured) {
+          spawnPopup(pool, HEART_GAIN, ev.pos.x + (menu ? 32 : 0),
+            ev.pos.y - (menu ? 87 : 39), '#FF4267', { life: 0.85 });
         }
         break;
       }
@@ -2314,7 +2286,31 @@ export function drawEffectsPool(
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
 
-        if (pop.bgColor) {
+        if (pop.text === HEART_GAIN) {
+          // Ink the plus and heart at the same scale on every device.
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(-18, 0);
+          ctx.lineTo(-6, 0);
+          ctx.moveTo(-12, -6);
+          ctx.lineTo(-12, 6);
+          ctx.strokeStyle = INK_PRIMARY;
+          ctx.lineWidth = 9;
+          ctx.stroke();
+          ctx.strokeStyle = '#FFF9D8';
+          ctx.lineWidth = 4.5;
+          ctx.stroke();
+          traceHeartPath(ctx, 9, 0, 12);
+          ctx.fillStyle = pop.color;
+          ctx.fill();
+          ctx.lineWidth = 2.7;
+          ctx.strokeStyle = INK_PRIMARY;
+          ctx.stroke();
+          ctx.fillStyle = '#FFF5E7';
+          ctx.beginPath();
+          ctx.arc(4, -5.5, 2.1, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (pop.bgColor) {
           const pillW = Math.max(66, pop.text.length * 9.6 + 18);
           drawInkedRoundedRect(ctx, -pillW / 2, -12, pillW, 24, 10, {
             fill: pop.bgColor,
