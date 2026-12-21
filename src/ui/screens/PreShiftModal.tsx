@@ -20,6 +20,7 @@ import {
   computeBoostsCost,
   pruneAffordableBoosts,
   toggleBoostSelection,
+  modeLabel,
 } from '../helpers/shiftFlow';
 
 export interface PreShiftModalProps {
@@ -150,7 +151,7 @@ export function PreShiftModal({
           <div>
             <h2 id="preshift-heading" className="modal-title">
               {careerLevel
-                ? `${venue.name} — Shift ${careerLevel.shiftNumber}: ${careerLevel.title}`
+                ? `${modeLabel(levelId)} Mode · Shift ${careerLevel.shiftNumber} · ${careerLevel.title}`
                 : endlessCfg?.title ?? `${venue.name} Endless Shift`}
             </h2>
           </div>
@@ -177,7 +178,7 @@ export function PreShiftModal({
 
           <div className="preshift-goals-grid">
             <div className="preshift-box" data-testid="pre-shift-goal">
-              <div className="preshift-box-label">{levelId.startsWith('extreme_') ? 'Extreme' : endlessCfg ? 'Endless' : 'Story'} Goal &amp; Hazards</div>
+              <div className="preshift-box-label">{venue.name} · Goal &amp; Hazards</div>
               <div className="preshift-goal-text">{goalText}</div>
               <div style={{ marginTop: 4, fontSize: 11, fontWeight: 700, color: '#5c4134' }}>
                 Tables: {careerLevel?.tableCount ?? endlessCfg?.tableCount ?? 4} · Fail at 5 Walkouts

@@ -1,3 +1,4 @@
+import * as palette from '../../src/renderer/palette';
 import { describe, expect, it, vi } from 'vitest';
 import { createEffectsPool, ingestGameEvents } from '../../src/renderer/effectsRenderer';
 import { drawBoothComposite } from '../../src/renderer/layoutRenderer';
@@ -1223,6 +1224,38 @@ describe('CanvasRenderer &  Art Modules — Exhaustive Mock-Canvas2D Verificatio
         (r) => r.fillStyle === '#808080' && r.w === backing.width && r.h === backing.height,
       ),
     ).toEqual([]);
+  });
+
+  it('shows the paper slip only at its own table until the order is posted', () => {
+    const mock = createMockCanvasContext();
+    const state = createFixtureGameState('hustle_hash');
+    const [a, b] = state.tables;
+    state.parties = [a, b].map(t => {
+      const party = createPartyFixture({
+        id: 'party_' + t.tableNumber, state: 'WAITING_FOR_FOOD',
+        assignedTableId: t.id, queueSlot: null, pos: { ...t.pos },
+      });
+      t.occupiedByPartyId = party.id;
+      return party;
+    });
+    state.waitress.hands = [{ kind: 'ORDER_TICKET', tableId: a.id, dishId: 'gs_cheeseburger' }];
+    const slip = vi.spyOn(palette, 'drawTicketSlip');
+    const food = vi.spyOn(palette, 'drawDishIllustration');
+    try {
+      drawSpeechBubbles(mock.ctx, state, 1);
+      expect(slip).toHaveBeenCalledTimes(1);
+      expect(food).toHaveBeenCalledTimes(1);
+      state.waitress.hands = [];
+      slip.mockClear();
+      food.mockClear();
+      drawSpeechBubbles(mock.ctx, state, 1.5);
+      expect(slip).not.toHaveBeenCalled();
+      expect(food).toHaveBeenCalledTimes(2);
+    } finally {
+      slip.mockRestore();
+      food.mockRestore();
+    }
+    assertCleanFrame(mock, 1);
   });
 
   it('shows one simple heart gain per menu or coffee, without fractional numbers or false gains', () => {

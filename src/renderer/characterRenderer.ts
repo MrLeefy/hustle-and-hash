@@ -34,6 +34,7 @@ import {
   drawCoffeeMug,
   drawColorblindBadge,
   drawDishIllustration,
+  drawTicketSlip,
   drawInkedRoundedRect,
   drawShadowEllipse,
   posMod1,
@@ -440,21 +441,7 @@ function drawCarryItem(
 
   switch (item.kind) {
     case 'ORDER_TICKET': {
-      drawInkedRoundedRect(ctx, x - 7, y - 9, 14, 18, 2.5, {
-        fill: '#FFFDF7',
-        shadow: '#E7E0D2',
-        lineWidth: 1.8,
-      });
-      ctx.fillStyle = '#E63946';
-      ctx.fillRect(x - 5.5, y - 7.5, 11, 2.5);
-      ctx.strokeStyle = '#60A5FA';
-      ctx.lineWidth = 1.2;
-      for (const ly of [-2, 1.5, 5]) {
-        ctx.beginPath();
-        ctx.moveTo(x - 4.5, y + ly);
-        ctx.lineTo(x + 4.5, y + ly);
-        ctx.stroke();
-      }
+      drawTicketSlip(ctx, x, y);
       if (item.tableNumber !== undefined) {
         ctx.fillStyle = INK_PRIMARY;
         ctx.font = 'bold 8px sans-serif';

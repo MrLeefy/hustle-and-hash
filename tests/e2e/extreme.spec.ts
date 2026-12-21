@@ -8,11 +8,14 @@ test('Portrait Fit seats and takes an individual order, then resumes Extreme on 
   const telemetry = attachTelemetry(page);
   await seedProfile(page, ALL_VENUES_PATCH, {seed:1005});
   await goToVenueMap(page);
+  await expect(page.getByTestId('btn-mode-extreme')).toContainText('Hard Mode');
   await page.getByTestId('btn-mode-extreme').click();
   await expect(page.getByTestId('map-star-total')).toHaveAttribute('data-stars', '0');
   await expect(page.getByTestId('level-card-extreme_hustle_hash_2')).toBeDisabled();
   await page.getByTestId('level-card-extreme_hustle_hash_1').click();
+  await expect(page.locator('#preshift-heading')).toContainText('Hard Mode');
   await startShift(page);
+  await expect(page.getByTestId('hud-shift-label')).toHaveAttribute('data-mode','Hard');
   await page.setViewportSize({width:394,height:854});
   await page.getByTestId('btn-zoom-fit').click();
   const s = await waitForSnapshot(page,s => s.waitingParties.some(isSeatReadyInLine),10000);
@@ -26,6 +29,7 @@ test('Portrait Fit seats and takes an individual order, then resumes Extreme on 
   const order = await waitForSnapshot(page,s=>s.tables[0].partyState==='WAITING_FOR_FOOD',6000);
   expect(new Set(order.tables[0].members?.map(m => m.dishId)).size).toBe(2);
   await page.getByTestId('btn-pause').click();
+  await expect(page.locator('#pause-heading')).toContainText('Hard Mode');
   await page.getByTestId('btn-quit-to-map').click();
   await expect(page.getByTestId('btn-mode-extreme')).toHaveAttribute('aria-pressed','true');
   await page.getByTestId('btn-mode-story').click();

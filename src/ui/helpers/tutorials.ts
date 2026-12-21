@@ -163,7 +163,7 @@ export function firstServiceHint(state: GameState): TutorialToastItem | null {
     const t = state.tables.find(t => t.id === plate.tableId);
     if (t) return tip('Tap booth #' + t.tableNumber + ' to serve.', 'tables', t.id);
   }
-  if (hands.some(i => i.kind === 'ORDER_TICKET')) return tip('Tap the ticket wheel by the chef.', 'pass', 'order_wheel');
+  if (hands.some(i => i.kind === 'ORDER_TICKET')) return tip('Paper ticket? Tap the Order Wheel by Bram.', 'pass', 'order_wheel');
   const ready = state.kitchen.passSlots.find(slot => slot.dishId);
   if (ready && !hands.length) return tip('Tap booth #' + ready.tableNumber + ' to pick up and serve.', 'tables', ready.tableId ?? undefined);
   if (ready) return tip('Tap plate #' + ready.tableNumber + ' by the chef.', 'pass', 'pass_slot_' + ready.slotIndex);

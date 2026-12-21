@@ -1,12 +1,11 @@
 import {
-  ENDLESS_BY_ID,
   SEAT_COLORS,
   SEAT_COLOR_TOKENS,
   VENUES,
   getLevelById,
 } from '../../data';
 import type { GameState } from '../../types';
-import { formatClockDisplay, formatObjectiveDisplay } from '../helpers/shiftFlow';
+import { formatClockDisplay, formatObjectiveDisplay, modeLabel } from '../helpers/shiftFlow';
 
 export interface GameHUDProps {
   state: GameState;
@@ -54,16 +53,9 @@ export function GameHUD({
 }: GameHUDProps) {
   const venue = VENUES[state.venueId];
   const careerLevel = state.mode === 'career' ? getLevelById(state.levelId) : undefined;
-  const endlessCfg = state.mode === 'endless' ? ENDLESS_BY_ID[state.levelId] : undefined;
-
-  const shiftLabel = careerLevel
-    ? `${state.levelId.startsWith('extreme_') ? 'Extreme' : venue.name} · S${careerLevel.shiftNumber}`
-    : endlessCfg
-      ? `Endless · ${venue.name}`
-      : venue.name;
-
-  const shortShift = careerLevel
-    ? (state.levelId.startsWith('extreme_') ? 'EX ' : 'S') + careerLevel.shiftNumber : '∞';
+  const mode = modeLabel(state.levelId);
+  const shortShift = careerLevel ? mode + ' · S' + careerLevel.shiftNumber : 'Endless';
+  const shiftLabel = shortShift + ' · ' + venue.name;
 
   const [star1, star2, star3] = state.starThresholds;
   const maxThreshold = Math.max(1, star3);
@@ -173,7 +165,7 @@ export function GameHUD({
 
         {/* Top-Center: Shift Label + Clock / Last Call */}
         <div className="hud-group hud-center" data-closing={closing}>
-          <div className="hud-pill hud-shift-label" data-testid="hud-shift-label" title={shiftLabel}>
+          <div className="hud-pill hud-shift-label" data-testid="hud-shift-label" data-mode={mode} title={shiftLabel} aria-label={shiftLabel}>
             <span className="hud-compact">{shortShift}</span>
             <span className="hud-full">{shiftLabel}</span>
           </div>

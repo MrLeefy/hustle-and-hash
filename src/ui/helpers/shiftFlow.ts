@@ -21,6 +21,12 @@ import type {
   VenueId,
 } from '../../types';
 
+// The saved Hard ladder still uses its original IDs.
+export function modeLabel(levelId: string): 'Hard' | 'Story' | 'Endless' {
+  if (levelId.startsWith('extreme_')) return 'Hard';
+  return levelId.startsWith('endless_') ? 'Endless' : 'Story';
+}
+
 export type AppScreen = 'title' | 'map' | 'gameplay';
 
 /**
@@ -237,7 +243,7 @@ export function resolveNextCareerLevel(
   }
   if (nextLevel.id.startsWith('extreme_') && !save.levels[nextLevel.id.slice(8)]?.completed) {
     return { nextLevel, isUnlocked: false, lockedMessage:
-      'Beat Story Shift ' + nextLevel.shiftNumber + ' at ' + VENUES[nextLevel.venueId].name + ' to unlock it in Extreme.' };
+      'Beat Story Shift ' + nextLevel.shiftNumber + ' at ' + VENUES[nextLevel.venueId].name + ' to unlock it in Hard Mode.' };
   }
   const nextVenue = VENUES[nextLevel.venueId];
   const prevVenue = VENUES[result.venueId];
@@ -375,7 +381,7 @@ export function formatReceiptStatus(result: ShiftResult): {
     case 'objective_failed':
       return {
         headline: 'SHIFT FAILED — GOAL MISSED!',
-        subtext: `${result.levelId.startsWith('extreme_') ? 'Extreme' : 'Story'} Goal not finished: ${result.objectiveLabel}`,
+        subtext: `${modeLabel(result.levelId)} Goal not finished: ${result.objectiveLabel}`,
       };
     case 'score_too_low':
       return {

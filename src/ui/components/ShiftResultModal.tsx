@@ -5,6 +5,7 @@ import {
   canAffordAnyVenueUpgrade,
   computeReceiptRows,
   formatReceiptStatus,
+  modeLabel,
   resolveNextCareerLevel,
 } from '../helpers/shiftFlow';
 
@@ -61,7 +62,7 @@ export function ShiftResultModal({
 
         <div className="receipt-head">
           <div className="receipt-diner-name">
-            ★ {result.levelId.startsWith('extreme_') ? 'EXTREME' : 'GUEST CHECK'} — {venue.name} ★
+            ★ {modeLabel(result.levelId).toUpperCase()} · {venue.name} ★
           </div>
           <h2
             id="receipt-heading"

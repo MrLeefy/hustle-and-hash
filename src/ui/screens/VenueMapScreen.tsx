@@ -101,7 +101,7 @@ export function VenueMapScreen({
           </button>
           <div className="map-title-group">
             <h1 className="map-title">Hashville</h1>
-            <span className="map-subtitle">Career Map</span>
+            <span className="map-subtitle">{extreme ? 'Hard Mode' : 'Story Mode'}</span>
           </div>
         </div>
 
@@ -147,10 +147,12 @@ export function VenueMapScreen({
       <div className="map-body" data-extreme={extreme}>
         <nav className="career-switch" aria-label="Career mode">
           <button type="button" data-testid="btn-mode-story" aria-pressed={!extreme}
-            onClick={() => switchMode(false)}>Story</button>
+            onClick={() => switchMode(false)}>
+            Story Mode <small>Shared orders</small>
+          </button>
           <button type="button" data-testid="btn-mode-extreme" aria-pressed={extreme}
             disabled={!canPlayExtreme} onClick={() => switchMode(true)}>
-            Extreme <small>{canPlayExtreme ? '1.5× tip coins' : 'Beat Diner Shift 5'}</small>
+            Hard Mode <small>{canPlayExtreme ? '1.5× tip coins' : 'Beat Diner Shift 5'}</small>
           </button>
         </nav>
         <div className="venue-tabs" role="tablist" aria-label="Hashville Venues">
@@ -191,7 +193,7 @@ export function VenueMapScreen({
               </p>
             </div>
             <span className="vip-tag">
-              ★ {venueTotal(selectedVenueId)}/{venueLevels.length * 3} Venue Stars
+              ★ {venueTotal(selectedVenueId)}/{venueLevels.length * 3} {extreme ? 'Hard' : 'Story'} Stars
             </span>
           </div>
 

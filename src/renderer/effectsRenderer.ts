@@ -31,6 +31,7 @@ import {
   clampAlpha,
   drawCoffeeMug,
   drawDishIllustration,
+  drawTicketSlip,
   drawInkedRoundedRect,
   safeNum,
   traceEllipsePath,
@@ -2009,6 +2010,14 @@ export function drawSpeechBubbles(
           try {
             ctx.translate(pos.x, pos.y);
             ctx.scale(pop, pop);
+            // Taking an order starts the wait. Only posting it puts the
+            // meal in Bram's queue. A slip for another table is unrelated.
+            if (state.waitress.hands.some(h => h.kind === 'ORDER_TICKET' && h.tableId === party.assignedTableId)) {
+              drawBubbleShell(ctx, 0, 0, 40, 36, { fill: '#ffdd83', stroke: INK_PRIMARY });
+              ctx.rotate(-0.12);
+              drawTicketSlip(ctx, 0, 0, 1.45);
+              break;
+            }
             const meals = party.members?.filter(m => m.meal === 'ordered' || m.meal === 'carried');
             if (meals?.length) {
               const cols = Math.min(3, meals.length);

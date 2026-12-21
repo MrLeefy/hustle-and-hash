@@ -1016,7 +1016,6 @@ export const ENDLESS_LEVELS: Readonly<Record<VenueId, EndlessVenueConfig>> = {
 export const EXTREME_LEVELS: readonly LevelConfig[] = LEVELS.map(level => ({
   ...level,
   id: 'extreme_' + level.id,
-  title: 'Extreme · ' + level.title,
   comicIntro: {
     speaker: 'waitress',
     headline: 'Watch every guest!',

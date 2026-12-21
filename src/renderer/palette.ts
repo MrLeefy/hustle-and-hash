@@ -578,6 +578,26 @@ export interface InkedRectOptions {
   shadowHeight?: number;
 }
 
+/** The same paper slip rides on Pip's tray and marks an unposted order. */
+export function drawTicketSlip(ctx: CanvasRenderingContext2D, x: number, y: number, scale = 1) {
+  ctx.save();
+  try {
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    drawInkedRoundedRect(ctx, -7, -9, 14, 18, 2, {
+      fill: '#fffdf2', shadow: '#ead9c7', lineWidth: 1.55,
+    });
+    ctx.fillStyle = '#da2540';
+    ctx.fillRect(-5.7, -7.7, 11.4, 3.4);
+    ctx.fillStyle = '#36334a';
+    ctx.fillRect(-4.7, -2.6, 9.4, 1.5);
+    ctx.fillRect(-4.7, .5, 9.4, 1.5);
+    ctx.fillRect(-4.7, 3.6, 5.5, 1.5);
+  } finally {
+    ctx.restore();
+  }
+}
+
 export function drawInkedRoundedRect(
   ctx: CanvasRenderingContext2D,
   x: number,

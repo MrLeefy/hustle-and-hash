@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { GameState } from '../../types';
-import { formatObjectiveDisplay } from '../helpers/shiftFlow';
+import { formatObjectiveDisplay, modeLabel } from '../helpers/shiftFlow';
 
 export interface PauseModalProps {
   state: GameState;
@@ -42,7 +42,7 @@ export function PauseModal({
       >
         <div className="modal-header">
           <h2 id="pause-heading" className="modal-title">
-            Paused
+            Paused · {modeLabel(state.levelId)} Mode
           </h2>
           {showFloor && (
             <button

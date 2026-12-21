@@ -64,7 +64,7 @@ export function HowToPlayModal({ onClose, hat = 'none' }: HowToPlayModalProps) {
                 <i className="step-menu" /> → <i className="step-wheel" />
               </div>
               <p>
-                When <strong>!</strong> appears, tap anywhere on the booth. Pip walks over. Then tap the <strong>Order Wheel</strong>.
+                Tap <strong>!</strong> to take an order. A paper ticket means Pip still has it. Tap the <strong>Order Wheel</strong> to send it to Bram. The ticket changes to food.
               </p>
             </article>
 
