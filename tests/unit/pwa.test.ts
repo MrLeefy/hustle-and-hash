@@ -9,6 +9,7 @@ import {
   writeInstallGateDismissed,
 } from '../../src/pwa/installGate';
 import { buildServiceWorkerSource } from '../../src/pwa/swSource';
+import { buildInstallMetadata } from '../../src/pwa/manifestBuild';
 
 const base = { standalone: false, webdriver: false, search: '', dismissed: false };
 
@@ -83,6 +84,7 @@ describe('PWA manifest & service worker build', () => {
   const manifest = JSON.parse(readFileSync('public/manifest.webmanifest', 'utf8'));
 
   it('has a valid root-scoped installable manifest', () => {
+    expect(manifest.id).toBe('/');
     expect(manifest.name).toBe('Dizzys Diner');
     expect(manifest.short_name).toBe('Dizzys Diner');
     expect(manifest.start_url).toBe('/');
@@ -92,6 +94,32 @@ describe('PWA manifest & service worker build', () => {
     expect(manifest.orientation).toBe('any');
     expect(manifest.background_color).toMatch(/^#[0-9a-fA-F]{6}$/);
     expect(manifest.theme_color).toMatch(/^#[0-9a-fA-F]{6}$/);
+  });
+
+  it('changes icon URLs only with app branding, preserving the existing installation', () => {
+    const build = (edits = {}, changed = '') => buildInstallMetadata(
+      JSON.stringify({ ...manifest, ...edits }),
+      path => Buffer.from(path === changed ? 'updated' : 'original'),
+    );
+    const original = build();
+    expect(build({ description: 'New shifts' }).iconPaths).toEqual(original.iconPaths);
+    for (const updated of [
+      build({ name: 'Another name' }), build({ short_name: 'Short' }),
+      build({}, '/icons/icon-maskable-512.png'), build({}, '/icons/apple-touch-icon.png'),
+    ]) {
+      expect(updated.iconPaths).toHaveLength(4);
+      expect(updated.iconPaths.every(path => !original.iconPaths.includes(path))).toBe(true);
+      expect(JSON.parse(updated.manifest)).toMatchObject({ id: '/', start_url: '/', scope: '/' });
+    }
+    const renamed = build({ name: 'A & B', short_name: 'A "B"' });
+    const page = renamed.updateHtml(readFileSync('index.html', 'utf8'));
+    expect(page).toContain('name="application-name" content="A &amp; B"');
+    expect(page).toContain('name="apple-mobile-web-app-title" content="A &quot;B&quot;"');
+    expect(page).toContain('href="/manifest.webmanifest"');
+    for (const path of renamed.iconPaths) {
+      expect(path).toMatch(/^icons\/.+\.png\?v=[a-f0-9]{12}$/);
+      expect(renamed.manifest + page).toContain('/' + path);
+    }
   });
 
   it('ships 192, 512 and maskable 512 PNG icons that exist on disk', () => {

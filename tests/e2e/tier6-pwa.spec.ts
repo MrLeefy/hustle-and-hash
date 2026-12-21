@@ -25,6 +25,7 @@ test.describe('Tier 6 — Installable PWA (@tier6)', () => {
     const res = await request.get(href!);
     expect(res.status()).toBe(200);
     const manifest = await res.json();
+    expect(manifest.id).toBe('/');
     expect(manifest.name).toBe('Dizzys Diner');
     expect(manifest.short_name).toBe('Dizzys Diner');
     expect(manifest.start_url).toBe('/');
@@ -154,5 +155,36 @@ test.describe('Tier 6 — Installable PWA (@tier6)', () => {
     });
     expect(cachedKeys.some((p) => p.startsWith('/api/'))).toBe(false);
     await context.setOffline(false);
+  });
+
+  test('T6-09 A stale install cannot mask a rename, and all launcher icons work offline', async ({ page, context }) => {
+    await page.goto('/?forcepwa');
+    await waitForControlledPage(page);
+    const online = await page.evaluate(async () => {
+      const key = (await caches.keys()).find(name => name.startsWith('dizzys-diner-'))!;
+      const cache = await caches.open(key);
+      const url = '/manifest.webmanifest';
+      const installed = (await cache.match(url, { ignoreVary: true }))!;
+      const current = await installed.clone().json();
+      await cache.put(url, Response.json({ ...current, name: 'Previous name', icons: [] }));
+      try {
+        return await (await fetch(url)).json();
+      } finally {
+        await cache.put(url, installed);
+      }
+    });
+    expect(online.name).toBe('Dizzys Diner');
+    expect(online.icons).toHaveLength(3);
+    await context.setOffline(true);
+    const offline = await page.evaluate(async () => {
+      const manifest = await (await fetch('/manifest.webmanifest')).json();
+      const icons: string[] = manifest.icons.map((icon: { src: string }) => icon.src);
+      icons.push(document.querySelector('link[rel="apple-touch-icon"]')!.getAttribute('href')!);
+      const sizes = await Promise.all(icons.map(async src => (await (await fetch(src)).blob()).size));
+      return { manifest, icons, sizes };
+    });
+    expect(offline.manifest).toEqual(online);
+    for (const src of offline.icons) expect(src).toMatch(/\.png\?v=[a-f0-9]{12}$/);
+    for (const size of offline.sizes) expect(size).toBeGreaterThan(1000);
   });
 });

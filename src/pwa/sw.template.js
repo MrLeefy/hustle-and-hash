@@ -11,6 +11,7 @@ const PRECACHE_PATHS = __SW_PRECACHE__;
 const SCOPE_URL = new URL(self.registration.scope);
 const toUrl = (path) => new URL(path, SCOPE_URL).toString();
 const INDEX_URL = toUrl('index.html');
+const MANIFEST_URL = toUrl('manifest.webmanifest');
 // Hosts may send `Vary: Origin` (CORS); module-script requests then never match precached entries.
 const MATCH_OPTIONS = { ignoreVary: true };
 
@@ -55,6 +56,19 @@ self.addEventListener('fetch', (event) => {
   const request = event.request;
   const url = new URL(request.url);
   if (shouldBypass(request, url)) return;
+
+  // Let the browser's installed-app check see a rename or new icon URLs
+  // even while an older game is open. Offline, keep the manifest paired
+  // with the icons that finished installing in this worker's own cache.
+  if (url.href === MANIFEST_URL) {
+    event.respondWith((async () => {
+      const live = await fetch(request, { cache: 'no-cache' }).catch(() => undefined);
+      if (live?.ok && live.headers.get('content-type')?.includes('json')) return live;
+      const installed = await caches.match(MANIFEST_URL, { ...MATCH_OPTIONS, cacheName: CACHE_NAME });
+      return installed || live || Response.error();
+    })());
+    return;
+  }
 
   if (request.mode === 'navigate') {
     event.respondWith(

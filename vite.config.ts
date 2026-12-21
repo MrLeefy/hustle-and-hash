@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { buildServiceWorkerSource } from './src/pwa/swSource';
+import { buildInstallMetadata } from './src/pwa/manifestBuild';
 
 /** Static public files that are always part of the offline app shell. */
 const SHELL_FILES = [
@@ -29,32 +30,35 @@ const SHELL_FILES = [
   'index.html',
   'manifest.webmanifest',
   'favicon.svg',
-  'icons/icon-192.png',
-  'icons/icon-512.png',
-  'icons/icon-maskable-512.png',
-  'icons/apple-touch-icon.png',
 ];
 
 /** Emits dist/sw.js with a build-hash cache version and the hashed asset precache list. */
 function serviceWorkerPlugin(): Plugin {
+  const install = buildInstallMetadata(
+    readFileSync('public/manifest.webmanifest', 'utf8'),
+    path => readFileSync('public' + path),
+  );
   return {
     name: 'dizzys-diner-service-worker',
     apply: 'build',
+    transformIndexHtml: install.updateHtml,
     generateBundle(_options, bundle) {
+      this.emitFile({ type: 'asset', fileName: 'manifest.webmanifest', source: install.manifest });
       const assetFiles = Object.keys(bundle).filter((name) => /\.(js|css|webp)$/.test(name));
+      const template = readFileSync(new URL('./src/pwa/sw.template.js', import.meta.url), 'utf8');
       const hash = createHash('sha256');
       for (const name of assetFiles.sort()) hash.update(name);
-      for (const name of ['index.html', 'manifest.webmanifest']) hash.update(name);
+      hash.update(template);
+      hash.update(install.manifest);
       // A repaint of a public asset must invalidate installed offline copies too.
       for (const file of SHELL_FILES.slice(1)) {
         hash.update(readFileSync(file === 'index.html' ? file : 'public/' + file));
       }
       const version = hash.digest('hex').slice(0, 12);
-      const template = readFileSync(new URL('./src/pwa/sw.template.js', import.meta.url), 'utf8');
       this.emitFile({
         type: 'asset',
         fileName: 'sw.js',
-        source: buildServiceWorkerSource(template, [...SHELL_FILES, ...assetFiles], version),
+        source: buildServiceWorkerSource(template, [...SHELL_FILES, ...install.iconPaths, ...assetFiles], version),
       });
     },
   };
