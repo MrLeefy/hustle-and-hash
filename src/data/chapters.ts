@@ -74,7 +74,9 @@ export function extraShifts(venue: VenueConfig, vip: CustomerArchetypeId): Level
       const guest = CUSTOMER_ARCHETYPES[archetype];
       const partySize = code === 'B' && guest.allowedPartySizes.includes(4)
         ? (v && i % 2 && guest.allowedPartySizes.includes(6) ? 6 : 4) : 2;
-      const cycle = goal === 'match' ? (i % 3 === 2 ? 1 : 0) : Math.floor(i / 2);
+      // Bring regular colors back after a round of tables. Adjacent pairs
+      // would need the same booth before the first meal could be cooked.
+      const cycle = goal === 'match' ? (i % 3 === 2 ? 1 : 0) : i % tableCount;
       const color = palette[(cycle + n + v) % palette.length];
       const requestsSnack = snacks && !guest.coffeeOnly && !guest.isVip &&
         (goal === 'special' ? snackIndex++ % 3 !== 2 : snackIndex++ % 3 === 0);

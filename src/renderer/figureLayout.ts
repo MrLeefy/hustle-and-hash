@@ -11,6 +11,11 @@ export function stridePhase(pip: WaitressState) {
 
 export { lineMember, lineOffset, lineWidth, seatAnchor } from '../data/guestLayout';
 
+// Keep the reward above the cushion symbols, including on six-tops.
+export function matchBadgeY(table: TableState) {
+  return table.pos.y - table.size.height / 2 - 6;
+}
+
 // Share the visible strip above the diners with touch hit testing. A wide
 // Extreme order and a dessert can fit side by side without hiding a face.
 export function boothPrompts(table: TableState, party: CustomerParty) {

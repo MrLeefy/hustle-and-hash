@@ -2870,6 +2870,12 @@ canvas {
 }
 .fit-rail button b { display: block; font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
 .fit-rail button:is([data-ready=true],[aria-pressed=true]) { background: #a81736; color: #fff; border-color: #ffcd66; }
+.fit-rail button[data-match=true] {
+  background: linear-gradient(#08795b, #00503b);
+  color: #fff9d7;
+  border-color: #ffcf52;
+  font-size: 12px;
+}
 .fit-rail button:active { transform: translateY(2px); }
 .gameplay-screen[data-outage=true] .fit-rail { filter: grayscale(1); }
 @container (height < 85px) { .fit-rail > strong { display: none; } }

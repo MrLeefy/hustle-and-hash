@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  CAREER_LEVELS,
   CUSTOMER_ARCHETYPES,
   DEFAULT_VENUE_DECOR,
   DEFAULT_VENUE_UPGRADES,
@@ -747,6 +748,17 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
       for (const sfx of eventToSfx[evType]) drivenSfx.add(sfx);
     }
     expect(drivenSfx.size).toBe(18);
+  });
+
+  it.each(CAREER_LEVELS)('offers repeatable color bonuses during normal service on $id', level => {
+    // Play the actual shift with no upgrades, including time spent cooking,
+    // eating and clearing. A repeat in the lineup alone does not ensure a match.
+    let s = makeState(level.id, { seed: 1005 });
+    for (let tick = 0; tick < 1700 && (s.status === 'active' || s.status === 'last_call'); tick++) {
+      s = consumeEvents(stepSimulation(stepAuthenticBot(s), 0.25)).state;
+    }
+    const required = level.objective.type === 'color_matches' ? level.objective.target : 2;
+    expect(s.colorChain.totalColorMatches).toBeGreaterThanOrEqual(required);
   });
 
   it('wins Hustle & Hash Diner Shift 1 and Boss Shift 5 authentically via bot-driven GameActions', () => {

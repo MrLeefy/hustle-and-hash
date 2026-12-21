@@ -97,7 +97,7 @@ export function HowToPlayModal({ onClose, hat = 'none' }: HowToPlayModalProps) {
 
           <div className="seat-legend">
             <strong>Match outfits to seats for bonus points and up to one heart.</strong>
-            <span>Shapes show the same colors. Matching is optional.</span>
+            <span>Some booths start painted. Select a party to see bonus points. Reuse a matching booth to build up to 5×. Shapes stand for colors.</span>
             <div>
               {Object.values(SEAT_COLOR_TOKENS).map(token => (
                 <span key={token.color}><b style={{color: token.fill}}>{token.shapeSymbol}</b> {token.color}</span>

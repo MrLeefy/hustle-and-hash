@@ -356,7 +356,7 @@ export function createInitialState(params: CreateInitialStateParams): GameState 
     }),
     selectedPartyId: null,
     waitress: createInitialWaitressState(startPos, upgrades, uniqueBoosts, params.equippedHat, params.pairedHat, outfit),
-    tables: createInitialTables(venueId, cfg.tableCount),
+    tables: createInitialTables(venueId, cfg.tableCount, cfg),
     parties: [],
     waitingQueueIds: [],
     kitchen: createInitialKitchenState(venueId, upgrades, uniqueBoosts, params.equippedHat, params.pairedHat, outfit),

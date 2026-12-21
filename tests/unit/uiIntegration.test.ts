@@ -1,3 +1,5 @@
+import { matchBadgeY } from '../../src/renderer/figureLayout';
+import { hitTestWorld } from '../../src/renderer/hitTest';
 import { describe, expect, it } from 'vitest';
 import {
   BOOSTS,
@@ -463,6 +465,19 @@ describe('M5 UI Integration — Drag-and-Drop Direct Booth Resolution', () => {
     // Dropping in HUD band or outside canvas cleanly returns null (spring-back)
     expect(resolvePartyDropAction(stateWithHazardOverTable, waitingId, { x: table.pos.x, y: 20 })).toBeNull();
     expect(resolvePartyDropAction(stateWithHazardOverTable, waitingId, { x: -50, y: 300 })).toBeNull();
+  });
+
+  it('accepts taps and party drops on the color reward above the seat symbols', () => {
+    const s = advanceUntilWaitingParty(makeFreshState());
+    const p = s.parties[0];
+    s.selectedPartyId = p.id;
+    const t = s.tables.find(t => t.tableColors[0] === p.seatColors[0])!;
+    const pos = { x: t.pos.x, y: matchBadgeY(t) - 10 };
+    expect(hitTestWorld(s, pos.x, pos.y, 0.65)).toMatchObject({ kind: 'table', id: t.id });
+    expect(buildDragPreview(s, p.id, pos).matchedSeatsAtHovered).toBe(p.size);
+    expect(resolvePartyDropAction(s, p.id, pos)).toEqual({ type: 'SEAT_PARTY', partyId: p.id, tableId: t.id });
+    t.cleanState = 'dirty';
+    expect(findTableAtWorldPos(s, pos)).toBeNull();
   });
 
   it('rejects dragging ARRIVING parties and verifies 12px drag threshold', () => {

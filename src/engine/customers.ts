@@ -13,6 +13,8 @@ import type {
   TableState,
   Vec2,
   VenueId,
+  LevelConfig,
+  EndlessVenueConfig,
 } from '../types';
 import {
   BOOST_EFFECTS,
@@ -42,6 +44,7 @@ import {
   awardChainableAction,
   awardCheckCollected,
   awardColorMatch,
+  previewColorMatch,
   awardSkipCaught,
   finalizeShift,
   recordCoffeeServedForObjective,
@@ -73,6 +76,8 @@ export const ENDLESS_MIXED_COLOR_PROB = 0.15;
 export interface SeatingPreviewResult {
   readonly canSeat: boolean;
   readonly matchedSeats: number;
+  readonly firstMatchedColor?: SeatColor;
+  readonly colorBonus?: number;
   readonly rejectReason?: ActionRejectReason;
 }
 
@@ -113,8 +118,41 @@ function isActivelySeated(party: CustomerParty): boolean {
 // Tables Initialization & Mood Tier Calculation
 // ============================================================================
 
-export function createInitialTables(venueId: VenueId, tableCount: number): TableState[] {
+export function createInitialTables(
+  venueId: VenueId,
+  tableCount: number,
+  level?: LevelConfig | EndlessVenueConfig,
+): TableState[] {
   const slots = tablesForShift(venueId, tableCount);
+  // One opening color per party size. Prefer the last booth of that size
+  // so there is also a neutral choice on the entrance side of the floor.
+  const starters = new Map<string, SeatColor>();
+  const booths = [...slots].reverse();
+  function prime(size: number, color?: SeatColor) {
+    const slot = booths.find(t => t.capacity === size && !starters.has(t.id));
+    if (slot && color) starters.set(slot.id, color);
+  }
+  if (level && 'waves' in level) {
+    const sizes = new Set<number>();
+    for (const wave of level.waves) {
+      if (sizes.has(wave.partySize) || !wave.colors?.length) continue;
+      prime(wave.partySize, wave.colors[0]);
+      sizes.add(wave.partySize);
+    }
+    // A second group can use the same color before the first check is paid.
+    if (level.objective.type === 'color_matches') {
+      const limit = Math.max(3, Math.ceil(slots.length / 2));
+      for (const wave of level.waves) {
+        if (starters.size >= limit) break;
+        prime(wave.partySize, wave.colors?.[0]);
+      }
+    }
+  } else if (level) {
+    const colors = level.allowedColors;
+    prime(2, colors[0]);
+    prime(4, colors[1]);
+    prime(6, colors[2]);
+  }
   return slots.map((slot) => ({
     id: slot.id,
     tableNumber: slot.tableNumber,
@@ -126,7 +164,7 @@ export function createInitialTables(venueId: VenueId, tableCount: number): Table
     // order once so paths, paint, meals and individual patience stay in sync.
     seatOffsets: slot.seatOffsets.map(o => ({ ...o }))
       .sort((a, b) => Math.abs(a.y) - Math.abs(b.y) || a.y - b.y || a.x - b.x),
-    tableColors: Array<SeatColor | null>(slot.capacity).fill(slot.initialColor),
+    tableColors: Array<SeatColor | null>(slot.capacity).fill(starters.get(slot.id) ?? slot.initialColor),
     colorStreak: slot.initialColor !== null ? 1 : 0,
     cleanState: 'clean',
     occupiedByPartyId: null,
@@ -573,7 +611,17 @@ export function stepWaveSpawner(state: GameState): void {
 
     const primaryPick = pickOne(state.rngState, cfg.allowedColors);
     state.rngState = primaryPick.nextState;
-    const primary = primaryPick.value;
+    let primary = primaryPick.value;
+    // Endless has no scripted return visits. Give every third arrival
+    // a chance at an open, painted booth without consuming another roll.
+    if (state.partiesSpawned % 3 === 0) {
+      const open = state.tables.filter(t => !t.occupiedByPartyId && t.cleanState === 'clean' &&
+        t.wreckedTimer <= 0 && t.capacity >= partySize && t.tableColors[0] != null);
+      if (!open.some(t => t.tableColors[0] === primary)) {
+        open.sort((a, b) => a.capacity - b.capacity || b.colorStreak - a.colorStreak);
+        primary = open[0]?.tableColors[0] ?? primary;
+      }
+    }
 
     let colors: SeatColor[];
     const mixedRoll = nextFloat(state.rngState);
@@ -653,12 +701,16 @@ export function evaluateSeatingPreview(
   }
 
   let matchedSeats = 0;
+  let firstMatchedColor: SeatColor | undefined;
   for (let i = 0; i < party.seatColors.length; i++) {
     if (table.tableColors[i] === party.seatColors[i]) {
       matchedSeats += 1;
+      firstMatchedColor ??= party.seatColors[i];
     }
   }
-  return { canSeat: true, matchedSeats };
+  if (!matchedSeats) return { canSeat: true, matchedSeats };
+  const { colorBonus } = previewColorMatch(state, table, matchedSeats);
+  return { canSeat: true, matchedSeats, firstMatchedColor, colorBonus };
 }
 
 function getSeatRejectMessage(reason: ActionRejectReason): string {
@@ -713,17 +765,7 @@ export function seatParty(state: GameState, partyId: string, tableId: string): b
     return false;
   }
 
-  // 1. Positional seat color matching
-  let matchedSeats = 0;
-  let firstMatchedColor: SeatColor | null = null;
-  for (let i = 0; i < party.seatColors.length; i++) {
-    if (table.tableColors[i] === party.seatColors[i]) {
-      matchedSeats += 1;
-      if (firstMatchedColor === null) {
-        firstMatchedColor = party.seatColors[i];
-      }
-    }
-  }
+  const { matchedSeats, firstMatchedColor } = preview;
 
   // 2. Paint booth seats (clearing unseated residual slots ONLY on mismatch repaint)
   for (let i = 0; i < table.capacity; i++) {

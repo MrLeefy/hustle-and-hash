@@ -27,6 +27,7 @@ import {
   consumeEvents,
   createInitialState,
   dispatchAction,
+  evaluateSeatingPreview,
   insertPartyIntoWaitingQueue,
   stepSimulation,
   triggerBaronCrumbTableWreck,
@@ -232,6 +233,33 @@ describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 12 
     expect(sFail.walkouts).toBe(5);
     expect(sFail.status).toBe('lost');
     expect(sFail.result?.failReason).toBe('too_many_walkouts');
+  });
+
+  it('pays the displayed opening bonus once, then builds a real booth streak', () => {
+    let s = makeState('hustle_hash_1');
+    const seat = s.tables.find(t => t.capacity === 2 && t.tableColors[0] === 'red')!;
+    expect(seat.colorStreak).toBe(0);
+    expect(s.colorChain.totalColorMatches).toBe(0);
+    for (const streak of [1, 2]) {
+      const party = injectWaitingParty(s, 'poppy', ['red', 'red']);
+      const before = s.breakdown.colorBonusPoints;
+      const preview = evaluateSeatingPreview(s, party.id, seat.id);
+      expect(preview).toMatchObject({ matchedSeats: 2, colorBonus: 200 * streak });
+      s = dispatchAction(s, { type: 'SEAT_PARTY', partyId: party.id, tableId: seat.id });
+      expect(s.breakdown.colorBonusPoints - before).toBe(preview.colorBonus);
+      expect(s.colorChain.totalColorMatches).toBe(streak);
+      const booth = s.tables.find(t => t.id === seat.id)!;
+      expect(booth.colorStreak).toBe(streak);
+      booth.occupiedByPartyId = null;
+    }
+  });
+
+  it('offers the first Endless party a matching seat', () => {
+    for (const name of ['hustle_hash', 'lagoon_luau', 'moonbase_malt']) {
+      const s = stepSimulation(makeState('endless_' + name), 6);
+      const p = s.parties[0];
+      expect(s.tables.some(t => evaluateSeatingPreview(s, p.id, t.id).matchedSeats > 0)).toBe(true);
+    }
   });
 
   it('enforces seating rejections and computes exact Color Match streaks, mixed-color partial matches, and repaints', () => {

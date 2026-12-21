@@ -296,6 +296,15 @@ export function awardSkipCaught(
   return { totalPoints, tipCoins };
 }
 
+/** Shared by seating previews and the actual score award, including outfit bonuses. */
+export function previewColorMatch(state: GameState, table: TableState, matchedSeats: number) {
+  // Pre-painted seats start at 1x. A return visit earns the first 2x chain.
+  const colorStreak = Math.min(MAX_COLOR_STREAK, table.colorStreak + 1);
+  const pct = state.waitress.outfit?.perks.colorBonusPct ?? hatBonus(state.equippedHat, state.pairedHat, 'colorBonusPct');
+  const colorBonus = Math.round(COLOR_MATCH_BASE_POINTS * matchedSeats * colorStreak * (1 + pct / 100));
+  return { colorStreak, colorBonus };
+}
+
 /**
  * Awards Color Match points and updates ColorChainState & color_matches objective.
  * Assumes matchedSeats >= 1; caller handles repaint when matchedSeats === 0.
@@ -311,12 +320,8 @@ export function awardColorMatch(
     return { colorStreak: 1, colorBonus: 0 };
   }
 
-  table.colorStreak = Math.min(MAX_COLOR_STREAK, Math.max(1, table.colorStreak) + 1);
-  const hatColorPct = state.waitress.outfit?.perks.colorBonusPct ?? hatBonus(state.equippedHat, state.pairedHat, 'colorBonusPct');
-  const hatColorMult = 1 + hatColorPct / 100;
-  const colorBonus = Math.round(
-    COLOR_MATCH_BASE_POINTS * matchedSeats * table.colorStreak * hatColorMult,
-  );
+  const { colorStreak, colorBonus } = previewColorMatch(state, table, matchedSeats);
+  table.colorStreak = colorStreak;
 
   const cc = state.colorChain;
   cc.totalColorMatches += 1;

@@ -1,4 +1,5 @@
 import { CUSTOMER_ARCHETYPES } from '../../data';
+import { evaluateSeatingPreview } from '../../engine';
 import type { GameState, HitTarget, TableState } from '../../types';
 
 function boothLabel(state: GameState, table: TableState) {
@@ -43,10 +44,11 @@ export function PortraitOverview({state, tap}: {state: GameState; tap: (hit: Hit
     <div className="fit-rail fit-booths">
       <strong>{state.selectedPartyId ? 'Choose a booth' : 'Tap a booth'}</strong>
       <div>{state.tables.map(t => {
-        const label = boothLabel(state, t);
-        return <button key={t.id} type="button" data-ready={['Bus','Serve','Check','Order','Coffee'].includes(label)}
+        const bonus = state.selectedPartyId && evaluateSeatingPreview(state, state.selectedPartyId, t.id).colorBonus;
+        const label = bonus ? '+' + bonus : boothLabel(state, t);
+        return <button key={t.id} type="button" data-match={!!bonus} data-ready={['Bus','Serve','Check','Order','Coffee'].includes(label)}
           onClick={() => tap({kind: 'table', id: t.id, worldPos: t.pos})}>
-          <b>#{t.tableNumber}</b>{label}
+          <b>{bonus ? '✓ ' : ''}#{t.tableNumber}</b>{label}
         </button>;
       })}</div>
     </div>

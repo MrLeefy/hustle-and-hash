@@ -1,5 +1,6 @@
 import { platePose } from './platePose';
-import { boothPrompts, lineOffset, lineWidth } from './figureLayout';
+import { evaluateSeatingPreview } from '../engine/customers';
+import { boothPrompts, matchBadgeY, lineOffset, lineWidth } from './figureLayout';
 import {
   HUD_SAFE_TOP_Y,
   MIN_HITBOX_SIZE,
@@ -810,6 +811,12 @@ export function getWorldInteractiveEntries(state: GameState): WorldHitEntry[] {
   return entries;
 }
 
+// A direct tap or drop on a visible reward is a tap on that booth.
+export function matchBadgeAt(state: GameState, partyId: string, x: number, y: number) {
+  return state.tables.find(t => Math.abs(x - t.pos.x) <= 46 &&
+    Math.abs(y - matchBadgeY(t)) <= 17 && evaluateSeatingPreview(state, partyId, t.id).colorBonus);
+}
+
 // Include the painted vinyl, seated guests and their request in a tap. This
 // does not enlarge collision obstacles or take priority over hazards or badges.
 export function onBoothArtwork(table: TableState, x: number, y: number): boolean {
@@ -843,6 +850,11 @@ export function hitTestWorld(
     worldY > WORLD_HEIGHT
   ) {
     return null;
+  }
+
+  if (state.selectedPartyId) {
+    const booth = matchBadgeAt(state, state.selectedPartyId, worldX, worldY);
+    if (booth) return { kind: 'table', id: booth.id, worldPos: { ...booth.pos } };
   }
 
   // Tapping the actual plate while it is in Bram's hand targets its final pad.

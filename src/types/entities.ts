@@ -180,7 +180,7 @@ export interface TableState {
   seatOffsets: Vec2[];
   /** Per-seat painted booth color (length === capacity; null = unclaimed tan vinyl). */
   tableColors: (SeatColor | null)[];
-  /** Consecutive color-match streak on this booth (0 unpainted, 1..5 active). */
+  /** Consecutive color-match streak on this booth (0 before the first seating, 1..5 active). */
   colorStreak: number;
   cleanState: TableCleanState;
   occupiedByPartyId: string | null;

@@ -8,6 +8,7 @@ import {
   WORLD_WIDTH,
 } from '../../data';
 import { evaluateSeatingPreview } from '../../engine';
+import { matchBadgeAt } from '../../renderer/hitTest';
 import { getWorldInteractiveEntries } from '../../renderer';
 import type {
   DragPreviewState,
@@ -66,7 +67,7 @@ export function hasExceededDragThreshold(
  * Intentionally bypasses `hitTestWorld` so higher-priority hazards/badges (`spill`,
  * `queue_badge`, `rocket_warning`) never shadow a booth underneath a dragged party!
  */
-export function findTableAtWorldPos(state: GameState, worldPos: Vec2): string | null {
+export function findTableAtWorldPos(state: GameState, worldPos: Vec2, partyId = state.selectedPartyId): string | null {
   if (
     !Number.isFinite(worldPos.x) ||
     !Number.isFinite(worldPos.y) ||
@@ -78,6 +79,10 @@ export function findTableAtWorldPos(state: GameState, worldPos: Vec2): string | 
     return null;
   }
 
+  if (partyId) {
+    const booth = matchBadgeAt(state, partyId, worldPos.x, worldPos.y);
+    if (booth) return booth.id;
+  }
   const entries = getWorldInteractiveEntries(state);
   for (let i = 0; i < entries.length; i += 1) {
     const entry = entries[i];
@@ -104,7 +109,7 @@ export function buildDragPreview(
   partyId: string,
   pointerWorldPos: Vec2,
 ): DragPreviewState {
-  const hoveredTableId = findTableAtWorldPos(state, pointerWorldPos);
+  const hoveredTableId = findTableAtWorldPos(state, pointerWorldPos, partyId);
   const preview = hoveredTableId ? evaluateSeatingPreview(state, partyId, hoveredTableId) : null;
 
   return {
@@ -130,7 +135,7 @@ export function resolvePartyDropAction(
   if (!isPartyDraggable(state, partyId)) {
     return null;
   }
-  const tableId = findTableAtWorldPos(state, dropWorldPos);
+  const tableId = findTableAtWorldPos(state, dropWorldPos, partyId);
   if (!tableId) {
     return null;
   }

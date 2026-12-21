@@ -1,6 +1,7 @@
 // Pure first-time contextual tutorial toast extraction & deduplication (Node-testable).
 
 import { CUSTOMER_ARCHETYPES, getLevelById } from '../../data';
+import { evaluateSeatingPreview } from '../../engine';
 import type { CustomerArchetypeId, GameEvent, GameState } from '../../types';
 
 export interface TutorialToastItem {
@@ -145,7 +146,14 @@ export function firstServiceHint(state: GameState): TutorialToastItem | null {
   if (state.partiesServed) return null;
   if (state.selectedPartyId) {
     const size = state.parties.find(p => p.id === state.selectedPartyId)?.size;
-    const booth = state.tables.find(t => !t.occupiedByPartyId && t.capacity >= (size ?? 1));
+    const id = state.selectedPartyId;
+    const options = state.tables.map(t => ({ table: t, ...evaluateSeatingPreview(state, id, t.id) }))
+      .filter(t => t.canSeat)
+      .sort((a, b) => (b.colorBonus ?? 0) - (a.colorBonus ?? 0) || a.table.capacity - b.table.capacity);
+    const booth = options[0]?.table;
+    if (options[0]?.colorBonus) {
+      return tip('Booth #' + booth.tableNumber + ' matches! +' + options[0].colorBonus + ' points.', 'tables', booth.id);
+    }
     return booth ? tip('Tap a booth for ' + size + '. Match colors for +1 ♥.', 'tables', booth.id)
       : tip('Tap the floor to deselect.');
   }

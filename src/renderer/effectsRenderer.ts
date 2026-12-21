@@ -1,4 +1,5 @@
-import { boothPrompts, lineMember, lineOffset, lineWidth, seatAnchor } from './figureLayout';
+import { evaluateSeatingPreview } from '../engine/customers';
+import { boothPrompts, matchBadgeY, lineMember, lineOffset, lineWidth, seatAnchor } from './figureLayout';
 import { artwork, sprite } from './art';
 import {
   HUD_SAFE_TOP_Y,
@@ -515,13 +516,13 @@ export function ingestGameEvents(
           });
           spawnPopup(
             pool,
-            `COLOR x${ev.colorStreak}! +$${ev.colorBonus}`,
+            ev.colorStreak === 1 ? `MATCH +${ev.colorBonus}` : `×${ev.colorStreak}  +${ev.colorBonus}`,
             ev.pos.x,
             ev.pos.y - 34,
             '#FFE066',
             { bgColor: tok.fill, scale: 1.05, life: 1.15 },
           );
-          if (ev.colorStreak >= 2) {
+          if (ev.colorStreak >= 3) {
             spawnBanner(
               pool,
               `COLOR CHAIN x${ev.colorStreak}!`,
@@ -1333,12 +1334,8 @@ export function drawSelectionAndDragOverlays(
 
       // Highlight valid candidate booths for seating
       for (const table of state.tables) {
-        const isValid =
-          table.occupiedByPartyId === null &&
-          table.cleanState === 'clean' &&
-          table.wreckedTimer <= 0 &&
-          table.capacity >= activeParty.size &&
-          !activeParty.blueHearts;
+        const preview = evaluateSeatingPreview(state, activeParty.id, table.id);
+        const isValid = preview.canSeat;
         const isHoveredInDrag = overlay.dragPreview?.hoveredTableId === table.id;
         if (!isValid && !isHoveredInDrag) continue;
 
@@ -1354,7 +1351,7 @@ export function drawSelectionAndDragOverlays(
         if (isHoveredInDrag && overlay.dragPreview) {
           const dp = overlay.dragPreview;
           if (dp.canSeatAtHovered && dp.matchedSeatsAtHovered > 0) {
-            const seatColor = activeParty.seatColors[0] ?? 'yellow';
+            const seatColor = preview.firstMatchedColor ?? activeParty.seatColors[0] ?? 'yellow';
             const tok = SEAT_COLOR_TOKENS[seatColor];
             // Vibrant Color-Match Gold + SeatColor double border
             traceRoundedRectPath(ctx, x - 3, y - 3, w + 6, h + 6, 14);
@@ -1375,7 +1372,7 @@ export function drawSelectionAndDragOverlays(
             ctx.font = 'bold 9.5px sans-serif';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillText('COLOR MATCH!', tx, y - 10.5);
+            ctx.fillText(preview.colorBonus ? 'MATCH +' + preview.colorBonus : 'COLOR MATCH!', tx, y - 10.5);
           } else if (dp.canSeatAtHovered) {
             traceRoundedRectPath(ctx, x, y, w, h, 12);
             ctx.strokeStyle = '#2EB85C';
@@ -1417,22 +1414,26 @@ export function drawSelectionAndDragOverlays(
             ctx.textBaseline = 'middle';
             ctx.fillText(reasonText, tx, y - 10.5);
           }
-        } else if (isValid) {
-          // Use the same seat-by-seat comparison as scoring. No arrows
-          // or moving outlines, just an enamel check at a matching booth.
-          const match = activeParty.seatColors.some((color, i) => table.tableColors[i] === color);
-          if (match) {
-            drawInkedRoundedRect(ctx, tx - 17, ty - 18, 34, 32, 12, {
-              fill: '#087453', highlight: '#66ed99', shadow: '#035242', lineWidth: 2.5,
-            });
-            ctx.beginPath();
-            ctx.moveTo(tx - 9, ty - 2);
-            ctx.lineTo(tx - 3, ty + 4);
-            ctx.lineTo(tx + 9, ty - 8);
-            ctx.lineWidth = 5;
-            ctx.strokeStyle = '#fff9d7';
-            ctx.stroke();
-          }
+        } else if (preview.colorBonus) {
+          const badgeY = matchBadgeY(table);
+          const wide = preview.colorBonus >= 1000;
+          const width = wide ? 90 : 80;
+          drawInkedRoundedRect(ctx, tx - width / 2, badgeY - 15, width, 30, 11, {
+            fill: '#006047', highlight: '#55cf94', shadow: '#003c32', lineWidth: 2.5,
+          });
+          const cx = tx - width / 2 + 15;
+          ctx.beginPath();
+          ctx.moveTo(cx - 7, badgeY);
+          ctx.lineTo(cx - 2, badgeY + 5);
+          ctx.lineTo(cx + 7, badgeY - 6);
+          ctx.lineWidth = 4.5;
+          ctx.strokeStyle = '#ffdf68';
+          ctx.stroke();
+          ctx.font = '900 18px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#fff9d7';
+          ctx.fillText('+' + preview.colorBonus, tx + 11, badgeY + 1);
         }
       }
     }
