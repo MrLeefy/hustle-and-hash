@@ -1,3 +1,4 @@
+import { dialogFocus } from '../helpers/dialogFocus';
 import { useEffect, useState } from 'react';
 import {
   DECOR_LIST,
@@ -73,7 +74,7 @@ export function UpgradeShopModal({
     <div className="modal-backdrop modal-backdrop-top" role="presentation" onClick={onClose}>
       <div
         className="modal-panel catalog-panel"
-        role="dialog"
+        ref={dialogFocus} role="dialog"
         aria-modal="true"
         aria-labelledby="shop-heading"
         data-testid="modal-upgrade-shop"

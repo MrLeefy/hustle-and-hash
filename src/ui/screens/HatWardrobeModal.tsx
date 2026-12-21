@@ -1,3 +1,4 @@
+import { dialogFocus } from '../helpers/dialogFocus';
 import { useEffect, useMemo, useState } from 'react';
 import {
   CLOTHING, HAT_LIST, gearItem, gearRank, itemPerks, MAX_RANK, nextRank, perkText, shiftOutfit,
@@ -67,7 +68,7 @@ export function HatWardrobeModal({
 
   return (
     <div className="modal-backdrop modal-backdrop-top" onClick={onClose}>
-      <section className="modal-panel dressing-room" role="dialog" aria-modal="true"
+      <section className="modal-panel dressing-room" ref={dialogFocus} role="dialog" aria-modal="true"
         aria-labelledby="hats-heading" data-testid="modal-hat-wardrobe" onClick={e => e.stopPropagation()}>
         <header className="dress-header" inert={!!confirm}>
           <h2 id="hats-heading">Dizzy’s Wardrobe</h2>
@@ -165,7 +166,7 @@ export function HatWardrobeModal({
 
         {confirm && price &&
           <div className="dress-dialog" onClick={() => setConfirm(null)}>
-            <section role="dialog" aria-modal="true" aria-label="Rank up" onClick={e => e.stopPropagation()}>
+            <section ref={dialogFocus} role="dialog" aria-modal="true" aria-label="Rank up" onClick={e => e.stopPropagation()}>
               <h3>{gearItem(confirm.id)?.name}</h3>
               <strong>Rank {confirm.rank} → {price.rank}</strong>
               <div>{perkText(itemPerks(confirm.id, confirm.rank, save.pairedHat === confirm.id))}</div>
@@ -175,7 +176,7 @@ export function HatWardrobeModal({
                 save.coins < price.coins ? 'Earn ' + (price.coins - save.coins) + ' more coins.' :
                 'You keep all your Story stars.'}</span>
               <footer>
-                <button type="button" autoFocus className="btn-enamel btn-chrome" onClick={() => setConfirm(null)}>Back</button>
+                <button type="button" className="btn-enamel btn-chrome" onClick={() => setConfirm(null)}>Back</button>
                 <button type="button" className="btn-enamel btn-green" data-testid="confirm-gear-upgrade"
                   disabled={stars < price.stars || save.coins < price.coins || gearRank(save, confirm.id) !== confirm.rank}
                   onClick={() => { onChangeGear(confirm.id, 'upgrade', confirm.rank); setConfirm(null); }}>Upgrade</button>

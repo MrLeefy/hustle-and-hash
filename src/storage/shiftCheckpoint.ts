@@ -1,7 +1,7 @@
-import { getEndlessById, getLevelById, BOOST_LIST } from '../data';
+import { getEndlessById, getLevelById, BOOST_LIST, CUSTOMER_ARCHETYPES, SEAT_COLORS } from '../data';
 import { buildDebugSnapshot, cloneGameState, dispatchAction, stepSimulation } from '../engine';
 import type { RoomCamera } from '../renderer/camera';
-import type { GameState } from '../types';
+import type { GameState, Vec2 } from '../types';
 
 // A live shift belongs to this installation. It should never replace the
 // player's career save or enter the cloud merge as a new purchase.
@@ -46,6 +46,32 @@ function validView(view?: RoomCamera) {
     Number.isFinite(view.zoom) && view.zoom >= 1 && view.zoom <= 5;
 }
 
+function validPoint(point: Vec2) {
+  return Number.isFinite(point.x) && Number.isFinite(point.y);
+}
+
+// One simulation tick doesn't visit every seat, queued stop or waiting
+// diner. Check those references before a damaged checkpoint reaches play.
+function validFloor(state: GameState) {
+  const tables = new Set(state.tables.map(t => t.id));
+  const parties = new Map(state.parties.map(p => [p.id, p]));
+  const line = new Set(state.waitingQueueIds);
+  return tables.size === state.tables.length && parties.size === state.parties.length &&
+    line.size === state.waitingQueueIds.length && state.waitingQueueIds.every(id => parties.has(id)) &&
+    state.tables.every(t => {
+      const seated = t.occupiedByPartyId === null || parties.get(t.occupiedByPartyId)?.assignedTableId === t.id;
+      return seated && [2, 4, 6].includes(t.capacity) && validPoint(t.pos) && validPoint(t.servicePos) &&
+        t.seatOffsets.length === t.capacity && t.seatOffsets.every(validPoint) &&
+        t.tableColors.length === t.capacity && t.tableColors.every(c => c === null || SEAT_COLORS.includes(c));
+    }) &&
+    state.parties.every(p => Object.hasOwn(CUSTOMER_ARCHETYPES, p.archetype) &&
+      (!p.assignedTableId || tables.has(p.assignedTableId)) &&
+      (!p.members || (p.members.length === p.size && p.members.every(m => Object.hasOwn(CUSTOMER_ARCHETYPES, m.archetype))))) &&
+    validPoint(state.waitress.pos) && state.waitress.waypoints.every(validPoint) &&
+    (!state.waitress.currentTask || validPoint(state.waitress.currentTask.targetPos)) &&
+    state.waitress.queue.every(task => validPoint(task.targetPos));
+}
+
 export function loadShift(store = localStore()): ShiftCheckpoint | null {
   try {
     const raw = store?.getItem(SHIFT_KEY);
@@ -53,10 +79,11 @@ export function loadShift(store = localStore()): ShiftCheckpoint | null {
     const { state, views }: ShiftCheckpoint = JSON.parse(raw);
     const config = state.mode === 'career' ? getLevelById(state.levelId) : getEndlessById(state.levelId);
     if (!config || config.venueId !== state.venueId || state.result ||
+        (state.mode !== 'career' && state.mode !== 'endless') ||
         !['active', 'paused', 'last_call'].includes(state.status) ||
         !Number.isFinite(state.elapsedSec) || state.elapsedSec < 0 ||
         !Number.isFinite(state.score) || !Number.isInteger(state.rngState) ||
-        state.tables.length < 4 || state.tables.length > 7 ||
+        state.tables.length < 4 || state.tables.length > 7 || !validFloor(state) ||
         state.activeBoosts.some(id => !BOOST_LIST.some(boost => boost.id === id)) ||
         state.waitress.maxHands !== (state.activeBoosts.includes('carry_four') ? 4 : 2)) return null;
 

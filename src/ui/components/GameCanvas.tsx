@@ -386,6 +386,12 @@ export function GameCanvas({
   // Viewport portrait aspect listener
   useEffect(() => {
     const handleViewportChange = () => {
+      // A release in the new orientation is not a drop on the booth
+      // that happened to move under the finger.
+      camera.clear();
+      clearDragState();
+      hoveredTargetRef.current = null;
+      doubleTapRef.current = null;
       setIsPortraitNarrow(checkIsPortraitNarrow());
     };
     window.addEventListener('resize', handleViewportChange);
@@ -394,7 +400,7 @@ export function GameCanvas({
       window.removeEventListener('resize', handleViewportChange);
       window.removeEventListener('orientationchange', handleViewportChange);
     };
-  }, []);
+  }, [camera, clearDragState]);
 
   // Auto-pause + suspend Web Audio on document visibilitychange, clear drag on blur.
   // NOTE: App.tsx owns audio.resume() when visible; suspending here too ensures immediate suspend
@@ -402,6 +408,8 @@ export function GameCanvas({
   useEffect(() => {
     const canvas = canvasRef.current;
     const pauseForInterruption = () => {
+      camera.clear();
+      doubleTapRef.current = null;
       clearDragState();
       hoveredTargetRef.current = null;
       const cur = stateRef.current;
@@ -434,7 +442,7 @@ export function GameCanvas({
       window.removeEventListener('blur', handleBlur);
       window.removeEventListener('pagehide', saveProgress);
     };
-  }, [applyAction, audio, clearDragState, saveProgress]);
+  }, [applyAction, audio, camera, clearDragState, saveProgress]);
 
   // Desktop keyboard shortcuts (Space/Esc pause, Backspace clear queue, M mute, 1-5 queue slot)
   useEffect(() => {
@@ -710,6 +718,9 @@ export function GameCanvas({
 
   const handlePointerUp = useCallback(
     (event: React.PointerEvent<HTMLCanvasElement>) => {
+      // A fast swipe can arrive as just down/up. Apply the same slop as
+      // pointermove before deciding whether the original target was tapped.
+      camera.drag(event);
       const contact = camera.release(event.pointerId);
       if (contact) {
         const state = stateRef.current;

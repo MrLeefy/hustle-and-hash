@@ -1,3 +1,4 @@
+import { dialogFocus } from '../helpers/dialogFocus';
 import { useEffect, useRef } from 'react';
 import { VENUES } from '../../data';
 import type { SaveData, ShiftResult } from '../../types';
@@ -53,7 +54,7 @@ export function ShiftResultModal({
       )}
       <div
         className="modal-panel receipt-panel"
-        role="dialog"
+        ref={dialogFocus} role="dialog"
         aria-modal="true"
         aria-labelledby="receipt-heading"
         data-testid="modal-shift-result"

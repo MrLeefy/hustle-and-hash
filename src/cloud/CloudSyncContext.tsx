@@ -17,7 +17,7 @@ import {
 import { sanitizeSaveData } from '../storage';
 import type { SaveData } from '../types';
 import { getClerkPublishableKey, shouldEnableCloudAuth } from './authConfig';
-import { areSavesEquivalent, mergeSaveData } from './mergeSave';
+import { createSyncSession } from './syncSession';
 
 export type CloudSyncStatus = 'disabled' | 'signed_out' | 'syncing' | 'synced' | 'offline' | 'error';
 
@@ -69,7 +69,7 @@ export function useCloudSync(): CloudSyncContextValue {
 interface CloudSyncBridgeProps {
   getLocalSave: () => SaveData;
   onApplyCloudSave: (merged: SaveData) => void;
-  children: ReactNode;
+  publish: (value: CloudSyncContextValue | null) => void;
 }
 
 interface SaveApiResponse {
@@ -78,7 +78,7 @@ interface SaveApiResponse {
   error?: string;
 }
 
-function ClerkSyncBridge({ getLocalSave, onApplyCloudSave, children }: CloudSyncBridgeProps) {
+function ClerkSyncBridge({ getLocalSave, onApplyCloudSave, publish }: CloudSyncBridgeProps) {
   const { isLoaded, isSignedIn, getToken, userId } = useAuth();
   const { user } = useUser();
   const clerk = useClerk();
@@ -92,153 +92,64 @@ function ClerkSyncBridge({ getLocalSave, onApplyCloudSave, children }: CloudSync
   const onApplyCloudSaveRef = useRef(onApplyCloudSave);
   onApplyCloudSaveRef.current = onApplyCloudSave;
 
-  const syncedUserIdRef = useRef<string | null>(null);
-  const dirtySaveRef = useRef<{ save: SaveData; forceOverwrite: boolean } | null>(null);
+  const sessionRef = useRef<ReturnType<typeof createSyncSession> | null>(null);
+  const getTokenRef = useRef(getToken);
+  getTokenRef.current = getToken;
   const debounceTimerRef = useRef<number | null>(null);
-  const inFlightRef = useRef<boolean>(false);
 
-  const uploadToCloud = useCallback(
-    async (saveToPush: SaveData, forceOverwrite: boolean): Promise<boolean> => {
-      if (!isLoaded || !isSignedIn) return false;
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-        dirtySaveRef.current = { save: saveToPush, forceOverwrite };
-        setStatus('offline');
-        return false;
-      }
-
-      setStatus('syncing');
-      setErrorMessage(null);
-      try {
-        const token = await getToken();
-        if (!token) {
-          setStatus('signed_out');
-          return false;
-        }
-        const res = await fetch('/api/save', {
-          method: 'PUT',
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ save: saveToPush, forceOverwrite }),
-        });
-
-        if (!res.ok) {
-          const errPayload = (await res.json().catch(() => null)) as { error?: string } | null;
-          dirtySaveRef.current = { save: saveToPush, forceOverwrite };
-          setStatus('error');
-          setErrorMessage(errPayload?.error ?? `Cloud save failed (${res.status})`);
-          return false;
-        }
-
-        const payload = (await res.json()) as SaveApiResponse;
-        if (payload.save) {
-          const canonical = sanitizeSaveData(payload.save);
-          if (!areSavesEquivalent(canonical, getLocalSaveRef.current())) {
-            onApplyCloudSaveRef.current(canonical);
-          }
-        }
-        dirtySaveRef.current = null;
-        setLastSyncedIso(payload.updatedAt ?? new Date().toISOString());
-        setStatus('synced');
-        return true;
-      } catch {
-        dirtySaveRef.current = { save: saveToPush, forceOverwrite };
-        setStatus(typeof navigator !== 'undefined' && navigator.onLine === false ? 'offline' : 'error');
-        setErrorMessage('Offline — saved locally and will sync when back online.');
-        return false;
-      }
-    },
-    [getToken, isLoaded, isSignedIn],
-  );
-
-  const syncWithCloud = useCallback(async (): Promise<void> => {
-    if (!isLoaded || !isSignedIn || inFlightRef.current) return;
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+  const syncWithCloud = useCallback(async () => {
+    const session = sessionRef.current;
+    if (!session) return;
+    if (!navigator.onLine) {
       setStatus('offline');
       return;
     }
-
-    // If an explicit dirty write (e.g. offline progress or reset) is queued, flush it first.
-    if (dirtySaveRef.current) {
-      const pending = dirtySaveRef.current;
-      inFlightRef.current = true;
-      try {
-        await uploadToCloud(pending.save, pending.forceOverwrite);
-      } finally {
-        inFlightRef.current = false;
-      }
-      return;
-    }
-
-    inFlightRef.current = true;
     setStatus('syncing');
     setErrorMessage(null);
     try {
-      const token = await getToken();
-      if (!token) {
-        setStatus('signed_out');
-        return;
-      }
-
-      const res = await fetch('/api/save', {
-        method: 'GET',
-        headers: { Authorization: `Bearer ${token}` },
-      });
-
-      if (!res.ok) {
-        const errPayload = (await res.json().catch(() => null)) as { error?: string } | null;
-        setStatus('error');
-        setErrorMessage(errPayload?.error ?? `Cloud sync failed (${res.status})`);
-        return;
-      }
-
-      const payload = (await res.json()) as SaveApiResponse;
-      const localSave = getLocalSaveRef.current();
-
-      if (payload.save === null) {
-        // First time this Google account has synced — upload local progress right away.
-        await uploadToCloud(localSave, false);
-        return;
-      }
-
-      const remoteSave = sanitizeSaveData(payload.save);
-      const merged = mergeSaveData(localSave, remoteSave);
-
-      if (!areSavesEquivalent(merged, localSave)) {
-        onApplyCloudSaveRef.current(merged);
-      }
-
-      if (!areSavesEquivalent(merged, remoteSave)) {
-        await uploadToCloud(merged, false);
-      } else {
-        setLastSyncedIso(payload.updatedAt ?? new Date().toISOString());
-        setStatus('synced');
-      }
-    } catch {
-      setStatus(typeof navigator !== 'undefined' && navigator.onLine === false ? 'offline' : 'error');
-      setErrorMessage('Could not reach cloud save right now.');
-    } finally {
-      inFlightRef.current = false;
+      await session.sync();
+    } catch (error) {
+      if (sessionRef.current !== session) return;
+      setStatus(navigator.onLine ? 'error' : 'offline');
+      setErrorMessage(error instanceof Error ? error.message : 'Saved locally. Cloud sync will retry.');
     }
-  }, [getToken, isLoaded, isSignedIn, uploadToCloud]);
+  }, []);
 
-  // Initial sync upon signing in (or switching Google accounts).
   useEffect(() => {
-    if (!isLoaded) return;
-    if (!isSignedIn || !userId) {
-      syncedUserIdRef.current = null;
-      dirtySaveRef.current = null;
+    if (!isLoaded || !isSignedIn || !userId) {
       setStatus('signed_out');
       setLastSyncedIso(null);
       setErrorMessage(null);
       return;
     }
-
-    if (syncedUserIdRef.current !== userId) {
-      syncedUserIdRef.current = userId;
-      void syncWithCloud();
-    }
+    const session = createSyncSession({
+      local: () => getLocalSaveRef.current(),
+      apply: save => onApplyCloudSaveRef.current(save),
+      request: async (signal, write) => {
+        const token = await getTokenRef.current();
+        if (!token) throw new Error('Sign in again to sync your local save.');
+        const response = await fetch('/api/save', {
+          signal, method: write ? 'PUT' : 'GET',
+          headers: { Authorization: 'Bearer ' + token, ...(write && { 'Content-Type': 'application/json' }) },
+          body: write ? JSON.stringify(write) : undefined,
+        });
+        if (!response.ok) throw new Error('Saved locally. Cloud sync failed (' + response.status + ').');
+        const payload = await response.json() as SaveApiResponse;
+        return { ...payload, save: payload.save ? sanitizeSaveData(payload.save) : null };
+      },
+      synced: updatedAt => {
+        setLastSyncedIso(updatedAt ?? new Date().toISOString());
+        setStatus('synced');
+      },
+    });
+    sessionRef.current = session;
+    void syncWithCloud();
+    return () => {
+      if (debounceTimerRef.current !== null) window.clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+      session.close();
+      sessionRef.current = null;
+    };
   }, [isLoaded, isSignedIn, userId, syncWithCloud]);
 
   // Auto-sync when coming back online or returning to the installed PWA / tab.
@@ -265,41 +176,21 @@ function ClerkSyncBridge({ getLocalSave, onApplyCloudSave, children }: CloudSync
     };
   }, [isLoaded, isSignedIn, syncWithCloud]);
 
-  // Cleanup debounce timer on unmount.
-  useEffect(() => {
-    return () => {
-      if (debounceTimerRef.current !== null) {
-        window.clearTimeout(debounceTimerRef.current);
-      }
-    };
-  }, []);
-
-  const pushSave = useCallback(
-    (save: SaveData, opts?: { forceOverwrite?: boolean; immediate?: boolean }) => {
-      if (!isLoaded || !isSignedIn) return;
-      const forceOverwrite = opts?.forceOverwrite === true;
-      dirtySaveRef.current = { save, forceOverwrite };
-
-      if (debounceTimerRef.current !== null) {
-        window.clearTimeout(debounceTimerRef.current);
-        debounceTimerRef.current = null;
-      }
-
-      if (opts?.immediate || forceOverwrite) {
-        void uploadToCloud(save, forceOverwrite);
-        return;
-      }
-
+  const pushSave = useCallback<CloudSyncContextValue['pushSave']>((save, opts) => {
+    const session = sessionRef.current;
+    if (!session) return;
+    session.queue(save, opts?.forceOverwrite);
+    if (debounceTimerRef.current !== null) window.clearTimeout(debounceTimerRef.current);
+    debounceTimerRef.current = null;
+    if (opts?.immediate || opts?.forceOverwrite) {
+      void syncWithCloud();
+    } else {
       debounceTimerRef.current = window.setTimeout(() => {
         debounceTimerRef.current = null;
-        const latest = dirtySaveRef.current;
-        if (latest) {
-          void uploadToCloud(latest.save, latest.forceOverwrite);
-        }
+        void syncWithCloud();
       }, 650);
-    },
-    [isLoaded, isSignedIn, uploadToCloud],
-  );
+    }
+  }, [syncWithCloud]);
 
   const signInWithGoogle = useCallback(() => {
     clerk.openSignIn({
@@ -319,8 +210,8 @@ function ClerkSyncBridge({ getLocalSave, onApplyCloudSave, children }: CloudSync
       window.clearTimeout(debounceTimerRef.current);
       debounceTimerRef.current = null;
     }
-    dirtySaveRef.current = null;
-    syncedUserIdRef.current = null;
+    sessionRef.current?.close();
+    sessionRef.current = null;
     await clerk.signOut({ redirectUrl: '/' });
   }, [clerk]);
 
@@ -364,7 +255,11 @@ function ClerkSyncBridge({ getLocalSave, onApplyCloudSave, children }: CloudSync
     ],
   );
 
-  return <CloudSyncContext.Provider value={value}>{children}</CloudSyncContext.Provider>;
+  useEffect(() => {
+    publish(value);
+    return () => publish(null);
+  }, [publish, value]);
+  return null;
 }
 
 interface ErrorBoundaryProps {
@@ -438,23 +333,21 @@ export function CloudSyncProvider({
     [publishableKey, online],
   );
 
-  if (!enabled) {
-    return (
-      <CloudSyncContext.Provider value={offlineFallbackValue}>{children}</CloudSyncContext.Provider>
-    );
-  }
-
-  const fallbackTree = (
-    <CloudSyncContext.Provider value={offlineFallbackValue}>{children}</CloudSyncContext.Provider>
-  );
-
-  return (
-    <ClerkErrorBoundary fallback={fallbackTree}>
+  // Only the optional account bridge mounts/unmounts when connectivity
+  // changes. Keep the same game tree across offline, sign-in and auth errors.
+  const [bridge, publish] = useState<CloudSyncContextValue | null>(null);
+  const account = useMemo(() => enabled ? (
+    <ClerkErrorBoundary fallback={null}>
       <ClerkProvider publishableKey={publishableKey} afterSignOutUrl="/">
-        <ClerkSyncBridge getLocalSave={getLocalSave} onApplyCloudSave={onApplyCloudSave}>
-          {children}
-        </ClerkSyncBridge>
+        <ClerkSyncBridge getLocalSave={getLocalSave} onApplyCloudSave={onApplyCloudSave} publish={publish} />
       </ClerkProvider>
     </ClerkErrorBoundary>
+  ) : null, [enabled, publishableKey, getLocalSave, onApplyCloudSave]);
+
+  return (
+    <CloudSyncContext.Provider value={enabled && bridge ? bridge : offlineFallbackValue}>
+      {children}
+      {account}
+    </CloudSyncContext.Provider>
   );
 }

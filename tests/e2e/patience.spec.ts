@@ -46,10 +46,12 @@ test('A booth tap diverts Dizzy on the way to the bin and keeps both stacks @pat
   await clickStation(page, 'dish_bin');
   await waitForSnapshot(page, s => s.waitress.pos.x > 345 && s.waitress.currentTask?.actionType === 'DROP_DISH_BIN', 3500);
   await clickTable(page, 'table_1');
-  const bus = await waitForSnapshot(page, s => s.waitress.hands.length === 2, 5000);
+  // While lifting the stack the original bin stop is still queued. Check
+  // that Dizzy resumes that same trip herself after finishing the pickup.
+  const bus = await waitForSnapshot(page, s => s.waitress.hands.length === 2 &&
+    s.waitress.currentTask?.actionType === 'DROP_DISH_BIN', 5000);
   expect(bus.waitress.hands.map(h => h.kind)).toEqual(['DIRTY_DISHES', 'DIRTY_DISHES']);
   expect(bus.waitress.queueLength).toBe(0);
-  await clickStation(page, 'dish_bin');
   await waitForSnapshot(page, s => !s.waitress.hands.length, 8000);
   assertZeroRuntimeErrors(telemetry);
 });

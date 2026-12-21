@@ -1,3 +1,4 @@
+import { dialogFocus } from '../helpers/dialogFocus';
 import { patienceLossMultiplier } from '../../engine/patience';
 import { partyRoles } from '../../engine/extreme';
 import { DizzyPortrait } from '../components/WardrobePreview';
@@ -143,7 +144,7 @@ export function PreShiftModal({
     <div className="modal-backdrop" role="presentation">
       <div
         className="modal-panel clipboard-panel"
-        role="dialog"
+        ref={dialogFocus} role="dialog"
         aria-modal="true"
         aria-labelledby="preshift-heading"
         data-testid="modal-pre-shift"

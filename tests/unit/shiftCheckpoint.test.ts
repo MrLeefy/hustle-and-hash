@@ -67,6 +67,21 @@ describe('Unfinished shifts', () => {
     expect(loadShift(store)?.state.elapsedSec).toBe(0);
   });
 
+  it('keeps a damaged booth or a dangling party reference out of the renderer', () => {
+    const store = testStore();
+    for (const damage of [
+      (s: ReturnType<typeof game>) => s.tables[0].seatOffsets.pop(),
+      (s: ReturnType<typeof game>) => { s.tables[0].occupiedByPartyId = 'missing'; },
+      (s: ReturnType<typeof game>) => s.waitingQueueIds.push('missing'),
+      (s: ReturnType<typeof game>) => { s.waitress.pos.x = NaN; },
+    ]) {
+      const state = game();
+      damage(state);
+      store.setItem(SHIFT_KEY, JSON.stringify({ state }));
+      expect(loadShift(store)).toBeNull();
+    }
+  });
+
   it('prevents a stale tab from replacing or paying out a resumed or finished shift', () => {
     const store = testStore();
     const first = beginShift({ state: game() }, store);

@@ -1,3 +1,4 @@
+import { dialogFocus } from '../helpers/dialogFocus';
 import { useEffect, useRef, useState } from 'react';
 import type { GameState } from '../../types';
 import { formatObjectiveDisplay, modeLabel } from '../helpers/shiftFlow';
@@ -35,7 +36,7 @@ export function PauseModal({
     >
       <div
         className="modal-panel pause-panel"
-        role="dialog"
+        ref={dialogFocus} role="dialog"
         aria-modal="true"
         aria-labelledby="pause-heading"
         data-testid="modal-pause"

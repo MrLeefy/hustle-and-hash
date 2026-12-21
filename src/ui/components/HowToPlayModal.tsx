@@ -1,3 +1,4 @@
+import { dialogFocus } from '../helpers/dialogFocus';
 import { DizzyPortrait } from './WardrobePreview';
 import type { HatId } from '../../types';
 import { SEAT_COLOR_TOKENS } from '../../data';
@@ -27,7 +28,7 @@ export function HowToPlayModal({ onClose, hat = 'none' }: HowToPlayModalProps) {
       <div
         className="modal-panel"
         style={{ ['--modal-max-w' as string]: '720px' }}
-        role="dialog"
+        ref={dialogFocus} role="dialog"
         aria-modal="true"
         aria-labelledby="htp-heading"
         data-testid="modal-how-to-play"

@@ -11,7 +11,7 @@ import {
 import { getAudioController } from '../audio';
 import { invalidateCanvasLayers } from '../renderer/canvasLayers';
 import { DECORS, ENDLESS_LEVELS, getEndlessById, getLevelById } from '../data';
-import { persistence } from '../storage';
+import { persistence, SAVE_STORAGE_KEY } from '../storage';
 import { consumeEvents, createInitialHelperBot, createInitialState, dispatchAction } from '../engine';
 import { beginShift, clearShift, loadShift, takeUpdateResume, SHIFT_KEY, type ShiftRun } from '../storage/shiftCheckpoint';
 import type {
@@ -110,10 +110,9 @@ export function App() {
 
   const getLocalSave = useCallback(() => saveRef.current, []);
 
-  const applyCloudSave = useCallback(
+  const showSave = useCallback(
     (merged: SaveData) => {
       saveRef.current = merged;
-      persistence.saveSaveData(merged);
       setSave(merged);
       audio.setSfxMuted(merged.settings.sfxMuted);
       audio.setBgmMuted(merged.settings.bgmMuted);
@@ -122,6 +121,24 @@ export function App() {
     },
     [audio],
   );
+
+  const applyCloudSave = useCallback((merged: SaveData) => {
+    persistence.saveSaveData(merged);
+    showSave(merged);
+  }, [showSave]);
+
+  // A browser tab and the installed game can share a profile. Read the
+  // latest stored version, since a suspended tab may receive old events
+  // together. Do not echo another tab's edit back to storage or the cloud.
+  useEffect(() => {
+    const refresh = (event: StorageEvent) => {
+      if (event.key !== SAVE_STORAGE_KEY && event.key !== null) return;
+      if (event.storageArea !== window.localStorage) return;
+      showSave(persistence.loadSaveData());
+    };
+    window.addEventListener('storage', refresh);
+    return () => window.removeEventListener('storage', refresh);
+  }, [showSave]);
 
   return (
     <CloudSyncProvider getLocalSave={getLocalSave} onApplyCloudSave={applyCloudSave}>

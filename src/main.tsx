@@ -30,7 +30,10 @@ if (
   window.addEventListener('load', () => {
     navigator.serviceWorker
       .register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL, updateViaCache: 'none' })
-      .then(checkForUpdates)
+      .then(registration => {
+        // Some restricted browser profiles resolve registration with no worker.
+        if (registration) checkForUpdates(registration);
+      })
       .catch(() => {
         // Registration failure (private mode, blocked) is non-fatal: the game still runs online.
       });

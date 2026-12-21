@@ -1,3 +1,4 @@
+import { dialogFocus } from '../helpers/dialogFocus';
 import { useEffect, useSyncExternalStore } from 'react';
 import {
   detectInstallPlatform,
@@ -38,7 +39,7 @@ export function InstallGate({ onContinue }: InstallGateProps) {
   }, [install.installed, onContinue]);
 
   return (
-    <div className="install-gate" data-testid="install-gate" role="dialog" aria-modal="true" aria-label="Install Dizzys Diner">
+    <div className="install-gate" data-testid="install-gate" ref={dialogFocus} role="dialog" aria-modal="true" aria-label="Install Dizzys Diner">
       <div className="install-gate-card">
         <img className="install-gate-logo" src="/art/logo.webp" alt="" width={180} height={120} />
         <h1 className="install-gate-title">DIZZYS DINER</h1>
