@@ -186,14 +186,14 @@ export const UPGRADES: Readonly<Record<UpgradeId, UpgradeConfig>> = {
       {
         tier: 1,
         costCoins: 300,
-        title: 'Chrome Podium',
+        title: 'Double Stock',
         summary: 'Holds 2 menus; restocks in 2.5s',
         statDelta: { maxMenus: 2, restockSec: 2.5 },
       },
       {
         tier: 2,
         costCoins: 720,
-        title: 'Neon Host Stand',
+        title: 'Triple Stock',
         summary: 'Holds 3 menus; restocks in 1.5s',
         statDelta: { maxMenus: 3, restockSec: 1.5 },
       },

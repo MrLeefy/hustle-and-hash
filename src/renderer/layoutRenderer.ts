@@ -2036,97 +2036,36 @@ export function drawPodiumStation(
 ): void {
   const px = safeNum(podium.pos.x, 215);
   const py = safeNum(podium.pos.y, 330);
-  const tier = clamp(Math.floor(podium.tier), 0, 2);
 
   ctx.save();
   try {
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
+    drawShadowEllipse(ctx, px, py + 26, 24, 8, 0.24);
 
-  drawShadowEllipse(ctx, px, py + 26, 24, 8, 0.24);
-
-  if (sprite(ctx, 'props', 4, px, py - 10, 76 + tier * 4)) {
-    if (tier > 0) {
-      drawChromeBevel(ctx, px - 25, py + 14, 50, 10, 3, { ribs: 0, lineWidth: 1.8 });
-      drawChromeBevel(ctx, px - 16, py - 12, 32, 29, 4, { ribs: 1, lineWidth: 1.6 });
-      drawInkedRoundedRect(ctx, px - 11, py - 8, 22, 21, 3, {
-        fill: tier === 1 ? '#be2444' : '#007580', lineWidth: 1.5,
+    // Menu upgrades affect stock and refill time. Keep the original wooden stand.
+    if (!sprite(ctx, 'props', 4, px, py - 10, 76)) {
+      drawInkedRoundedRect(ctx, px - 18, py - 10, 36, 36, 4, {
+        fill: '#A66838',
+        highlight: '#C88D55',
+        shadow: '#734420',
+        lineWidth: 2.3,
       });
-      sprite(ctx, 'props', 11, px, py + 1, 19);
+      drawInkedRoundedRect(ctx, px - 24, py - 22, 48, 16, 4, {
+        fill: '#C88D55',
+        highlight: '#FFFFFF',
+        lineWidth: 2.2,
+      });
     }
-  } else {
-  // Pedestal body (tier 0 Wood Stand -> tier 1 Chrome Podium -> tier 2 Neon Host Stand)
-  if (tier === 0) {
-    drawInkedRoundedRect(ctx, px - 18, py - 10, 36, 36, 4, {
-      fill: '#A66838',
-      highlight: '#C88D55',
-      shadow: '#734420',
-      lineWidth: 2.3,
-    });
-  } else {
-    drawChromeBevel(ctx, px - 20, py - 12, 40, 38, 5, {
-      ribs: 2,
-      lineWidth: 2.3,
-    });
-    drawInkedRoundedRect(ctx, px - 12, py - 2, 24, 22, 3, {
-      fill: tier >= 2 ? '#1FA2A8' : '#E63946',
-      lineWidth: 1.6,
-    });
-  }
 
-  // Slanted lectern top desk
-  drawInkedRoundedRect(ctx, px - 24, py - 22, 48, 16, 4, {
-    fill: tier === 0 ? '#C88D55' : '#E6EEF2',
-    highlight: '#FFFFFF',
-    lineWidth: 2.2,
-  });
-
-  }
-  // Neon MENUS topper at tier 2
-  if (tier >= 2) {
-    drawInkedRoundedRect(ctx, px - 24, py - 56, 48, 16, 5, {
-      fill: '#1D1433',
-      stroke: '#2EC4B6',
-      lineWidth: 2,
-    });
-    ctx.fillStyle = '#FFE066';
-    ctx.font = 'bold 11px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('MENUS', px, py - 48);
-  }
-
-  // Ready folded diner menus fanned on slanted desk (0..3)
-  const ready = clamp(podium.readyMenus, 0, 3);
-  for (let i = 0; i < ready; i++) {
-    const mx = px - 11 + i * 11;
-    const my = py - 18;
-    if (sprite(ctx,'props',14,mx,my-6,20)) continue;
-    drawInkedRoundedRect(ctx, mx - 6, my - 7, 12, 14, 2, {
-      fill: '#C93B3B',
-      highlight: '#E85D5D',
-      lineWidth: 1.6,
-    });
-    ctx.fillStyle = '#FFE066';
-    ctx.font = 'bold 7.5px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('M', mx, my + 0.5);
-  }
-
-  // Restock progress radial ring
-  if (
-    podium.readyMenus < podium.maxMenus &&
-    podium.restockDuration > 0 &&
-    podium.disabledTimer <= 0
-  ) {
-    const prog = clamp(podium.restockTimer / podium.restockDuration, 0, 1);
-    drawRadialTimerRing(ctx, px, py + 12, 10, prog, {
-      fillColor: '#1FA2A8',
-      lineWidth: 3,
-    });
-  }
-
+    // Only show a timer while Pip can't take another menu.
+    if (podium.readyMenus === 0 && podium.restockDuration > 0 && podium.disabledTimer <= 0) {
+      const progress = clamp(podium.restockTimer / podium.restockDuration, 0, 1);
+      drawRadialTimerRing(ctx, px, py + 12, 10, progress, {
+        fillColor: '#1FA2A8',
+        lineWidth: 3,
+      });
+    }
   } finally {
     ctx.restore();
   }

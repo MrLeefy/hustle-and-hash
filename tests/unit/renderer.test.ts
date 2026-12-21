@@ -1,7 +1,8 @@
+import * as art from '../../src/renderer/art';
 import * as palette from '../../src/renderer/palette';
 import { describe, expect, it, vi } from 'vitest';
 import { createEffectsPool, ingestGameEvents } from '../../src/renderer/effectsRenderer';
-import { drawBoothComposite } from '../../src/renderer/layoutRenderer';
+import { drawBoothComposite, drawPodiumStation } from '../../src/renderer/layoutRenderer';
 import {
   CUSTOMER_ARCHETYPES,
   DECORS,
@@ -711,6 +712,28 @@ function createFixtureGameState(venueId: VenueId = 'hustle_hash'): GameState {
 
 describe('CanvasRenderer &  Art Modules — Exhaustive Mock-Canvas2D Verification', () => {
   const vp = computeViewport(1280, 720, 2);
+
+  it('keeps the wooden podium unchanged at every tier while menus are available', () => {
+    const state = createFixtureGameState();
+    const colors = resolveVenuePalette(state.venueId, state.decor);
+    const stand = state.stations.podium;
+    const draw = vi.spyOn(art, 'sprite').mockReturnValue(true);
+    try {
+      for (const tier of [0, 1, 2]) {
+        for (let readyMenus = 1; readyMenus <= tier + 1; ++readyMenus) {
+          const mock = createMockCanvasContext();
+          draw.mockClear();
+          drawPodiumStation(mock.ctx, { ...stand, tier, readyMenus, maxMenus: tier + 1 }, colors, 0);
+          expect(draw).toHaveBeenCalledTimes(1);
+          expect(draw).toHaveBeenCalledWith(mock.ctx, 'props', 4, stand.pos.x, stand.pos.y - 10, 76);
+          expect(mock.fillTexts).toEqual([]);
+          expect(mock.saveDepth).toBe(0);
+        }
+      }
+    } finally {
+      draw.mockRestore();
+    }
+  });
 
   it.each([2, 4, 6])('sets every place at a %i-seat booth and serves each diner', capacity => {
     const state = createFixtureGameState('moonbase_malt');
