@@ -23,10 +23,6 @@ import {
   resolvePartyMoodFlags,
 } from './characterRenderer';
 import {
-  getStaticAvoidCenters,
-  resolveQueueBadgePositions,
-} from './hitTest';
-import {
   clamp,
   clampAlpha,
   drawCoffeeMug,
@@ -34,7 +30,6 @@ import {
   drawTicketSlip,
   drawInkedRoundedRect,
   safeNum,
-  traceEllipsePath,
   traceRoundedRectPath,
   traceStarPath,
 } from './palette';
@@ -1184,88 +1179,6 @@ export function getTableShakeOffset(
     x: Math.sin(timeSec * 58) * shake.intensity * damper,
     y: Math.cos(timeSec * 44) * shake.intensity * 0.25 * damper,
   };
-}
-
-// ============================================================================
-// 2. Queued tasks. Keep the cancel buttons without drawing routes across the room.
-// ============================================================================
-
-export function drawActionQueueOverlay(
-  ctx: CanvasRenderingContext2D,
-  state: GameState,
-): void {
-  const { queue } = state.waitress;
-  if (!queue.length) return;
-  const badgePositions = resolveQueueBadgePositions(queue, getStaticAvoidCenters(state));
-  ctx.save();
-  try {
-    // Numbered cancelable queue badges 1..n using SSOT resolveQueueBadgePositions!
-    for (let i = 0; i < queue.length; i++) {
-      const task = queue[i];
-      const bPos = badgePositions[i];
-      if (!bPos) continue;
-      const bx = bPos.x;
-      const by = bPos.y;
-      const label = `${i + 1}`;
-
-      if (task.doubleTapBus) {
-        // Expanded 48x26 dual-icon Check+Bus pill ($ + miniature ceramic plate)
-        drawInkedRoundedRect(ctx, bx - 24, by - 13, 48, 26, 12, {
-          fill: '#FFB703',
-          highlight: '#FFE066',
-          lineWidth: 2.3,
-        });
-        // Queue index circle on left
-        ctx.beginPath();
-        ctx.arc(bx - 12, by, 9, 0, Math.PI * 2);
-        ctx.fillStyle = '#FFFDF7';
-        ctx.fill();
-        ctx.strokeStyle = INK_PRIMARY;
-        ctx.lineWidth = 1.6;
-        ctx.stroke();
-        ctx.fillStyle = INK_PRIMARY;
-        ctx.font = 'bold 10.5px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(label, bx - 12, by + 0.5);
-
-        // Miniature emerald $ sign
-        ctx.fillStyle = '#1B7D3C';
-        ctx.font = 'bold 11px sans-serif';
-        ctx.fillText('$', bx + 2, by + 0.5);
-
-        // Miniature ceramic plate icon
-        traceEllipsePath(ctx, bx + 14, by + 1, 6.5, 4.2);
-        ctx.fillStyle = '#FFFDF7';
-        ctx.fill();
-        ctx.strokeStyle = INK_PRIMARY;
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-      } else {
-        // Standard numbered circular gold-rimmed badge
-        ctx.beginPath();
-        ctx.arc(bx, by, 14, 0, Math.PI * 2);
-        ctx.fillStyle = '#FFB703';
-        ctx.fill();
-        ctx.strokeStyle = INK_PRIMARY;
-        ctx.lineWidth = 2.4;
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.arc(bx, by, 10.2, 0, Math.PI * 2);
-        ctx.fillStyle = '#FFFDF7';
-        ctx.fill();
-
-        ctx.fillStyle = INK_PRIMARY;
-        ctx.font = 'bold 11.5px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(label, bx, by + 0.5);
-      }
-    }
-  } finally {
-    ctx.restore();
-  }
 }
 
 // ============================================================================

@@ -1,3 +1,4 @@
+import { diningPose, type DiningPose } from './dining';
 import type { DizzyMotion } from './dizzyMotion';
 import type { DizzyReaction } from './dizzyFace';
 import { computeMoodTier } from '../engine/customers';
@@ -48,6 +49,7 @@ import {
 
 export interface PartyRenderOptions {
   destination?: TableState;
+  mealHands?: Array<{ motion: DiningPose; paint: () => void } | undefined>;
   walker?: WalkingMember;
   showColorBadges: boolean;
   monochrome?: boolean;
@@ -2621,15 +2623,6 @@ export function drawSeatedPartyMembers(
       const dir = x < 0 ? 1 : -1;
       const shoulderX = table.pos.x + x;
       const seatY = table.pos.y + y;
-      const bench = SEAT_COLOR_TOKENS[color];
-      const seatLeft = shoulderX - 21;
-      // Backrest, piping and padded edge below the guest's weight.
-      drawInkedRoundedRect(ctx, seatLeft, seatY - 19, 42, 48, 9, {
-        fill: bench.fill, shadow: '#652236', highlight: '#fff0cc', lineWidth: 2,
-      });
-      drawInkedRoundedRect(ctx, seatLeft, seatY + 13, 42, 18, 7, {
-        fill: bench.fill, shadow: '#652236', highlight: '#ffedc9', lineWidth: 2,
-      });
       drawShadowEllipse(ctx, shoulderX, seatY + 19, 17, 4, .35);
       ctx.save();
       try {
@@ -2637,8 +2630,20 @@ export function drawSeatedPartyMembers(
         ctx.lineJoin = 'round';
         ctx.translate(shoulderX, seatY + 47 * FIGURE_SCALE);
         ctx.scale(dir * FIGURE_SCALE, FIGURE_SCALE);
-        guestFigure(ctx, guest, index, color, timeSec + index * (party.members ? .23 : .045), true,
-          ARCHETYPE_STYLES[guest.archetype].skin, angry);
+        const motion = diningPose(table, party, index);
+        const grip = guestFigure(ctx, guest, index, color, timeSec + index * (party.members ? .23 : .045), true,
+          ARCHETYPE_STYLES[guest.archetype].skin, angry, motion);
+        if (motion && grip && opts.mealHands) {
+          const paint = () => {
+            ctx.save();
+            try {
+              ctx.translate(shoulderX, seatY + 47 * FIGURE_SCALE);
+              ctx.scale(dir * FIGURE_SCALE, FIGURE_SCALE);
+              grip();
+            } finally { ctx.restore(); }
+          };
+          opts.mealHands[index] = { motion, paint };
+        }
         if (angry) drawSteamWisps(ctx, -17, -90, timeSec * 1000, 2, 1.1);
       } finally { ctx.restore(); }
       if (opts.showColorBadges) {

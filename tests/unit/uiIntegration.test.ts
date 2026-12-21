@@ -147,14 +147,13 @@ describe('M5 UI Integration — URL ?seed= Parsing', () => {
   });
 });
 
-describe('M5 UI Integration — Complete 15-Kind HitTarget -> GameAction Mapping', () => {
+describe('M5 UI Integration — Complete 14-Kind HitTarget -> GameAction Mapping', () => {
   it('marks waiting_party as draggable and all other 14 kinds as immediate pointerdown targets', () => {
     const allKinds: InteractiveBoundKind[] = [
       'boss_attack',
       'paparazzi',
       'jinx_escaping',
       'rocket_warning',
-      'queue_badge',
       'spill',
       'pass_slot',
       'order_wheel',
@@ -171,7 +170,7 @@ describe('M5 UI Integration — Complete 15-Kind HitTarget -> GameAction Mapping
     }
   });
 
-  it('exhaustively maps all 15 HitTarget kinds to exact GameAction variants', () => {
+  it('exhaustively maps all 14 HitTarget kinds to exact GameAction variants', () => {
     const state = makeFreshState();
     const pos = { x: 400, y: 300 };
 
@@ -191,10 +190,6 @@ describe('M5 UI Integration — Complete 15-Kind HitTarget -> GameAction Mapping
       {
         hit: { kind: 'rocket_warning', id: 'rw_2', worldPos: pos },
         expected: { type: 'TAP_ROCKET_WARNING', rocketId: 'rw_2' },
-      },
-      {
-        hit: { kind: 'queue_badge', id: 'queue_badge_1', slotIndex: 1, worldPos: pos },
-        expected: { type: 'CANCEL_QUEUE_INDEX', index: 1 },
       },
       {
         hit: { kind: 'spill', id: 'spill_3', worldPos: pos },
@@ -243,11 +238,7 @@ describe('M5 UI Integration — Complete 15-Kind HitTarget -> GameAction Mapping
       expect(res.action).toEqual(c.expected);
     }
 
-    // Missing slotIndex on queue_badge / pass_slot safely produces null
-    expect(
-      mapHitTargetToAction(state, { kind: 'queue_badge', id: 'queue_badge_x', worldPos: pos }, 1000, null)
-        .action,
-    ).toBeNull();
+    // Missing slotIndex on pass_slot safely produces null
     expect(
       mapHitTargetToAction(state, { kind: 'pass_slot', id: 'pass_slot_x', worldPos: pos }, 1000, null)
         .action,
@@ -336,15 +327,12 @@ describe('M5 UI Integration — Complete 15-Kind HitTarget -> GameAction Mapping
     const base = advanceUntilWaitingParty(makeFreshState());
     const waitingId = base.waitingQueueIds[0];
 
-    // Right-click queue_badge cancels that specific index
-    expect(
-      mapRightClickToAction(base, {
-        kind: 'queue_badge',
-        id: 'queue_badge_0',
-        slotIndex: 0,
-        worldPos: { x: 300, y: 300 },
-      }),
-    ).toEqual({ type: 'CANCEL_QUEUE_INDEX', index: 0 });
+    const busy = dispatchAction(dispatchAction(dispatchAction(base, { type: 'TAP_COFFEE_STATION' }),
+      { type: 'TAP_PODIUM' }), { type: 'TAP_WAITING_PARTY', partyId: waitingId });
+    const podium = { kind: 'podium' as const, id: 'podium', worldPos: { x: 300, y: 300 } };
+    expect(busy.waitress.queue[0]?.targetId).toBe('podium');
+    expect(mapRightClickToAction(busy, podium)).toEqual({ type: 'CANCEL_QUEUE_INDEX', index: 0 });
+    expect(mapHitTargetToAction(busy, podium, 1000, null).action).toEqual({ type: 'TAP_PODIUM' });
 
     // Right-click with selectedPartyId deselects when queue empty
     const selected = dispatchAction(base, { type: 'SELECT_WAITING_PARTY', partyId: waitingId });
@@ -419,7 +407,7 @@ describe('M5 UI Integration — Complete 15-Kind HitTarget -> GameAction Mapping
 });
 
 describe('M5 UI Integration — Drag-and-Drop Direct Booth Resolution', () => {
-  it('bypasses overlapping spills & queue_badges when resolving table drop target', () => {
+  it('bypasses overlapping spills & queued tasks when resolving table drop target', () => {
     const base = advanceUntilWaitingParty(makeFreshState());
     const table = base.tables[0];
     const waitingId = base.waitingQueueIds[0];

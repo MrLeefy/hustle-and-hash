@@ -26,7 +26,7 @@ export function TutorialToast({ toast, onDismiss }: TutorialToastProps) {
           aria-label="Dismiss tip"
           onClick={onDismiss}
         >
-          ×
+          Hide
         </button>
       </div>
     </div>

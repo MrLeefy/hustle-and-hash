@@ -34,7 +34,7 @@ export type KeyMappingResult = GameAction | 'TOGGLE_MUTE' | null;
 
 /**
  * Targets that fire immediately on pointerdown (all targets except draggable waiting parties).
- * Firing fast targets (boss_attack, paparazzi, jinx_escaping, rocket_warning, queue_badge) on
+ * Firing fast targets (boss_attack, paparazzi, jinx_escaping, rocket_warning) on
  * pointerdown prevents moving entities from escaping before pointerup.
  */
 export function isImmediateHitKind(kind: InteractiveBoundKind): boolean {
@@ -64,8 +64,8 @@ export function hasExceededDragThreshold(
 
 /**
  * Direct table-rect hit lookup for drag-and-drop hover/drop resolution.
- * Intentionally bypasses `hitTestWorld` so higher-priority hazards/badges (`spill`,
- * `queue_badge`, `rocket_warning`) never shadow a booth underneath a dragged party!
+ * Intentionally bypasses `hitTestWorld` so higher-priority hazards (`spill`,
+ * `rocket_warning`) never shadow a booth underneath a dragged party!
  */
 export function findTableAtWorldPos(state: GameState, worldPos: Vec2, partyId = state.selectedPartyId): string | null {
   if (
@@ -147,12 +147,11 @@ export function resolvePartyDropAction(
 }
 
 /**
- * Exhaustively maps all 15 `HitTarget` kinds (plus `null` empty-floor clicks) to exact `GameAction`s.
+ * Exhaustively maps all 14 `HitTarget` kinds (plus `null` empty-floor clicks) to exact `GameAction`s.
  * Enforces:
  * - Tap-to-seat (`SEAT_PARTY`) when `state.selectedPartyId !== null` and a booth is tapped.
  * - original double-tap Check+Bus (`<= 320ms`) on `READY_FOR_CHECK` tables.
  * - Instant non-disruptive interrupts (`boss_attack`, `paparazzi`, `jinx_escaping`).
- * - Exact 0-based `queue_badge` cancel index.
  */
 export function mapHitTargetToAction(
   state: GameState,
@@ -192,15 +191,6 @@ export function mapHitTargetToAction(
     case 'rocket_warning':
       return {
         action: { type: 'TAP_ROCKET_WARNING', rocketId: hit.id },
-        nextTableTap: null,
-      };
-
-    case 'queue_badge':
-      if (typeof hit.slotIndex !== 'number' || hit.slotIndex < 0) {
-        return { action: null, nextTableTap: null };
-      }
-      return {
-        action: { type: 'CANCEL_QUEUE_INDEX', index: hit.slotIndex },
         nextTableTap: null,
       };
 
@@ -322,17 +312,19 @@ export function mapHitTargetToAction(
 
 /**
  * Right-click convenience handler on the gameplay canvas:
- * cancels clicked queue badge, else cancels last queued task, else deselects selected waiting party.
+ * undo the latest task at a station, fall back to the last task, or deselect a party.
  */
 export function mapRightClickToAction(
   state: GameState,
   hit: HitTarget | null,
 ): GameAction | null {
-  if (hit?.kind === 'queue_badge' && typeof hit.slotIndex === 'number' && hit.slotIndex >= 0) {
-    return { type: 'CANCEL_QUEUE_INDEX', index: hit.slotIndex };
-  }
-  if (state.waitress.queue.length > 0) {
-    return { type: 'CANCEL_QUEUE_INDEX', index: state.waitress.queue.length - 1 };
+  const queue = state.waitress.queue;
+  if (queue.length) {
+    // Desktop undo uses the real station or table. Ordinary taps always go to the floor plan.
+    for (let i = queue.length - 1; hit && i >= 0; i--) {
+      if (queue[i].targetId === hit.id) return { type: 'CANCEL_QUEUE_INDEX', index: i };
+    }
+    return { type: 'CANCEL_QUEUE_INDEX', index: queue.length - 1 };
   }
   if (state.selectedPartyId !== null) {
     return { type: 'SELECT_WAITING_PARTY', partyId: null };

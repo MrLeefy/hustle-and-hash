@@ -441,7 +441,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     assertZeroExternalAudioRequests(telemetry);
   });
 
-  test('T1-09 Multi-step Action Queue badges & Double-Tap Check+Bus shortcut (empty hands)', async ({ page }) => {
+  test('T1-09 Multi-step Action Queue without markers & Double-Tap Check+Bus shortcut (empty hands)', async ({ page }) => {
     test.setTimeout(45_000);
     const telemetry = attachTelemetry(page);
     await openGame(page, { seed: 1009, clearStorage: true });
@@ -481,8 +481,8 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
       'Dizzy queueLength >= 2',
     );
     expect(queuedSnap.waitress.queueLength).toBeGreaterThanOrEqual(2);
-    const queueBadges = (await getBounds(page)).filter((b) => b.kind === 'queue_badge');
-    expect(queueBadges.length).toBeGreaterThanOrEqual(1);
+    const queueBadges = (await getBounds(page)).filter((b) => b.id.startsWith('queue_badge_'));
+    expect(queueBadges).toHaveLength(0);
 
     // Speed up to 1.5x, let queue drain cleanly, then explicitly empty any held items at Dish Bin
     await ensureSpeed15x(page);

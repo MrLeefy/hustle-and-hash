@@ -1,3 +1,4 @@
+import { diningPose, placeAt } from '../../src/renderer/dining';
 import * as art from '../../src/renderer/art';
 import * as palette from '../../src/renderer/palette';
 import { describe, expect, it, vi } from 'vitest';
@@ -733,6 +734,59 @@ describe('CanvasRenderer &  Art Modules — Exhaustive Mock-Canvas2D Verificatio
     } finally {
       draw.mockRestore();
     }
+  });
+
+  it('alternates two-handed burger bites with individual fries and leaves a finished plate', () => {
+    const table = createFixtureGameState().tables[0];
+    const party = createPartyFixture({ state: 'EATING', stateDuration: 6, orderedDishId: 'gs_cheeseburger' });
+    const at = (p: number) => diningPose(table, { ...party, eatProgress: p }, 0)!;
+    expect(at(0)).toMatchObject({ style: 'both', stage: 0, lift: 0, gather: 0 });
+    expect(at(.11)).toMatchObject({ style: 'both', lift: 1, gather: 1 });
+    expect(at(.32)).toMatchObject({ style: 'fry', take: 1 });
+    expect(at(.39)).toMatchObject({ style: 'fry', take: 0 });
+    expect(at(.61)).toMatchObject({ style: 'both', lift: 1 });
+    expect(at(.61).portion).toBeLessThan(at(.11).portion);
+    expect(at(1)).toMatchObject({ stage: 3, lift: 0 });
+  });
+
+  it('uses the individual order and actual row for each served Hard guest', () => {
+    const table = createFixtureGameState('moonbase_malt').tables.find(t => t.capacity === 6)!;
+    const dishes = ['gs_cheeseburger', 'ds_clam_chowder', 'gs_pancakes', 'rd_saturn_rings', 'ds_grilled_shrimp', 'diner_coffee'];
+    const party = createPartyFixture({
+      size: 6, state: 'EATING', stateDuration: 6, eatProgress: .09,
+      members: dishes.map(dishId => ({ archetype: 'poppy', hearts: 3, maxHearts: 3, dislikesBooth: false, meal: 'served', dishId })),
+    });
+    const poses = dishes.map((_, i) => diningPose(table, party, i)!);
+    expect(poses.map(p => p.style)).toEqual(['both', 'spoon', 'fork', 'pinch', 'skewer', 'cup']);
+    expect(new Set(poses.map(p => p.lift)).size).toBeGreaterThan(2);
+    for (const [i, off] of table.seatOffsets.entries()) {
+      const plate = placeAt(table, i);
+      expect(Math.sign(plate.x)).toBe(Math.sign(off.x));
+      expect(Math.sign(plate.y + 2)).toBe(Math.sign(off.y));
+    }
+    party.members![2].meal = 'ordered';
+    expect(diningPose(table, party, 2)).toBeUndefined();
+    expect(diningPose(table, { ...party, state: 'READY_FOR_CHECK' }, 0)).toBeUndefined();
+  });
+
+  it('keeps bites in sync through the full menu, including coffee and a shared snack', () => {
+    const table = createFixtureGameState().tables[0];
+    for (const dish of [...Object.keys(DISHES), 'diner_coffee']) {
+      const guest = createPartyFixture({ state: 'EATING', stateDuration: 5, orderedDishId: dish });
+      let previous = 0;
+      for (let tick = 0; tick <= 120; tick++) {
+        const pose = diningPose(table, { ...guest, eatProgress: tick / 120 }, 1)!;
+        expect(pose.stage).toBeGreaterThanOrEqual(previous);
+        expect(pose.lift).toBeGreaterThanOrEqual(0);
+        expect(pose.lift).toBeLessThanOrEqual(1);
+        previous = pose.stage;
+      }
+      expect(previous).toBe(3);
+    }
+    const group = createPartyFixture({ state: 'EATING', stateDuration: 6, eatProgress: .85,
+      snackServed: true, snackRequestedDishId: 'rd_moon_donut' });
+    expect(diningPose(table, group, 0)?.style).toBe('pinch');
+    expect(diningPose(table, group, 1)?.food).toBe('cheeseburger');
   });
 
   it.each([2, 4, 6])('sets every place at a %i-seat booth and serves each diner', capacity => {

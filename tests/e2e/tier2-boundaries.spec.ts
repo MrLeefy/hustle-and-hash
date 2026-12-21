@@ -21,7 +21,6 @@ import {
   dragSeatParty,
   ensureSpeed15x,
   findBound,
-  findQueueBadgeBound,
   getBounds,
   getSnapshot,
   goToVenueMap,
@@ -610,7 +609,7 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     assertZeroExternalAudioRequests(telemetry);
   });
 
-  test('T2-11 Action Queue max capacity (8), queue badge cancel & Dish Bin unwanted-item discard', async ({ page }) => {
+  test('T2-11 Action Queue max capacity (8), desktop undo & Dish Bin unwanted-item discard', async ({ page }) => {
     test.setTimeout(60_000);
     const telemetry = attachTelemetry(page);
     await openGame(page, { seed: 2011, clearStorage: true });
@@ -658,7 +657,7 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
       return targets;
     };
 
-    // Phase A: Exact-ID queue_badge cancellation on a strictly unique-target queue (zero overlapping/shadowed badges)
+    // Phase A checks that right-clicking a station removes its exact queued task.
     await prepareMenuHeldAtPodium();
     const uniqueTargets = await resolveFourStations();
     for (const target of uniqueTargets) {
@@ -670,16 +669,16 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
       (s) => s.waitress.queue.length >= 2,
       2_000,
       30,
-      'unique-target Dizzy queue populated for badge cancellation',
+      'Dizzy has at least two queued station tasks',
     );
     expect(preCancel.waitress.queue.length).toBeGreaterThanOrEqual(2);
 
     const boundsForCancel = await getBounds(page);
     const lastIdx = preCancel.waitress.queue.length - 1;
     const lastQueuedId = preCancel.waitress.queue[lastIdx]!.id;
-    const badge = findQueueBadgeBound(boundsForCancel, lastIdx, lastQueuedId);
-    expect(badge).toBeDefined();
-    await clickBound(page, badge!);
+    expect(boundsForCancel.some((b) => b.id.startsWith('queue_badge_'))).toBe(false);
+    const lastTarget = uniqueTargets[uniqueTargets.length - 1]!;
+    await page.mouse.click(lastTarget.cx, lastTarget.cy, { button: 'right' });
 
     const postCancel = await waitForSnapshot(
       page,
@@ -688,7 +687,7 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
         s.waitress.currentTask?.id !== lastQueuedId,
       4_000,
       60,
-      'queue badge cancel removes targeted queued task',
+      'desktop undo removes targeted queued task',
     );
     expect(postCancel.waitress.queue.some((q) => q.id === lastQueuedId)).toBe(false);
     expect(postCancel.waitress.currentTask?.id).not.toBe(lastQueuedId);
@@ -760,9 +759,20 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
   test('T2-12 Kitchen Pass full backpressure (4/4 full, 5th holding_ready, zero burnt food)', async ({ page }) => {
     test.setTimeout(90_000);
     const telemetry = attachTelemetry(page);
-    await seedProfile(page, ALL_VENUES_PATCH, { seed: 2012 });
-    // lagoon_luau_1 (Tier 0: 4 pass slots, 5 tables: 2,2,4,4,6; Waves 1-5 sizes: 2,4,2,2,6)
-    await launchLevel(page, 'lagoon_luau_1', { speed15x: true });
+    // Opening shifts have just four booths. The first five parties on
+    // Lagoon 12 all order cooked meals and can occupy separate booths.
+    const completeLevels = { ...ALL_VENUES_PATCH.completeLevels };
+    for (let i = 6; i < 12; i++) completeLevels['lagoon_luau_' + i] = { stars: 2, score: 8000 };
+    // Keep the first guests at their booths while deliberately ignoring their
+    // plates. Leave the heat lamp at its original four-slot capacity.
+    await seedProfile(page, {
+      ...ALL_VENUES_PATCH, completeLevels, coins: 80,
+      upgradesByVenue: { lagoon_luau: { plush_booths: 3, stove_grill: 3, waitress_shoes: 3 } },
+    }, { seed: 2012 });
+    await launchLevel(page, 'lagoon_luau_12', { speed15x: true, boosts: ['patient_people'] });
+    const opening = await getSnapshot(page);
+    expect(opening.tables.length).toBeGreaterThanOrEqual(5);
+    expect(opening.kitchen.passSlots).toHaveLength(4);
 
     // Seat all 5 waves and drop all 5 orders WITHOUT picking up any plated dishes from Kitchen Pass
     const backpressureRes = await playShiftUntil(

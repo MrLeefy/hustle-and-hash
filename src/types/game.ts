@@ -388,8 +388,7 @@ export type InteractiveBoundKind =
   | 'jinx_escaping'
   | 'paparazzi'
   | 'boss_attack'
-  | 'rocket_warning'
-  | 'queue_badge';
+  | 'rocket_warning';
 
 export interface InteractiveBound {
   id: string;

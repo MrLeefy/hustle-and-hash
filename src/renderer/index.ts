@@ -12,11 +12,8 @@ export {
 
 export {
   getInteractiveBounds,
-  getQueueBadgeWorldPos,
-  getStaticAvoidCenters,
   getWorldInteractiveEntries,
   hitTestWorld,
-  resolveQueueBadgePositions,
 } from './hitTest';
 export type { WorldHitEntry } from './hitTest';
 
@@ -80,7 +77,6 @@ export type { BoothSeatVisualMap } from './layoutRenderer';
 
 export {
   createEffectsPool,
-  drawActionQueueOverlay,
   drawEffectsPool,
   drawHeartMeters,
   drawPowerOutageVignette,

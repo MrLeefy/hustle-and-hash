@@ -705,7 +705,7 @@ test.describe('Tier 5 — Adversarial Hardening & Edge Resilience (@tier5)', () 
     assertZeroExternalAudioRequests(telemetry);
   });
 
-  test('T5-09 Live lagoon_luau_2 causal queue pruning on badge #1 cancel/re-queue AND Dish Bin menu-discard tap-to-seat', async ({
+  test('T5-09 Live lagoon_luau_2 causal queue pruning on menu pickup cancel/re-queue AND Dish Bin menu-discard tap-to-seat', async ({
     page,
   }) => {
     test.setTimeout(75_000);
@@ -730,7 +730,7 @@ test.describe('Tier 5 — Adversarial Hardening & Edge Resilience (@tier5)', () 
       (p) => p.archetype === 'mopsy' && p.blueHearts && isReadyInLine(p),
     )!;
 
-    // ── Flow (a): Busy Dizzy (coffee_station) -> queue podium + mopsy -> cancel badge #1 -> re-queue cures Mopsy ──
+    // ── Flow (a): Busy Dizzy (coffee_station) -> queue podium + mopsy -> cancel menu pickup -> re-queue cures Mopsy ──
     const coffeeBound = await waitForEntityBound(page, 'coffee_station', 'coffee_station');
     const podiumBound = await waitForEntityBound(page, 'podium', 'podium');
     const mopsyBound = await waitForEntityBound(page, 'waiting_party', mopsy.id);
@@ -753,13 +753,9 @@ test.describe('Tier 5 — Adversarial Hardening & Edge Resilience (@tier5)', () 
     );
     expect(queuedSnap.waitress.queueLength).toBe(2);
 
-    // Click queue badge #1 (queueIndex === 0 -> PICK_UP_MENU) to cancel it
-    const badge1 = (await getBounds(page)).find(
-      (b) => b.kind === 'queue_badge' && b.meta?.queueIndex === 0,
-    );
-    expect(badge1).toBeDefined();
-    expect(badge1!.meta?.actionType).toBe('PICK_UP_MENU');
-    await clickBound(page, badge1!);
+    // Only an explicit secondary click on the podium undoes the queued menu.
+    expect(queuedSnap.waitress.queue[0]?.targetId).toBe(podiumBound.id);
+    await page.mouse.click(podiumBound.cx, podiumBound.cy, { button: 'right' });
 
     // Orphaned DELIVER_MENU(mopsy) MUST disappear immediately (queueLength === 0)
     const afterCancelSnap = await waitForSnapshot(
@@ -767,7 +763,7 @@ test.describe('Tier 5 — Adversarial Hardening & Edge Resilience (@tier5)', () 
       (s) => s.waitress.queueLength === 0,
       4_000,
       40,
-      'Cancelling badge #1 immediately pruned orphaned DELIVER_MENU(mopsy)',
+      'Cancelling menu pickup immediately pruned orphaned DELIVER_MENU(mopsy)',
     );
     expect(afterCancelSnap.waitress.queueLength).toBe(0);
     expect(afterCancelSnap.waitress.queue).toEqual([]);

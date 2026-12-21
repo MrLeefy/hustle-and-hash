@@ -12,11 +12,8 @@ import {
   clientToWorld,
   computeViewport,
   getInteractiveBounds,
-  getQueueBadgeWorldPos,
-  getStaticAvoidCenters,
   getWorldInteractiveEntries,
   hitTestWorld,
-  resolveQueueBadgePositions,
 } from '../../src/renderer';
 import type {
   CanvasRectLike,
@@ -290,8 +287,8 @@ function createFixtureState(venueId: VenueId = 'moonbase_malt'): GameState {
   };
 }
 
-describe('hitTest.ts — All 15 InteractiveBoundKinds, Priorities & SSOT Symmetry', () => {
-  it('covers all 15 distinct InteractiveBoundKind targets with exact center hit-test symmetry', () => {
+describe('hitTest.ts — All 14 InteractiveBoundKinds, Priorities & SSOT Symmetry', () => {
+  it('covers all 14 distinct InteractiveBoundKind targets with exact center hit-test symmetry', () => {
     const state = createFixtureState('moonbase_malt');
     state.parties.push(
       createPartyFixture({
@@ -361,7 +358,6 @@ describe('hitTest.ts — All 15 InteractiveBoundKinds, Priorities & SSOT Symmetr
       'paparazzi',
       'jinx_escaping',
       'rocket_warning',
-      'queue_badge',
       'spill',
       'pass_slot',
       'order_wheel',
@@ -494,7 +490,7 @@ describe('hitTest.ts — All 15 InteractiveBoundKinds, Priorities & SSOT Symmetr
     expect(hitTestWorld(state, pt.x, pt.y)?.kind).toBe('rocket_warning');
 
     state.hazards.rocketWarnings = [];
-    expect(hitTestWorld(state, pt.x, pt.y)?.kind).toBe('queue_badge');
+    expect(hitTestWorld(state, pt.x, pt.y)?.kind).toBe('spill');
 
     state.waitress.queue = [];
     expect(hitTestWorld(state, pt.x, pt.y)?.kind).toBe('spill');
@@ -574,19 +570,16 @@ describe('hitTest.ts — All 15 InteractiveBoundKinds, Priorities & SSOT Symmetr
     expect(hitTestWorld(state, 640, 400)?.id).toBe('spill_stink');
     state.hazards.spills = [];
 
-    // Two overlapping queue badges: highest index wins on overlap midpoint, while both fanned centers stay individually clickable!
+    // Repeated jobs must never intercept a tap at their shared destination.
+    const original = hitTestWorld(state, 600, 460);
     state.waitress.queue.push(
       { id: 'q0', actionType: 'TAKE_ORDER', targetId: 'table_1', targetPos: { x: 600, y: 460 } },
       { id: 'q1', actionType: 'DELIVER_FOOD', targetId: 'table_1', targetPos: { x: 600, y: 460 } },
     );
-    const pos0 = getQueueBadgeWorldPos(state.waitress.queue, 0);
-    const pos1 = getQueueBadgeWorldPos(state.waitress.queue, 1);
-    expect(hitTestWorld(state, pos0.x, pos0.y)?.slotIndex).toBe(0);
-    expect(hitTestWorld(state, pos1.x, pos1.y)?.slotIndex).toBe(1);
-    expect(hitTestWorld(state, (pos0.x + pos1.x) / 2, pos0.y)?.slotIndex).toBe(1);
+    expect(hitTestWorld(state, 600, 460)).toEqual(original);
   });
 
-  it('respects conditional visibility, passSlot caps, shielded rockets, waiting party predicates & queue badge non-occlusion', () => {
+  it('respects conditional visibility, passSlot caps, shielded rockets, waiting party predicates & queue non-occlusion', () => {
     const gs = createFixtureState('hustle_hash');
     const gsKinds = new Set(getWorldInteractiveEntries(gs).map((e) => e.kind));
     expect(gsKinds.has('snack_station')).toBe(false);
@@ -635,7 +628,7 @@ describe('hitTest.ts — All 15 InteractiveBoundKinds, Priorities & SSOT Symmetr
       .map((e) => e.id);
     expect(waitingIds).toEqual(['p_wait', 'p_blue']);
 
-    // Queue badge placed at table_1.servicePos does NOT occlude table_1 center
+    // Job at table_1.servicePos does NOT occlude table_1 center
     gs.waitress.queue.push({
       id: 'q_t1',
       actionType: 'TAKE_ORDER',
@@ -645,8 +638,10 @@ describe('hitTest.ts — All 15 InteractiveBoundKinds, Priorities & SSOT Symmetr
     expect(
       hitTestWorld(gs, gs.tables[0].pos.x, gs.tables[0].pos.y)?.kind,
     ).toBe('table');
-    const bPos = getQueueBadgeWorldPos(gs.waitress.queue, 0);
-    expect(hitTestWorld(gs, bPos.x, bPos.y)?.kind).toBe('queue_badge');
+    const { x, y } = gs.tables[0].servicePos;
+    const tap = hitTestWorld(gs, x, y);
+    gs.waitress.queue = [];
+    expect(hitTestWorld(gs, x, y)).toEqual(tap);
   });
 
   it('maintains SSOT symmetry across desktop, mobile landscape, mobile portrait, ultrawide & offset canvasRect and rejects letterbox/NaN points', () => {
@@ -678,27 +673,14 @@ describe('hitTest.ts — All 15 InteractiveBoundKinds, Priorities & SSOT Symmetr
     expect(hitTestWorld(state, 640, Number.POSITIVE_INFINITY)).toBeNull();
   });
 
-  it('prevents badge-behind-badge and static station/table center occlusion across ALL 8-action duplicate, mixed, near-duplicate, and edge queues', () => {
+  it('preserves tap targets and static station/table centers across ALL 8-action duplicate, mixed, near-duplicate, and edge queues', () => {
     const assertQueueClean = (state: GameState, label: string): void => {
-      const avoid = getStaticAvoidCenters(state);
-      const badgePositions = resolveQueueBadgePositions(state.waitress.queue, avoid);
-      expect(badgePositions, label).toHaveLength(state.waitress.queue.length);
-
-      // Every badge center must resolve strictly to its exact queue_badge_i
-      for (let i = 0; i < state.waitress.queue.length; i++) {
-        const bp = badgePositions[i];
-        expect(bp.x, `${label} badge ${i} x min`).toBeGreaterThanOrEqual(MIN_HITBOX_SIZE / 2);
-        expect(bp.x, `${label} badge ${i} x max`).toBeLessThanOrEqual(WORLD_WIDTH - MIN_HITBOX_SIZE / 2);
-        expect(bp.y, `${label} badge ${i} y min`).toBeGreaterThanOrEqual(HUD_SAFE_TOP_Y + MIN_HITBOX_SIZE / 2);
-        expect(bp.y, `${label} badge ${i} y max`).toBeLessThanOrEqual(WORLD_HEIGHT - MIN_HITBOX_SIZE / 2);
-
-        const single = getQueueBadgeWorldPos(state.waitress.queue, i, avoid);
-        expect(single).toEqual(bp);
-
-        const hit = hitTestWorld(state, bp.x, bp.y);
-        expect(hit?.kind, `${label} badge ${i} kind`).toBe('queue_badge');
-        expect(hit?.id, `${label} badge ${i} id`).toBe(`queue_badge_${i}`);
-        expect(hit?.slotIndex, `${label} badge ${i} slotIndex`).toBe(i);
+      const idle = { ...state, waitress: { ...state.waitress, queue: [] } };
+      expect(getWorldInteractiveEntries(state), label).toEqual(getWorldInteractiveEntries(idle));
+      for (const { targetPos: { x, y } } of state.waitress.queue) {
+        for (const dx of [-24, 0, 24]) {
+          expect(hitTestWorld(state, x + dx, y), label).toEqual(hitTestWorld(idle, x + dx, y));
+        }
       }
 
       // Every static station, pass slot, waiting party & table center must remain 100% unoccluded
@@ -848,7 +830,7 @@ describe('hitTest.ts — All 15 InteractiveBoundKinds, Priorities & SSOT Symmetr
       assertQueueClean(state, sc.name);
     }
 
-    // 5. Queue badge placed at EVERY station & table servicePos across all 3 venues never occludes its parent
+    // 5. Job at EVERY station & table servicePos across all 3 venues never occludes its parent
     for (const venueId of ['hustle_hash', 'lagoon_luau', 'moonbase_malt'] as VenueId[]) {
       const state = createFixtureState(venueId);
       const st = VENUE_LAYOUTS[venueId].stations;

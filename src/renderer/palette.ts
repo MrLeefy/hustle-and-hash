@@ -1135,6 +1135,9 @@ export function drawCoffeeMug(
 }
 
 export interface DishIllustrationOptions {
+  inHand?: boolean;
+  /** Plate side nearest the guest, -1 on the left or 1 on the right. */
+  fries?: number;
   withPlate?: boolean;
   biteStage?: 0 | 1 | 2 | 3;
   timeMs?: number;
@@ -1151,6 +1154,10 @@ const dishCells = [
   'astro_burger', 'cosmic_ribs', 'saturn_rings', 'meteorite_sundae',
   'key_lime_tart', 'pretzel_bites', 'star_parfait', 'moon_donut',
 ];
+
+export function drawFoodArt(ctx: CanvasRenderingContext2D, key: string, x: number, y: number, width: number) {
+  return sprite(ctx, 'plates', dishCells.indexOf(key), x, y, width);
+}
 
 export function drawDishIllustration(
   ctx: CanvasRenderingContext2D,
@@ -1220,13 +1227,30 @@ export function drawDishIllustration(
       return;
     }
 
+    if (opts?.fries) {
+      for (let i = 0; i < 4 - biteStage; i++) {
+        const x = (12 - i * 3) * opts.fries;
+        const y = 4 + (i % 2) * 2;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + (i * 2 - 3) * opts.fries, y - 10);
+        ctx.lineWidth = 4.4;
+        ctx.strokeStyle = '#7d361d';
+        ctx.stroke();
+        ctx.lineWidth = 2.55;
+        ctx.strokeStyle = '#ffcf49';
+        ctx.stroke();
+      }
+    }
+    if (opts?.inHand) return;
+
     // Bite scaling for stages 1 (75%) and 2 (45%)
     const foodScale = biteStage === 1 ? 0.78 : biteStage === 2 ? 0.54 : 1;
     ctx.save();
     try {
       ctx.scale(foodScale, foodScale);
 
-      if (!sprite(ctx, 'plates', dishCells.indexOf(key), 0, -4, 35)) switch (key) {
+      if (!drawFoodArt(ctx, key, 0, -4, 35)) switch (key) {
     case 'cheeseburger': {
       // Golden fries peeking at right
       ctx.fillStyle = '#FFD166';

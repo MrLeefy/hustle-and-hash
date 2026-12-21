@@ -1,3 +1,5 @@
+import { diningPose, placeAt, servingSize, snackAt } from './dining';
+import { drawBenches, drawDiningSurface, placeSetting } from './boothArt';
 import { platePose } from './platePose';
 import { artwork, glint, roomPainting, sprite, streetScene } from './art';
 import {
@@ -31,20 +33,19 @@ import {
   drawChefUpperBody,
   drawWaitress,
   drawSeatedPartyMembers,
+  type PartyRenderOptions,
 } from './characterRenderer';
 import {
   clamp,
   clampAlpha,
   drawChromeBevel,
   drawCoffeeMug,
-  drawColorblindBadge,
   drawDishIllustration,
   drawInkedRoundedRect,
   drawNeonGlow,
   drawRadialTimerRing,
   drawShadowEllipse,
   drawSteamWisps,
-  getSeatColorVisual,
   posMod1,
   type ResolvedVenuePalette,
   safeNum,
@@ -1450,7 +1451,7 @@ function drawRoom(
     drawBackWallAndAmbientArt(ctx, venue, palette, timeMs);
     return;
   }
-  const key = [venue, ...state.tables.map(t => [t.pos.x, t.pos.y, t.capacity].join()), ...Object.values(state.decor), ...Object.values(state.upgrades)].join('/');
+  const key = [venue, ...Object.values(state.decor), ...Object.values(state.upgrades)].join('/');
   let room = rooms.get(ctx);
   if (room?.key !== key) {
     const surface = room?.surface ?? document.createElement('canvas');
@@ -1502,41 +1503,8 @@ function drawRoom(
     }
     drawShadowEllipse(base, 683, 207, 397, 18, .29);
     drawShadowEllipse(base, 682, 203, 387, 10, .35);
-    // Brass edging, tufted leather and under-table shadows stay fixed while
-    // guests, color paint and place settings animate independently over them.
-    for (const table of state.tables) {
-      const {x,y} = table.pos;
-      const w = table.size.width + 16, h = table.size.height - 4;
-      drawShadowEllipse(base, x + 5, y + 33, w * .62, h * .34, .16);
-      for (const side of [-1,1]) {
-        const bx = x + side * (w / 2 - 18) - 19;
-        const by = y - h / 2;
-        drawInkedRoundedRect(base,bx,by + 6,38,h + 4,12,{fill:'#511f30',shadow:'#32192a',lineWidth:2.5});
-        drawChromeBevel(base,bx,by + 2,38,h + 4,11,{ribs:0,lineWidth:2});
-        const fabric = base.createLinearGradient(bx,0,bx+38,0);
-        // Neutral caramel bolsters cannot be mistaken for a painted red,
-        // blue or violet seat before a party has visited.
-        const colors = ['#754036','#f6cc9b','#c07b56','#703d39'];
-        colors.forEach((color,i)=>fabric.addColorStop([0,.18,.47,1][i],color));
-        traceRoundedRectPath(base,bx,by-3,38,h+4,10);
-        base.fillStyle = fabric;
-        base.fill();
-        base.strokeStyle = '#4f1c32';
-        base.lineWidth = 2;
-        base.stroke();
-        traceRoundedRectPath(base,bx+3,by,32,h-2,8);
-        base.strokeStyle = '#ffdf9f';
-        base.lineWidth = 1.5;
-        base.stroke();
-        for (let r = 1; r < 6; r++) {
-          const ry = by + h * r / 6;
-          base.fillStyle = '#390d2d72';
-          base.fillRect(bx+3,ry,32,1.7);
-          base.fillStyle = '#ffdda06b';
-          base.fillRect(bx+4,ry+1.7,30,1.2);
-        }
-      }
-    }
+    // Seating is painted by the booth layer. A second baked-in bench
+    // would show behind small seats and stay put during a table shake.
     room = {key, surface};
     rooms.set(ctx, room);
   }
@@ -2359,8 +2327,6 @@ export function drawBoothComposite(
   const tableW = table.capacity === 6 ? 64 : table.capacity === 4 ? 58 : 50;
   const tableH = table.capacity === 6 ? 76 : table.capacity === 4 ? 68 : 56;
   const seatCount = table.seatOffsets.length;
-  const cushionH = table.capacity === 6 ? 22 : table.capacity === 4 ? 31 : 46;
-  const cushionW = table.capacity === 6 ? 26 : table.capacity === 4 ? 26 : 24;
 
   ctx.save();
   try {
@@ -2368,7 +2334,8 @@ export function drawBoothComposite(
     ctx.lineCap = 'round';
 
     // 1. Grounded booth shadow ellipse
-    drawShadowEllipse(ctx, tx, ty + h * 0.36, w * 0.52, h * 0.28, 0.24);
+    const baseline = table.capacity === 2 ? 24 : table.capacity === 4 ? 42 : 52;
+    drawShadowEllipse(ctx, tx + 3, ty + baseline, w * .61, h * .24, .23);
 
     // Color-match streak warm golden glow under cushions when colorStreak >= 2
     if (table.colorStreak >= 2) {
@@ -2383,112 +2350,22 @@ export function drawBoothComposite(
       }
     }
 
-  // 2. Left & right per-seat vinyl cushions (smoothly cross-faded!)
-  for (let i = 0; i < seatCount; i++) {
-    const off = table.seatOffsets[i];
-    const visual = table.tableColors[i] === null && artwork('props') ?
-      {fill:'#f4ceb0',highlight:'#fff8dc',shadow:'#ac594b'} :
-      interpolatedSeatColors?.[i] ??
-      getSeatColorVisual(table.tableColors[i] ?? null);
-    const isLeft = off.x < 0;
-    const seatColor = table.tableColors[i] ?? null;
-    const cx = tx + off.x + (isLeft ? -5 : 5);
-    const cy = ty + off.y;
+    // The guest and the empty place share a single upholstered seat.
+    ctx.save();
+    try {
+      ctx.translate(tx, ty);
+      const count = seatedParty && isPartySeatedAtBooth(seatedParty) ? seatedParty.size : 0;
+      drawBenches(ctx, table, palette.venueId, tier, interpolatedSeatColors, count, showColorBadges, powerOutage);
+    } finally { ctx.restore(); }
 
-    // The whole outer seat reads as one saturated patch even at phone
-    // scale. Keep separate segments for mixed parties and unused seats.
-    if (seatColor) {
-      const height = table.capacity === 6 ? 24 : table.capacity === 4 ? 36 : 76;
-      const bx = cx + (isLeft ? -4 : 4);
-      drawInkedRoundedRect(ctx, bx - 18, cy - height / 2, 36, height, 6, {
-        fill: visual.fill, highlight: visual.highlight, shadow: visual.shadow, lineWidth: 2,
-      });
-      traceRoundedRectPath(ctx, bx - 15, cy - height / 2 + 3, 30, height - 6, 5);
-      ctx.strokeStyle = tier >= 3 ? '#ffdf82' : '#fff8e575';
-      ctx.lineWidth = tier >= 1 ? 1.65 : 1;
-      ctx.stroke();
-      const occupied = seatedParty && i < seatedParty.size && isPartySeatedAtBooth(seatedParty);
-      if (showColorBadges && !occupied) {
-        drawColorblindBadge(ctx, bx, cy, seatColor, table.capacity === 6 ? 10 : 13, {
-          style: powerOutage ? 'full' : 'stitched', monochrome: powerOutage,
-        });
-      }
-      continue;
-    }
-
-    // Backrest bolster
-    const backX = isLeft ? cx - cushionW * 0.56 : cx + cushionW * 0.14;
-    drawInkedRoundedRect(
-      ctx,
-      backX,
-      cy - cushionH / 2 - (tier >= 3 ? 4 : 0),
-      cushionW * 0.44,
-      cushionH + (tier >= 3 ? 4 : 0),
-      tier >= 1 ? 6 : 3,
-      {
-        fill: visual.shadow,
-        highlight: visual.fill,
-        lineWidth: 2.1,
-      },
-    );
-
-    // Seat cushion pad
-    drawInkedRoundedRect(
-      ctx,
-      cx - cushionW / 2,
-      cy - cushionH / 2 + 2,
-      cushionW,
-      cushionH - 4,
-      tier >= 1 ? 6 : 3,
-      {
-        fill: visual.fill,
-        highlight: visual.highlight,
-        shadow: visual.shadow,
-        lineWidth: 2.2,
-      },
-    );
-
-    const trim = ctx.createLinearGradient(cx,cy-cushionH/2,cx,cy+cushionH/2);
-    trim.addColorStop(0, '#fff6cead');
-    trim.addColorStop(.35,'#fff6ce1a');
-    trim.addColorStop(1, '#71223988');
-    traceRoundedRectPath(ctx,cx-cushionW/2+1,cy-cushionH/2+2,cushionW-2,cushionH-4,6);
-    ctx.fillStyle = trim;
-    ctx.fill();
-    traceRoundedRectPath(ctx,cx-cushionW/2+2,cy-cushionH/2+4,cushionW-4,cushionH-8,4);
-    ctx.strokeStyle='#fff4ccac';
-    ctx.lineWidth=1;
-    ctx.stroke();
-    if (!seatedParty) {
-      ctx.fillStyle='#96354272';
-      traceEllipsePath(ctx,cx,cy,2,2); ctx.fill();
-    }
-    // Plush tier vinyl details
-    if (tier >= 1) {
-      // Stitched vinyl pleat crease
-      ctx.strokeStyle = visual.shadow;
-      ctx.lineWidth = 1.25;
-      ctx.beginPath();
-      ctx.moveTo(cx - cushionW * 0.28, cy);
-      ctx.lineTo(cx + cushionW * 0.28, cy);
-      ctx.stroke();
-    }
-    if (tier >= 3) {
-      // Gold/chrome Art Deco diamond button tuft
-      ctx.beginPath();
-      ctx.arc(cx, cy, 2.2, 0, Math.PI * 2);
-      ctx.fillStyle = '#FFE066';
-      ctx.fill();
-    }
-
-  }
-
+  const mealHands: NonNullable<PartyRenderOptions['mealHands']> = [];
   // 3. Seated Party Members (strictly between cushions and tabletop, locked to booth shake!)
   if (seatedParty && (isPartySeatedAtBooth(seatedParty) || seatedParty.walk?.boarding)) {
     ctx.save();
     try {
       ctx.translate(safeNum(shakeOffset.x), safeNum(shakeOffset.y));
       drawSeatedPartyMembers(ctx, seatedParty, table, timeSec, {
+        mealHands,
         showColorBadges,
         monochrome: powerOutage,
       });
@@ -2507,92 +2384,20 @@ export function drawBoothComposite(
       ctx.translate(-tx, -ty);
     }
 
-  // Front table skirt
-  drawInkedRoundedRect(
-    ctx,
-    tx - tableW / 2 + 2,
-    ty - tableH / 2 + 8,
-    tableW - 4,
-    tableH,
-    8,
-    {
-      fill: palette.tableTop.skirt,
-      lineWidth: 2.2,
-    },
-  );
-
-  // Tabletop laminate surface
-  drawInkedRoundedRect(
-    ctx,
-    tx - tableW / 2,
-    ty - tableH / 2,
-    tableW,
-    tableH,
-    8,
-    {
-      fill: palette.tableTop.laminate,
-      highlight: palette.tableTop.laminateHighlight,
-      shadow: '#E6DCCB',
-      stroke: tier >= 2 ? palette.tableTop.chromeTrim : INK_PRIMARY,
-      lineWidth: tier >= 2 ? 3.4 : 2.5,
-    },
-  );
-  if (tier >= 2) {
-    // Crisp dark ink outer contour around chrome wrap-around trim
-    traceRoundedRectPath(ctx, tx - tableW / 2, ty - tableH / 2, tableW, tableH, 8);
-    ctx.strokeStyle = INK_PRIMARY;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    // Checkered table runner strip + miniature condiment caddies
-    ctx.fillStyle = palette.tableTop.runnerAccent;
-    ctx.globalAlpha = 0.24;
-    ctx.fillRect(tx - 7, ty - tableH / 2 + 4, 14, tableH - 8);
-    ctx.globalAlpha = 1;
-
-    ctx.fillStyle = '#E63946';
-    ctx.fillRect(tx - 6, ty - tableH / 2 + 6, 4.5, 6);
-    ctx.fillStyle = '#FFB703';
-    ctx.fillRect(tx + 1.5, ty - tableH / 2 + 6, 4.5, 6);
-  }
-  if (tier >= 3) {
-    // VIP bud vase centerpiece with tiny flower
-    ctx.beginPath();
-    ctx.arc(tx, ty - tableH / 2 + 10, 4.5, 0, Math.PI * 2);
-    ctx.fillStyle = '#FF758F';
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(tx, ty - tableH / 2 + 10, 2, 0, Math.PI * 2);
-    ctx.fillStyle = '#FFE066';
-    ctx.fill();
-  }
+  ctx.save();
+  try {
+    ctx.translate(tx, ty);
+    drawDiningSurface(ctx, palette, tier, tableW, tableH);
+  } finally { ctx.restore(); }
 
   // Keep place settings and meals aligned with the actual seat order, even
   // for a smaller party in a larger booth. Leave the number plaque clear.
-  const plateX = table.capacity === 2 ? 11.5 : table.capacity === 4 ? 13.5 : 15;
-  // Use the actual cushion row, including older saves with side-first seats.
-  const rowOffset = table.capacity === 6 ? 19 : 12;
-  const settingX = (i: number) => Math.sign(table.seatOffsets[i].x) * plateX;
-  const settingY = (i: number) => ty + Math.sign(table.seatOffsets[i].y) * rowOffset - 2;
-  traceRoundedRectPath(ctx,tx-tableW/2+3,ty-tableH/2+3,tableW-6,tableH-6,6);
-  ctx.lineWidth=1.3;
-  ctx.strokeStyle='#a15c455c';
-  ctx.stroke();
+  const settingX = (i: number) => placeAt(table, i).x;
+  const settingY = (i: number) => ty + placeAt(table, i).y;
   if (!seatedParty && !isWrecked && table.dirtyDishCount === 0) {
-    sprite(ctx, 'props', 15, tx, ty - tableH / 2 + 3, table.capacity === 2 ? 22 : 17);
+    sprite(ctx, 'props', 15, tx, ty - tableH / 2 + 3, table.capacity === 2 ? 20 : 17);
     for (let i = 0; i < seatCount; i++) {
-      const x = tx + settingX(i);
-      const y = settingY(i);
-      if (sprite(ctx, 'service', 8, x, y, 22, 17)) continue;
-      traceEllipsePath(ctx, x, y, 9, 6);
-      ctx.fillStyle = '#fffef6';
-      ctx.fill();
-      ctx.lineWidth = 1.3;
-      ctx.strokeStyle = '#ab7361';
-      ctx.stroke();
-      traceEllipsePath(ctx, x, y, 6, 4);
-      ctx.strokeStyle = '#c9c6c0';
-      ctx.stroke();
+      placeSetting(ctx, tx + settingX(i), settingY(i), palette.venueId);
     }
   }
   if (seatedParty && !isWrecked && (seatedParty.state === 'READING_MENU' ||
@@ -2603,6 +2408,7 @@ export function drawBoothComposite(
     // Rolled napkins, forks and menus slide in from the service side.
     if (laid > 0) {
       for (let i = 0; i < Math.min(seatedParty.size, seatCount); i++) {
+        if (seatedParty.members?.[i]?.meal === 'served') continue;
         const dx = settingX(i);
         const x = tx + dx * laid;
         const y = settingY(i) +
@@ -2676,16 +2482,12 @@ export function drawBoothComposite(
     });
   } else if (seatedParty && (seatedParty.state === 'EATING' ||
     (seatedParty.state === 'WAITING_FOR_FOOD' && seatedParty.members?.some(m => m.meal === 'served')))) {
-    // Served plates on tabletop shrinking bite-by-bite via eatProgress!
-    const biteStage = Math.min(
-      3,
-      Math.floor(clamp(seatedParty.eatProgress, 0, 0.999) * 4),
-    ) as 0 | 1 | 2 | 3;
+    // Each Hard order gets its own plate, including partial deliveries.
     const dishId =
       seatedParty.archetype === 'fizz'
         ? 'diner_coffee'
         : seatedParty.orderedDishId ?? 'gs_cheeseburger';
-    const mealScale = table.capacity === 6 ? .54 : table.capacity === 4 ? .66 : .61;
+    const mealScale = servingSize(table);
     for (let i = 0; i < Math.min(seatedParty.size, seatCount); i++) {
       const x = tx + settingX(i);
       const y = settingY(i);
@@ -2693,24 +2495,44 @@ export function drawBoothComposite(
       if (guest && guest.meal !== 'served') continue;
       const meal = guest?.dishId ?? dishId;
       const emptyCup = meal === 'diner_coffee' && seatedParty.orderedCoffeeOnTable === false;
+      const motion = mealHands[i]?.motion ?? diningPose(table, seatedParty, i);
+      if (motion?.style === 'cup' && mealHands[i]) continue;
+      const inHand = motion?.style === 'both' && !!mealHands[i];
+      const portion = motion?.snack ? 3 : motion?.stage ?? 0;
       drawDishIllustration(ctx, meal, x, y, mealScale, {
         withPlate: true,
-        biteStage: emptyCup ? 3 : biteStage,
-        steam: !emptyCup && biteStage === 0,
+        inHand, fries: motion?.food === 'cheeseburger' ? Math.sign(table.seatOffsets[i].x) : 0,
+        biteStage: emptyCup ? 3 : portion,
+        steam: !emptyCup && portion === 0 && (!inHand || motion.gather < .1),
         timeMs,
       });
     }
     const snackDish =
       table.snackRequestedDishId ?? seatedParty.snackRequestedDishId;
     if (seatedParty.snackServed && snackDish) {
+      const first = mealHands[0]?.motion;
+      const biteStage = first?.snack ? first.stage : seatedParty.eatProgress > .55 ? 1 : 0;
       drawDishIllustration(
         ctx,
         snackDish,
         tx,
-        ty + (table.capacity === 2 ? 12 : -2),
+        ty + snackAt(table).y,
         table.capacity === 2 ? .46 : table.capacity === 4 ? .37 : .32,
         { withPlate: true, biteStage, timeMs },
       );
+    }
+    if (mealHands.length) {
+      ctx.save();
+      try {
+        // Replay only the part of each reach that crosses the tabletop.
+        // The rest stays behind the heads of guests in the nearer row.
+        ctx.beginPath();
+        ctx.rect(tx - tableW / 2 - 1, ty - tableH / 2 - 1, tableW + 2, tableH + 11);
+        ctx.clip();
+        ctx.translate(safeNum(shakeOffset.x), safeNum(shakeOffset.y));
+        ctx.lineCap = 'round';
+        for (const hand of mealHands) hand?.paint();
+      } finally { ctx.restore(); }
     }
   } else if (seatedParty && seatedParty.state === 'READY_FOR_CHECK') {
     if (!sprite(ctx, 'service', 2, tx, ty, 39)) {

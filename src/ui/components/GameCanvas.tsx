@@ -326,7 +326,6 @@ export function GameCanvas({
   // Click, tap and zoomed tap all resolve through the same world coordinate.
   const tapAt = useCallback((state: GameState, hit: HitTarget | null, point: Vec2) => {
     if (point.x < 0 || point.y < 0 || point.x > WORLD_WIDTH || point.y > WORLD_HEIGHT) return;
-    rendererRef.current?.pulseAt(point.x, point.y);
     const booth = hit?.kind === 'table' && !state.selectedPartyId
       ? state.tables.find(t => t.id === hit.id && !t.occupiedByPartyId && t.cleanState === 'clean' && !t.wreckedTimer)
       : undefined;
@@ -617,7 +616,6 @@ export function GameCanvas({
         return;
       }
       if (hit?.kind === 'waiting_party' && isPartyDraggable(cur, hit.id)) {
-        rendererRef.current?.pulseAt(worldPos.x, worldPos.y);
         dragRef.current = {
           pointerId: event.pointerId,
           partyId: hit.id,
@@ -778,7 +776,8 @@ export function GameCanvas({
     (event: React.MouseEvent<HTMLCanvasElement>) => {
       event.preventDefault();
       // Mobile browsers can deliver contextmenu during a long press.
-      if (camera.hasContact()) return;
+      if (camera.hasContact() || event.button !== 2 ||
+          (event.nativeEvent as PointerEvent).pointerType === 'touch') return;
       camera.clear();
       if (dragRef.current !== null) {
         clearDragState();
@@ -891,7 +890,6 @@ export function GameCanvas({
           const mess = stateRef.current?.hazards.spills.find(s => s.id === id && !s.claimedByHelper);
           if (!mess) return;
           if (zoom > 1) camera.focus(mess.pos.x, mess.pos.y, zoom);
-          rendererRef.current?.pulseAt(mess.pos.x, mess.pos.y);
           applyAction({ type: 'TAP_SPILL', spillId: id });
         }}
         onToggleSpeed={handleToggleSpeed}

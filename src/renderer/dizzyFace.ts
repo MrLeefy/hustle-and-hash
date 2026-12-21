@@ -47,14 +47,14 @@ export function dizzyExpression(dizzy: WaitressState, time: number, reaction?: D
 
 // Each head has slightly different registration. These are lip corners'
 // midpoints at the 46-unit head size, before the left/right reflection.
-// Columns follow the head sheet: turned, turned with shut eyes, front.
+// Only the open-eye frames supply the head and mouth, even mid-blink.
 const lips = {
-  bare: [[-.75,11.35], [-1.85,10.85], [1.25,12.5]],
-  hat: [[1.0,10.7], [1.0,10.35], [1.8,11.75]],
-  helmet: [[1.0,7.75], [1,7.25], [1.7,8.35]],
+  bare: { 0: [-.75,11.35], 2: [1.25,12.5] },
+  hat: { 0: [1.0,10.7], 2: [1.8,11.75] },
+  helmet: { 0: [1.0,7.75], 2: [1.7,8.35] },
 } as const;
 
-type MouthFrame = 0 | 1 | 2;
+type MouthFrame = 0 | 2;
 const lipTilt = (frame: MouthFrame) => frame === 2 ? -.046 : -.336;
 
 // The same contour bounds both the cheek fill and the sampled smile.
@@ -62,8 +62,7 @@ function lipContour(ctx: Context, frame: MouthFrame) {
   const skew = frame === 2 ? 0 : -1.18;
   ctx.beginPath();
   ctx.moveTo(-5.7, -1.08);
-  // The turned, eyes-shut drawing has a slightly higher upper lip.
-  ctx.quadraticCurveTo(0, frame === 1 ? -.7 : .23, 5.7, -.96);
+  ctx.quadraticCurveTo(0, .23, 5.7, -.96);
   ctx.bezierCurveTo(5.9, 1.4, skew + 3.2, 7.35, skew, 7.35);
   ctx.bezierCurveTo(skew - 3, 7.35, -5.9, 1.6, -5.7, -.5);
   ctx.closePath();
@@ -277,11 +276,74 @@ function animateMouth(ctx: Context, hat: HatId, frame: MouthFrame, x: number, y:
 
 const lipAnchors = (hat: HatId) => hat === 'none' ? lips.bare : hat === 'astro_helmet' ? lips.helmet : lips.hat;
 
-// Both side drawings already have painted eyes. Register the second
-// drawing to the first at the smile so a blink cannot restart the motion.
-export function alignTurnedBlink(ctx: Context, hat: HatId) {
-  const [open, blink] = lipAnchors(hat);
-  ctx.translate(open[0] - blink[0], open[1] - blink[1]);
+// Three-quarter eyes have different widths. Paint the lids in the fixed
+// head's lip coordinates so neither the hat nor jaw moves with a blink.
+function turnedLids(ctx: Context, hat: HatId) {
+  const bare = hat === 'none';
+  const helmet = hat === 'astro_helmet';
+  const skin = helmet ? '#ffab81' : bare ? '#ffb884' : '#ffb186';
+  const lid = ctx.createLinearGradient(0, -10.4, 0, -3.1);
+  lid.addColorStop(0, skin);
+  lid.addColorStop(.38, helmet ? '#f8a17a' : '#fba878');
+  lid.addColorStop(.84, skin);
+  lid.addColorStop(1, '#fda77c');
+
+  // Far eye, bounded by the curl and nose.
+  const edge = bare ? -8.1 : helmet ? -9.03 : -8.68;
+  const high = bare ? -10.18 : helmet ? -10.93 : -10.52;
+  ctx.fillStyle = lid;
+  ctx.beginPath();
+  ctx.moveTo(edge, high + .56);
+  ctx.quadraticCurveTo(edge + .66, high - .22, -6.28, high);
+  ctx.bezierCurveTo(-3.76, high + .19, -2.02, -7.16, -2.36, -3.98);
+  ctx.quadraticCurveTo(-2.45, -3.10, -3.62, -3.38);
+  ctx.quadraticCurveTo(-5.88, -3.73, edge + .66, -3.18);
+  ctx.quadraticCurveTo(edge + .02, -5.1, edge, high + .56);
+  ctx.fill();
+
+  // Near eye, including the outer lashes.
+  const outside = bare ? 10.34 : helmet ? 11.46 : 11.11;
+  ctx.beginPath();
+  ctx.moveTo(1.13, -3);
+  ctx.bezierCurveTo(.59, -7.4, 2.52, high - .71, 6.39, high - .15);
+  ctx.bezierCurveTo(outside, high - .26, outside + .28, -7.09, outside - .33, -5.51);
+  ctx.quadraticCurveTo(outside - 1.08, -3.51, outside - 2.12, -3.07);
+  ctx.quadraticCurveTo(5.12, -3.63, 1.17, -3);
+  ctx.fill();
+
+  ctx.fillStyle = '#ba5944';
+  ctx.beginPath();
+  ctx.moveTo(edge + 1.05, -6.64);
+  ctx.quadraticCurveTo(-5.25, -9.75, -2.97, -5.78);
+  ctx.quadraticCurveTo(-5.31, -9.26, edge + 1.05, -6.64);
+  ctx.moveTo(2, -5.95);
+  ctx.quadraticCurveTo(4.29, -10.42, 8.31, -7.31);
+  ctx.quadraticCurveTo(4.52, -9.73, 2, -5.95);
+  ctx.fill();
+
+  ctx.fillStyle = '#210d1c';
+  ctx.beginPath();
+  ctx.moveTo(-2.87, -4.4);
+  ctx.quadraticCurveTo(-4.25, -7.05, edge + 1.34, -6.77);
+  ctx.quadraticCurveTo(edge + .88, -6.93, edge + .63, -7.57);
+  ctx.quadraticCurveTo(edge + .31, -7.12, edge + .8, -6.54);
+  ctx.quadraticCurveTo(edge, -6.17, edge - .76, -6.7);
+  ctx.quadraticCurveTo(edge - .6, -6.08, edge, -5.75);
+  ctx.lineTo(edge - .76, -5.65);
+  ctx.quadraticCurveTo(edge, -5.16, edge + .59, -4.91);
+  ctx.quadraticCurveTo(-5.57, -6.9, -2.87, -4.4);
+  ctx.moveTo(1.73, -4.4);
+  ctx.quadraticCurveTo(3.81, -7.87, 7.16, -6.91);
+  ctx.quadraticCurveTo(7.84, -7.04, 8.03, -7.61);
+  ctx.quadraticCurveTo(8.18, -7.22, 7.86, -6.69);
+  ctx.quadraticCurveTo(8.69, -6.51, 9.24, -7.14);
+  ctx.quadraticCurveTo(9.23, -6.48, 8.65, -6.07);
+  ctx.quadraticCurveTo(9.53, -5.66, 10.22, -6.12);
+  ctx.quadraticCurveTo(9.85, -5.41, 9.18, -5.18);
+  ctx.lineTo(10.01, -4.91);
+  ctx.quadraticCurveTo(9.1, -4.55, 8.56, -4.61);
+  ctx.quadraticCurveTo(5.19, -7.47, 1.73, -4.4);
+  ctx.fill();
 }
 
 export function drawDizzyExpression(
@@ -289,14 +351,18 @@ export function drawDizzyExpression(
   pose = restingPose(face.mouth),
 ) {
   const front = frame === 2;
-  if (pose.ink === 'grin' && pose.height === 1 && !pose.press && !(front && (face.closed || pose.focus))) return;
+  const drawEyes = face.closed || (front && pose.focus > 0);
+  if (!drawEyes && pose.ink === 'grin' && pose.height === 1 && !pose.press) return;
   const helmet = hat === 'astro_helmet';
   const [x, y] = lipAnchors(hat)[frame];
   ctx.save();
   try {
     ctx.translate(x, y);
     ctx.rotate(lipTilt(frame));
-    if (front && (face.closed || pose.focus > 0)) {
+    if (!front && face.closed) {
+      const eyes = featureLayer('turned' + hat, true, layer => turnedLids(layer, hat));
+      if (eyes) ctx.drawImage(eyes, -13, -12, 26, 10);
+    } else if (drawEyes) {
       const lids = !face.closed ? 'lowered' : face.mouth === 'wince' ? 'squint' : 'blink';
       const eyes = featureLayer(lids + helmet, true, layer => drawLids(layer, lids, helmet));
       if (eyes) {

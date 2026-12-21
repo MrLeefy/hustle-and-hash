@@ -6,8 +6,8 @@ export const FIGURE_SCALE = 1;
 export const HEAD_SIZE = 46;
 
 // Measured from the centre of each sprite at HEAD_SIZE, in right-facing
-// torso space. The helmet sits lower than the hair. Both eye frames use
-// the same pivot so blinking doesn't shift the face or hat.
+// torso space. The helmet sits lower than the hair. The head pose and
+// jaw pivot depend on direction alone. Blinks are an eyelid overlay.
 const jawAnchors = {
   bare:   { side: [-.3, 19.6], front: [1.2, 21], back: [0, 19.1] },
   hat:    { side: [-1.8, 19.7], front: [1.6, 20.8], back: [0, 18.6] },

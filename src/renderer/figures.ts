@@ -1,6 +1,7 @@
+import type { DiningPose } from './dining';
 import type { DizzyMotion } from './dizzyMotion';
 import type { OutfitSlots } from '../types';
-import { type DizzyReaction, alignTurnedBlink, dizzyExpression, drawDizzyExpression } from './dizzyFace';
+import { type DizzyReaction, dizzyExpression, drawDizzyExpression } from './dizzyFace';
 import { drawCape, tailorShoes, shoeTrim } from './wardrobeArt';
 import { slipDuration } from '../engine/guestWalk';
 import { dizzyRestArm, fitArm, mopStroke } from './armPose';
@@ -8,7 +9,7 @@ import { costume, drawTorso, rollSleeve, type Costume } from './costumes';
 import { dizzyJaw, HEAD_SIZE, slipLeg, stridePhase } from './figureLayout';
 import type { CustomerParty, SeatColor, WaitressState } from '../types';
 import { artwork, drawDizzyHead, glint, portraits, sprite } from './art';
-import { drawInkedRoundedRect, drawShadowEllipse, traceEllipsePath } from './palette';
+import { drawCoffeeMug, drawFoodArt, drawInkedRoundedRect, drawShadowEllipse, traceEllipsePath } from './palette';
 
 type Context = CanvasRenderingContext2D;
 type Point = [number, number];
@@ -106,6 +107,9 @@ interface Pose {
   stance?: number;
   trays?: Point[];
   menuGrips?: Point[];
+  meal?: DiningPose;
+  supportGrip?: Grip;
+  nearGrip?: Grip;
   leftElbow?: Point;
   rightElbow?: Point;
   mop?: ReturnType<typeof mopStroke>;
@@ -437,6 +441,133 @@ export function chefGrip(ctx: Context, x: number, y: number, raised = true) {
   } finally { ctx.restore(); }
 }
 
+interface Grip {
+  wrist: Point;
+  angle: number;
+  cuff: Point;
+  elbow: Point;
+}
+
+function fingertips(grip: Grip): Point {
+  return [grip.wrist[0] + Math.cos(grip.angle) * 3, grip.wrist[1] + Math.sin(grip.angle) * 3];
+}
+
+// Draw the food in the same coordinates as the fingers. When lifting a
+// sandwich, the second hand meets it at chest height before both elbows bend.
+function dine(ctx: Context, pose: Pose, meal: DiningPose, near: Grip, support?: Grip) {
+  const { lift, reachX, reachY, take, style, gather } = meal;
+  const [hx, hy] = fingertips(near);
+  drawArm(ctx, near.cuff, near.elbow, near.wrist, pose);
+  if (style === 'both' && support) {
+    const [lx, ly] = fingertips(support);
+    // The bun leaves a stationary plate. Reduce the portion at mouth
+    // contact and lower the remainder back onto the same plate.
+    const centerX = (lx + hx) / 2;
+    const centerY = (ly + hy) / 2 - 3.8 - lift * (1 - meal.portion) * 5;
+    const fromX = reachX + (meal.fries ? 1.5 : 0);
+    const x = fromX + (centerX - fromX) * gather;
+    const y = reachY - 3 + (centerY - reachY + 3) * gather;
+    const shrink = meal.portion + gather * (.92 - meal.portion) * .78;
+    if (meal.stage < 3 || lift > 0) {
+      ctx.save();
+      try {
+        ctx.translate(x, y);
+        ctx.rotate(-pose.lean * (1 - gather) - .08 * lift);
+        drawFoodArt(ctx, meal.food, 0, 0, meal.size * 35 * shrink * (meal.stage === 3 ? lift : 1));
+      } finally { ctx.restore(); }
+    }
+
+    // Only the far fingertips wrap around the edge of the roll.
+    if (gather > .64 && meal.stage < 3) {
+      ctx.save();
+      try {
+        ctx.globalAlpha *= Math.min(1, (gather - .64) / .28);
+        hand(ctx, ...support.wrist, pose, 'knuckles', 1, support.angle);
+      } finally { ctx.restore(); }
+    }
+  } else if (style === 'cup') {
+    const x = reachX + (hx + 5 - reachX) * gather;
+    const y = reachY + (hy - 5 - reachY) * gather;
+    ctx.save();
+    try {
+      ctx.translate(x, y);
+      ctx.rotate(-.25 * lift);
+      ctx.scale(-1, 1);
+      drawCoffeeMug(ctx, 0, 0, .6, { empty: meal.stage === 3 && lift < .05 });
+    } finally { ctx.restore(); }
+  } else if (style === 'fry' || style === 'pinch' || style === 'skewer') {
+    if (take > 0) {
+      const x = hx + (8 - hx) * lift + 12 * (1 - lift);
+      const y = hy + (-67 - hy) * lift - 2 * (1 - lift);
+      const endX = hx + (x - hx) * take;
+      const endY = hy + (y - hy) * take;
+      if (style !== 'pinch') {
+        ctx.beginPath();
+        ctx.moveTo(hx, hy);
+        ctx.lineTo(endX, endY);
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 4;
+        ctx.stroke();
+        ctx.strokeStyle = style === 'fry' ? '#ffce3a' : '#ffc989';
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+      }
+      if (style === 'skewer') oval(ctx, endX, endY, 3.7, 2.6, '#ff8550', 1);
+      if (style === 'pinch') {
+        const x = (hx + endX) / 2, y = (hy + endY) / 2;
+        if (meal.food === 'saturn_rings') {
+          traceEllipsePath(ctx, x, y, 4 * take, 4 * take);
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = 4;
+          ctx.stroke();
+          ctx.strokeStyle = '#ffad27';
+          ctx.lineWidth = 2.4;
+          ctx.stroke();
+        } else drawFoodArt(ctx, meal.food, x, y, 13 * take);
+      }
+    }
+  } else {
+    // Pivot the utensil from the near edge of the plate into the smile.
+    const dx = reachX - hx - 4;
+    const dy = reachY - hy - 3;
+    const reach = Math.min(1, 16 / Math.max(1, Math.hypot(dx, dy)));
+    const x = hx + dx * reach * (1 - lift) + (7.6 - hx) * lift;
+    const y = hy + dy * reach * (1 - lift) - 1.8 * Math.sin(lift * Math.PI) + (-66.7 - hy) * lift;
+    ctx.beginPath();
+    ctx.moveTo(hx + (hx - x) * .22, hy + (hy - y) * .22);
+    ctx.lineTo(x, y);
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 3.3;
+    ctx.stroke();
+    ctx.strokeStyle = '#e6faff';
+    ctx.lineWidth = 1.55;
+    ctx.stroke();
+    if (style === 'spoon') oval(ctx, x, y, 3, 1.9, '#bfdce3', 1.15);
+    else {
+      const theta = Math.atan2(y - hy, x - hx);
+      ctx.save();
+      try {
+        ctx.translate(x, y);
+        ctx.rotate(theta);
+        ctx.beginPath();
+        for (const tine of [-1.7, 0, 1.7]) {
+          ctx.moveTo(-4, 0);
+          ctx.lineTo(-2, tine);
+          ctx.lineTo(1, tine);
+        }
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.strokeStyle = '#e7fbff';
+        ctx.lineWidth = .95;
+        ctx.stroke();
+      } finally { ctx.restore(); }
+    }
+    if (take > 0) oval(ctx, x, y - take * 1.5, 3.3 * take, 2.45 * take, meal.morsel, 1);
+  }
+  hand(ctx, ...near.wrist, pose, 'knuckles', -1, near.angle);
+}
+
 function arm(ctx: Context, pose: Pose, suit: Costume, side: number, behind = false) {
   const cuff = (side < 0 ? suit.left : suit.right)?.cuff ?? [11, -49];
   const { moving, phase, seated, party, dizzy, time } = pose;
@@ -445,7 +576,7 @@ function arm(ctx: Context, pose: Pose, suit: Costume, side: number, behind = fal
     (time + phase * .04) % 6 < 1.15 && (party?.size ?? 1) <= 2;
   const wave = (seated && party?.state === 'READY_TO_ORDER' && side < 0 &&
     ((time + phase) % 3.2 < 1.9 || party.size === 1)) || hello;
-  const bite = seated && party?.state === 'EATING' && side > 0;
+  const bite = side < 0 || pose.meal?.style === 'both' ? pose.meal : undefined;
   const reads = seated && party?.state === 'READING_MENU';
   const present = dizzy?.escortId && dizzy.animState === 'serve' && !dizzy.hands.length && side > 0;
   const serving = dizzy && (side < 0 ? dizzy.hands.length > 0 : !pose.mop && dizzy.hands.length > 1);
@@ -477,14 +608,26 @@ function arm(ctx: Context, pose: Pose, suit: Costume, side: number, behind = fal
     const turn = .39 + Math.sin(time * 9) * .28;
     palm = [elbow[0] + side * Math.sin(turn) * 10.5, elbow[1] - Math.cos(turn) * 10.5];
   } else if (bite) {
-    const lift = .5 + .5 * Math.sin(time * 6);
-    // Keep the elbow outside the broad shirt's seam as the spoon lifts.
-    elbow = [pose.cell === 10 ? x + 3.6 : 18, -39];
-    palm = [(pose.cell === 10 ? 19 : 17) - lift * 3, -37 - 16 * lift];
+    const { lift, reachY, gather, style, reach } = bite;
+    const hold = style === 'both';
+    const bend = hold ? gather : lift;
+    const extend = reach * (1 - bend);
+    const height = Math.max(-52, Math.min(-42, reachY + 3));
+    if (side < 0) {
+      // The near shoulder rolls forward, then the elbow folds beside the ribs.
+      elbow = [-9 + 5 * extend, -39 - 3 * extend - 5 * lift];
+      const wristX = -2 + 12 * extend + (hold ? 2 : 4.5) * bend;
+      const wristY = -37 + (height + 37) * extend - 8 * bend - 11 * lift;
+      palm = [wristX, wristY];
+    } else {
+      // The far arm reaches behind the food, never across the shirt.
+      elbow = [10 + 4 * extend, -43 - 2 * lift];
+      palm = [9 + 14 * extend + 3.5 * bend, -39 + (height + 39) * extend - 6 * bend - 10 * lift];
+    }
   } else if (seated) {
-    elbow = [x + side * 6, cuff[1] + 10];
+    elbow = behind ? [9, -41] : [x + side * 6, cuff[1] + 10];
     palm = reads ? [side < 0 ? -12 : 15, -42 + Math.sin(time * 4)]
-      : [side * 12, -34 + sway * 2];
+      : behind ? [5, -44 + sway] : [side * 12, -34 + sway * 2];
   } else if (moving && pose.side) {
     // Side stride: the forward hand rises toward the chest while the
     // trailing elbow bends behind the waist, counter to the nearer foot.
@@ -507,7 +650,7 @@ function arm(ctx: Context, pose: Pose, suit: Costume, side: number, behind = fal
     palm = [side * 1.8, -42 + side * 2 + sway];
   }
   const lift = wave || raised ? 1.6 + sway * .45 : moving ? .42 + swing * .7
-    : serving ? .7 : bite ? (pose.cell === 10 ? .2 : .8) + .44 * Math.sin(time * 6) : .27 * sway;
+    : serving ? .7 : bite ? (pose.cell === 10 ? .2 : .8) + .9 * bite.lift : .27 * sway;
   const shoulder = rollSleeve(ctx, suit, side, elbow, lift, behind);
   const build = builds[pose.cell][0];
   const upper = 12.1 + (build - 2.36) * 2.4;
@@ -519,14 +662,19 @@ function arm(ctx: Context, pose: Pose, suit: Costume, side: number, behind = fal
   else pose.rightElbow = elbow;
   if (reads && pose.menuGrips) pose.menuGrips[side > 0 ? 1 : 0] = palm;
   if (serving && pose.trays) pose.trays[side > 0 ? 1 : 0] = [palm[0] + side * 6.5, palm[1] - 2.4];
-  drawArm(ctx, shoulder.cuff, elbow, palm, pose);
-  if (bite) {
-    const [hx, hy] = palm;
-    metalRod(ctx, [hx + 1, hy + 3], [hx - 3, hy - 6], [hx - 8, hy - 12], 1.5, '#fff8cf', '#a7b0ac');
-    oval(ctx, hx - 8, hy - 13, 3.8, 2.6, '#ffbd36', 1.1);
-  }
+  if (!bite || behind) drawArm(ctx, shoulder.cuff, elbow, palm, pose);
   if (reads || wiping) return;
   const angle = Math.atan2(palm[1] - elbow[1], palm[0] - elbow[0]);
+  if (bite) {
+    const grip = { cuff: shoulder.cuff, elbow, wrist: palm, angle };
+    if (side > 0) {
+      pose.supportGrip = grip;
+      // The palm stays behind the bun. A single pass below draws the
+      // fingers curling over the edge when the second hand joins.
+      if (bite.gather < .64) hand(ctx, ...palm, pose, 'knuckles', 1, angle);
+    } else pose.nearGrip = grip;
+    return;
+  }
   const drawHand = () => {
     if (serving || present) hand(ctx, ...palm, pose, 'balance', side);
     else if (pose.fall) {
@@ -537,12 +685,10 @@ function arm(ctx: Context, pose: Pose, suit: Costume, side: number, behind = fal
       hand(ctx, ...palm, pose, pose.back ? 'backWave' : 'wave', side, (angle + Math.PI / 2) * .6);
     } else if (relaxed || (moving && !pose.side)) {
       hand(ctx, ...palm, pose, 'relaxed', side, angle - Math.PI / 2);
-    } else if (bite || writing) {
+    } else if (writing) {
       // Show the fingers around the utensil when viewed from inside.
-      if (writing) {
-        const [x, y] = palm;
-        metalRod(ctx, [x - 6, y + 6], [x + 1, y - 1], [x + 7, y - 7], 1.25, '#ffed87', '#e38324');
-      }
+      const [x, y] = palm;
+      metalRod(ctx, [x - 6, y + 6], [x + 1, y - 1], [x + 7, y - 7], 1.25, '#ffed87', '#e38324');
       const inside = side > 0 && pose.side && !pose.back;
       hand(ctx, ...palm, pose, inside ? 'hold' : 'knuckles', inside ? 1 : side, angle);
     } else {
@@ -607,6 +753,11 @@ function positionTorso(ctx: Context, pose: Pose) {
   ctx.translate(moving ? Math.sin(phase) * 1.4 : 0, -32 + bob);
   ctx.rotate(pose.lean);
   ctx.translate(0, 32);
+  if (!pose.dizzy && !pose.meal) {
+    ctx.translate(0, -59);
+    ctx.rotate(moving ? -.055 * Math.sin(phase - .65) : Math.sin(pose.time * 3) * .011);
+    ctx.translate(0, 59);
+  }
 }
 
 function body(ctx: Context, pose: Pose, head: (behind: boolean) => void) {
@@ -649,14 +800,9 @@ function body(ctx: Context, pose: Pose, head: (behind: boolean) => void) {
   ctx.save();
   try {
     positionTorso(ctx, pose);
-    if (!dizzy) {
-      ctx.translate(0, -59);
-      ctx.rotate(moving ? -.055 * Math.sin(phase - .65) : Math.sin(time * 3) * .011);
-      ctx.translate(0, 59);
-    }
     // The profile hides the far shoulder. Its arm can emerge beside the
     // waist or under a tray, but never through the neckerchief.
-    const farHidden = crew === 2 || (moving && pose.side && !dizzy) ||
+    const farHidden = seated || crew === 2 || (moving && pose.side && !dizzy) ||
       (!moving && !seated && !dizzy && pose.party?.moodTier !== 'critical' && pose.party?.moodTier !== 'flaming');
     if (seated && pose.party?.state === 'READING_MENU') pose.menuGrips = [];
     const overApron = farHidden ? arm(ctx, pose, suit, 1, true) : undefined;
@@ -676,6 +822,7 @@ function body(ctx: Context, pose: Pose, head: (behind: boolean) => void) {
     // Chin and hair always overlap the neckline, including on the
     // highest point of a stride. Menus stay low enough to see the face.
     head(false);
+    if (pose.meal && pose.nearGrip) dine(ctx, pose, pose.meal, pose.nearGrip, pose.supportGrip);
     if (pose.menuGrips) {
       const open = Math.min(1, (pose.party?.stateTimer ?? 1) / .24);
       sprite(ctx, 'service', 9, 2, -43 + Math.sin(time * 4), 30 + open, 17 + open * 9);
@@ -756,7 +903,7 @@ function dazed(ctx: Context, remaining: number, time: number) {
 
 export function guestFigure(
   ctx: Context, party: CustomerParty, member: number, color: SeatColor, time: number,
-  seated: boolean, skin: string, angry: boolean,
+  seated: boolean, skin: string, angry: boolean, meal?: DiningPose,
 ) {
   const index = portraits[party.archetype];
   const id = Number(party.id.split('_').at(-1)) || 1;
@@ -781,11 +928,17 @@ export function guestFigure(
   const relieved = seated && party.state === 'EATING'
     ? Math.max(0, 1 - party.stateTimer / .72) * Math.sin(party.stateTimer * 13) : 0;
   const pose: Pose = {
-    cell, color, party, stance: lively ? 2 : index % 4, moving: walking && !party.slipRemaining, fall, phase, time, seated, skin: tone,
+    cell, color, party, meal, stance: lively ? 2 : index % 4, moving: walking && !party.slipRemaining, fall, phase, time, seated, skin: tone,
     shadow: '#8c452d', side: party.facing === 'left' || party.facing === 'right',
     bob: fall ? 23 * fall : walking ? Math.cos(phase * 2) * 1.9 : Math.sin(beat) * (calm ? .8 : 1.3) - 5 * relieved - 2.2 * fidget,
-    lean: walking ? .067 - .4 * fall : Math.sin(beat * .57) * .023 + (member % 2 ? -.008 : .006),
+    lean: walking ? .067 - .4 * fall : meal ? .035 + (1 - meal.lift) * .14 : Math.sin(beat * .57) * .023 + (member % 2 ? -.008 : .006),
   };
+  if (meal) {
+    // Invert the lean and bob so the food rests on the plate until pickup.
+    const dy = meal.reachY + 32 - pose.bob;
+    const c = Math.cos(pose.lean), s = Math.sin(pose.lean);
+    pose.meal = { ...meal, reachX: meal.reachX * c + dy * s, reachY: dy * c - meal.reachX * s - 32 };
+  }
   const [x, y, hairEdge] = friend < 0 ? guests[index] : friends[friend];
   body(ctx, pose, behind => {
     if (behind && hairEdge === undefined) return;
@@ -793,9 +946,9 @@ export function guestFigure(
     try {
       // Nodding and reading rotate at the neck. The jaw stays in front of
       // the collar while the bottom curls tuck behind the shoulders.
-      const nod = party.state === 'EATING' ? 1.1 * Math.sin(time * 6) : Math.cos(beat) * .46;
+      const nod = meal ? 1.35 * meal.lift + .85 * meal.chew : Math.cos(beat) * .46;
       ctx.translate(0, -67);
-      ctx.rotate(party.state === 'READING_MENU' ? .065 : Math.sin(beat) * .03);
+      ctx.rotate(party.state === 'READING_MENU' ? .065 : meal ? .05 + .055 * (1 - meal.lift) : Math.sin(beat) * .03);
       ctx.translate(x, y + 67 - neckLift[cell] + nod);
       if (!behind && hairEdge !== undefined) {
         ctx.beginPath();
@@ -832,6 +985,16 @@ export function guestFigure(
     } finally { ctx.restore(); }
   });
   if (fall > .65) dazed(ctx, slip, time);
+  const near = pose.nearGrip;
+  const serving = pose.meal;
+  if (!serving || !near) return;
+  return () => {
+    ctx.save();
+    try {
+      positionTorso(ctx, pose);
+      dine(ctx, pose, serving, near, pose.supportGrip);
+    } finally { ctx.restore(); }
+  };
 }
 
 export function dizzyFigure(
@@ -864,7 +1027,7 @@ export function dizzyFigure(
     body(ctx, pose, () => {
       const face = dizzyExpression(dizzy, time, reaction);
       const mouth = motion?.sample(face.mouth, time);
-      const head = back ? 3 : side ? (face.closed ? 1 : 0) : 2;
+      const head = back ? 3 : side ? 0 : 2;
       ctx.save();
       try {
         const lift = moving ? Math.cos(phase * 2 - .7) * .32 : 0;
@@ -876,8 +1039,7 @@ export function dizzyFigure(
         ctx.translate(side ? 4.35 : 0, (back ? -63.6 : side ? -62.45 : -62) + lift);
         ctx.rotate(tilt - (side ? .075 : 0));
         ctx.translate(-jawX, -jawY);
-        if (head < 2) ctx.scale(-1, 1);
-        if (head === 1) alignTurnedBlink(ctx, hat);
+        if (head === 0) ctx.scale(-1, 1);
         drawDizzyHead(ctx, hat, head, HEAD_SIZE, time);
         if (head !== 3) drawDizzyExpression(ctx, hat, head, face, mouth);
       } finally { ctx.restore(); }

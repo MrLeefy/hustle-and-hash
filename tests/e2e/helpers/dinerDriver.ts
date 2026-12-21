@@ -51,7 +51,6 @@ export const VALID_BOUND_KINDS: readonly InteractiveBoundKind[] = [
   'paparazzi',
   'boss_attack',
   'rocket_warning',
-  'queue_badge',
 ];
 
 export const VENUE_LEVEL_IDS: Record<VenueId, readonly string[]> = {
@@ -882,25 +881,6 @@ export function findPassSlotBound(
 
   const sortedByX = [...passBounds].sort((a, b) => a.cx - b.cx);
   return sortedByX[slot.slotIndex] ?? sortedByX[0];
-}
-
-export function findQueueBadgeBound(
-  bounds: readonly InteractiveBound[],
-  index: number,
-  queuedId?: string,
-): InteractiveBound | undefined {
-  const badges = bounds.filter((b) => b.kind === 'queue_badge');
-  if (badges.length === 0) return undefined;
-  if (queuedId) {
-    const byId = badges.find((b) => b.id === queuedId);
-    if (byId) return byId;
-  }
-  const byMeta = badges.find((b) => b.meta?.index === index || b.meta?.queueIndex === index);
-  if (byMeta) return byMeta;
-  const idxPattern = new RegExp(`(?:^|\\D)${index}$`);
-  const byPattern = badges.find((b) => idxPattern.test(b.id));
-  if (byPattern) return byPattern;
-  return badges[index] ?? badges[badges.length - 1];
 }
 
 export function isActionTypeQueued(

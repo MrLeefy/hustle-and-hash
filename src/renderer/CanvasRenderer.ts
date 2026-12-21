@@ -20,7 +20,6 @@ import {
 } from './characterRenderer';
 import {
   createEffectsPool,
-  drawActionQueueOverlay,
   drawEffectsPool,
   drawHeartMeters,
   drawPowerOutageVignette,
@@ -33,7 +32,6 @@ import {
   ingestGameEvents,
   resetEffectsPool,
   stepEffectsPool,
-  spawnShockwave,
 } from './effectsRenderer';
 import {
   drawBoothComposite,
@@ -150,10 +148,6 @@ export class CanvasRenderer implements GameCanvasRenderer {
 
   constructor() {
     this.effects = createEffectsPool();
-  }
-
-  public pulseAt(x: number, y: number): void {
-    spawnShockwave(this.effects, x, y, '#fff5b3', { startRadius:6, endRadius:38, lineWidth:4, life:.29 });
   }
 
   public pushEvents(events: readonly GameEvent[]): void {
@@ -443,8 +437,7 @@ export class CanvasRenderer implements GameCanvasRenderer {
         }
         drawDisabledStationOverlays(ctx, state, safeTimeMs);
 
-        // Pass 6: Diegetic Overlays (Action Queue, Selection/Drag Ghost, Heart Meters, Speech Bubbles)
-        drawActionQueueOverlay(ctx, state);
+        // Pass 6: Diegetic Overlays (Selection/Drag Ghost, Heart Meters, Speech Bubbles)
         drawSelectionAndDragOverlays(
           ctx,
           state,
