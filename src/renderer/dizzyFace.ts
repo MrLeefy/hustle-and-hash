@@ -1,11 +1,11 @@
+import { type Mouth, type MouthPose, restingPose } from './dizzyMotion';
 import { drawDizzyHead } from './art';
 import { HEAD_SIZE } from './figureLayout';
 import type { HatId, WaitressState } from '../types';
 import { slipDuration } from '../engine/guestWalk';
 
-type Mouth = 'grin' | 'smile' | 'focus' | 'breath' | 'talk' | 'gasp' | 'wince' | 'worry';
 type Context = CanvasRenderingContext2D;
-export type DizzyReaction = 'tip' | 'walkout';
+export type DizzyReaction = 'tip' | 'walkout' | 'portrait';
 
 // Use the same clock as the body. Seeking, pausing and restoring a shift
 // must never leave a reaction running on a separate timer.
@@ -21,7 +21,7 @@ export function dizzyExpression(dizzy: WaitressState, time: number, reaction?: D
   const closed = (beat > 2.6 && beat < 2.74) || (beat > 6.83 && beat < 6.97);
   if (dizzy.isVaulting || dizzy.animState === 'vault') return { mouth: 'gasp', closed: false };
   if (reaction === 'walkout') return { mouth: 'worry', closed };
-  if (reaction === 'tip') return { mouth: 'grin', closed };
+  if (reaction === 'tip' || reaction === 'portrait') return { mouth: 'grin', closed };
   switch (dizzy.animState) {
     case 'celebrate': return { mouth: 'grin', closed: true };
     case 'serve': return { mouth: 'grin', closed };
@@ -69,39 +69,8 @@ function lipContour(ctx: Context, frame: MouthFrame) {
   ctx.closePath();
 }
 
-// Keep each expression at the same corner height. Only compress the
-// opening below the lip, so the ink over the teeth stays full thickness.
-function paintedSmile(ctx: Context, frame: MouthFrame, hat: HatId,
-  mouth: 'smile' | 'talk' | 'focus', x: number, y: number) {
-  const height = mouth === 'talk' ? .82 : mouth === 'smile' ? .64 : .4;
-  const width = mouth === 'talk' ? .88 : mouth === 'smile' ? .92 : .77;
-  const hinge = .625; // Five pixels down on the 8x cached layer.
-  const openHeight = 6.8;
-  ctx.translate(frame === 2 ? 0 : -.52, (1 - height) * 2.8);
-  ctx.scale(width, 1);
-  for (const upper of [false, true]) {
-    ctx.save();
-    try {
-      ctx.beginPath();
-      ctx.rect(-6, upper ? -1 : hinge, 12, upper ? 1 + hinge : 7);
-      ctx.clip();
-      if (!upper) {
-        const opening = (openHeight * height - hinge) / (openHeight - hinge);
-        ctx.translate(0, hinge * (1 - opening));
-        ctx.scale(1, opening);
-      }
-      lipContour(ctx, frame);
-      ctx.clip();
-      ctx.rotate(-lipTilt(frame));
-      ctx.translate(-x, -y);
-      drawDizzyHead(ctx, hat, frame, HEAD_SIZE, 0);
-    } finally { ctx.restore(); }
-  }
-}
-
-function drawMouth(ctx: Context, mouth: Exclude<Mouth, 'grin'>, frame: MouthFrame, hat: HatId, x: number, y: number) {
+function drawWash(ctx: Context, frame: MouthFrame, hat: HatId) {
   const skin = hat === 'astro_helmet' ? '#fcac82' : hat === 'none' ? '#fdb585' : '#fbb085';
-  const skew = frame === 2 ? 0 : -1.18;
   // Cover only the shape of the open smile, keeping the original cheek
   // colour, freckles, nose and jaw outside the lip animation.
   const wash = ctx.createRadialGradient(0, 4, 0, 0, 4, 7.5);
@@ -111,10 +80,10 @@ function drawMouth(ctx: Context, mouth: Exclude<Mouth, 'grin'>, frame: MouthFram
   lipContour(ctx, frame);
   ctx.fillStyle = wash;
   ctx.fill();
-  if (mouth === 'talk' || mouth === 'smile' || mouth === 'focus') {
-    paintedSmile(ctx, frame, hat, mouth, x, y);
-    return;
-  }
+}
+
+function drawReaction(ctx: Context, mouth: Exclude<MouthPose['ink'], 'grin'>, frame: MouthFrame) {
+  const skew = frame === 2 ? 0 : -1.18;
   ctx.translate(skew * .86, 2.1);
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
@@ -236,7 +205,7 @@ function drawLids(ctx: Context, expression: 'blink' | 'squint' | 'lowered', helm
 
 // Cache only the moving features. The eyelids share a layer across hats.
 const layers = new Map<string, HTMLCanvasElement>();
-function drawLayer(ctx: Context, key: string, eyes: boolean, paint: (target: Context) => void) {
+function featureLayer(key: string, eyes: boolean, paint: (target: Context) => void) {
   const x = eyes ? -13 : -7;
   const y = eyes ? -12 : -2;
   const width = -2 * x;
@@ -253,28 +222,94 @@ function drawLayer(ctx: Context, key: string, eyes: boolean, paint: (target: Con
     paint(target);
     layers.set(key, layer);
   }
-  ctx.drawImage(layer, x, y, width, 10);
+  return layer;
+}
+
+// The 8x mouth tile is in lip coordinates (-7,-2) to (7,8). Cache a
+// single original smile per head angle. Only its destination changes.
+function animateMouth(ctx: Context, hat: HatId, frame: MouthFrame, x: number, y: number, pose: MouthPose) {
+  const { ink, width, height, turn, press } = pose;
+  if (ink === 'grin' && height === 1 && !press) return;
+  const wash = featureLayer('wash' + hat + frame, false, layer => drawWash(layer, frame, hat));
+  const image = featureLayer(ink + hat + frame, false, layer => {
+    if (ink !== 'grin') return drawReaction(layer, ink, frame);
+    lipContour(layer, frame);
+    layer.clip();
+    layer.rotate(-lipTilt(frame));
+    layer.translate(-x, -y);
+    drawDizzyHead(layer, hat, frame, HEAD_SIZE, 0);
+  });
+  if (!wash || !image) return;
+  ctx.drawImage(wash, -7, -2, 14, 10);
+  if (press > 0) {
+    // The corners meet before changing silhouette. Keep a single ink
+    // line through the contact so even a slow frame never loses the lips.
+    const cx = frame === 2 ? 0 : -.86;
+    const cy = 2.35;
+    if (press > .67) {
+      ctx.save();
+      try {
+        ctx.globalAlpha *= (press - .67) / .33;
+        ctx.fillStyle = '#8c2832';
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, 2.22, .29, 0, 0, 2 * Math.PI);
+        ctx.fill();
+      } finally { ctx.restore(); }
+    }
+    if (press === 1) return;
+    const radius = ink === 'grin' ? width * 4.83 : ink === 'gasp' ? 1.75 : ink === 'breath' ? 1.12 : 3.4;
+    ctx.translate(cx, cy);
+    ctx.scale(1 + (2.18 / radius - 1) * press, 1 - press);
+    ctx.translate(-cx, -cy);
+  }
+  if (ink !== 'grin') {
+    ctx.drawImage(image, -7, -2, 14, 10);
+    return;
+  }
+  ctx.translate(frame === 2 ? 0 : -.52 * turn, (1 - height) * 2.8);
+  // Preserve the full thickness of the upper lip. Stretch only the part
+  // below the teeth line, joining the two slices at source pixel 21.
+  const hinge = .625;
+  const opening = (6.8 * height - hinge) / (6.8 - hinge);
+  ctx.drawImage(image, 0, 0, 112, 21, -7 * width, -2, 14 * width, 2 + hinge);
+  ctx.drawImage(image, 0, 21, 112, 59, -7 * width, hinge, 14 * width, (8 - hinge) * opening);
+}
+
+const lipAnchors = (hat: HatId) => hat === 'none' ? lips.bare : hat === 'astro_helmet' ? lips.helmet : lips.hat;
+
+// Both side drawings already have painted eyes. Register the second
+// drawing to the first at the smile so a blink cannot restart the motion.
+export function alignTurnedBlink(ctx: Context, hat: HatId) {
+  const [open, blink] = lipAnchors(hat);
+  ctx.translate(open[0] - blink[0], open[1] - blink[1]);
 }
 
 export function drawDizzyExpression(
-  ctx: Context, hat: HatId, frame: 0 | 1 | 2, face: ReturnType<typeof dizzyExpression>,
+  ctx: Context, hat: HatId, frame: MouthFrame, face: ReturnType<typeof dizzyExpression>,
+  pose = restingPose(face.mouth),
 ) {
-  const { mouth, closed } = face;
   const front = frame === 2;
-  if (mouth === 'grin' && !(front && closed)) return;
+  if (pose.ink === 'grin' && pose.height === 1 && !pose.press && !(front && (face.closed || pose.focus))) return;
   const helmet = hat === 'astro_helmet';
-  const sheet = hat === 'none' ? lips.bare : helmet ? lips.helmet : lips.hat;
-  const [x, y] = sheet[frame];
+  const [x, y] = lipAnchors(hat)[frame];
   ctx.save();
   try {
     ctx.translate(x, y);
     ctx.rotate(lipTilt(frame));
-    if (front && (closed || mouth === 'focus')) {
-      const lids = !closed ? 'lowered' : mouth === 'wince' ? 'squint' : 'blink';
-      drawLayer(ctx, lids + helmet, true, layer => drawLids(layer, lids, helmet));
+    if (front && (face.closed || pose.focus > 0)) {
+      const lids = !face.closed ? 'lowered' : face.mouth === 'wince' ? 'squint' : 'blink';
+      const eyes = featureLayer(lids + helmet, true, layer => drawLids(layer, lids, helmet));
+      if (eyes) {
+        ctx.save();
+        try {
+          if (!face.closed) {
+            ctx.globalAlpha *= pose.focus;
+            ctx.translate(0, -1.25 * (1 - pose.focus));
+          }
+          ctx.drawImage(eyes, -13, -12, 26, 10);
+        } finally { ctx.restore(); }
+      }
     }
-    if (mouth !== 'grin') {
-      drawLayer(ctx, mouth + hat + frame, false, layer => drawMouth(layer, mouth, frame, hat, x, y));
-    }
+    animateMouth(ctx, hat, frame, x, y, pose);
   } finally { ctx.restore(); }
 }

@@ -1,3 +1,4 @@
+import { DizzyMotion } from './dizzyMotion';
 import type { DizzyReaction } from './dizzyFace';
 import { MAX_DPR, WORLD_HEIGHT, WORLD_WIDTH } from '../data';
 import type {
@@ -139,6 +140,7 @@ function applyPowerOutageMonochromePass(
  * strictly capped pooled VFX.
  */
 export class CanvasRenderer implements GameCanvasRenderer {
+  private readonly faceMotion = new DizzyMotion();
   private reaction?: { kind: DizzyReaction; remaining: number };
   private readonly heartChanges = new Map<string, {units:number; start:number}>();
   private readonly effects: EffectsPool;
@@ -171,6 +173,7 @@ export class CanvasRenderer implements GameCanvasRenderer {
     this.tableColorFades.clear();
     this.heartChanges.clear();
     this.reaction = undefined;
+    this.faceMotion.reset();
     this.lastTimeMs = null;
     this.lastSessionKey = null;
   }
@@ -187,6 +190,7 @@ export class CanvasRenderer implements GameCanvasRenderer {
     const sessionKey = `${state.levelId}:${state.seed}`;
     if (this.lastSessionKey !== null && this.lastSessionKey !== sessionKey) {
       this.tableColorFades.clear();
+      this.faceMotion.reset();
       this.reaction = undefined;
     }
     this.lastSessionKey = sessionKey;
@@ -411,7 +415,7 @@ export class CanvasRenderer implements GameCanvasRenderer {
               ? 9999
               : state.waitress.pos.y + 20,
           subOrder: 40,
-          draw: () => drawWaitress(ctx, state.waitress, timeSec, this.reaction?.kind),
+          draw: () => drawWaitress(ctx, state.waitress, timeSec, this.reaction?.kind, this.faceMotion),
         });
 
         // Paparazzi photographers

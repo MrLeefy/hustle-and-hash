@@ -99,11 +99,11 @@ export function WardrobePreview({hat, outfit, facing}: {
           facing, maxHands: 2, hands: [], queue: [], currentTask: null,
           waypoints: [], taskTimer: 0, animTimer: 0, vaultProgress: 0,
           isVaulting: false, shoeTier: 0, equippedHat: hat, outfit,
-        }, motion.matches ? 0 : ms / 1000);
+        }, motion.matches ? 0 : ms / 1000, 'portrait');
       }
       ticket = requestAnimationFrame(frame);
     };
-    frame(0);
+    frame(performance.now());
     return () => cancelAnimationFrame(ticket);
   }, [hat, outfit, facing]);
   return <canvas ref={ref} aria-hidden="true" width={400} height={500} />;

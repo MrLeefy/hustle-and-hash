@@ -1,3 +1,4 @@
+import type { DizzyMotion } from './dizzyMotion';
 import type { DizzyReaction } from './dizzyFace';
 import { computeMoodTier } from '../engine/customers';
 import { samplePath, SIT_SECONDS } from '../engine/guestWalk';
@@ -617,6 +618,7 @@ export function drawWaitress(
   waitress: WaitressState,
   timeSec: number,
   reaction?: DizzyReaction,
+  motion?: DizzyMotion,
 ): void {
   const fx = safeNum(waitress.pos.x);
   const dressed = Boolean(typeof ctx.drawImage === 'function' && artwork('dizzy') && artwork('outfits'));
@@ -733,7 +735,7 @@ export function drawWaitress(
           drawChromeBevel(ctx, -17, 5, 34, 4, 2, { ribs: 0, lineWidth: 1.4 });
           drawCarryItem(ctx, waitress.hands[i], 0, 0, timeMs);
         } finally { ctx.restore(); }
-      }, reaction);
+      }, reaction, motion);
       return;
     }
     // Body transform at ground anchor + bob + jump + lean
