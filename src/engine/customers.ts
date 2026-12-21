@@ -124,8 +124,6 @@ export function createInitialTables(
   level?: LevelConfig | EndlessVenueConfig,
 ): TableState[] {
   const slots = tablesForShift(venueId, tableCount);
-  // One opening color per party size. Prefer the last booth of that size
-  // so there is also a neutral choice on the entrance side of the floor.
   const starters = new Map<string, SeatColor>();
   const booths = [...slots].reverse();
   function prime(size: number, color?: SeatColor) {
@@ -133,19 +131,16 @@ export function createInitialTables(
     if (slot && color) starters.set(slot.id, color);
   }
   if (level && 'waves' in level) {
+    // Start with one painted booth. On color goals and four-booth floors
+    // with a full palette, reserve at most one per party size.
+    const primeEachSize = level.objective.type === 'color_matches' ||
+      (slots.length === 4 && level.allowedColors.length >= slots.length);
     const sizes = new Set<number>();
     for (const wave of level.waves) {
       if (sizes.has(wave.partySize) || !wave.colors?.length) continue;
       prime(wave.partySize, wave.colors[0]);
       sizes.add(wave.partySize);
-    }
-    // A second group can use the same color before the first check is paid.
-    if (level.objective.type === 'color_matches') {
-      const limit = Math.max(3, Math.ceil(slots.length / 2));
-      for (const wave of level.waves) {
-        if (starters.size >= limit) break;
-        prime(wave.partySize, wave.colors?.[0]);
-      }
+      if (!primeEachSize) break;
     }
   } else if (level) {
     const colors = level.allowedColors;
@@ -612,9 +607,9 @@ export function stepWaveSpawner(state: GameState): void {
     const primaryPick = pickOne(state.rngState, cfg.allowedColors);
     state.rngState = primaryPick.nextState;
     let primary = primaryPick.value;
-    // Endless has no scripted return visits. Give every third arrival
-    // a chance at an open, painted booth without consuming another roll.
-    if (state.partiesSpawned % 3 === 0) {
+    // Nudge the first Endless arrival and then every fifth party toward
+    // an open, painted booth without consuming another roll.
+    if (state.partiesSpawned % 5 === 0) {
       const open = state.tables.filter(t => !t.occupiedByPartyId && t.cleanState === 'clean' &&
         t.wreckedTimer <= 0 && t.capacity >= partySize && t.tableColors[0] != null);
       if (!open.some(t => t.tableColors[0] === primary)) {

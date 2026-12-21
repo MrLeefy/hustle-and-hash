@@ -45,6 +45,22 @@ const services: Service[] = [
 ];
 
 const palette: SeatColor[] = ['red', 'blue', 'green', 'yellow', 'purple'];
+// Palette offsets in arrival order. Stagger returns across service rounds so
+// the same table won't automatically line up with the same color every time.
+const floorColors: Record<number, readonly number[]> = {
+  5: [0, 1, 2, 3, 4, 3, 0, 1, 4, 2, 0],
+  6: [0, 1, 2, 3, 4, 3, 0, 4, 1, 2, 1, 2, 4],
+  7: [0, 1, 2, 3, 4, 2, 0, 1, 4, 3, 1, 0, 4, 3, 2, 4],
+};
+// Color objectives use their own order to account for the scripted large
+// parties and the time it takes to clear a matching booth for another group.
+const challengeColors: Partial<Record<number, readonly number[]>> = {
+  8: [0, 1, 2, 3, 4, 3, 1, 0, 2, 4],
+  14: [0, 1, 2, 3, 4, 1, 4, 0, 3, 2, 3, 0],
+  19: [0, 1, 2, 3, 4, 0, 1, 4, 3, 2, 1, 0, 2, 4],
+  24: [0, 1, 2, 3, 2, 3, 1, 0, 4, 3, 1, 2, 1, 3, 2],
+  29: [0, 1, 2, 3, 1, 3, 2, 4, 0, 2, 3, 1, 4, 1, 0, 3],
+};
 const regulars: CustomerArchetypeId[][] = [
   ['tilly', 'poppy', 'bruno'],
   ['odo', 'marlowe', 'mopsy'],
@@ -57,6 +73,7 @@ export function extraShifts(venue: VenueConfig, vip: CustomerArchetypeId): Level
     const n = offset + 6;
     const title = [diner, lagoon, moon][v];
     const tableCount = tableCountForShift(n);
+    const colors = challengeColors[n] ?? floorColors[tableCount];
     const boss = goal === 'vip';
     const blackout = v === 2 && (n === 14 || n === 29);
     const count = lineup.length;
@@ -74,10 +91,7 @@ export function extraShifts(venue: VenueConfig, vip: CustomerArchetypeId): Level
       const guest = CUSTOMER_ARCHETYPES[archetype];
       const partySize = code === 'B' && guest.allowedPartySizes.includes(4)
         ? (v && i % 2 && guest.allowedPartySizes.includes(6) ? 6 : 4) : 2;
-      // Bring regular colors back after a round of tables. Adjacent pairs
-      // would need the same booth before the first meal could be cooked.
-      const cycle = goal === 'match' ? (i % 3 === 2 ? 1 : 0) : i % tableCount;
-      const color = palette[(cycle + n + v) % palette.length];
+      const color = palette[(colors[i % colors.length] + n + v) % palette.length];
       const requestsSnack = snacks && !guest.coffeeOnly && !guest.isVip &&
         (goal === 'special' ? snackIndex++ % 3 !== 2 : snackIndex++ % 3 === 0);
       if (i) {

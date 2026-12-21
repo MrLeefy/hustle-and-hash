@@ -76,7 +76,7 @@ function makeState(
 // original Player-Input Bot (Drives dispatchAction + stepSimulation ONLY!)
 // ============================================================================
 
-function stepAuthenticBot(state: GameState): GameState {
+function stepAuthenticBot(state: GameState, seating: 'plan' | 'first' = 'plan'): GameState {
   let s = state;
 
   // 1. Instant non-disruptive interrupts (Jinx, Paparazzi, Boss Attacks)
@@ -106,6 +106,7 @@ function stepAuthenticBot(state: GameState): GameState {
       })
       .filter((c) => c.preview.canSeat)
       .sort((a, b) => {
+        if (seating === 'first') return 0;
         const disA = disliked.has(a.table.capacity) ? 1 : 0;
         const disB = disliked.has(b.table.capacity) ? 1 : 0;
         if (disA !== disB) return disA - disB;
@@ -750,15 +751,26 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
     expect(drivenSfx.size).toBe(18);
   });
 
+  function playForColors(id: string, seating: 'first' | 'plan'): number {
+    let s = makeState(id, { seed: 1005 });
+    for (let tick = 0; tick < 1700 && (s.status === 'active' || s.status === 'last_call'); tick++) {
+      s = consumeEvents(stepSimulation(stepAuthenticBot(s, seating), 0.25)).state;
+    }
+    return s.colorChain.totalColorMatches;
+  }
+
+  it.each(['story', 'hard'])('requires deliberate booth choices for most %s color goals', mode => {
+    const challenges = CAREER_LEVELS.filter(l => l.objective.type === 'color_matches' &&
+      l.id.startsWith('extreme_') === (mode === 'hard'));
+    const incidental = challenges.filter(l => playForColors(l.id, 'first') >= l.objective.target);
+    expect(incidental.length).toBeLessThan(challenges.length / 2);
+  });
+
   it.each(CAREER_LEVELS)('offers repeatable color bonuses during normal service on $id', level => {
     // Play the actual shift with no upgrades, including time spent cooking,
     // eating and clearing. A repeat in the lineup alone does not ensure a match.
-    let s = makeState(level.id, { seed: 1005 });
-    for (let tick = 0; tick < 1700 && (s.status === 'active' || s.status === 'last_call'); tick++) {
-      s = consumeEvents(stepSimulation(stepAuthenticBot(s), 0.25)).state;
-    }
     const required = level.objective.type === 'color_matches' ? level.objective.target : 2;
-    expect(s.colorChain.totalColorMatches).toBeGreaterThanOrEqual(required);
+    expect(playForColors(level.id, 'plan')).toBeGreaterThanOrEqual(required);
   });
 
   it('wins Hustle & Hash Diner Shift 1 and Boss Shift 5 authentically via bot-driven GameActions', () => {

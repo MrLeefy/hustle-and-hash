@@ -882,13 +882,16 @@ function openingShift(level: LevelConfig, venue: VenueConfig): LevelConfig {
   const match = level.objective.type === 'color_matches';
   const boss = level.isVipBossShift;
   const count = match ? 12 : boss ? 9 : n === 1 ? 10 : 11;
+  // Reuse the opening party sizes but vary which colors come back together.
+  // In the blackout, several pairs compete for the same booth color.
+  const returnColors = n === 4 ? [0, 0, 1, 0, 0, 2, 0, 0] : [0, 1, 2, 0, 1, 0, 0, 2];
   const waves = level.waves.slice(0, count).map((wave, i) => {
     const delaySec = i <= 3 ? wave.delaySec :
       level.waves[3].delaySec + (i - 3) * (boss || n === 3 ? 16 : 13) + (boss ? 14 : 4);
     if (!match || i < 4) return { ...wave, delaySec };
-    // Repeat the first groups' color and size in later rounds.
-    const pattern = level.waves[i % 4];
-    return { ...wave, delaySec, partySize: pattern.partySize, colors: pattern.colors };
+    const { partySize } = level.waves[i % 4];
+    const color = level.allowedColors[returnColors[i - 4]];
+    return { ...wave, delaySec, partySize, colors: Array<SeatColor>(partySize).fill(color) };
   });
   return {
     ...level, globalShiftIndex, waves, featuredArchetypes: [...new Set(waves.map(w => w.archetype))],
