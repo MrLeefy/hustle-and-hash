@@ -1,3 +1,5 @@
+import { drawDizzyHead } from './art';
+import { HEAD_SIZE } from './figureLayout';
 import type { HatId, WaitressState } from '../types';
 import { slipDuration } from '../engine/guestWalk';
 
@@ -52,31 +54,57 @@ const lips = {
   helmet: [[1.0,7.75], [1,7.25], [1.7,8.35]],
 } as const;
 
-function drawMouth(ctx: Context, mouth: Exclude<Mouth, 'grin'>, turned: boolean, skin: string) {
-  const skew = turned ? -1.18 : 0;
+type MouthFrame = 0 | 1 | 2;
+const lipTilt = (frame: MouthFrame) => frame === 2 ? -.046 : -.336;
+
+// The same contour bounds both the cheek fill and the sampled smile.
+function lipContour(ctx: Context, skew: number) {
+  ctx.beginPath();
+  ctx.moveTo(-5.7, -.8);
+  ctx.quadraticCurveTo(0, -.77, 5.7, -.91);
+  ctx.bezierCurveTo(5.9, 1.4, skew + 3.2, 7.35, skew, 7.35);
+  ctx.bezierCurveTo(skew - 3, 7.35, -5.9, 1.6, -5.7, -.5);
+  ctx.closePath();
+}
+
+// Retain the curved teeth, dimples, tongue and lower lip from this
+// exact angle and hat. Both directions share the same cached smile.
+function paintedSmile(ctx: Context, frame: MouthFrame, hat: HatId,
+  mouth: 'smile' | 'talk' | 'focus', x: number, y: number) {
+  const height = mouth === 'talk' ? .82 : mouth === 'smile' ? .64 : .4;
+  const width = mouth === 'talk' ? .88 : mouth === 'smile' ? .92 : .77;
+  ctx.translate(frame === 2 ? 0 : -.52, (1 - height) * 2.8);
+  ctx.scale(width, height);
+  lipContour(ctx, frame === 2 ? 0 : -1.18);
+  ctx.clip();
+  ctx.rotate(-lipTilt(frame));
+  ctx.translate(-x, -y);
+  drawDizzyHead(ctx, hat, frame, HEAD_SIZE, 0);
+}
+
+function drawMouth(ctx: Context, mouth: Exclude<Mouth, 'grin'>, frame: MouthFrame, hat: HatId, x: number, y: number) {
+  const skin = hat === 'astro_helmet' ? '#fcac82' : hat === 'none' ? '#fdb585' : '#fbb085';
+  const skew = frame === 2 ? 0 : -1.18;
   // Cover only the shape of the open smile, keeping the original cheek
   // colour, freckles, nose and jaw outside the lip animation.
   const wash = ctx.createRadialGradient(0, 4, 0, 0, 4, 7.5);
   wash.addColorStop(0, skin);
   wash.addColorStop(.76, skin);
   wash.addColorStop(1, '#fa9876');
-  ctx.beginPath();
-  ctx.moveTo(-5.7, -.8);
-  ctx.quadraticCurveTo(0, -.77, 5.7, -.91);
-  ctx.bezierCurveTo(5.9, 1.4, skew + 3.2, 7.35, skew, 7.35);
-  ctx.bezierCurveTo(skew - 3, 7.35, -5.9, 1.6, -5.7, -.5);
+  lipContour(ctx, skew);
   ctx.fillStyle = wash;
   ctx.fill();
+  if (mouth === 'talk' || mouth === 'smile' || mouth === 'focus') {
+    paintedSmile(ctx, frame, hat, mouth, x, y);
+    return;
+  }
   ctx.translate(skew * .86, 2.1);
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  const soft = mouth === 'smile';
   const round = mouth === 'gasp' || mouth === 'breath';
-  const talk = mouth === 'talk';
   const teeth = mouth === 'wince';
-  const worry = mouth === 'worry';
-  const width = soft ? 4.17 : round ? (mouth === 'gasp' ? 1.75 : 1.12) : talk || teeth ? 3.55 : 2.82;
-  const depth = soft ? .77 : round ? (mouth === 'gasp' ? 2.15 : 1.38) : talk ? 2.02 : teeth ? .91 : worry ? -.54 : .1;
+  const width = round ? (mouth === 'gasp' ? 1.75 : 1.12) : teeth ? 3.55 : 3.35;
+  const depth = round ? (mouth === 'gasp' ? 2.15 : 1.38) : teeth ? .91 : -.54;
   if (round) ctx.translate(0, .42);
   // Taper the lipstick to the corners. The reflected light rides the
   // lower lip as the mouth opens.
@@ -108,40 +136,17 @@ function drawMouth(ctx: Context, mouth: Exclude<Mouth, 'grin'>, turned: boolean,
     ctx.bezierCurveTo(-3, -2.5, 2.7, -2.5, width, .65);
     ctx.quadraticCurveTo(width, 1.45, 0, .65);
     ctx.quadraticCurveTo(-width, 1.55, -width, .65);
-  } else if (talk) {
-    ctx.moveTo(-width, -.95);
-    ctx.quadraticCurveTo(0, -.22, width, -.95);
-    ctx.bezierCurveTo(2.8, 3.05, -2.3, 3.05, -width, -.95);
   } else {
-    const arch = soft ? 2.12 : worry ? -1.82 : -.08;
-    ctx.moveTo(-width, soft ? -.74 : .24);
-    ctx.quadraticCurveTo(.15, arch, width, soft ? -1.17 : -.1);
-    ctx.quadraticCurveTo(0, arch + .83, -width, soft ? -.74 : .24);
+    ctx.moveTo(-width, .52);
+    ctx.quadraticCurveTo(.15, -2.25, width, .24);
+    ctx.quadraticCurveTo(0, -1.09, -width, .52);
   }
   ctx.strokeStyle = '#5c1921';
   ctx.fillStyle = teeth ? '#fff7e4' : '#54121d';
-  ctx.lineWidth = round || talk || teeth ? .48 : .16;
+  ctx.lineWidth = round || teeth ? .48 : .24;
   ctx.fill();
   ctx.stroke();
-  if (soft || talk) {
-    ctx.beginPath();
-    ctx.moveTo(-width - .23, -.45);
-    ctx.quadraticCurveTo(-width - .15, -1.21, -width + .32, -1);
-    ctx.moveTo(width + .21, -.81);
-    ctx.quadraticCurveTo(width + .15, -1.5, width - .34, -1.29);
-    ctx.strokeStyle = '#742126';
-    ctx.lineWidth = .32;
-    ctx.stroke();
-  }
-  if (talk) {
-    ctx.beginPath();
-    ctx.moveTo(-2.91, -.61);
-    ctx.quadraticCurveTo(0, -.07, 2.98, -.61);
-    ctx.bezierCurveTo(2.33, .37, -2.16, .53, -2.91, -.61);
-    ctx.fillStyle = '#fff6e6';
-    ctx.fill();
-  }
-  if (talk || mouth === 'gasp') {
+  if (mouth === 'gasp') {
     ctx.beginPath();
     ctx.moveTo(-1.22, depth * .65);
     ctx.quadraticCurveTo(0, depth * .02, 1.23, depth * .64);
@@ -212,8 +217,7 @@ function drawLids(ctx: Context, expression: 'blink' | 'squint' | 'lowered', helm
   }
 }
 
-// Cache only the moving features. Both side directions share the same
-// layers, as do all five hats with the same exposed skin.
+// Cache only the moving features. The eyelids share a layer across hats.
 const layers = new Map<string, HTMLCanvasElement>();
 function drawLayer(ctx: Context, key: string, eyes: boolean, paint: (target: Context) => void) {
   const x = eyes ? -13 : -7;
@@ -247,14 +251,13 @@ export function drawDizzyExpression(
   ctx.save();
   try {
     ctx.translate(x, y);
-    ctx.rotate(front ? -.046 : -.336);
+    ctx.rotate(lipTilt(frame));
     if (front && (closed || mouth === 'focus')) {
       const lids = !closed ? 'lowered' : mouth === 'wince' ? 'squint' : 'blink';
       drawLayer(ctx, lids + helmet, true, layer => drawLids(layer, lids, helmet));
     }
     if (mouth !== 'grin') {
-      const skin = helmet ? '#fcac82' : hat === 'none' ? '#fdb585' : '#fbb085';
-      drawLayer(ctx, mouth + skin + front, false, layer => drawMouth(layer, mouth, !front, skin));
+      drawLayer(ctx, mouth + hat + frame, false, layer => drawMouth(layer, mouth, frame, hat, x, y));
     }
   } finally { ctx.restore(); }
 }

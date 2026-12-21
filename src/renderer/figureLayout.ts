@@ -19,6 +19,21 @@ export function dizzyJaw(hat: WaitressState['equippedHat'], frame: 0 | 1 | 2 | 3
   return frame === 3 ? anchors.back : frame === 2 ? anchors.front : anchors.side;
 }
 
+// In a skid the shoes roll out toward the toes. Use one axis for the
+// sock, ankle and knee, then undo the reflection inside the left shoe.
+export function slipLeg(side: number, fall: number, startX: number, startY: number) {
+  const x = startX + (side * 24 - startX) * fall;
+  const y = startY + ((side < 0 ? 4.5 : 2.5) - startY) * fall;
+  const tilt = -side * fall * (side < 0 ? .6 : .45);
+  const shin = 12 - (side < 0 ? 3.5 : .8) * fall;
+  const alongShin = (distance: number): [number, number] =>
+    [x + Math.sin(tilt) * distance, y - Math.cos(tilt) * distance];
+  return {
+    x, y, ankle: alongShin(4), knee: alongShin(4 + shin),
+    mirror: side < 0, shoeAngle: side < 0 ? -tilt : tilt,
+  };
+}
+
 export function stridePhase(dizzy: WaitressState) {
   return dizzy.animTimer * (dizzy.shoeTier === 3 ? 12 : 19);
 }

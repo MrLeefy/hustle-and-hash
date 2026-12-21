@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dizzyRestArm, fitArm, mopStroke } from '../../src/renderer/armPose';
 import { shoulderJoint } from '../../src/renderer/costumes';
-import { dizzyJaw } from '../../src/renderer/figureLayout';
+import { dizzyJaw, slipLeg } from '../../src/renderer/figureLayout';
 import { hatRows } from '../../src/renderer/art';
 import type { HatId } from '../../src/types';
 
@@ -22,6 +22,21 @@ describe('Dizzy on turns', () => {
       expect(wrist[0]).toBeGreaterThan(elbow[0]);
       expect(wrist[1]).toBeGreaterThan(elbow[1]);
       expect((wrist[0] - elbow[0]) * (elbow[1] - y)).toBeGreaterThan((elbow[0] - x) * (wrist[1] - elbow[1]));
+    }
+  });
+});
+
+describe('Slip pose', () => {
+  it('aligns the knee and sock with the mirrored shoe throughout the skid', () => {
+    for (const side of [-1, 1]) {
+      for (const fall of [.02, .25, .5, .75, 1]) {
+        const foot = slipLeg(side, fall, side * 7.4, -3 - side * 1.1);
+        const tilt = foot.mirror ? -foot.shoeAngle : foot.shoeAngle;
+        expect(side * tilt).toBeLessThan(0);
+        for (const [x, y] of [foot.ankle, foot.knee]) {
+          expect((x - foot.x) * Math.cos(tilt) + (y - foot.y) * Math.sin(tilt)).toBeCloseTo(0);
+        }
+      }
     }
   });
 });

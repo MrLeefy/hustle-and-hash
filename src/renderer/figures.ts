@@ -4,7 +4,7 @@ import { drawCape, tailorShoes, shoeTrim } from './wardrobeArt';
 import { slipDuration } from '../engine/guestWalk';
 import { dizzyRestArm, fitArm, mopStroke } from './armPose';
 import { costume, drawTorso, rollSleeve, type Costume } from './costumes';
-import { dizzyJaw, HEAD_SIZE, stridePhase } from './figureLayout';
+import { dizzyJaw, HEAD_SIZE, slipLeg, stridePhase } from './figureLayout';
 import type { CustomerParty, SeatColor, WaitressState } from '../types';
 import { artwork, drawDizzyHead, glint, portraits, sprite } from './art';
 import { drawInkedRoundedRect, drawShadowEllipse, traceEllipsePath } from './palette';
@@ -170,12 +170,14 @@ function stride(ctx: Context, pose: Pose, side: number) {
       angle = (step.angle - .15) * .15;
     }
   }
-  if (pose.fall) {
-    x += (side * 20 - x) * pose.fall;
-    y += (3 - y) * pose.fall;
-    angle -= side * pose.fall * .5;
-  }
   const hip: Point = [side * (cell === 10 ? profile ? 4.5 : 8 : profile ? 3 : 6), -31 + pose.bob];
+  if (pose.fall) {
+    const skid = slipLeg(side, pose.fall, x, y);
+    leg(ctx, pose, hip, skid.knee, skid.ankle, false);
+    const view = pose.fall > .15 || (side > 0 && dizzy) ? 'profile' : side > 0 ? 'turned' : 'front';
+    shoe(ctx, skid.x, skid.y, skid.shoeAngle, dizzy?.shoeTier ?? -1, skirt, skid.mirror, view, dizzy?.outfit?.shoes);
+    return;
+  }
   const ankle: Point = [x + 3 * Math.sin(angle), y - 4 * Math.cos(angle)];
   const dx = ankle[0] - hip[0], dy = ankle[1] - hip[1];
   const d = Math.max(1, Math.hypot(dx, dy));
@@ -526,7 +528,11 @@ function arm(ctx: Context, pose: Pose, suit: Costume, side: number, behind = fal
   const angle = Math.atan2(palm[1] - elbow[1], palm[0] - elbow[0]);
   const drawHand = () => {
     if (serving || present) hand(ctx, ...palm, pose, 'balance', side);
-    else if (wave || raised) {
+    else if (pose.fall) {
+      // Spread the free fingers to catch the fall. The open palm points
+      // up in the atlas, so turn it along the forearm, thumb uppermost.
+      hand(ctx, ...palm, pose, 'wave', side, angle + Math.PI / 2 - side * .12);
+    } else if (wave || raised) {
       hand(ctx, ...palm, pose, pose.back ? 'backWave' : 'wave', side, (angle + Math.PI / 2) * .6);
     } else if (relaxed || (moving && !pose.side)) {
       hand(ctx, ...palm, pose, 'relaxed', side, angle - Math.PI / 2);
@@ -740,7 +746,10 @@ function dazed(ctx: Context, remaining: number, time: number) {
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#431529';
     ctx.font = 'bold 15px sans-serif';
-    ctx.fillText(String(Math.ceil(remaining)), -9, -87);
+    // The bubble follows the fall, but its number always reads upright.
+    ctx.translate(-9, -87);
+    if ((ctx.getTransform?.()?.a ?? 1) < 0) ctx.scale(-1, 1);
+    ctx.fillText(String(Math.ceil(remaining)), 0, 0);
   } finally { ctx.restore(); }
 }
 
