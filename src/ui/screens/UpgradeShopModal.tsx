@@ -15,7 +15,7 @@ import { isVenueUnlocked } from '../helpers/shiftFlow';
 export interface UpgradeShopModalProps {
   save: SaveData;
   initialVenueId: VenueId;
-  onBuyUpgrade: (venueId: VenueId, upgradeId: UpgradeId) => void;
+  onBuyUpgrade: (venueId: VenueId, upgradeId: UpgradeId, displayedTier: number) => void;
   onSelectDecor: (venueId: VenueId, decorId: DecorId) => void;
   onClose: () => void;
 }
@@ -179,7 +179,7 @@ export function UpgradeShopModal({
                     className={`btn-enamel btn-sm ${isMaxed ? 'btn-gold' : canAfford ? 'btn-green' : 'btn-chrome'}`}
                     data-testid={`btn-buy-upgrade-${cfg.id}`}
                     disabled={isMaxed || !canAfford}
-                    onClick={() => onBuyUpgrade(shopVenueId, cfg.id)}
+                    onClick={() => onBuyUpgrade(shopVenueId, cfg.id, currentTier)}
                   >
                     {isMaxed
                       ? (isHelper ? 'Hired' : 'MAXED!')

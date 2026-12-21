@@ -92,6 +92,26 @@ describe('Unfinished shifts', () => {
     }
   });
 
+  it.each([
+    ['missing guest timer', (s: ReturnType<typeof game>) => { s.parties[0].stateTimer = NaN; }],
+    ['unhandled guest state', (s: ReturnType<typeof game>) => { Object.assign(s.parties[0], { state: 'STUCK' }); }],
+    ['missing place in line', (s: ReturnType<typeof game>) => { s.waitingQueueIds.shift(); }],
+    ['missing booth reservation', (s: ReturnType<typeof game>) => {
+      s.waitingQueueIds.shift();
+      s.parties[0].state = 'READY_TO_ORDER';
+      s.parties[0].assignedTableId = s.tables[0].id;
+    }],
+    ['missing stove slots', (s: ReturnType<typeof game>) => { s.kitchen.stoveSlots = []; }],
+    ['missing pass slots', (s: ReturnType<typeof game>) => { s.kitchen.passSlots = []; }],
+  ] as const)('does not offer an unfinishable shift with %s', (_, damage) => {
+    const store = testStore();
+    const state = stepSimulation(game(), 6);
+    expect(state.waitingQueueIds[0]).toBe(state.parties[0].id);
+    damage(state);
+    store.setItem(SHIFT_KEY, JSON.stringify({ state }));
+    expect(loadShift(store)).toBeNull();
+  });
+
   it('prevents a stale tab from replacing or paying out a resumed or finished shift', () => {
     const store = testStore();
     const first = beginShift({ state: game() }, store);

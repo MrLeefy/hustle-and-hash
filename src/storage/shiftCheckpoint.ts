@@ -1,7 +1,7 @@
 import { getEndlessById, getLevelById, BOOST_LIST, CUSTOMER_ARCHETYPES, SEAT_COLORS } from '../data';
 import { buildDebugSnapshot, cloneGameState, dispatchAction, stepSimulation } from '../engine';
 import type { RoomCamera } from '../renderer/camera';
-import type { GameState, Vec2 } from '../types';
+import type { GameState, PartyState, Vec2 } from '../types';
 
 // A live shift belongs to this installation. It should never replace the
 // player's career save or enter the cloud merge as a new purchase.
@@ -50,10 +50,26 @@ function validPoint(point: Vec2) {
   return Number.isFinite(point.x) && Number.isFinite(point.y);
 }
 
+// Closing time waits for every party to leave. A stranded diner can
+// otherwise survive a test tick and keep the entire shift open forever.
+const partyLocation: Record<PartyState, 'line' | 'table' | 'leaving'> = {
+  ARRIVING: 'line', WAITING_IN_LINE: 'line', WAITING_BLUE_HEARTS: 'line',
+  WALKING_TO_TABLE: 'table', READING_MENU: 'table', READY_TO_ORDER: 'table',
+  WAITING_FOR_FOOD: 'table', EATING: 'table', READY_FOR_CHECK: 'table',
+  JINX_ESCAPING: 'leaving', PAID_LEAVING: 'leaving', WALKOUT_ANGRY: 'leaving', WALKOUT_JINX: 'leaving',
+};
+
+function validKitchen({ stoveSlots, maxStoveSlots, passSlots, maxPassSlots }: GameState['kitchen']) {
+  return maxStoveSlots > 0 && stoveSlots.length === maxStoveSlots &&
+    stoveSlots.every((slot, i) => slot.slotIndex === i) &&
+    maxPassSlots > 0 && passSlots.length === maxPassSlots &&
+    passSlots.every((slot, i) => slot.slotIndex === i && validPoint(slot.pos));
+}
+
 // One simulation tick doesn't visit every seat, queued stop or waiting
 // diner. Check those references before a damaged checkpoint reaches play.
 function validFloor(state: GameState) {
-  const tables = new Set(state.tables.map(t => t.id));
+  const tables = new Map(state.tables.map(t => [t.id, t]));
   const parties = new Map(state.parties.map(p => [p.id, p]));
   const line = new Set(state.waitingQueueIds);
   return tables.size === state.tables.length && parties.size === state.parties.length &&
@@ -64,9 +80,18 @@ function validFloor(state: GameState) {
         t.seatOffsets.length === t.capacity && t.seatOffsets.every(validPoint) &&
         t.tableColors.length === t.capacity && t.tableColors.every(c => c === null || SEAT_COLORS.includes(c));
     }) &&
-    state.parties.every(p => Object.hasOwn(CUSTOMER_ARCHETYPES, p.archetype) &&
-      (!p.assignedTableId || tables.has(p.assignedTableId)) &&
-      (!p.members || (p.members.length === p.size && p.members.every(m => Object.hasOwn(CUSTOMER_ARCHETYPES, m.archetype))))) &&
+    state.parties.every(p => {
+      if (!Object.hasOwn(CUSTOMER_ARCHETYPES, p.archetype) || !Object.hasOwn(partyLocation, p.state) ||
+          !Number.isFinite(p.stateTimer) || !Number.isFinite(p.stateDuration) ||
+          !Number.isFinite(p.hearts) || !validPoint(p.pos) || !validPoint(p.targetPos)) return false;
+      const location = partyLocation[p.state];
+      if (line.has(p.id) !== (location === 'line')) return false;
+      if (location === 'table') {
+        if (!p.assignedTableId || tables.get(p.assignedTableId)?.occupiedByPartyId !== p.id) return false;
+      } else if (p.assignedTableId !== null) return false;
+      return !p.members || (p.members.length === p.size &&
+        p.members.every(m => Object.hasOwn(CUSTOMER_ARCHETYPES, m.archetype)));
+    }) &&
     validPoint(state.waitress.pos) && state.waitress.waypoints.every(validPoint) &&
     (!state.waitress.currentTask || validPoint(state.waitress.currentTask.targetPos)) &&
     state.waitress.queue.every(task => validPoint(task.targetPos));
@@ -83,7 +108,7 @@ export function loadShift(store = localStore()): ShiftCheckpoint | null {
         !['active', 'paused', 'last_call'].includes(state.status) ||
         !Number.isFinite(state.elapsedSec) || state.elapsedSec < 0 ||
         !Number.isFinite(state.score) || !Number.isInteger(state.rngState) ||
-        state.tables.length < 4 || state.tables.length > 7 || !validFloor(state) ||
+        state.tables.length < 4 || state.tables.length > 7 || !validFloor(state) || !validKitchen(state.kitchen) ||
         state.activeBoosts.some(id => !BOOST_LIST.some(boost => boost.id === id)) ||
         state.waitress.maxHands !== (state.activeBoosts.includes('carry_four') ? 4 : 2)) return null;
 
@@ -157,7 +182,7 @@ export function beginShift(initial: ShiftCheckpoint, store = localStore()) {
     return true;
   }
   write(initial.state, initial.views);
-  return { initial, write, finish, ownsShift, prepareUpdate };
+  return { initial, write, finish, ownsShift, prepareUpdate, get finished() { return finished; } };
 }
 
 export type ShiftRun = ReturnType<typeof beginShift>;

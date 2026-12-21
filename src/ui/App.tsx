@@ -11,7 +11,7 @@ import {
 import { getAudioController } from '../audio';
 import { invalidateCanvasLayers } from '../renderer/canvasLayers';
 import { DECORS, ENDLESS_LEVELS, getEndlessById, getLevelById } from '../data';
-import { createDefaultSaveData, persistence, SAVE_STORAGE_KEY } from '../storage';
+import { createDefaultSaveData, persistence, sanitizeSaveData, SAVE_STORAGE_KEY } from '../storage';
 import { consumeEvents, createInitialHelperBot, createInitialState, dispatchAction } from '../engine';
 import { beginShift, clearShift, loadShift, takeUpdateResume, SHIFT_KEY, type ShiftRun } from '../storage/shiftCheckpoint';
 import type {
@@ -69,6 +69,11 @@ function getVenueIdForLevelId(levelId: string): VenueId {
   return 'hustle_hash';
 }
 
+function canStartShift(save: SaveData, levelId: string): boolean {
+  const endless = getEndlessById(levelId);
+  return endless ? isVenueUnlocked(save, endless.venueId) : !!save.levels[levelId]?.unlocked;
+}
+
 function newShift(instanceId: number, levelId: string, save: SaveData, boosts: BoostId[]): ActiveShiftSession {
   const venue = getVenueIdForLevelId(levelId);
   const { state } = consumeEvents(createInitialState({
@@ -90,6 +95,25 @@ function safeSessionStorage(): Storage | null {
   } catch {
     return null;
   }
+}
+
+// A mobile browser may restore a frozen document before it delivers
+// cross-window notifications, or without sending a canvas loss event.
+function onWindowRestored(restore: () => void) {
+  const onVisible = () => {
+    if (!isDocumentHidden(document)) restore();
+  };
+  const onShow = (event: PageTransitionEvent) => {
+    if (event.persisted) restore();
+  };
+  document.addEventListener('visibilitychange', onVisible);
+  document.addEventListener('resume', restore);
+  window.addEventListener('pageshow', onShow);
+  return () => {
+    document.removeEventListener('visibilitychange', onVisible);
+    document.removeEventListener('resume', restore);
+    window.removeEventListener('pageshow', onShow);
+  };
 }
 
 export function App() {
@@ -147,16 +171,32 @@ export function App() {
   // latest stored version, since a suspended tab may receive old events
   // together. Do not echo another tab's edit back to storage or the cloud.
   useEffect(() => {
-    const refresh = (event: StorageEvent) => {
-      if (event.key !== SAVE_STORAGE_KEY && event.key !== null) return;
-      if (event.storageArea !== window.localStorage) return;
-      const incoming = persistence.loadSaveData();
+    const refresh = (event?: StorageEvent) => {
+      if (event && event.key !== SAVE_STORAGE_KEY && event.key !== null) return;
+      let incoming: SaveData;
+      let raw: string | null;
+      try {
+        if (event && event.storageArea !== window.localStorage) return;
+        raw = window.localStorage.getItem(SAVE_STORAGE_KEY);
+        // A failed read on wake must never replace in-memory progress with a new career.
+        if (raw === null) {
+          if (event?.newValue !== null) return;
+          incoming = createDefaultSaveData();
+        } else {
+          const profile = JSON.parse(raw);
+          if (profile?.schemaVersion !== lastSaved.current.schemaVersion || !profile.levels) return;
+          incoming = sanitizeSaveData(profile);
+        }
+      } catch {
+        return;
+      }
       const previous = lastSaved.current;
+      if (raw && areSavesEquivalent(previous, incoming)) return;
       lastSaved.current = incoming;
       // A settings-only change in a second window must not roll back a
       // purchase that is still waiting for room on this device.
       const pending = pendingSave.current;
-      if (pending && event.newValue && areSavesEquivalent({ ...previous, settings: incoming.settings }, incoming)) {
+      if (pending && raw && areSavesEquivalent({ ...previous, settings: incoming.settings }, incoming)) {
         const changed = Object.fromEntries(Object.entries(incoming.settings)
           .filter(([key, value]) => key !== 'seenTutorials' && value !== previous.settings[key as keyof SaveData['settings']]));
         const seenTutorials = [...new Set([...pending.settings.seenTutorials, ...incoming.settings.seenTutorials])];
@@ -168,10 +208,12 @@ export function App() {
       setSaveFailed(false);
       showSave(incoming);
     };
+    const stopRestoring = onWindowRestored(() => refresh());
     window.addEventListener('storage', refresh);
     window.addEventListener('pagehide', retrySave);
     document.addEventListener('visibilitychange', retrySave);
     return () => {
+      stopRestoring();
       window.removeEventListener('storage', refresh);
       window.removeEventListener('pagehide', retrySave);
       document.removeEventListener('visibilitychange', retrySave);
@@ -211,16 +253,24 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
   const [canContinue, setCanContinue] = useState(() => !!loadShift());
 
   useEffect(() => {
-    function syncShift(event: StorageEvent) {
-      if (event.key !== null && event.key !== SHIFT_KEY) return;
-      if (activeShift && !activeShift.run.ownsShift() && !activeShift.run.initial.state.result) {
+    function syncShift(event?: StorageEvent) {
+      if (event && event.key !== null && event.key !== SHIFT_KEY) return;
+      if (activeShift) {
+        if (activeShift.run.finished || activeShift.run.ownsShift()) return;
         setActiveShift(null);
         setScreen('title');
       }
-      setCanContinue(!!event.newValue);
+      setCanContinue(!!loadShift());
     }
+    const stopRestoring = onWindowRestored(() => {
+      invalidateCanvasLayers();
+      syncShift();
+    });
     window.addEventListener('storage', syncShift);
-    return () => window.removeEventListener('storage', syncShift);
+    return () => {
+      stopRestoring();
+      window.removeEventListener('storage', syncShift);
+    };
   }, [activeShift]);
 
   // PWA: first-launch install gate (skipped for ?nopwa, navigator.webdriver, standalone and session dismissal).
@@ -241,6 +291,23 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
   const shiftCounterRef = useRef<number>(0);
   const shiftRecorderRef = useRef<ShiftRecorder>(createShiftRecorder());
   const preShiftLaunchLatchRef = useRef<PreShiftLaunchLatch>(createPreShiftLaunchLatch());
+
+  // A reset elsewhere can invalidate a briefing or a finished shift's Replay.
+  useEffect(() => {
+    if (!save.levels.hustle_hash_5.completed && screen === 'map') setExtreme(false);
+    const lockedReplay = activeShift?.run.finished && !canStartShift(save, activeShift.levelId);
+    if (lockedReplay || (preShiftLevelId && !canStartShift(save, preShiftLevelId))) {
+      if (lockedReplay) {
+        setActiveShift(null);
+        setScreen('map');
+      }
+      preShiftLaunchLatchRef.current.release();
+      setSelectedBoosts([]);
+      setPreShiftLevelId(null);
+      setShopVenueId(null);
+      setSelectedVenueId('hustle_hash');
+    }
+  }, [activeShift, preShiftLevelId, save, screen]);
 
   const commitSave = useCallback(
     (next: SaveData, opts?: { forceOverwrite?: boolean; immediate?: boolean }): boolean => {
@@ -270,25 +337,6 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
     },
     [audio],
   );
-
-  // Restore shared drawing layers even if the app was suspended on a menu.
-  // Some mobile browsers drop backing stores without a context loss event.
-  useEffect(() => {
-    const onVisible = () => {
-      if (!isDocumentHidden(document)) invalidateCanvasLayers();
-    };
-    const onShow = (event: PageTransitionEvent) => {
-      if (event.persisted) invalidateCanvasLayers();
-    };
-    document.addEventListener('visibilitychange', onVisible);
-    document.addEventListener('resume', invalidateCanvasLayers);
-    window.addEventListener('pageshow', onShow);
-    return () => {
-      document.removeEventListener('visibilitychange', onVisible);
-      document.removeEventListener('resume', invalidateCanvasLayers);
-      window.removeEventListener('pageshow', onShow);
-    };
-  }, []);
 
   // First-gesture Web Audio unlock & app-wide tab-hide suspend/resume
   // NOTE: Never call audio.dispose() on unmount (React 19 StrictMode safe singleton).
@@ -412,7 +460,8 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
   );
 
   const handleStartShiftFromBriefing = useCallback(() => {
-    if (!preShiftLevelId || !preShiftLaunchLatchRef.current.tryAcquire()) return;
+    if (!preShiftLevelId || !canStartShift(saveRef.current, preShiftLevelId)
+      || !preShiftLaunchLatchRef.current.tryAcquire()) return;
 
     if (selectedBoosts.length > 0) {
       const charged = persistence.spendCoinsForBoosts(saveRef.current, selectedBoosts);
@@ -512,7 +561,9 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
   }, [playUiSfx]);
 
   const handleBuyUpgrade = useCallback(
-    (venueId: VenueId, upgradeId: UpgradeId) => {
+    (venueId: VenueId, upgradeId: UpgradeId, displayedTier: number) => {
+      // Two activations before the next render must only pay for the advertised tier.
+      if ((saveRef.current.upgradesByVenue[venueId][upgradeId] ?? 0) !== displayedTier) return;
       const next = persistence.purchaseUpgrade(saveRef.current, venueId, upgradeId);
       if (commitSave(next)) {
         playUiSfx('cash_register');
