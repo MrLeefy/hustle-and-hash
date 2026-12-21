@@ -1,3 +1,4 @@
+import type { DizzyReaction } from './dizzyFace';
 import { MAX_DPR, WORLD_HEIGHT, WORLD_WIDTH } from '../data';
 import type {
   CustomerParty,
@@ -138,6 +139,7 @@ function applyPowerOutageMonochromePass(
  * strictly capped pooled VFX.
  */
 export class CanvasRenderer implements GameCanvasRenderer {
+  private reaction?: { kind: DizzyReaction; remaining: number };
   private readonly heartChanges = new Map<string, {units:number; start:number}>();
   private readonly effects: EffectsPool;
   private readonly tableColorFades = new Map<string, SeatFadeState[]>();
@@ -155,12 +157,20 @@ export class CanvasRenderer implements GameCanvasRenderer {
   public pushEvents(events: readonly GameEvent[]): void {
     if (!events || events.length === 0) return;
     ingestGameEvents(this.effects, events);
+    for (const event of events) {
+      if (event.type === 'PARTY_WALKOUT') {
+        this.reaction = { kind: 'walkout', remaining: 1.25 };
+      } else if (event.type === 'CHECK_COLLECTED' && event.tipCoins > 0 && this.reaction?.kind !== 'walkout') {
+        this.reaction = { kind: 'tip', remaining: .88 };
+      }
+    }
   }
 
   public resetEffects(): void {
     resetEffectsPool(this.effects);
     this.tableColorFades.clear();
     this.heartChanges.clear();
+    this.reaction = undefined;
     this.lastTimeMs = null;
     this.lastSessionKey = null;
   }
@@ -177,6 +187,7 @@ export class CanvasRenderer implements GameCanvasRenderer {
     const sessionKey = `${state.levelId}:${state.seed}`;
     if (this.lastSessionKey !== null && this.lastSessionKey !== sessionKey) {
       this.tableColorFades.clear();
+      this.reaction = undefined;
     }
     this.lastSessionKey = sessionKey;
 
@@ -246,6 +257,10 @@ export class CanvasRenderer implements GameCanvasRenderer {
 
     // Step local visual-only caches (never mutating GameState)
     stepEffectsPool(this.effects, dtSec);
+    if (this.reaction) {
+      this.reaction.remaining -= dtSec;
+      if (this.reaction.remaining <= 0) this.reaction = undefined;
+    }
     const boothSeatVisuals = this.updateBoothColorFades(state, dtSec);
 
     const palette = resolveVenuePalette(state.venueId, state.decor);
@@ -396,7 +411,7 @@ export class CanvasRenderer implements GameCanvasRenderer {
               ? 9999
               : state.waitress.pos.y + 20,
           subOrder: 40,
-          draw: () => drawWaitress(ctx, state.waitress, timeSec),
+          draw: () => drawWaitress(ctx, state.waitress, timeSec, this.reaction?.kind),
         });
 
         // Paparazzi photographers

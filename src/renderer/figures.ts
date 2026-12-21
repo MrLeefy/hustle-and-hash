@@ -1,4 +1,5 @@
 import type { OutfitSlots } from '../types';
+import { type DizzyReaction, dizzyExpression, drawDizzyExpression } from './dizzyFace';
 import { drawCape, tailorShoes, shoeTrim } from './wardrobeArt';
 import { slipDuration } from '../engine/guestWalk';
 import { dizzyRestArm, fitArm, mopStroke } from './armPose';
@@ -826,6 +827,7 @@ export function guestFigure(
 export function dizzyFigure(
   ctx: Context, dizzy: WaitressState, time: number,
   carry: (index: number, x: number, y: number, scale?: number) => void,
+  reaction?: DizzyReaction,
 ) {
   const slip = dizzy.slipRemaining ?? 0;
   const fall = slip ? fallPose(slip, dizzy.outfit?.perks.slipRecoveryPct) : 0;
@@ -849,8 +851,8 @@ export function dizzyFigure(
   try {
     ctx.scale(flip, 1);
     body(ctx, pose, () => {
-      const blink = fall > .45 || (side && time % 4.5 > 4.33) || dizzy.animState === 'celebrate';
-      const head = back ? 3 : blink ? 1 : side ? 0 : 2;
+      const face = dizzyExpression(dizzy, time, reaction);
+      const head = back ? 3 : side ? (face.closed ? 1 : 0) : 2;
       ctx.save();
       try {
         const lift = moving ? Math.cos(phase * 2 - .7) * .32 : 0;
@@ -864,6 +866,7 @@ export function dizzyFigure(
         ctx.translate(-jawX, -jawY);
         if (head < 2) ctx.scale(-1, 1);
         drawDizzyHead(ctx, hat, head, HEAD_SIZE, time);
+        if (head !== 3) drawDizzyExpression(ctx, hat, head, face);
       } finally { ctx.restore(); }
     });
     if (fall > .65) dazed(ctx, slip, time);
