@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { gearItem } from '../../data';
-import { artwork, drawDizzyHead } from '../../renderer/art';
+import { hasFrontFit } from '../../renderer/frontHats';
+import { artwork, dizzyPortraitStyle, drawDizzyHead } from '../../renderer/art';
 import { drawWaitress } from '../../renderer/characterRenderer';
 import { costume, drawTorso } from '../../renderer/costumes';
 import { inkedParts } from '../../renderer/figures';
@@ -64,6 +65,17 @@ export function WardrobeIcon({id}: {id: GearId | 'none'}) {
     return () => cancelAnimationFrame(ticket);
   }, [id]);
   return <canvas aria-hidden="true" ref={ref} width={160} height={160} />;
+}
+
+// The fitted hats need the same composed head in the small UI portraits.
+export function DizzyPortrait({ hat, className }: { hat: HatId; className: string }) {
+  const fitted = hasFrontFit(hat);
+  return (
+    <i className={className} data-speaker="waitress" aria-hidden="true"
+      style={fitted ? { backgroundImage: 'none' } : dizzyPortraitStyle(hat)}>
+      {fitted && <WardrobeIcon id={hat} />}
+    </i>
+  );
 }
 
 export function WardrobePreview({hat, outfit, facing}: {

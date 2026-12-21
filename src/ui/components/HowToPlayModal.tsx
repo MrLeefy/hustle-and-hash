@@ -1,4 +1,4 @@
-import { dizzyPortraitStyle } from '../../renderer/art';
+import { DizzyPortrait } from './WardrobePreview';
 import type { HatId } from '../../types';
 import { SEAT_COLOR_TOKENS } from '../../data';
 import { useEffect } from 'react';
@@ -74,7 +74,7 @@ export function HowToPlayModal({ onClose, hat = 'none' }: HowToPlayModalProps) {
                 <h3>Serve the food</h3>
               </div>
               <div className="service-steps" aria-hidden="true">
-                <i className="step-burger" /> → <i className="step-dizzy" style={dizzyPortraitStyle(hat)} /> → <i className="step-booth" />
+                <i className="step-burger" /> → <DizzyPortrait className="step-dizzy" hat={hat} /> → <i className="step-booth" />
               </div>
               <p>
                 When the bell rings, tap the matching booth with empty hands. Dizzy picks up the plate and serves it. You can also tap plates directly.

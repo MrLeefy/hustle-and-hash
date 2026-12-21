@@ -1,6 +1,7 @@
 import { patienceLossMultiplier } from '../../engine/patience';
 import { partyRoles } from '../../engine/extreme';
-import { dizzyPortraitStyle, portraits, prepareShiftArtwork } from '../../renderer/art';
+import { DizzyPortrait } from '../components/WardrobePreview';
+import { portraits, prepareShiftArtwork } from '../../renderer/art';
 import { useEffect, useMemo, useState } from 'react';
 import {
   BOOST_LIST,
@@ -166,8 +167,9 @@ export function PreShiftModal({
             <strong>Starting a new shift replaces your saved shift and its boosts.</strong>
           )}
           <div className="comic-intro-card">
-            <div className="comic-avatar" data-speaker={comicIntro.speaker}
-              style={comicIntro.speaker === 'waitress' ? dizzyPortraitStyle(save.equippedHat) : undefined} aria-hidden="true" />
+            {comicIntro.speaker === 'waitress'
+              ? <DizzyPortrait className="comic-avatar" hat={save.equippedHat} />
+              : <div className="comic-avatar" data-speaker={comicIntro.speaker} aria-hidden="true" />}
             <div className="comic-speech">
               <h3>
                 {comicIntro.speaker === 'chef' ? 'Chef Bram' : 'Dizzy'}: {comicIntro.headline}

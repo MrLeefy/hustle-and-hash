@@ -58,28 +58,45 @@ type MouthFrame = 0 | 1 | 2;
 const lipTilt = (frame: MouthFrame) => frame === 2 ? -.046 : -.336;
 
 // The same contour bounds both the cheek fill and the sampled smile.
-function lipContour(ctx: Context, skew: number) {
+function lipContour(ctx: Context, frame: MouthFrame) {
+  const skew = frame === 2 ? 0 : -1.18;
   ctx.beginPath();
-  ctx.moveTo(-5.7, -.8);
-  ctx.quadraticCurveTo(0, -.77, 5.7, -.91);
+  ctx.moveTo(-5.7, -1.08);
+  // The turned, eyes-shut drawing has a slightly higher upper lip.
+  ctx.quadraticCurveTo(0, frame === 1 ? -.7 : .23, 5.7, -.96);
   ctx.bezierCurveTo(5.9, 1.4, skew + 3.2, 7.35, skew, 7.35);
   ctx.bezierCurveTo(skew - 3, 7.35, -5.9, 1.6, -5.7, -.5);
   ctx.closePath();
 }
 
-// Retain the curved teeth, dimples, tongue and lower lip from this
-// exact angle and hat. Both directions share the same cached smile.
+// Keep each expression at the same corner height. Only compress the
+// opening below the lip, so the ink over the teeth stays full thickness.
 function paintedSmile(ctx: Context, frame: MouthFrame, hat: HatId,
   mouth: 'smile' | 'talk' | 'focus', x: number, y: number) {
   const height = mouth === 'talk' ? .82 : mouth === 'smile' ? .64 : .4;
   const width = mouth === 'talk' ? .88 : mouth === 'smile' ? .92 : .77;
+  const hinge = .625; // Five pixels down on the 8x cached layer.
+  const openHeight = 6.8;
   ctx.translate(frame === 2 ? 0 : -.52, (1 - height) * 2.8);
-  ctx.scale(width, height);
-  lipContour(ctx, frame === 2 ? 0 : -1.18);
-  ctx.clip();
-  ctx.rotate(-lipTilt(frame));
-  ctx.translate(-x, -y);
-  drawDizzyHead(ctx, hat, frame, HEAD_SIZE, 0);
+  ctx.scale(width, 1);
+  for (const upper of [false, true]) {
+    ctx.save();
+    try {
+      ctx.beginPath();
+      ctx.rect(-6, upper ? -1 : hinge, 12, upper ? 1 + hinge : 7);
+      ctx.clip();
+      if (!upper) {
+        const opening = (openHeight * height - hinge) / (openHeight - hinge);
+        ctx.translate(0, hinge * (1 - opening));
+        ctx.scale(1, opening);
+      }
+      lipContour(ctx, frame);
+      ctx.clip();
+      ctx.rotate(-lipTilt(frame));
+      ctx.translate(-x, -y);
+      drawDizzyHead(ctx, hat, frame, HEAD_SIZE, 0);
+    } finally { ctx.restore(); }
+  }
 }
 
 function drawMouth(ctx: Context, mouth: Exclude<Mouth, 'grin'>, frame: MouthFrame, hat: HatId, x: number, y: number) {
@@ -91,7 +108,7 @@ function drawMouth(ctx: Context, mouth: Exclude<Mouth, 'grin'>, frame: MouthFram
   wash.addColorStop(0, skin);
   wash.addColorStop(.76, skin);
   wash.addColorStop(1, '#fa9876');
-  lipContour(ctx, skew);
+  lipContour(ctx, frame);
   ctx.fillStyle = wash;
   ctx.fill();
   if (mouth === 'talk' || mouth === 'smile' || mouth === 'focus') {

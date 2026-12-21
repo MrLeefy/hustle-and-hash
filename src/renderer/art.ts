@@ -1,3 +1,4 @@
+import { frontHat, hasFrontFit } from './frontHats';
 import type { CustomerArchetypeId, HatId, VenueId } from '../types';
 
 export const portraits: Record<CustomerArchetypeId, number> = {
@@ -104,7 +105,9 @@ export function drawDizzyHead(ctx: CanvasRenderingContext2D, hat: HatId, frame: 
   // the gathered hair on the rear beanie frame independently of its pom.
   const x = frame === 3 && hat === 'coffee_beanie' ? 1.8 : 0;
   const y = (frame < 2 ? -.25 : .65) - (helmet ? 1.4 : 0);
-  ctx.drawImage(image, frame * tile, row * tile, tile, tile, x - extent / 2, y - extent / 2, extent, extent);
+  const fitted = frame === 2 && hasFrontFit(hat) && frontHat(hat, image, hatRows);
+  if (fitted) ctx.drawImage(fitted, x - extent / 2, y - extent / 2, extent, extent);
+  else ctx.drawImage(image, frame * tile, row * tile, tile, tile, x - extent / 2, y - extent / 2, extent, extent);
   if (hat === 'golden_crown' && frame !== 3) glint(ctx, frame === 2 ? 8 : -8, -17, Math.max(0, Math.sin(time * 3.6)) ** 8 * 3.3);
   if (helmet && frame !== 3) glint(ctx, -14, -12, 1.2 + Math.sin(time * 3));
   return true;
