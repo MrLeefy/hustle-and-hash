@@ -829,7 +829,7 @@ export function seatParty(state: GameState, partyId: string, tableId: string): b
 }
 
 // ============================================================================
-// Pip Interactions With Customers & Tables
+// Dizzy Interactions With Customers & Tables
 // ============================================================================
 
 // Service uniforms affect hands-on work only. Chat, spill, and bin timers stay independent.
@@ -853,7 +853,7 @@ function applyGusChatDelayIfNeeded(state: GameState, party: CustomerParty): void
 }
 
 /**
- * Delivers a held Menu from Pip to a waiting guest (cures Mopsy's blue hearts, rejected by Fizz).
+ * Delivers a held Menu from Dizzy to a waiting guest (cures Mopsy's blue hearts, rejected by Fizz).
  * 100% chain-safe (DELIVER_MENU is in NON_BREAKING_ACTIONS).
  */
 export function deliverMenuToWaitingParty(state: GameState, partyId: string): boolean {
@@ -1072,7 +1072,7 @@ export function clearDirtyTable(state: GameState, table: TableState): boolean {
 }
 
 /**
- * Executes Pip's interaction upon arriving at a booth.
+ * Executes Dizzy's interaction upon arriving at a booth.
  * Follows the exact harmonized priority order and supports double-tap Check+Bus gracefully.
  */
 export function interactWithTable(
@@ -1269,7 +1269,7 @@ export function interactWithTable(
         reason: 'hands_full',
         targetId: table.id,
         pos: { x: table.pos.x, y: table.pos.y },
-        message: 'Pip’s hands are full!',
+        message: 'Dizzy’s hands are full!',
       });
       return false;
     }
@@ -1336,7 +1336,7 @@ export function interactWithTable(
 
 /**
  * Instant non-disruptive interrupt catching Jinx mid-escape.
- * NEVER modifies Pip's queue/position or actionChain!
+ * NEVER modifies Dizzy's queue/position or actionChain!
  */
 export function catchEscapingSkip(state: GameState, partyId: string): boolean {
   const party = state.parties.find((p) => p.id === partyId && p.state === 'JINX_ESCAPING');

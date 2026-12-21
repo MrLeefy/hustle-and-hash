@@ -123,7 +123,7 @@ export function escapeFromObstacles(
 }
 
 /**
- * Builds inflated AABB interior obstacles (all active tables + Host Podium) for Pip pathfinding.
+ * Builds inflated AABB interior obstacles (all active tables + Host Podium) for Dizzy pathfinding.
  */
 export function buildVenueObstacles(state: GameState): ObstacleRect[] {
   const obstacles: ObstacleRect[] = [];

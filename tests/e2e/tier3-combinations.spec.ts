@@ -573,7 +573,7 @@ test.describe('Tier 3 — Cross-Feature Pairwise Combinations (@tier3)', () => {
       12_000,
     );
 
-    // Queue guaranteed-valid far tasks (podium + coffee_station) so Pip has an active currentTask + queued task
+    // Queue guaranteed-valid far tasks (podium + coffee_station) so Dizzy has an active currentTask + queued task
     const bounds = await getBounds(page);
     const podium = findBound(bounds, 'podium')!;
     const coffeeStation = findBound(bounds, 'coffee_station')!;
@@ -601,7 +601,7 @@ test.describe('Tier 3 — Cross-Feature Pairwise Combinations (@tier3)', () => {
     expect(snapB.waitress.queueLength).toBe(snapA.waitress.queueLength);
     expect(snapB.waitress.currentTask?.id).toBe(snapA.waitress.currentTask?.id);
 
-    // Resume and verify clock advances & Pip finishes her preserved tasks
+    // Resume and verify clock advances & Dizzy finishes her preserved tasks
     await page.getByTestId('btn-resume').click();
     await expect(page.getByTestId('modal-pause')).toBeHidden();
     const resumed = await waitForSnapshot(
@@ -609,7 +609,7 @@ test.describe('Tier 3 — Cross-Feature Pairwise Combinations (@tier3)', () => {
       (s) => s.status === 'active' && s.elapsedSec > snapA.elapsedSec + 0.5 && s.waitress.queueLength === 0 && s.waitress.currentTask === null,
       15_000,
       120,
-      'Pip completes preserved queue after resume',
+      'Dizzy completes preserved queue after resume',
     );
     expect(resumed.elapsedSec).toBeGreaterThan(snapA.elapsedSec);
 
@@ -684,7 +684,7 @@ test.describe('Tier 3 — Cross-Feature Pairwise Combinations (@tier3)', () => {
     expect(delta1x).toBeGreaterThanOrEqual(0.65);
     expect(delta1x).toBeLessThanOrEqual(1.25);
 
-    // Confirm Pip completes remaining queue cleanly
+    // Confirm Dizzy completes remaining queue cleanly
     await waitForSnapshot(page, (s) => s.waitress.queueLength === 0 && s.waitress.currentTask === null, 15_000);
 
     assertZeroRuntimeErrors(telemetry);
@@ -896,7 +896,7 @@ test.describe('Tier 3 — Cross-Feature Pairwise Combinations (@tier3)', () => {
     await clickStation(page, 'order_wheel');
     await waitForSnapshot(page, (s) => s.waitress.hands.length === 0, 8_000);
 
-    // Chef Bram cooks & Order Slingshot launches hot dish straight to seated table_1 -> EATING without Pip touching pass!
+    // Chef Bram cooks & Order Slingshot launches hot dish straight to seated table_1 -> EATING without Dizzy touching pass!
     const eatingSnap = await waitForSnapshot(
       page,
       (s) => s.tables.some((t) => t.id === 'table_1' && t.partyState === 'EATING'),

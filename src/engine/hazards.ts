@@ -61,7 +61,7 @@ export interface HazardStepHooks {
   ) => boolean;
   /** Shared kitchen/hand cleanup when a table's active order is cancelled (walkout or unshielded rocket hit). */
   cancelTableFoodInFlight: (state: GameState, tableId: string) => void;
-  /** Shared Pip queue pruner removing queued tasks matching a predicate. */
+  /** Shared Dizzy queue pruner removing queued tasks matching a predicate. */
   pruneWaitressQueueTarget: (state: GameState, predicate: (task: QueuedAction) => boolean) => void;
 }
 
@@ -228,7 +228,7 @@ export function stepDisabledStations(state: GameState, dt: number): void {
 }
 
 // ============================================================================
-// Subsystem A: SlippyDishes Spills + Pip Auto-Clean + Moppo / Swabbo
+// Subsystem A: SlippyDishes Spills + Dizzy Auto-Clean + Moppo / Swabbo
 // ============================================================================
 
 // Explicit hazard injection (e.g. a scripted accident). Normal service uses
@@ -259,7 +259,7 @@ function spillFromGuest(state: GameState) {
 
 function droppedItem(party?: CustomerParty): Pick<SpillHazard, 'kind' | 'dishId'> {
   // In Extreme the lead can be drinking while the companions wait for food.
-  // A ticket, a cup in Pip's hands or a courtesy coffee isn't a drink order.
+  // A ticket, a cup in Dizzy's hands or a courtesy coffee isn't a drink order.
   // The last bite stage shows empty cups and plates.
   const eating = party?.state === 'EATING' && party.eatProgress < .75;
   if (party?.orderedCoffeeOnTable && (eating || party.state === 'WAITING_FOR_FOOD')) {
@@ -363,7 +363,7 @@ export function cleanSpill(
     );
   }
 
-  // Immediate helper race reconciliation if Pip beat Moppo/Swabbo to the spill
+  // Immediate helper race reconciliation if Dizzy beat Moppo/Swabbo to the spill
   const helper = state.stations.helper;
   if (
     !byHelper &&
@@ -526,7 +526,7 @@ export function shieldRocketWarning(
     );
   }
 
-  // If Pip beat Divert-O to this warning, immediately retarget Divert-O
+  // If Dizzy beat Divert-O to this warning, immediately retarget Divert-O
   const helper = state.stations.helper;
   if (
     !byHelper &&
@@ -601,7 +601,7 @@ export function spawnPaparazziForVip(
 }
 
 /**
- * Non-disruptive instant interrupt: shoos Paparazzi without touching Pip's queue or actionChain.
+ * Non-disruptive instant interrupt: shoos Paparazzi without touching Dizzy's queue or actionChain.
  */
 export function handleTapPaparazzi(state: GameState, paparazziId: string): boolean {
   const idx = state.hazards.paparazzi.findIndex((p) => p.id === paparazziId);
@@ -752,7 +752,7 @@ export function spawnVipBossAttack(
 }
 
 /**
- * Non-disruptive instant interrupt: cancels airborne Boss Attack without touching Pip's queue or actionChain.
+ * Non-disruptive instant interrupt: cancels airborne Boss Attack without touching Dizzy's queue or actionChain.
  */
 export function handleTapBossAttack(state: GameState, attackId: string): boolean {
   const idx = state.hazards.bossAttacks.findIndex((a) => a.id === attackId);
@@ -985,8 +985,8 @@ function stepHelperBot(state: GameState, dt: number, hooks: HazardStepHooks): vo
       return;
     }
 
-    // Dynamic peel-off: if Pip now targets Divert-O's current blast and another unshielded
-    // non-Pip blast exists, immediately redirect Divert-O to the 2nd blast!
+    // Dynamic peel-off: if Dizzy now targets Divert-O's current blast and another unshielded
+    // non-Dizzy blast exists, immediately redirect Divert-O to the 2nd blast!
     const waitressTargeted = getWaitressTargetedRocketIds(state);
     if (waitressTargeted.has(warning.id)) {
       const alternate = selectNextWarningForDivertO(state);

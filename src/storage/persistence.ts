@@ -1,4 +1,4 @@
-// Versioned localStorage persistence and pure immutable progression transitions for Hustle & Hash.
+// Versioned localStorage persistence and pure immutable progression transitions for Dizzys Diner.
 
 import type { BoostId, HatId, VenueId } from '../types/entities';
 import type { ShiftResult } from '../types/game';

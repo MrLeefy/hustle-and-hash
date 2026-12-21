@@ -17,7 +17,7 @@ export const DINING_FLOOR_BOUNDS: Readonly<Rect> = {
 } as const;
 
 /**
- * Walkable floor rectangle for Pip navigation:
+ * Walkable floor rectangle for Dizzy navigation:
  * - Left edge x=135 stays strictly right of queueSlots (x2=129) and opens a 50px corridor before podium (x1=185).
  * - Top edge y=228 stays strictly below back-wall stations and jukebox (y2=227) with zero perimeter overlap.
  * - Right edge x2=1105 stays strictly left of dishBin (x1=1111) and off-floor helperDock (x1=1113).

@@ -2,8 +2,8 @@ import { computeMoodTier } from '../engine/customers';
 import { samplePath, SIT_SECONDS } from '../engine/guestWalk';
 import { FIGURE_SCALE, HEAD_SIZE, lineMember, seatAnchor } from './figureLayout';
 import { costume, drawTorso } from './costumes';
-import { chefArm, chefChop, chefGrip, drawNeck, guestFigure, guestShadow, pipFigure } from './figures';
-import { artwork, drawPipHead, sprite, glint, portraits } from './art';
+import { chefArm, chefChop, chefGrip, drawNeck, guestFigure, guestShadow, dizzyFigure } from './figures';
+import { artwork, drawDizzyHead, sprite, glint, portraits } from './art';
 import {
   FLAMING_EYES_HEART_THRESHOLD,
   FLASH_HEART_THRESHOLD,
@@ -221,7 +221,7 @@ function drawWaitressHat(
   if (hat === 'none') return;
 
   if (hat === 'astro_helmet') {
-    // Bubble glass helmet renders AFTER face so Pip's eyes stay crisp inside!
+    // Bubble glass helmet renders AFTER face so Dizzy's eyes stay crisp inside!
     if (layer !== 'over_face') return;
     ctx.save();
     try {
@@ -617,8 +617,8 @@ export function drawWaitress(
   timeSec: number,
 ): void {
   const fx = safeNum(waitress.pos.x);
-  const dressed = Boolean(typeof ctx.drawImage === 'function' && artwork('pip') && artwork('outfits'));
-  // The path coordinate marks Pip's standing point. Leave the pass and
+  const dressed = Boolean(typeof ctx.drawImage === 'function' && artwork('dizzy') && artwork('outfits'));
+  // The path coordinate marks Dizzy's standing point. Leave the pass and
   // booth placards visible behind the taller silhouette.
   const fy = safeNum(waitress.pos.y) + (dressed ? 16 : 0);
   const vx = safeNum(waitress.vel.x);
@@ -630,7 +630,7 @@ export function drawWaitress(
   const vaultP = clamp(waitress.vaultProgress, 0, 1);
   const timeMs = timeSec * 1000;
 
-  // Parabolic jump offset for Fast Pip table vaulting
+  // Parabolic jump offset for Fast Dizzy table vaulting
   const jumpOffsetY = isVaulting ? -4 * vaultP * (1 - vaultP) * 56 : 0;
   const stride = isMoving ? Math.sin(timeSec * 20) : 0;
 
@@ -683,7 +683,7 @@ export function drawWaitress(
     const shadowAlpha = isVaulting ? 0.24 * (1 - 0.4 * Math.sin(vaultP * Math.PI)) : 0.24;
     drawShadowEllipse(ctx, fx, fy + 2, 18 * shadowScale, 7.5 * shadowScale, shadowAlpha);
 
-    // Speed lines / comic skate & vault trails behind Pip
+    // Speed lines / comic skate & vault trails behind Dizzy
     if (
       waitress.animState === 'skate_dash' ||
       (waitress.shoeTier >= 3 && isMoving) ||
@@ -722,7 +722,7 @@ export function drawWaitress(
     if (dressed) {
       ctx.translate(fx, fy + jumpOffsetY + (waitress.animState === 'celebrate' ? bobY : 0));
       ctx.scale(FIGURE_SCALE, FIGURE_SCALE);
-      pipFigure(ctx, waitress, timeSec, (i, x, y) => {
+      dizzyFigure(ctx, waitress, timeSec, (i, x, y) => {
         ctx.save();
         try {
           ctx.translate(x, y);
@@ -749,7 +749,7 @@ export function drawWaitress(
 
       // Side tail drawn behind head when facing down/left/right
       const ponySwing = isMoving ? -stride * 0.18 : Math.sin(timeSec * 3.2) * 0.06;
-      if (!facingUp && !artwork('pip')) {
+      if (!facingUp && !artwork('dizzy')) {
         ctx.save();
         try {
           ctx.scale(faceFlipX, 1);
@@ -1015,10 +1015,10 @@ export function drawWaitress(
     const face = facingUp ? 3 : blink ? 1 : waitress.facing === 'down' ? 2 : 0;
     const bounce = isMoving ? Math.sin(timeSec * 20 - .9) * 1.85 : .6 * Math.sin(timeSec * 3);
     ctx.translate(0, bounce);
-    if (artwork('pip') && typeof ctx.drawImage === 'function') {
+    if (artwork('dizzy') && typeof ctx.drawImage === 'function') {
       if (face < 2) ctx.scale(-1, 1);
       ctx.translate(0, -51);
-      drawPipHead(ctx, waitress.equippedHat, face, 43, timeSec);
+      drawDizzyHead(ctx, waitress.equippedHat, face, 43, timeSec);
       if (face < 2) ctx.scale(-1, 1);
       ctx.translate(0, -5);
       ctx.scale(1.08, 1);

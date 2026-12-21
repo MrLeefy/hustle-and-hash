@@ -1,4 +1,4 @@
-// Pip movement, inventory, action queue and task execution.
+// Dizzy movement, inventory, action queue and task execution.
 
 import type {
   BoostId,
@@ -51,7 +51,7 @@ import { buildVenueObstacles, clamp, computePath, escapeFromObstacles } from './
 import { stepEscort } from './guestWalk';
 
 // ============================================================================
-// Pip Speed, Initialization & Inventory Helpers
+// Dizzy Speed, Initialization & Inventory Helpers
 // ============================================================================
 
 export function computeWaitressSpeed(
@@ -145,15 +145,15 @@ export function removeAllCarryKind<K extends CarryItem['kind']>(
 }
 
 // ============================================================================
-// Pip Queue Management, Pruning & Enqueueing
+// Dizzy Queue Management, Pruning & Enqueueing
 // ============================================================================
 
 export function clearCurrentTaskSafely(state: GameState): void {
-  const pip = state.waitress;
-  pip.currentTask = null;
-  pip.waypoints = [];
-  pip.escortId = undefined;
-  pip.vel = { x: 0, y: 0 };
+  const dizzy = state.waitress;
+  dizzy.currentTask = null;
+  dizzy.waypoints = [];
+  dizzy.escortId = undefined;
+  dizzy.vel = { x: 0, y: 0 };
 }
 
 export function pruneWaitressQueueTarget(
@@ -292,7 +292,7 @@ function isTaskValid(state: GameState, task: QueuedAction, isCurrent: boolean): 
       return slot !== undefined && slot.dishId !== null;
     }
     case 'DROP_ORDER_WHEEL':
-      // If active currentTask and Pip holds 0 tickets, prune; queued DROP_ORDER_WHEEL is checked causally.
+      // If active currentTask and Dizzy holds 0 tickets, prune; queued DROP_ORDER_WHEEL is checked causally.
       return !isCurrent || state.waitress.hands.some((h) => h.kind === 'ORDER_TICKET');
     case 'DELIVER_MENU': {
       const party = state.parties.find((p) => p.id === task.targetId);
@@ -390,18 +390,18 @@ export function hasPendingTicketAtTail(state: GameState): boolean {
 export function assignCurrentTaskWithPath(state: GameState, task: QueuedAction): void {
   const layout = VENUE_LAYOUTS[state.venueId];
   const obstacles = buildVenueObstacles(state);
-  const pip = state.waitress;
-  pip.escortId = undefined;
+  const dizzy = state.waitress;
+  dizzy.escortId = undefined;
   // Resolve the side when the job starts, after all earlier stops. Queued
   // badge coordinates remain stable even if the player cancels a stop.
   const tableId = task.actionType === 'SHIELD_ROCKET'
     ? state.hazards.rocketWarnings.find(w => w.id === task.targetId)?.tableId
     : task.targetId;
   const booth = obstacles.find(o => o.kind === 'table' && o.id === tableId);
-  pip.waypoints = computePath(pip.pos, task.targetPos, layout.walkableBounds, obstacles, booth);
-  const end = pip.waypoints.at(-1);
+  dizzy.waypoints = computePath(dizzy.pos, task.targetPos, layout.walkableBounds, obstacles, booth);
+  const end = dizzy.waypoints.at(-1);
   // A tap on solid scenery stops on the nearest accessible edge.
-  pip.currentTask = end ? { ...task, targetPos: { ...end } } : null;
+  dizzy.currentTask = end ? { ...task, targetPos: { ...end } } : null;
 }
 
 /** A walk takes its place in the same queue as every other stop. */
@@ -427,11 +427,11 @@ export function makePlatePickup(state: GameState, slotIndex: number): QueuedActi
 // Do the final capacity check only when a stop becomes current. Earlier
 // jobs may free hands, get canceled or fail. Checks themselves are hand-free.
 function rejectFullPickup(state: GameState, task: QueuedAction): boolean {
-  const pip = state.waitress;
-  if (hasFreeHand(pip)) return false;
+  const dizzy = state.waitress;
+  if (hasFreeHand(dizzy)) return false;
   switch (task.actionType) {
     case 'PICK_UP_COOKED_DISH':
-      if (pip.hands.some(h => h.kind === 'ORDER_TICKET')) return false;
+      if (dizzy.hands.some(h => h.kind === 'ORDER_TICKET')) return false;
       break;
     case 'PICK_UP_COFFEE':
     case 'PICK_UP_MENU':
@@ -442,7 +442,7 @@ function rejectFullPickup(state: GameState, task: QueuedAction): boolean {
       if (!goal) return false;
       // Always collect a check, even when the optional bus has to wait.
       if (task.doubleTapBus && state.tables.some(t => t.id === task.targetId && t.occupiedByPartyId)) return false;
-      if (goal === 'DROP_ORDER_WHEEL' && pip.hands.some(h => h.kind === 'COFFEE_CUP')) return false;
+      if (goal === 'DROP_ORDER_WHEEL' && dizzy.hands.some(h => h.kind === 'COFFEE_CUP')) return false;
       break;
     }
     default:
@@ -450,7 +450,7 @@ function rejectFullPickup(state: GameState, task: QueuedAction): boolean {
   }
   state.pendingEvents.push({
     type: 'ACTION_REJECTED', reason: 'hands_full', targetId: task.targetId,
-    pos: { ...task.targetPos }, message: 'Pip’s hands are full!',
+    pos: { ...task.targetPos }, message: 'Dizzy’s hands are full!',
   });
   return true;
 }
@@ -532,14 +532,14 @@ function reserveStop(state: GameState, stop: QueuedAction, hands: PlannedItem[])
 
 function addToCollectionTrip(state: GameState, task: QueuedAction): boolean {
   if (task.actionType !== 'INTERACT_TABLE') return false;
-  const pip = state.waitress;
-  const stops = pip.currentTask ? [pip.currentTask, ...pip.queue] : pip.queue;
-  const hands: PlannedItem[] = [...pip.hands];
+  const dizzy = state.waitress;
+  const stops = dizzy.currentTask ? [dizzy.currentTask, ...dizzy.queue] : dizzy.queue;
+  const hands: PlannedItem[] = [...dizzy.hands];
   const drop = stops.findIndex(stop => {
     if (stop.actionType === 'DROP_DISH_BIN' || stop.actionType === 'DROP_ORDER_WHEEL') {
       const cargo = stop.actionType === 'DROP_DISH_BIN' ? 'DIRTY_DISHES' : 'ORDER_TICKET';
       if (collectionGoal(state, task, hands) === stop.actionType &&
-          hands.some(h => h.kind === cargo) && hands.length < pip.maxHands) return true;
+          hands.some(h => h.kind === cargo) && hands.length < dizzy.maxHands) return true;
     }
     reserveStop(state, stop, hands);
     return false;
@@ -547,24 +547,24 @@ function addToCollectionTrip(state: GameState, task: QueuedAction): boolean {
   if (drop < 0) return false;
   if (hands.some(h => h.tableId === task.targetId)) return true;
 
-  if (drop === 0 && pip.currentTask) {
+  if (drop === 0 && dizzy.currentTask) {
     // Already en route. Keep the station and every later stop, and replan
     // the path to the station from the new booth when that leg begins.
-    const destination = pip.currentTask;
+    const destination = dizzy.currentTask;
     assignCurrentTaskWithPath(state, task);
-    if (!pip.currentTask) {
+    if (!dizzy.currentTask) {
       assignCurrentTaskWithPath(state, destination);
       return false;
     }
-    pip.queue.unshift(destination);
+    dizzy.queue.unshift(destination);
   } else {
-    pip.queue.splice(drop - (pip.currentTask ? 1 : 0), 0, task);
+    dizzy.queue.splice(drop - (dizzy.currentTask ? 1 : 0), 0, task);
   }
   return true;
 }
 
 /**
- * Enqueues a task onto Pip's FIFO queue (or assigns immediately as currentTask if idle).
+ * Enqueues a task onto Dizzy's FIFO queue (or assigns immediately as currentTask if idle).
  * Enforces MAX_WAITRESS_ACTION_QUEUE (8) and emits ACTION_REJECTED('queue_full') on overflow.
  */
 export function enqueueWaitressTask(state: GameState, task: QueuedAction): boolean {
@@ -592,7 +592,7 @@ export function enqueueWaitressTask(state: GameState, task: QueuedAction): boole
 }
 
 // ============================================================================
-// Pip Task Execution Upon Arrival
+// Dizzy Task Execution Upon Arrival
 // ============================================================================
 
 function computeFacingDir(dx: number, dy: number, fallback: FacingDir): FacingDir {
@@ -617,8 +617,8 @@ function executeArrivedTask(state: GameState, task: QueuedAction): void {
     case 'CLEAR_DISHES':
     case 'DELIVER_SOOTHING_COFFEE': {
       const table = state.tables.find(t => t.id === task.targetId);
-      const pip = state.waitress;
-      if (table) pip.facing = computeFacingDir(table.pos.x - pip.pos.x, table.pos.y - pip.pos.y, pip.facing);
+      const dizzy = state.waitress;
+      if (table) dizzy.facing = computeFacingDir(table.pos.x - dizzy.pos.x, table.pos.y - dizzy.pos.y, dizzy.facing);
       interactWithTable(state, task.targetId, Boolean(task.doubleTapBus));
       break;
     }
@@ -628,7 +628,7 @@ function executeArrivedTask(state: GameState, task: QueuedAction): void {
       break;
 
     case 'PICK_UP_COOKED_DISH':
-      // The player can tap as soon as the bell rings, even if Pip beats Bram
+      // The player can tap as soon as the bell rings, even if Dizzy beats Bram
       // to the pad. Keep this stop active until he has set the dish down.
       if (state.kitchen.passSlots[task.slotIndex ?? 0]?.fromBurner !== undefined) {
         state.waitress.currentTask = task;
@@ -684,7 +684,7 @@ function executeArrivedTask(state: GameState, task: QueuedAction): void {
 }
 
 // ============================================================================
-// Pip Per-Substep Movement & Execution Loop
+// Dizzy Per-Substep Movement & Execution Loop
 // ============================================================================
 
 export function stepWaitress(state: GameState, dt: number): void {

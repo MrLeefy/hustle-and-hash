@@ -194,7 +194,7 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     await clickStation(page, 'order_wheel');
     await waitForSnapshot(page, (s) => s.waitress.hands.length === 0, 8_000);
 
-    // Seat Wave 2 (t=11s) at table_2 so we can fill Pip's hands with [ORDER_TICKET(table_2), MENU]
+    // Seat Wave 2 (t=11s) at table_2 so we can fill Dizzy's hands with [ORDER_TICKET(table_2), MENU]
     // (zero COFFEE_CUP soothe conflict when double-tapping table_1!)
     const w2 = await waitForSnapshot(
       page,
@@ -232,7 +232,7 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
       (s) => s.waitress.hands.length === 2,
       8_000,
       100,
-      'Pip hands full (2/2: ORDER_TICKET + MENU)',
+      'Dizzy hands full (2/2: ORDER_TICKET + MENU)',
     );
     const scoreBefore = fullHandsSnap.score;
 
@@ -383,14 +383,14 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     );
     const seatedHeartsBefore = emptySnap.tables.find((t) => t.id === 'table_1')!.partyHearts!;
 
-    // Tap Jukebox while waiting line is genuinely empty -> wait for Pip's task to settle
+    // Tap Jukebox while waiting line is genuinely empty -> wait for Dizzy's task to settle
     await clickStation(page, 'jukebox');
     await waitForSnapshot(
       page,
       (s) => s.waitress.currentTask === null && s.waitress.queueLength === 0,
       6_000,
       80,
-      'Pip settles after empty-line Jukebox tap',
+      'Dizzy settles after empty-line Jukebox tap',
     );
     const postEmpty = await getSnapshot(page);
     const seatedHeartsAfter = postEmpty.tables.find((t) => t.id === 'table_1')!.partyHearts!;
@@ -485,7 +485,7 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     assertZeroExternalAudioRequests(telemetry);
   });
 
-  test('T2-09 Fizz Malone rejects Menu and preserves MENU in Pip hand', async ({ page }) => {
+  test('T2-09 Fizz Malone rejects Menu and preserves MENU in Dizzy hand', async ({ page }) => {
     test.setTimeout(45_000);
     const telemetry = attachTelemetry(page);
     await seedProfile(page, ALL_VENUES_PATCH, { seed: 2009 });
@@ -515,13 +515,13 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     const fizzBound = await waitForEntityBound(page, 'waiting_party', fizz.id, 5_000);
     await clickBound(page, fizzBound);
 
-    // Wait for Pip to reach Fizz or reject the menu action
+    // Wait for Dizzy to reach Fizz or reject the menu action
     await waitForSnapshot(
       page,
       (s) => s.waitress.currentTask === null && s.waitress.queueLength === 0,
       8_000,
       100,
-      'Pip task settled after menu offer to Fizz',
+      'Dizzy task settled after menu offer to Fizz',
     );
 
     const afterOffer = await getSnapshot(page);
@@ -641,7 +641,7 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
           s.stations.jukeboxCooldown <= 0,
         12_000,
         100,
-        'Pip idle holding MENU with podium/coffee/jukebox ready',
+        'Dizzy idle holding MENU with podium/coffee/jukebox ready',
       );
     };
 
@@ -670,7 +670,7 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
       (s) => s.waitress.queue.length >= 2,
       2_000,
       30,
-      'unique-target Pip queue populated for badge cancellation',
+      'unique-target Dizzy queue populated for badge cancellation',
     );
     expect(preCancel.waitress.queue.length).toBeGreaterThanOrEqual(2);
 
@@ -798,7 +798,7 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
         s.waitress.queueLength === 0,
       8_000,
       100,
-      'Pip hands free & idle before pass pickup',
+      'Dizzy hands free & idle before pass pickup',
     );
     expect(stillHeld.kitchen.passSlots.filter((p) => p.dishId !== null).length).toBe(4);
     expect(stillHeld.kitchen.stoveSlots.some((st) => st.status === 'holding_ready')).toBe(true);
@@ -1202,7 +1202,7 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     await openGame(page, { seed: 2020, clearStorage: true });
     await goToVenueMap(page);
 
-    // Locked shift 2 in Hustle & Hash Diner must never open pre-shift modal
+    // Locked shift 2 in Dizzys Diner must never open pre-shift modal
     const shift2Card = page.getByTestId('level-card-hustle_hash_2');
     await expect(shift2Card).toBeVisible();
     if (await shift2Card.isEnabled().catch(() => false)) {

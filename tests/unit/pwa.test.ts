@@ -83,8 +83,8 @@ describe('PWA manifest & service worker build', () => {
   const manifest = JSON.parse(readFileSync('public/manifest.webmanifest', 'utf8'));
 
   it('has a valid root-scoped installable manifest', () => {
-    expect(manifest.name).toBe('Hustle & Hash');
-    expect(manifest.short_name).toBe('Hustle&Hash');
+    expect(manifest.name).toBe('Dizzys Diner');
+    expect(manifest.short_name).toBe('Dizzys Diner');
     expect(manifest.start_url).toBe('/');
     expect(manifest.scope).toBe('/');
     expect(manifest.display).toBe('standalone');

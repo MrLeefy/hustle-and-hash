@@ -582,13 +582,13 @@ export interface DebugSnapshot {
  * Mounted on window.__HUSTLE_DEBUG__ only while gameplay is active.
  * STRICTLY READ-ONLY: exposes snapshot inspection and hit bounds only.
  */
-export interface HustleDebugHandle {
+export interface GameDebugHandle {
   getSnapshot(): Readonly<DebugSnapshot>;
   getInteractiveBounds(): readonly InteractiveBound[];
 }
 
 declare global {
   interface Window {
-    __HUSTLE_DEBUG__?: HustleDebugHandle;
+    __HUSTLE_DEBUG__?: GameDebugHandle;
   }
 }

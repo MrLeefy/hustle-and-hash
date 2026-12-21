@@ -501,7 +501,7 @@ describe('M5 UI Integration — Pre-Shift Boosts, Single-Record Latch & Progress
     const p = createPersistenceApi({ storage: null });
     let save: SaveData = { ...createDefaultSaveData(), coins: 200 };
 
-    // Fast Pip (75) + Carry Four (90) = 165 <= 200
+    // Fast Dizzy (75) + Carry Four (90) = 165 <= 200
     const t1 = toggleBoostSelection([], 'fast_waitress', save.coins);
     expect(t1.changed).toBe(true);
     expect(t1.next).toEqual(['fast_waitress']);

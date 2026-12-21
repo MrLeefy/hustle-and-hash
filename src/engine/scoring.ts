@@ -1,4 +1,4 @@
-// original Hustle & Hash scoring, Action Chains, Color Matches, Tips, Objectives & Shift Results.
+// original Dizzys Diner scoring, Action Chains, Color Matches, Tips, Objectives & Shift Results.
 
 import type {
   ActionChainState,

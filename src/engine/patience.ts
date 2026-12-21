@@ -35,7 +35,7 @@ export function computeLineDecayRate(state: GameState, party: CustomerParty, mem
   let rate = base * patienceMultiplier(state, false);
   if (party.members) {
     rate *= EXTREME_LINE_MULT;
-    // A dirty booth still needs Pip. Only ease the wait when every suitable
+    // A dirty booth still needs Dizzy. Only ease the wait when every suitable
     // booth is in use or temporarily closed for repairs.
     const available = state.tables.some(t =>
       t.capacity >= party.size && t.occupiedByPartyId === null && t.wreckedTimer <= 0);

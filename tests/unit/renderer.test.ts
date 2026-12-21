@@ -775,7 +775,7 @@ describe('CanvasRenderer &  Art Modules — Exhaustive Mock-Canvas2D Verificatio
     const p1 = resolveVenuePalette('hustle_hash', DEFAULT_VENUE_DECOR.hustle_hash);
     const p2 = resolveVenuePalette('lagoon_luau', DEFAULT_VENUE_DECOR.lagoon_luau);
     const p3 = resolveVenuePalette('moonbase_malt', DEFAULT_VENUE_DECOR.moonbase_malt);
-    expect(p1.signTitle).toBe('HUSTLE & HASH DINER');
+    expect(p1.signTitle).toBe('DIZZYS DINER');
     expect(p2.signTitle).toBe('LAGOON LUAU LOUNGE');
     expect(p3.signTitle).toBe('MOONBASE MALT SHOP');
     expect(new Set([p1.floor.tileB, p2.floor.tileB, p3.floor.tileB]).size).toBe(3);
@@ -856,7 +856,7 @@ describe('CanvasRenderer &  Art Modules — Exhaustive Mock-Canvas2D Verificatio
     }
   });
 
-  it('exercises Pip exhaustive rig: 9 animStates, 4 facings, 4 shoeTiers, 7 hats, 6 CarryItems in 2 & 4 hands, and vaulting', () => {
+  it('exercises Dizzy exhaustive rig: 9 animStates, 4 facings, 4 shoeTiers, 7 hats, 6 CarryItems in 2 & 4 hands, and vaulting', () => {
     const renderer = new CanvasRenderer();
     const animStates: WaitressAnimState[] = [
       'idle',
@@ -1405,7 +1405,7 @@ describe('CanvasRenderer &  Art Modules — Exhaustive Mock-Canvas2D Verificatio
     const storeMock = createMockCanvasContext();
     renderStorefrontBackdrop(storeMock.ctx, 1280, 720, 1500);
     assertCleanFrame(storeMock, 60);
-    expect(storeMock.fillTexts).toContain('HUSTLE & HASH DINER');
+    expect(storeMock.fillTexts).toContain('DIZZYS DINER');
 
     // Storefront backdrop zero-dimension guard
     const zeroMock = createMockCanvasContext();
@@ -1508,7 +1508,7 @@ describe('CanvasRenderer &  Art Modules — Exhaustive Mock-Canvas2D Verificatio
     expect(menuText!.x).toBeLessThan(175); // clear of Podium (x >= 185)
   });
 
-  it('preserves opts.fill in drawCelShape and renders arms on empty-handed & 1-handed Pip', () => {
+  it('preserves opts.fill in drawCelShape and renders arms on empty-handed & 1-handed Dizzy', () => {
     const celMock = createMockCanvasContext();
     drawCelShape(
       celMock.ctx,
@@ -1526,7 +1526,7 @@ describe('CanvasRenderer &  Art Modules — Exhaustive Mock-Canvas2D Verificatio
     // Shadow -> Highlight -> Primary Fill (final fill must be opts.fill so ~80-85% body preserves fill!)
     expect(celMock.fillHistory).toEqual(['#14757A', '#4BCAD0', '#1FA2A8']);
 
-    // Empty-handed Pip across idle/walk/skate_dash/vault/serve draws peach arms (#FAD0B4) & sleeve caps
+    // Empty-handed Dizzy across idle/walk/skate_dash/vault/serve draws peach arms (#FAD0B4) & sleeve caps
     const state = createFixtureGameState('hustle_hash');
     state.waitress.hands = [];
     for (const animState of ['idle', 'walk', 'skate_dash', 'vault', 'serve'] as WaitressAnimState[]) {
@@ -1640,7 +1640,7 @@ describe('CanvasRenderer &  Art Modules — Exhaustive Mock-Canvas2D Verificatio
     const renderer = new CanvasRenderer();
     const state = createFixtureGameState('moonbase_malt');
 
-    // Populate all animated phase sites (stinking spill, active jukebox, flaming customer, escaping Jinx, mop Pip)
+    // Populate all animated phase sites (stinking spill, active jukebox, flaming customer, escaping Jinx, mop Dizzy)
     state.waitress.animState = 'mop_spill';
     state.waitress.hands = [{ kind: 'DIRTY_DISHES', tableId: 'table_1', dishCount: Number.NaN }];
     state.stations.jukebox.playingTimer = 4;

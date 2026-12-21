@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 // The production auth gate intentionally leaves the account controls out under
 // WebDriver. Serve the real title with a local account fixture, without Clerk.
-test('signed-in title keeps the controls clear of Pip @title', async ({ page }, info) => {
+test('signed-in title keeps the controls clear of Dizzy @title', async ({ page }, info) => {
   const { createServer } = await import('vite');
   const server = await createServer({
     configFile: false,

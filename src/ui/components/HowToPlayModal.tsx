@@ -1,4 +1,4 @@
-import { pipPortraitStyle } from '../../renderer/art';
+import { dizzyPortraitStyle } from '../../renderer/art';
 import type { HatId } from '../../types';
 import { SEAT_COLOR_TOKENS } from '../../data';
 import { useEffect } from 'react';
@@ -64,7 +64,7 @@ export function HowToPlayModal({ onClose, hat = 'none' }: HowToPlayModalProps) {
                 <i className="step-menu" /> → <i className="step-wheel" />
               </div>
               <p>
-                Tap <strong>!</strong> to take an order. A paper ticket means Pip still has it. Tap the <strong>Order Wheel</strong> to send it to Bram. The ticket changes to food.
+                Tap <strong>!</strong> to take an order. A paper ticket means Dizzy still has it. Tap the <strong>Order Wheel</strong> to send it to Bram. The ticket changes to food.
               </p>
             </article>
 
@@ -74,10 +74,10 @@ export function HowToPlayModal({ onClose, hat = 'none' }: HowToPlayModalProps) {
                 <h3>Serve the food</h3>
               </div>
               <div className="service-steps" aria-hidden="true">
-                <i className="step-burger" /> → <i className="step-pip" style={pipPortraitStyle(hat)} /> → <i className="step-booth" />
+                <i className="step-burger" /> → <i className="step-dizzy" style={dizzyPortraitStyle(hat)} /> → <i className="step-booth" />
               </div>
               <p>
-                When the bell rings, tap the matching booth with empty hands. Pip picks up the plate and serves it. You can also tap plates directly.
+                When the bell rings, tap the matching booth with empty hands. Dizzy picks up the plate and serves it. You can also tap plates directly.
               </p>
             </article>
 
@@ -105,9 +105,9 @@ export function HowToPlayModal({ onClose, hat = 'none' }: HowToPlayModalProps) {
             </div>
           </div>
           <div className="htp-tips-bar">
-            <strong>Tap the floor to move Pip.</strong> Tap a numbered task to cancel it. Pinch or use Zoom for a closer look.
-            Pip uses the nearest open side. On the way to the bin or order wheel, tap another dirty booth or ready order to add it if Pip has room. Other taps wait their turn. Swipe the floor to pan. Tap Fit to see the whole room.<br />
-            Tap a spilled drink, dropped food or litter to clean it. After 6 seconds nearby guests start losing patience. Only puddles cause a 3-second fall. Grip shoes help Pip recover. Hired helpers clean all three. Clear the floor before closing.
+            <strong>Tap the floor to move Dizzy.</strong> Tap a numbered task to cancel it. Pinch or use Zoom for a closer look.
+            Dizzy uses the nearest open side. On the way to the bin or order wheel, tap another dirty booth or ready order to add it if Dizzy has room. Other taps wait their turn. Swipe the floor to pan. Tap Fit to see the whole room.<br />
+            Tap a spilled drink, dropped food or litter to clean it. After 6 seconds nearby guests start losing patience. Only puddles cause a 3-second fall. Grip shoes help Dizzy recover. Hired helpers clean all three. Clear the floor before closing.
           </div>
         </div>
 

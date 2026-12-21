@@ -173,7 +173,7 @@ export function GameHUD({
             <button
               type="button" data-testid="hud-clock" className="hud-pill hud-clock hud-clean"
               disabled={!mopTarget}
-              aria-label={mopTarget ? 'Send Pip to clean the next mess' : 'Cleaning the floor'}
+              aria-label={mopTarget ? 'Send Dizzy to clean the next mess' : 'Cleaning the floor'}
               onClick={() => mopTarget && onCleanFloor(mopTarget.id)}
             >
               {mopTarget ? 'Clean' : 'Cleaning'} ×{state.hazards.spills.length}

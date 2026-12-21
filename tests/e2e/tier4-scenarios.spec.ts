@@ -36,7 +36,7 @@ import {
 } from './helpers/dinerDriver';
 
 test.describe('Tier 4 — Real-World Application Scenarios (@tier4)', () => {
-  test('T4-01 Full Hustle & Hash Diner Shift 1 Win Playthrough & Unlock Persistence', async ({ page }) => {
+  test('T4-01 Full Dizzys Diner Shift 1 Win Playthrough & Unlock Persistence', async ({ page }) => {
     test.setTimeout(120_000);
     const telemetry = attachTelemetry(page);
 
@@ -234,7 +234,7 @@ test.describe('Tier 4 — Real-World Application Scenarios (@tier4)', () => {
       { seed: 40103 },
     );
 
-    // ---- PART A: Hustle & Hash Diner Shift 4 (Jinx catch + Fizz 2-coffee loop + Spill clean) ----
+    // ---- PART A: Dizzys Diner Shift 4 (Jinx catch + Fizz 2-coffee loop + Spill clean) ----
     await launchLevel(page, 'hustle_hash_4', { speed15x: true });
 
     // Seat Wave 1 Poppy (table_1) and Wave 2 Jinx (table_2)

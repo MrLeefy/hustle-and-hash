@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Hustle & Hash",
-  "short_name": "Hustle&Hash",
-  "description": "An original table-service diner management game: seat, serve and hustle!",
+  "name": "Dizzys Diner",
+  "short_name": "Dizzys Diner",
+  "description": "Help Dizzy seat guests, serve hot meals and keep the diner running.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

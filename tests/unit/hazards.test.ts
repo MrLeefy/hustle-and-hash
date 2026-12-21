@@ -192,7 +192,7 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
         (e) => e.type === 'SPILL_CLEANED' && !e.byHelper && e.points === HAZARD_INTERRUPT_BONUS_POINTS,
       ),
     ).toBe(true);
-    // And Pip completes her Dish Bin task right after mopping!
+    // And Dizzy completes her Dish Bin task right after mopping!
     sAuto = stepSimulation(sAuto, 5.0);
     expect(sAuto.waitress.hands).toHaveLength(0);
   });
@@ -311,7 +311,7 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     expect(cleaned.size).toBe(4);
   });
 
-  it('operates Moppo/Swabbo helper bot cleanly and reconciles Pip-vs-Moppo races with zero double-points', () => {
+  it('operates Moppo/Swabbo helper bot cleanly and reconciles Dizzy-vs-Moppo races with zero double-points', () => {
     let s = makeState('hustle_hash_4', { upgrades: { venue_helper: 1 } });
     expect(s.stations.helper?.kind).toBe('moppo');
     const spill1 = spawnSpillAtAnchor(s)!;
@@ -325,14 +325,14 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     expect(s.objective.current).toBe(1); // Moppo counts toward clean_spills!
     expect(s.breakdown.hazardBonusPoints).toBe(HAZARD_INTERRUPT_BONUS_POINTS);
 
-    // Race test: Pip cleans spill while Moppo is mid-approach -> Moppo cleanly returns/redirects with zero double award!
+    // Race test: Dizzy cleans spill while Moppo is mid-approach -> Moppo cleanly returns/redirects with zero double award!
     let sRace = makeState('hustle_hash_4', { upgrades: { venue_helper: 1 } });
     const spillRace = spawnSpillAtAnchor(sRace)!;
     sRace = stepSimulation(sRace, 0.5);
     expect(sRace.stations.helper?.state).toBe('moving_to_target');
     expect(sRace.stations.helper?.targetHazardId).toBe(spillRace.id);
 
-    // Pip taps spill and gets there first (place Pip close)
+    // Dizzy taps spill and gets there first (place Dizzy close)
     sRace.waitress.pos = { x: spillRace.pos.x - 10, y: spillRace.pos.y };
     sRace = consumeEvents(sRace).state;
     sRace = dispatchAction(sRace, { type: 'TAP_SPILL', spillId: spillRace.id });
@@ -366,8 +366,8 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     expect(events.filter(e => e.type === 'SPILL_CLEANED' && e.byHelper)).toHaveLength(1);
   });
 
-  it('handles Moonbase Malt Shop warnings, Pip shielding, Divert-O 2nd-blast auto-shield, and unshielded ROCKET_HIT food drop + reorder', () => {
-    // Case 1: Simultaneous 2 blasts — Pip shields #1, Divert-O auto-shields #2 (even farthest table_1!)
+  it('handles Moonbase Malt Shop warnings, Dizzy shielding, Divert-O 2nd-blast auto-shield, and unshielded ROCKET_HIT food drop + reorder', () => {
+    // Case 1: Simultaneous 2 blasts — Dizzy shields #1, Divert-O auto-shields #2 (even farthest table_1!)
     let sDiv = makeState('moonbase_malt_1', { upgrades: { venue_helper: 1 } });
     expect(sDiv.stations.helper?.kind).toBe('divert_o');
     seatPartyDirectly(sDiv, 'table_1', 'poppy', 'EATING', 3.0); // farthest from dock!
@@ -423,7 +423,7 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     expect(s.hazards.paparazzi).toHaveLength(1);
     expect(consumeEvents(s).events.some((e) => e.type === 'PAPARAZZI_SPAWNED')).toBe(true);
 
-    // Queue Pip task & set action chain -> 2 non-disruptive taps shoo paparazzi WITHOUT disrupting Pip or chain!
+    // Queue Dizzy task & set action chain -> 2 non-disruptive taps shoo paparazzi WITHOUT disrupting Dizzy or chain!
     s = consumeEvents(s).state;
     s = dispatchAction(s, { type: 'TAP_COFFEE_STATION' });
     s.actionChain = {
@@ -909,7 +909,7 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     sGus = dispatchAction(sGus, { type: 'TAP_ROCKET_WARNING', rocketId: wGus.id });
     expect(sGus.waitress.queue.map((q) => q.actionType)).toEqual(['DROP_ORDER_WHEEL', 'SHIELD_ROCKET']);
 
-    // The ticket must post first, then Pip reaches the nearest side of the booth.
+    // The ticket must post first, then Dizzy reaches the nearest side of the booth.
     sGus = stepSimulation(sGus, ROCKET_WARNING_DURATION_SEC + 0.5);
     const gusEvs = consumeEvents(sGus).events;
     expect(gusEvs.some((e) => e.type === 'ROCKET_SHIELDED' && e.tableId === 'table_3' && !e.byHelper)).toBe(true);
@@ -1117,7 +1117,7 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     expect(sSimul.hazards.spills).toHaveLength(0);
     expect(sSimul.tables.find((t) => t.id === 'table_1')!.cleanState).toBe('clean');
 
-    // Subcase B: retargetSpillHelper redirects Moppo straight to unclaimed Spill #2 when Pip cleans Spill #1
+    // Subcase B: retargetSpillHelper redirects Moppo straight to unclaimed Spill #2 when Dizzy cleans Spill #1
     let sRetarget = makeState('hustle_hash_4', {
       seed: 97002,
       upgrades: { venue_helper: 1 },
@@ -1149,7 +1149,7 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     moppo.targetHazardId = spill1.id;
     moppo.pos = { x: 950, y: 500 };
 
-    // Pip taps and cleans spill1 right under her feet
+    // Dizzy taps and cleans spill1 right under her feet
     sRetarget.waitress.pos = { x: spill1.pos.x, y: spill1.pos.y };
     sRetarget = dispatchAction(sRetarget, { type: 'TAP_SPILL', spillId: spill1.id });
     sRetarget = stepSimulation(sRetarget, 0.05);

@@ -5,7 +5,7 @@ import { fitArm } from './armPose';
 import { costume, drawTorso, rollSleeve, type Costume } from './costumes';
 import { HEAD_SIZE, stridePhase } from './figureLayout';
 import type { CustomerParty, SeatColor, WaitressState } from '../types';
-import { artwork, drawPipHead, glint, portraits, sprite } from './art';
+import { artwork, drawDizzyHead, glint, portraits, sprite } from './art';
 import { drawInkedRoundedRect, drawShadowEllipse, traceEllipsePath } from './palette';
 
 type Context = CanvasRenderingContext2D;
@@ -97,7 +97,7 @@ interface Pose {
   lean: number;
   fall?: number;
   time: number;
-  pip?: WaitressState;
+  dizzy?: WaitressState;
   party?: CustomerParty;
   seated?: boolean;
   back?: boolean;
@@ -133,10 +133,10 @@ function gaitAt(t: number) {
 }
 
 function stride(ctx: Context, pose: Pose, side: number) {
-  const { moving, phase, pip, cell } = pose;
+  const { moving, phase, dizzy, cell } = pose;
   const skirt = dresses.has(cell);
-  const skate = pip?.shoeTier === 3;
-  const vault = pip?.isVaulting;
+  const skate = dizzy?.shoeTier === 3;
+  const vault = dizzy?.isVaulting;
   const profile = moving && pose.side;
   const t = (phase / (Math.PI * 2) + (side < 0 ? .5 : 0)) % 1;
   const spread = cell === 10 ? 10.3 : pose.stance === 1 ? 6.6 : 7.4;
@@ -182,8 +182,8 @@ function stride(ctx: Context, pose: Pose, side: number) {
   const knee: Point = [hip[0] + dx / 2 + dy * bend / d, hip[1] + dy / 2 - dx * bend / d];
   const far = profile && side < 0;
   leg(ctx, pose, hip, knee, ankle, far);
-  shoe(ctx, x, y, angle, pip?.shoeTier ?? -1, skirt, side < 0 && !profile,
-    profile ? 'profile' : pose.back ? 'back' : !moving && side > 0 ? pip ? 'profile' : 'turned' : 'front', pip?.outfit?.shoes);
+  shoe(ctx, x, y, angle, dizzy?.shoeTier ?? -1, skirt, side < 0 && !profile,
+    profile ? 'profile' : pose.back ? 'back' : !moving && side > 0 ? dizzy ? 'profile' : 'turned' : 'front', dizzy?.outfit?.shoes);
 }
 
 type Gesture = keyof typeof gestures;
@@ -399,7 +399,7 @@ export function chefGrip(ctx: Context, x: number, y: number, raised = true) {
 
 function arm(ctx: Context, pose: Pose, suit: Costume, side: number, behind = false) {
   const cuff = (side < 0 ? suit.left : suit.right)?.cuff ?? [11, -49];
-  const { moving, phase, seated, party, pip, time } = pose;
+  const { moving, phase, seated, party, dizzy, time } = pose;
   const swing = moving ? -Math.cos(phase) * side : 0;
   const hello = !seated && !moving && side === -1 && pose.stance === 2 && party?.moodTier === 'happy' &&
     (time + phase * .04) % 6 < 1.15 && (party?.size ?? 1) <= 2;
@@ -407,16 +407,16 @@ function arm(ctx: Context, pose: Pose, suit: Costume, side: number, behind = fal
     ((time + phase) % 3.2 < 1.9 || party.size === 1)) || hello;
   const bite = seated && party?.state === 'EATING' && side > 0;
   const reads = seated && party?.state === 'READING_MENU';
-  const present = pip?.escortId && pip.animState === 'serve' && !pip.hands.length && side > 0;
-  const serving = pip && (side < 0 ? pip.hands.length > 0 : pip.hands.length > 1);
-  const wiping = pip?.animState === 'mop_spill' && side > 0;
-  const raised = pip?.animState === 'celebrate';
+  const present = dizzy?.escortId && dizzy.animState === 'serve' && !dizzy.hands.length && side > 0;
+  const serving = dizzy && (side < 0 ? dizzy.hands.length > 0 : dizzy.hands.length > 1);
+  const wiping = dizzy?.animState === 'mop_spill' && side > 0;
+  const raised = dizzy?.animState === 'celebrate';
   const x = cuff[0];
   const sway = Math.sin(time * (party?.moodTier === 'annoyed' ? 13 : 4) + side);
   let elbow: Point = [side * 18, -40];
   let palm: Point;
   const relaxed = !pose.fall && !seated && !moving && !serving && !raised && !wiping && !wave &&
-    (pip ? side < 0 : party?.moodTier !== 'critical' && party?.moodTier !== 'flaming');
+    (dizzy ? side < 0 : party?.moodTier !== 'critical' && party?.moodTier !== 'flaming');
   if (serving) {
     elbow = [side * 16.5, -41];
     palm = [side * 25, -42 + (moving ? Math.sin(phase + (side > 0 ? 1 : 0)) * 1.25 : 0)];
@@ -426,7 +426,7 @@ function arm(ctx: Context, pose: Pose, suit: Costume, side: number, behind = fal
   } else if (present) {
     elbow = [x + 6, cuff[1] + 9];
     palm = [x + 15, cuff[1] + 3 + 2 * sway];
-  } else if (wiping || (pip?.animState === 'scribble' && side > 0)) {
+  } else if (wiping || (dizzy?.animState === 'scribble' && side > 0)) {
     palm = [12 + Math.sin(time * (wiping ? 9 : 19)) * 8, wiping ? -23 : -50];
   } else if (wave || raised) {
     elbow = [x + side * 9.5, cuff[1] + 1];
@@ -455,7 +455,7 @@ function arm(ctx: Context, pose: Pose, suit: Costume, side: number, behind = fal
     const rest = (pose.stance ?? 0) * .48 + sway * .7;
     elbow = [x + side * (.63 * flare + 1.1), cuff[1] + reach * .56];
     palm = [x + side * (flare + rest), cuff[1] + reach + sway * .4];
-  } else if (pip) {
+  } else if (dizzy) {
     elbow = [x + side * 7.2, cuff[1] + 8.5];
     palm = [side * (pose.side ? 15.4 : 11), -36 + sway];
   } else {
@@ -486,11 +486,11 @@ function arm(ctx: Context, pose: Pose, suit: Costume, side: number, behind = fal
     if (serving || present) hand(ctx, ...palm, pose, 'balance', side);
     else if (wave || raised) {
       hand(ctx, ...palm, pose, pose.back ? 'backWave' : 'wave', side, (angle + Math.PI / 2) * .6);
-    } else if (relaxed || (moving && !pose.side) || (pip && !moving && !wiping && pip.animState !== 'scribble' && pose.side)) {
+    } else if (relaxed || (moving && !pose.side) || (dizzy && !moving && !wiping && dizzy.animState !== 'scribble' && pose.side)) {
       hand(ctx, ...palm, pose, 'relaxed', side, angle - Math.PI / 2);
-    } else if (bite || (pip?.animState === 'scribble' && side > 0)) {
+    } else if (bite || (dizzy?.animState === 'scribble' && side > 0)) {
       // Show the fingers around the utensil when viewed from inside.
-      if (pip?.animState === 'scribble') {
+      if (dizzy?.animState === 'scribble') {
         const [x, y] = palm;
         metalRod(ctx, [x - 6, y + 6], [x + 1, y - 1], [x + 7, y - 7], 1.25, '#ffed87', '#e38324');
       }
@@ -500,7 +500,7 @@ function arm(ctx: Context, pose: Pose, suit: Costume, side: number, behind = fal
       hand(ctx, ...palm, pose, 'swing', side, angle);
     }
   };
-  if (behind && pip && !moving && !serving && !raised) return drawHand;
+  if (behind && dizzy && !moving && !serving && !raised) return drawHand;
   drawHand();
 }
 
@@ -559,12 +559,12 @@ function positionTorso(ctx: Context, pose: Pose) {
 }
 
 function body(ctx: Context, pose: Pose, head: (behind: boolean) => void) {
-  const { pip, moving, seated, cell, bob, phase, time } = pose;
+  const { dizzy, moving, seated, cell, bob, phase, time } = pose;
   const skirt = dresses.has(cell);
-  const crew = pip && artwork('crew') ? pose.back ? 1 : pose.side ? 2 : 0 : -1;
-  const suit = costume(cell, pose.color, skirt, crew, pip?.outfit?.uniform);
+  const crew = dizzy && artwork('crew') ? pose.back ? 1 : pose.side ? 2 : 0 : -1;
+  const suit = costume(cell, pose.color, skirt, crew, dizzy?.outfit?.uniform);
   if (!suit) return;
-  const cape = pip?.outfit?.cape;
+  const cape = dizzy?.outfit?.cape;
   if (cape && !pose.back) {
     ctx.save();
     try {
@@ -598,18 +598,18 @@ function body(ctx: Context, pose: Pose, head: (behind: boolean) => void) {
   ctx.save();
   try {
     positionTorso(ctx, pose);
-    if (!pip) {
+    if (!dizzy) {
       ctx.translate(0, -59);
       ctx.rotate(moving ? -.055 * Math.sin(phase - .65) : Math.sin(time * 3) * .011);
       ctx.translate(0, 59);
     }
     // The profile hides the far shoulder. Its arm can emerge beside the
     // waist or under a tray, but never through the neckerchief.
-    const farHidden = crew === 2 || (moving && pose.side && !pip) ||
-      (!moving && !seated && !pip && pose.party?.moodTier !== 'critical' && pose.party?.moodTier !== 'flaming');
+    const farHidden = crew === 2 || (moving && pose.side && !dizzy) ||
+      (!moving && !seated && !dizzy && pose.party?.moodTier !== 'critical' && pose.party?.moodTier !== 'flaming');
     if (seated && pose.party?.state === 'READING_MENU') pose.menuGrips = [];
     const overApron = farHidden ? arm(ctx, pose, suit, 1, true) : undefined;
-    if (!pip) head(true);
+    if (!dizzy) head(true);
     drawTorso(ctx, suit);
     if (cape && pose.back) drawCape(ctx, cape, time, phase, moving, false);
     if (pose.back) {
@@ -618,7 +618,7 @@ function body(ctx: Context, pose: Pose, head: (behind: boolean) => void) {
         ctx.translate(0, -4);
         drawNeck(ctx, pose.skin, cell);
       } finally { ctx.restore(); }
-    } else drawNeck(ctx, pose.skin, cell, !!pip && !!pose.side);
+    } else drawNeck(ctx, pose.skin, cell, !!dizzy && !!pose.side);
     overApron?.();
     if (!farHidden) arm(ctx, pose, suit, 1);
     arm(ctx, pose, suit, -1);
@@ -632,7 +632,7 @@ function body(ctx: Context, pose: Pose, head: (behind: boolean) => void) {
       hand(ctx, ...pose.menuGrips[1], pose, 'menu', -1);
     }
     if (pose.mopGrip) {
-      // Project the mop head back through Pip's lean so it hugs the floor.
+      // Project the mop head back through Dizzy's lean so it hugs the floor.
       const sweep = 3 + Math.sin(time * 9) * 15;
       const [gx, gy] = pose.mopGrip;
       const bottom = 39 - bob;
@@ -775,29 +775,29 @@ export function guestFigure(
   if (fall > .65) dazed(ctx, slip, time);
 }
 
-export function pipFigure(
-  ctx: Context, pip: WaitressState, time: number,
+export function dizzyFigure(
+  ctx: Context, dizzy: WaitressState, time: number,
   carry: (index: number, x: number, y: number) => void,
 ) {
-  const slip = pip.slipRemaining ?? 0;
-  const fall = slip ? fallPose(slip, pip.outfit?.perks.slipRecoveryPct) : 0;
-  const moving = !slip && Math.hypot(pip.vel.x, pip.vel.y) > 12;
-  const side = pip.facing === 'left' || pip.facing === 'right';
-  const back = !fall && pip.facing === 'up';
-  const phase = stridePhase(pip);
+  const slip = dizzy.slipRemaining ?? 0;
+  const fall = slip ? fallPose(slip, dizzy.outfit?.perks.slipRecoveryPct) : 0;
+  const moving = !slip && Math.hypot(dizzy.vel.x, dizzy.vel.y) > 12;
+  const side = dizzy.facing === 'left' || dizzy.facing === 'right';
+  const back = !fall && dizzy.facing === 'up';
+  const phase = stridePhase(dizzy);
   const bob = fall ? 23 * fall : moving ? 1.9 * Math.sin(phase * 2 + .27) : Math.sin(time * 3.4) * 1.2
-    + (pip.animState === 'mop_spill' ? 5 : 0);
+    + (dizzy.animState === 'mop_spill' ? 5 : 0);
   const pose: Pose = {
     cell: 15, color: 'red', skin: '#ffbc8e', shadow: '#bc5934', phase, moving, side,
-    bob, fall, lean: fall ? -.32 * fall : pip.isVaulting ? .28 : moving ? .13 : pip.animState === 'mop_spill' ? .32 : pip.animState === 'serve' ? .17 : 0,
-    time, pip, back, trays: pip.hands.length ? [] : undefined,
+    bob, fall, lean: fall ? -.32 * fall : dizzy.isVaulting ? .28 : moving ? .13 : dizzy.animState === 'mop_spill' ? .32 : dizzy.animState === 'serve' ? .17 : 0,
+    time, dizzy, back, trays: dizzy.hands.length ? [] : undefined,
   };
-  const flip = pip.facing === 'left' ? -1 : 1;
+  const flip = dizzy.facing === 'left' ? -1 : 1;
   ctx.save();
   try {
     ctx.scale(flip, 1);
     body(ctx, pose, () => {
-      const blink = fall > .45 || (side && time % 4.5 > 4.33) || pip.animState === 'celebrate';
+      const blink = fall > .45 || (side && time % 4.5 > 4.33) || dizzy.animState === 'celebrate';
       const head = back ? 3 : blink ? 1 : side ? 0 : 2;
       ctx.save();
       try {
@@ -807,12 +807,12 @@ export function pipFigure(
         ctx.translate(side ? -.7 : 0, (back ? -16.8 : -17.75) + lift);
         ctx.rotate(tilt - (side ? .13 : 0));
         if (head < 2) ctx.scale(-1, 1);
-        drawPipHead(ctx, pip.equippedHat, head, HEAD_SIZE, time);
+        drawDizzyHead(ctx, dizzy.equippedHat, head, HEAD_SIZE, time);
       } finally { ctx.restore(); }
     });
     if (fall > .65) dazed(ctx, slip, time);
   } finally { ctx.restore(); }
-  for (let i = 0; i < pip.hands.length; i++) {
+  for (let i = 0; i < dizzy.hands.length; i++) {
     // Project each wrist through the same torso transform. Tray height
     // and the supporting hand stay together on turns and at full stride.
     const side = i % 2 ? 1 : -1;
@@ -827,7 +827,7 @@ export function pipFigure(
       const post = x + side * flip * 14;
       metalRod(ctx, [post, y + 36], [post, y + 21], [post, y + 5], 1.65, '#fffdf0', '#8198ae');
     }
-    // The top shelf sits outboard so the ticket clears Pip's eyes.
+    // The top shelf sits outboard so the ticket clears Dizzy's eyes.
     const shelfX = i < 2 ? x : side * flip * Math.max(41, Math.abs(x) + 7);
     carry(i, shelfX, y);
   }

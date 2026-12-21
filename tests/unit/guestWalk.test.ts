@@ -14,14 +14,14 @@ function shift(venue: VenueId = 'hustle_hash') {
   }), 6);
 }
 
-function verifyPath(state: GameState, path: Footpath, pip: boolean) {
+function verifyPath(state: GameState, path: Footpath, dizzy: boolean) {
   const solids = buildVenueObstacles(state);
   const bounds = VENUE_LAYOUTS[state.venueId].walkableBounds;
   expect(path.length).toBeGreaterThan(1);
   for (const [i, point] of path.entries()) {
     expect(point.y).toBeGreaterThanOrEqual(bounds.y);
     expect(point.y).toBeLessThanOrEqual(bounds.y + bounds.height);
-    expect(point.x).toBeGreaterThanOrEqual(pip ? bounds.x : 16);
+    expect(point.x).toBeGreaterThanOrEqual(dizzy ? bounds.x : 16);
     expect(point.x).toBeLessThanOrEqual(bounds.x + bounds.width);
     if (i > 0) {
       expect(point.at).toBeGreaterThan(path[i - 1].at);

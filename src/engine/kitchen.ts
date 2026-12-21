@@ -262,7 +262,7 @@ function findActiveWaitingPartyForTable(
 }
 
 /**
- * Drops ALL ORDER_TICKET items held in Pip's hands onto Chef Bram's Order Wheel in one beat.
+ * Drops ALL ORDER_TICKET items held in Dizzy's hands onto Chef Bram's Order Wheel in one beat.
  * 100% chain-safe (DROP_ORDER_WHEEL is in NON_BREAKING_ACTIONS).
  */
 export function dropTicketsOnOrderWheel(state: GameState): number {
@@ -335,7 +335,7 @@ export function pickUpCookedDish(state: GameState, slotIndex: number): boolean {
       reason: 'hands_full',
       targetId: `pass_${slotIndex}`,
       pos: { x: slot.pos.x, y: slot.pos.y },
-      message: 'Pip’s hands are full!',
+      message: 'Dizzy’s hands are full!',
     });
     return false;
   }
@@ -344,7 +344,7 @@ export function pickUpCookedDish(state: GameState, slotIndex: number): boolean {
   if (party?.members) {
     const waiting = party.members.filter(m => m.meal === 'ordered' && m.cookUntilSec === undefined);
     // Balance four plates as 2+2, five as 3+2, six as 3+3. One tap
-    // takes as many full trays as Pip can carry. Keep the same pad lit.
+    // takes as many full trays as Dizzy can carry. Keep the same pad lit.
     while (waiting.length && state.waitress.hands.length < state.waitress.maxHands) {
       const portion = waiting.splice(0, waiting.length === 4 ? 2 : 3);
       const tray = portion.map(m => m.dishId!);
@@ -370,7 +370,7 @@ export function pickUpCookedDish(state: GameState, slotIndex: number): boolean {
 }
 
 /**
- * Purges every orphaned order/dish for a table across ALL 6 locations so the kitchen & Pip never jam.
+ * Purges every orphaned order/dish for a table across ALL 6 locations so the kitchen & Dizzy never jam.
  * Called on seated angry walkout and unshielded Rocket Blast hits.
  */
 export function cleanupOrphanedKitchenOrders(
@@ -402,13 +402,13 @@ export function cleanupOrphanedKitchenOrders(
     (p) => p.tableId !== tableId,
   );
 
-  // 5. Pip's hands (only ORDER_TICKET / COOKED_DISH belonging to this table)
+  // 5. Dizzy's hands (only ORDER_TICKET / COOKED_DISH belonging to this table)
   state.waitress.hands = state.waitress.hands.filter(
     (item) =>
       !((item.kind === 'ORDER_TICKET' || item.kind === 'COOKED_DISH') && item.tableId === tableId),
   );
 
-  // 6. Pip's queued PICK_UP_COOKED_DISH tasks targeting cleared pass slots
+  // 6. Dizzy's queued PICK_UP_COOKED_DISH tasks targeting cleared pass slots
   if (clearedPassSlots.size > 0 && pruneWaitressQueueTarget) {
     pruneWaitressQueueTarget(
       state,
@@ -561,7 +561,7 @@ export function stepKitchen(state: GameState, dt: number, hooks: KitchenStepHook
       kitchen.passSlots.find(p => p.dishId === null && p.slotIndex >= kitchen.maxStoveSlots) ??
       kitchen.passSlots.find(p => p.dishId === null));
     if (!openPass) {
-      // Zero-burn backpressure: hold hot on stove until Pip clears a pass slot
+      // Zero-burn backpressure: hold hot on stove until Dizzy clears a pass slot
       continue;
     }
 
@@ -759,7 +759,7 @@ export function pickUpCoffee(state: GameState): boolean {
       reason: 'hands_full',
       targetId: 'coffee',
       pos: { x: coffee.pos.x, y: coffee.pos.y },
-      message: 'Pip’s hands are full!',
+      message: 'Dizzy’s hands are full!',
     });
     return false;
   }
@@ -796,7 +796,7 @@ export function pickUpMenu(state: GameState): boolean {
       reason: 'hands_full',
       targetId: 'podium',
       pos: { x: podium.pos.x, y: podium.pos.y },
-      message: 'Pip’s hands are full!',
+      message: 'Dizzy’s hands are full!',
     });
     return false;
   }
@@ -843,7 +843,7 @@ export function pickUpSnack(state: GameState): boolean {
       reason: 'hands_full',
       targetId: 'snack',
       pos: { x: snack.pos.x, y: snack.pos.y },
-      message: 'Pip’s hands are full!',
+      message: 'Dizzy’s hands are full!',
     });
     return false;
   }
@@ -994,7 +994,7 @@ export function dumpAtDishBin(state: GameState): number {
     return utilityItems.length;
   }
 
-  // Safety net: discard any orphaned ORDER_TICKET / COOKED_DISH so Pip can never get stuck
+  // Safety net: discard any orphaned ORDER_TICKET / COOKED_DISH so Dizzy can never get stuck
   const kept: typeof state.waitress.hands = [];
   let discardedOrphans = 0;
   for (const item of state.waitress.hands) {

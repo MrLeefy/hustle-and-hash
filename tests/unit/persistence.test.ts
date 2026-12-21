@@ -489,7 +489,7 @@ describe('4. 15-shift / 3-venue campaign progression (OR venue unlock semantics)
   it('unlocks next venue via Path A: completing Shift 5 (even with < 10 stars)', () => {
     let save = createDefaultSaveData();
 
-    // Complete Hustle & Hash Diner Shifts 1..4 at 1★ each (4★ total < 10★, Shift 5 incomplete)
+    // Complete Dizzys Diner Shifts 1..4 at 1★ each (4★ total < 10★, Shift 5 incomplete)
     for (let i = 1; i <= 4; i += 1) {
       save = recordShiftResult(
         save,
@@ -581,7 +581,7 @@ describe('4. 15-shift / 3-venue campaign progression (OR venue unlock semantics)
     expect(save.unlockedVenues).toEqual(['hustle_hash']);
     expect(save.levels.lagoon_luau_1.unlocked).toBe(false);
 
-    // Shift 4 at 1★ brings Hustle & Hash Diner stars to 10★ (Shift 5 still NOT completed) -> unlocks lagoon_luau + lagoon_luau_1!
+    // Shift 4 at 1★ brings Dizzys Diner stars to 10★ (Shift 5 still NOT completed) -> unlocks lagoon_luau + lagoon_luau_1!
     save = recordShiftResult(
       save,
       makeShiftResult({

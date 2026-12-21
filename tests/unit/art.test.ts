@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CUSTOMER_ARCHETYPES, HATS } from '../../src/data';
-import { characterSheets, hatRows, pipPortraitStyle, portraits, sprite } from '../../src/renderer/art';
+import { characterSheets, hatRows, dizzyPortraitStyle, portraits, sprite } from '../../src/renderer/art';
 
 describe('Offline illustration sheets', () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -15,7 +15,7 @@ describe('Offline illustration sheets', () => {
       expect(config).toContain(`'art/${file}'`);
       const bytes = readFileSync('public/art/' + file);
       if (sheets.includes(file)) {
-        const dimensions = file === 'pip.png' ? [512, 506] : file === 'outfits.png' ? [1024, 1024]
+        const dimensions = file === 'dizzy.png' ? [512, 506] : file === 'outfits.png' ? [1024, 1024]
           : file === 'gestures.png' ? [920, 1080] : ['crew.png', 'details.png'].includes(file) ? [1254, 1254] : [768, 768];
         expect(bytes.toString('hex', 0, 8)).toBe('89504e470d0a1a0a');
         expect(bytes.toString('ascii', 12, 16)).toBe('IHDR');
@@ -31,8 +31,8 @@ describe('Offline illustration sheets', () => {
   it('fits every wearable hat to its own row of four head poses', () => {
     expect(Object.keys(hatRows).sort()).toEqual(Object.keys(HATS).filter(hat => hat !== 'none').sort());
     expect(Object.values(hatRows).sort()).toEqual([0, 1, 2, 3, 4, 5]);
-    expect(pipPortraitStyle('none')).toBeUndefined();
-    expect(pipPortraitStyle('astro_helmet')?.backgroundPosition).toBe('66.666667% 100%');
+    expect(dizzyPortraitStyle('none')).toBeUndefined();
+    expect(dizzyPortraitStyle('astro_helmet')?.backgroundPosition).toBe('66.666667% 100%');
   });
 
   it('assigns each guest a unique portrait and reserves the last cell for Bram', () => {
@@ -51,11 +51,11 @@ describe('Offline illustration sheets', () => {
     vi.stubGlobal('Image', MockImage);
     const drawImage = vi.fn();
     const ctx = { drawImage } as unknown as CanvasRenderingContext2D;
-    expect(sprite(ctx, 'pip', 3, 0, 0, 40)).toBe(false);
+    expect(sprite(ctx, 'dizzy', 3, 0, 0, 40)).toBe(false);
     images[0].complete = true;
-    expect(sprite(ctx, 'pip', 3, 0, 0, 40)).toBe(true);
+    expect(sprite(ctx, 'dizzy', 3, 0, 0, 40)).toBe(true);
     expect(drawImage).toHaveBeenCalledWith(images[0],400,300,400,300,-20,-20,40,40);
-    expect(sprite(ctx, 'pip', 4, 0, 0, 40)).toBe(false);
+    expect(sprite(ctx, 'dizzy', 4, 0, 0, 40)).toBe(false);
     expect(sprite(ctx, 'heads', 7, 20, 10, 20)).toBe(false);
     images[1].complete = true;
     expect(sprite(ctx, 'heads', 7, 20, 10, 20)).toBe(true);

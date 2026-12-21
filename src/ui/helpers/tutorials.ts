@@ -100,7 +100,7 @@ export function extractTutorialToastsFromEvents(
         pushIfNew({
           key: 'mech_rocket',
           title: 'Rocket Exhaust Blast!',
-          body: 'Tap the flashing warning above booths to send Pip to shield their plates!',
+          body: 'Tap the flashing warning above booths to send Dizzy to shield their plates!',
           highlightTargetId: ev.tableId,
         });
         break;
@@ -108,7 +108,7 @@ export function extractTutorialToastsFromEvents(
         pushIfNew({
           key: 'mech_paparazzi',
           title: 'Paparazzi Swarm!',
-          body: "Tap Paparazzi twice right away — instant taps won't break Pip's queue or chain!",
+          body: "Tap Paparazzi twice right away — instant taps won't break Dizzy's queue or chain!",
           highlightTargetId: ev.tableId,
         });
         break;
@@ -139,7 +139,7 @@ export function firstServiceHint(state: GameState): TutorialToastItem | null {
   const dirty = state.tables.find(t => t.cleanState === 'dirty');
   if (hands.some(i => i.kind === 'DIRTY_DISHES')) {
     return tasks.some(t => t?.actionType === 'DROP_DISH_BIN')
-      ? tip('Pip is clearing the dishes.')
+      ? tip('Dizzy is clearing the dishes.')
       : tip('Tap the blue dish bin.', 'bin', 'dish_bin');
   }
   if (dirty) return tip('Tap the used plates to clear them.', 'tables', dirty.id);
@@ -157,7 +157,7 @@ export function firstServiceHint(state: GameState): TutorialToastItem | null {
     return booth ? tip('Tap a booth for ' + size + '. Match colors for +1 ♥.', 'tables', booth.id)
       : tip('Tap the floor to deselect.');
   }
-  if (tasks.some(t => t && t.actionType !== 'WALK_TO')) return tip('Pip is on her way.');
+  if (tasks.some(t => t && t.actionType !== 'WALK_TO')) return tip('Dizzy is on her way.');
   const plate = hands.find(i => i.kind === 'COOKED_DISH');
   if (plate) {
     const t = state.tables.find(t => t.id === plate.tableId);
@@ -177,5 +177,5 @@ export function firstServiceHint(state: GameState): TutorialToastItem | null {
     return tip('Tap the booth when ! appears.', 'tables');
   }
   const first = state.parties.find(p => p.state === 'WAITING_IN_LINE');
-  return first ? tip('Tap a guest in line.', 'line', first.id) : tip('Tap the floor to move Pip.');
+  return first ? tip('Tap a guest in line.', 'line', first.id) : tip('Tap the floor to move Dizzy.');
 }

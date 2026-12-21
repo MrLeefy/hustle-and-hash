@@ -121,7 +121,7 @@ test.describe('Tier 5 — Adversarial Hardening & Edge Resilience (@tier5)', () 
       'Wave 1 party waiting in line',
     );
 
-    // Queue 2 station actions so Pip has >= 1 queued item in waitress.queue
+    // Queue 2 station actions so Dizzy has >= 1 queued item in waitress.queue
     await clickStation(page, 'coffee_station');
     await clickStation(page, 'podium');
     await clickStation(page, 'coffee_station');
@@ -130,7 +130,7 @@ test.describe('Tier 5 — Adversarial Hardening & Edge Resilience (@tier5)', () 
       (s) => s.waitress.queueLength >= 1,
       5_000,
       60,
-      'Pip has at least 1 queued action',
+      'Dizzy has at least 1 queued action',
     );
     expect(beforeMod.status).toBe('active');
     expect(beforeMod.selectedPartyId).toBeNull();
@@ -172,7 +172,7 @@ test.describe('Tier 5 — Adversarial Hardening & Edge Resilience (@tier5)', () 
       (s) => s.waitress.queueLength === 0,
       4_000,
       60,
-      'Backspace clears Pip queue',
+      'Backspace clears Dizzy queue',
     );
     expect(afterBackspace.waitress.queueLength).toBe(0);
 
@@ -462,7 +462,7 @@ test.describe('Tier 5 — Adversarial Hardening & Edge Resilience (@tier5)', () 
 
     const snap = await getSnapshot(page);
     expect(snap.waitress.shoeTier).toBe(1);
-    expect(snap.waitress.speed).toBeGreaterThan(285); // Tier 1 shoes (285) * Fast Pip (1.4) = 399
+    expect(snap.waitress.speed).toBeGreaterThan(285); // Tier 1 shoes (285) * Fast Dizzy (1.4) = 399
     expect(snap.waitress.maxHands).toBe(2); // carry_four was pruned
 
     const persisted = await readPersistedSave(page);
@@ -553,7 +553,7 @@ test.describe('Tier 5 — Adversarial Hardening & Edge Resilience (@tier5)', () 
       (s) => s.waitress.queueLength >= 2,
       4_000,
       50,
-      'Pip has >= 2 queued station actions',
+      'Dizzy has >= 2 queued station actions',
     );
     const qBeforeRightClick = queued.waitress.queueLength;
     const emptyPt = await findEmptyFloorClientPoint(page);
@@ -564,7 +564,7 @@ test.describe('Tier 5 — Adversarial Hardening & Edge Resilience (@tier5)', () 
       (s) => s.waitress.queueLength === qBeforeRightClick - 1,
       4_000,
       50,
-      'Right-click decremented Pip queue by 1',
+      'Right-click decremented Dizzy queue by 1',
     );
     expect(afterRightClick.waitress.queueLength).toBe(qBeforeRightClick - 1);
 
@@ -574,7 +574,7 @@ test.describe('Tier 5 — Adversarial Hardening & Edge Resilience (@tier5)', () 
       (s) => s.waitress.queueLength === 0 && s.waitress.currentTask === null,
       4_000,
       50,
-      'Backspace cleared Pip queue and currentTask',
+      'Backspace cleared Dizzy queue and currentTask',
     );
     expect(afterBackspace.waitress.queueLength).toBe(0);
     expect(afterBackspace.waitress.currentTask).toBeNull();
@@ -670,7 +670,7 @@ test.describe('Tier 5 — Adversarial Hardening & Edge Resilience (@tier5)', () 
     const mopsyBound = await waitForEntityBound(page, 'waiting_party', mopsy.id);
     await clickBound(page, mopsyBound);
 
-    // Immediately tap-to-seat Poppy onto table_1 while Pip is walking to Podium / delivering Mopsy's menu
+    // Immediately tap-to-seat Poppy onto table_1 while Dizzy is walking to Podium / delivering Mopsy's menu
     const bounds = await getBounds(page);
     const poppyBound = bounds.find((b) => b.kind === 'waiting_party' && b.id === poppy.id);
     expect(poppyBound).toBeDefined();
@@ -689,13 +689,13 @@ test.describe('Tier 5 — Adversarial Hardening & Edge Resilience (@tier5)', () 
     );
     expect(afterSeatRosie.tables.find((t) => t.id === 'table_1')!.occupiedByPartyId).toBe(poppy.id);
 
-    // Confirm Pip still delivers the menu and cures Mopsy's blue hearts
+    // Confirm Dizzy still delivers the menu and cures Mopsy's blue hearts
     const mopsyCuredSnap = await waitForSnapshot(
       page,
       (s) => s.waitingParties.some((p) => p.id === mopsy.id && !p.blueHearts && isSeatReadyInLine(p)),
       15_000,
       100,
-      'Mopsy cured (blueHearts === false) after Pip delivers committed menu',
+      'Mopsy cured (blueHearts === false) after Dizzy delivers committed menu',
     );
     expect(
       mopsyCuredSnap.waitingParties.some((p) => p.id === mopsy.id && !p.blueHearts),
@@ -730,7 +730,7 @@ test.describe('Tier 5 — Adversarial Hardening & Edge Resilience (@tier5)', () 
       (p) => p.archetype === 'mopsy' && p.blueHearts && isReadyInLine(p),
     )!;
 
-    // ── Flow (a): Busy Pip (coffee_station) -> queue podium + mopsy -> cancel badge #1 -> re-queue cures Mopsy ──
+    // ── Flow (a): Busy Dizzy (coffee_station) -> queue podium + mopsy -> cancel badge #1 -> re-queue cures Mopsy ──
     const coffeeBound = await waitForEntityBound(page, 'coffee_station', 'coffee_station');
     const podiumBound = await waitForEntityBound(page, 'podium', 'podium');
     const mopsyBound = await waitForEntityBound(page, 'waiting_party', mopsy.id);
@@ -749,7 +749,7 @@ test.describe('Tier 5 — Adversarial Hardening & Edge Resilience (@tier5)', () 
         s.waitress.queue[1]?.targetId === mopsy.id,
       4_000,
       40,
-      'Busy Pip queued [PICK_UP_MENU, DELIVER_MENU(mopsy)]',
+      'Busy Dizzy queued [PICK_UP_MENU, DELIVER_MENU(mopsy)]',
     );
     expect(queuedSnap.waitress.queueLength).toBe(2);
 
@@ -801,7 +801,7 @@ test.describe('Tier 5 — Adversarial Hardening & Edge Resilience (@tier5)', () 
         s.waitress.queueLength === 0,
       10_000,
       100,
-      'Podium restocked and Pip idle for Dish Bin discard flow',
+      'Podium restocked and Dizzy idle for Dish Bin discard flow',
     );
 
     await clickStation(page, 'podium');
@@ -813,7 +813,7 @@ test.describe('Tier 5 — Adversarial Hardening & Edge Resilience (@tier5)', () 
         s.waitress.currentTask === null,
       8_000,
       60,
-      'Pip holding MENU with 0 dirty dishes at Podium',
+      'Dizzy holding MENU with 0 dirty dishes at Podium',
     );
     expect(holdingMenuSnap.waitress.hands.some((h) => h.kind === 'MENU')).toBe(true);
 
@@ -827,7 +827,7 @@ test.describe('Tier 5 — Adversarial Hardening & Edge Resilience (@tier5)', () 
       (s) => s.waitress.currentTask?.actionType === 'DROP_DISH_BIN',
       4_000,
       40,
-      'Pip walking to Dish Bin to discard held MENU',
+      'Dizzy walking to Dish Bin to discard held MENU',
     );
     expect(walkingToBinSnap.waitress.currentTask?.actionType).toBe('DROP_DISH_BIN');
 
@@ -838,12 +838,12 @@ test.describe('Tier 5 — Adversarial Hardening & Edge Resilience (@tier5)', () 
       (s) => s.selectedPartyId === poppy.id,
       4_000,
       40,
-      'Poppy selected for tap-to-seat while Pip walks to Dish Bin',
+      'Poppy selected for tap-to-seat while Dizzy walks to Dish Bin',
     );
     expect(afterRosieTap.selectedPartyId).toBe(poppy.id);
     expect(afterRosieTap.waitress.queue.filter((q) => q.actionType === 'DELIVER_MENU')).toEqual([]);
 
-    // Seat Poppy onto table_1 while Pip is still en route to Dish Bin
+    // Seat Poppy onto table_1 while Dizzy is still en route to Dish Bin
     await clickTable(page, 'table_1');
     const seatedSnap = await waitForSnapshot(
       page,

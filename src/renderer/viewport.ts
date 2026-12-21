@@ -3,7 +3,7 @@ import type { CanvasRectLike, Rect, Vec2, ViewportTransform } from '../types';
 
 /**
  * Pure, zero-DOM-global viewport projection between the canonical 1280x720
- * logical Hustle & Hash arena and CSS viewport / HiDPI backing-store pixels.
+ * logical Dizzys Diner arena and CSS viewport / HiDPI backing-store pixels.
  *
  * Single projection source of truth shared by CanvasRenderer, hitTest,
  * M5 Pointer Events, and window.__HUSTLE_DEBUG__.getInteractiveBounds().

@@ -38,10 +38,10 @@ export function InstallGate({ onContinue }: InstallGateProps) {
   }, [install.installed, onContinue]);
 
   return (
-    <div className="install-gate" data-testid="install-gate" role="dialog" aria-modal="true" aria-label="Install Hustle & Hash">
+    <div className="install-gate" data-testid="install-gate" role="dialog" aria-modal="true" aria-label="Install Dizzys Diner">
       <div className="install-gate-card">
         <img className="install-gate-logo" src="/art/logo.webp" alt="" width={180} height={120} />
-        <h1 className="install-gate-title">HUSTLE &amp; HASH</h1>
+        <h1 className="install-gate-title">DIZZYS DINER</h1>
         <p className="install-gate-sub">
           Install the game for a full-screen experience that plays offline, right from your home screen.
         </p>
@@ -55,7 +55,7 @@ export function InstallGate({ onContinue }: InstallGateProps) {
               void promptInstall();
             }}
           >
-            ★ Install Hustle &amp; Hash
+            ★ Install Dizzys Diner
           </button>
         ) : platform === 'ios' ? (
           <ol className="install-gate-steps" data-testid="install-steps-ios">
@@ -65,7 +65,7 @@ export function InstallGate({ onContinue }: InstallGateProps) {
             <li>
               Choose <strong>“Add to Home Screen”</strong>
             </li>
-            <li>Open Hustle &amp; Hash from your home screen</li>
+            <li>Open Dizzys Diner from your home screen</li>
           </ol>
         ) : (
           <ol className="install-gate-steps" data-testid="install-steps-generic">
@@ -73,7 +73,7 @@ export function InstallGate({ onContinue }: InstallGateProps) {
               Open your browser menu <span aria-hidden="true">⋮</span>
             </li>
             <li>
-              Choose <strong>“Install app”</strong> (or <strong>“Install Hustle &amp; Hash”</strong>)
+              Choose <strong>“Install app”</strong> (or <strong>“Install Dizzys Diner”</strong>)
             </li>
             <li>Launch it from your apps or home screen</li>
           </ol>

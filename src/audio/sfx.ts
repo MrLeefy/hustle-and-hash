@@ -1,4 +1,4 @@
-// Procedural Web Audio API synthesizer for all 18 retro  Hustle & Hash SFX cues.
+// Procedural Web Audio API synthesizer for all 18 retro  Dizzys Diner SFX cues.
 // Strictly zero external audio files; every temporary node disconnects via onended.
 
 import type { PlaySfxOptions, SoundEffectId } from '../types/audio';
@@ -443,7 +443,7 @@ export function scheduleNoiseBurst(
 }
 
 /**
- * Synthesizes one of the 18 canonical Hustle & Hash retro SFX cues directly into destination.
+ * Synthesizes one of the 18 canonical Dizzys Diner retro SFX cues directly into destination.
  */
 export function synthesizeSfx(
   ctx: AudioContext,

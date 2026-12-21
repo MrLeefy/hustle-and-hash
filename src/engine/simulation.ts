@@ -1,6 +1,6 @@
 import { shiftOutfit } from '../data';
 import { stepFooting } from './guestWalk';
-// Pure Headless Deterministic Simulation Orchestrator (100% Table-Side Hustle & Hash).
+// Pure Headless Deterministic Simulation Orchestrator (100% Table-Side Dizzys Diner).
 
 import type {
   BoostId,
@@ -300,7 +300,7 @@ export function createInitialState(params: CreateInitialStateParams): GameState 
   const venueId = cfg.venueId;
   const layout = VENUE_LAYOUTS[venueId];
 
-  // Keep Pip in the aisle between the three upper booths on bigger floors.
+  // Keep Dizzy in the aisle between the three upper booths on bigger floors.
   const startPos = careerLevel && cfg.tableCount >= 5
     ? { ...layout.stations.waitressStartPos, x: 545 }
     : layout.stations.waitressStartPos;
@@ -521,7 +521,7 @@ export function dispatchAction(state: GameState, action: GameAction): GameState 
         return next;
       }
 
-      // Empty clean booth with no selected waiting party is always a silent no-op (even while Pip is busy or queue is full)
+      // Empty clean booth with no selected waiting party is always a silent no-op (even while Dizzy is busy or queue is full)
       if (table.occupiedByPartyId === null && table.cleanState === 'clean') {
         return next;
       }
@@ -551,14 +551,14 @@ export function dispatchAction(state: GameState, action: GameAction): GameState 
       }
 
       // Keep a queued meal tied to this party, even if the pass changes
-      // while Pip finishes earlier errands. Explicit plate pickups win.
-      const pip = next.waitress;
+      // while Dizzy finishes earlier errands. Explicit plate pickups win.
+      const dizzy = next.waitress;
       const ready = table.occupiedByPartyId && next.kitchen.passSlots.find(p =>
         p.dishId && p.tableId === table.id && p.partyId === table.occupiedByPartyId);
       let readyMealPartyId: string | undefined;
-      if (ready && ![pip.currentTask, ...pip.queue].some(t =>
+      if (ready && ![dizzy.currentTask, ...dizzy.queue].some(t =>
           t?.actionType === 'PICK_UP_COOKED_DISH' && t.slotIndex === ready.slotIndex)) {
-        if (isWaitressIdle(next) && !pip.hands.length) {
+        if (isWaitressIdle(next) && !dizzy.hands.length) {
           enqueueWaitressTask(next, makePlatePickup(next, ready.slotIndex));
         } else if (!isWaitressIdle(next)) {
           readyMealPartyId = table.occupiedByPartyId ?? undefined;

@@ -73,7 +73,7 @@ describe('Walking between tables', () => {
   });
 
   it.each(['hustle_hash_1', 'extreme_hustle_hash_1', 'endless_hustle_hash'])(
-    'pauses a crossing for three seconds in %s, but lets Pip walk up to mop safely',
+    'pauses a crossing for three seconds in %s, but lets Dizzy walk up to mop safely',
     levelId => {
       const s = createInitialState({
         levelId, seed: 2014, upgrades: { ...DEFAULT_VENUE_UPGRADES },

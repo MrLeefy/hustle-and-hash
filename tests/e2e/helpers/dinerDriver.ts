@@ -959,7 +959,7 @@ function collectGuaranteedFarTaskCandidates(
   const candidates: FarTaskCandidate[] = [];
   const hasFreeHand = snap.waitress.hands.length < snap.waitress.maxHands;
 
-  // Priority 1: Non-disabled pickup stations when Pip has a free hand
+  // Priority 1: Non-disabled pickup stations when Dizzy has a free hand
   if (hasFreeHand) {
     if (snap.stations.podiumReadyMenus >= 1 && !isStationDisabled(snap, 'podium')) {
       const b = findBound(bounds, 'podium');
@@ -1040,7 +1040,7 @@ function collectGuaranteedFarTaskCandidates(
 /**
  * Queues a genuinely valid, non-disabled, distant station task (never empty-handed
  * dish_bin, never disabled stations, never stale pre-existing task IDs with wrong
- * completion predicates) so instant-interrupt tests can strictly assert Pip's queue
+ * completion predicates) so instant-interrupt tests can strictly assert Dizzy's queue
  * stays intact without hollow false-passes or vacuous `currentTask === null` checks.
  */
 export async function queueGuaranteedFarTask(page: Page): Promise<GuaranteedFarTaskResult> {
@@ -1089,7 +1089,7 @@ export async function queueGuaranteedFarTask(page: Page): Promise<GuaranteedFarT
 
     if (tier1.length > 0) {
       const bestTier1 = tier1[0]!;
-      // If the sole ready pickup station is right under Pip's feet (<120px) and a far Tier-2 station (>=300px) is ready, pick the far station
+      // If the sole ready pickup station is right under Dizzy's feet (<120px) and a far Tier-2 station (>=300px) is ready, pick the far station
       if (
         Math.abs(bestTier1.logicalX - snap.waitress.pos.x) < 120 &&
         tier2.length > 0 &&
@@ -1129,7 +1129,7 @@ export async function queueGuaranteedFarTask(page: Page): Promise<GuaranteedFarT
       (s) => findNewTaskId(s) !== null,
       timeoutMs,
       40,
-      `new guaranteed far Pip task (${candidate.chosenKind}) queued`,
+      `new guaranteed far Dizzy task (${candidate.chosenKind}) queued`,
     ).catch(() => getSnapshot(page));
 
     return { snap: afterSnap, newTaskId: findNewTaskId(afterSnap) };
@@ -1947,7 +1947,7 @@ export async function playRealShiftStep(
     }
   }
 
-  // 2. Seat waiting parties (hand-free & queue-free — deferred while Pip holds a MENU!)
+  // 2. Seat waiting parties (hand-free & queue-free — deferred while Dizzy holds a MENU!)
   const maxSeated = opts.maxSeatedTotal ?? Number.POSITIVE_INFINITY;
   const currentlySeatedCount = snap.tables.filter((t) => t.occupiedByPartyId !== null).length;
   const underTargetServed =
@@ -2001,7 +2001,7 @@ export async function playRealShiftStep(
     }
   }
 
-  // Respect Pip queue cap to avoid action spam
+  // Respect Dizzy queue cap to avoid action spam
   const maxQueued = opts.maxQueuedWaitressTasks ?? 3;
   const activeTaskCount = snap.waitress.queueLength + (snap.waitress.currentTask ? 1 : 0);
   if (activeTaskCount >= maxQueued) {
@@ -2011,7 +2011,7 @@ export async function playRealShiftStep(
   const hands = snap.waitress.hands;
   const freeHands = snap.waitress.maxHands - hands.length;
 
-  // 3. Deliver / offload items already in Pip's hands (prevents hands-full deadlock)
+  // 3. Deliver / offload items already in Dizzy's hands (prevents hands-full deadlock)
   const heldDish = findMatchingHandItem(hands, 'COOKED_DISH');
   if (heldDish && heldDish.kind === 'COOKED_DISH') {
     const destTable = snap.tables.find(

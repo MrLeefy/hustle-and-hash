@@ -187,7 +187,7 @@ describe('src/engine/kitchen — 100% Table-Side Chef Bram Kitchen, Zero-Burn Ba
     expect(s.kitchen.passSlots.every(p => p.fromBurner === undefined)).toBe(true);
   });
 
-  it('carries food to a spare pad without letting Pip grab it mid-transfer', () => {
+  it('carries food to a spare pad without letting Dizzy grab it mid-transfer', () => {
     let s = makeState('hustle_hash_1');
     const party = addSeatedParty(s, 'table_1', 'poppy', 'WAITING_FOR_FOOD');
     s.kitchen.orderWheel.push({ id: 'meal', tableId: 'table_1', partyId: party.id,
@@ -374,7 +374,7 @@ describe('src/engine/kitchen — 100% Table-Side Chef Bram Kitchen, Zero-Burn Ba
     expect(s.breakdown.deliveryPoints).toBe(50);
   });
 
-  it('cleans up orphaned orders across wheel, stove, pass, slingshot, and Pip hands on seated walkout', () => {
+  it('cleans up orphaned orders across wheel, stove, pass, slingshot, and Dizzy hands on seated walkout', () => {
     const s = makeState('hustle_hash_1');
     const p1 = addSeatedParty(s, 'table_1', 'poppy', 'WAITING_FOR_FOOD');
     s.kitchen.orderWheel.push({
@@ -523,7 +523,7 @@ describe('src/engine/kitchen — 100% Table-Side Chef Bram Kitchen, Zero-Burn Ba
 
     addWaitingParty(s, 'marlowe', ['blue', 'blue'], 0.3);
     addWaitingParty(s, 'marlowe', ['red', 'red'], 0.3);
-    // Position Pip right at Jukebox so activation runs on first 0.05s tick
+    // Position Dizzy right at Jukebox so activation runs on first 0.05s tick
     s.waitress.pos = { ...s.stations.jukebox.servicePos };
 
     s = dispatchAction(s, { type: 'TAP_JUKEBOX' });

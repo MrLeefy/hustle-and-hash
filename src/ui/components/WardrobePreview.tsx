@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { gearItem } from '../../data';
-import { artwork, drawPipHead } from '../../renderer/art';
+import { artwork, drawDizzyHead } from '../../renderer/art';
 import { drawWaitress } from '../../renderer/characterRenderer';
 import { costume, drawTorso } from '../../renderer/costumes';
 import { inkedParts } from '../../renderer/figures';
@@ -15,8 +15,8 @@ function icon(ctx: Context, id: GearId | 'none') {
   ctx.setTransform(2, 0, 0, 2, 80, 80);
   ctx.clearRect(-40, -40, 80, 80);
   if (!item || !('slot' in item)) {
-    if (!artwork(id === 'none' ? 'pip' : 'wardrobe')) return false;
-    drawPipHead(ctx, id as HatId, 2, 64, 0);
+    if (!artwork(id === 'none' ? 'dizzy' : 'wardrobe')) return false;
+    drawDizzyHead(ctx, id as HatId, 2, 64, 0);
   } else if (item.slot === 'uniform') {
     const suit = costume(15, 'red', true, 0, item.id);
     if (!suit) return false;

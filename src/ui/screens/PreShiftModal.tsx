@@ -1,6 +1,6 @@
 import { patienceLossMultiplier } from '../../engine/patience';
 import { partyRoles } from '../../engine/extreme';
-import { pipPortraitStyle, portraits, prepareShiftArtwork } from '../../renderer/art';
+import { dizzyPortraitStyle, portraits, prepareShiftArtwork } from '../../renderer/art';
 import { useEffect, useMemo, useState } from 'react';
 import {
   BOOST_LIST,
@@ -167,10 +167,10 @@ export function PreShiftModal({
           )}
           <div className="comic-intro-card">
             <div className="comic-avatar" data-speaker={comicIntro.speaker}
-              style={comicIntro.speaker === 'waitress' ? pipPortraitStyle(save.equippedHat) : undefined} aria-hidden="true" />
+              style={comicIntro.speaker === 'waitress' ? dizzyPortraitStyle(save.equippedHat) : undefined} aria-hidden="true" />
             <div className="comic-speech">
               <h3>
-                {comicIntro.speaker === 'chef' ? 'Chef Bram' : 'Pip'}: {comicIntro.headline}
+                {comicIntro.speaker === 'chef' ? 'Chef Bram' : 'Dizzy'}: {comicIntro.headline}
               </h3>
               <p>{comicIntro.line}</p>
             </div>

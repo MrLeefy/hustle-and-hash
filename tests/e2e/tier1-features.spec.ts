@@ -49,6 +49,9 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
   test('T1-01 Title Storefront renders cleanly with all controls', async ({ page }) => {
     const telemetry = attachTelemetry(page);
     await openGame(page, { seed: 1001, clearStorage: true });
+    await expect(page).toHaveTitle('Dizzys Diner — Diner Management Game');
+    await expect(page.getByRole('img', { name: 'Dizzys Diner' })).toBeVisible();
+    await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute('content', 'Dizzys Diner');
 
     await expect(page.getByTestId('screen-title')).toBeVisible();
     await expect(page.getByTestId('btn-play-career')).toBeVisible();
@@ -71,6 +74,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     await expect(modal).toBeVisible();
 
     const modalText = (await modal.textContent()) ?? '';
+    expect(modalText).toContain('Dizzy');
     expect(modalText).toMatch(/seat|booth|table/i);
     expect(modalText).toMatch(/order|cook|dish|food/i);
     expect(modalText).not.toMatch(/to-?go counter|pickup counter|counter service/i);
@@ -88,6 +92,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     await seedProfile(page, ALL_VENUES_PATCH, { seed: 1003 });
 
     await goToVenueMap(page);
+    await expect(page.getByTestId('screen-venue-map')).toContainText('Dizzys Diner');
     await expect(page.getByTestId('map-coin-bank')).toBeVisible();
     await expect(page.getByTestId('map-star-total')).toBeVisible();
     await expect(page.getByTestId('btn-start-endless')).toBeVisible();
@@ -352,7 +357,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
       (s) => s.waitress.hands.some((h) => h.kind === 'ORDER_TICKET' && h.tableId === 'table_1'),
       8_000,
       80,
-      'ORDER_TICKET in Pip hand',
+      'ORDER_TICKET in Dizzy hand',
     );
     expect(holdingTicket.waitress.hands.some((h) => h.kind === 'ORDER_TICKET')).toBe(true);
 
@@ -375,7 +380,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
       (s) => s.waitress.hands.some((h) => h.kind === 'COOKED_DISH' && h.tableId === 'table_1'),
       8_000,
       80,
-      'Pip carrying COOKED_DISH for table_1',
+      'Dizzy carrying COOKED_DISH for table_1',
     );
     await clickTable(page, 'table_1');
 
@@ -473,7 +478,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
       (s) => s.waitress.queueLength >= 2,
       4_000,
       50,
-      'Pip queueLength >= 2',
+      'Dizzy queueLength >= 2',
     );
     expect(queuedSnap.waitress.queueLength).toBeGreaterThanOrEqual(2);
     const queueBadges = (await getBounds(page)).filter((b) => b.kind === 'queue_badge');
@@ -486,7 +491,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
       (s) => s.waitress.queueLength === 0 && s.waitress.currentTask === null,
       14_000,
       100,
-      'Pip queue drained',
+      'Dizzy queue drained',
     );
     if ((await getSnapshot(page)).waitress.hands.length > 0) {
       await clickStation(page, 'dish_bin');
@@ -495,7 +500,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
         (s) => s.waitress.hands.length === 0,
         8_000,
         100,
-        'Pip hands emptied at dish_bin',
+        'Dizzy hands emptied at dish_bin',
       );
     }
 
@@ -785,7 +790,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
       (s) => s.waitress.hands.some((h) => h.kind === 'COFFEE_CUP'),
       8_000,
       100,
-      'Pip picked up COFFEE_CUP',
+      'Dizzy picked up COFFEE_CUP',
     );
     expect(carryingCoffee.stations.coffeeReadyCups).toBeLessThan(cupsBefore);
 
@@ -798,7 +803,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
       (s) => !s.waitress.hands.some((h) => h.kind === 'COFFEE_CUP'),
       8_000,
       100,
-      'Pip delivered soothing coffee',
+      'Dizzy delivered soothing coffee',
     );
     const heartsAfter = afterSoothe.tables.find((t) => t.id === 'table_2')!.partyHearts!;
     expect(heartsAfter).toBeGreaterThan(heartsBefore + 0.5);
@@ -847,7 +852,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
       (s) => s.waitress.hands.some((h) => h.kind === 'MENU'),
       8_000,
       100,
-      'Pip picked up MENU from podium',
+      'Dizzy picked up MENU from podium',
     );
     expect(holdingMenu.stations.podiumReadyMenus).toBeLessThan(menusBefore);
 
@@ -861,7 +866,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
       (s) => !s.waitress.hands.some((h) => h.kind === 'MENU'),
       8_000,
       100,
-      'Pip delivered MENU to waiting Tilly',
+      'Dizzy delivered MENU to waiting Tilly',
     );
     const tillyHeartsPost = afterMenu.waitingParties.find((p) => p.id === tilly.id)!.hearts;
     expect(tillyHeartsPost).toBeGreaterThan(tillyHeartsPre + 0.5);
@@ -943,7 +948,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
       (s) => s.waitress.hands.some((h) => h.kind === 'SNACK_PLATE'),
       8_000,
       100,
-      'Pip picked up SNACK_PLATE',
+      'Dizzy picked up SNACK_PLATE',
     );
 
     await clickTable(page, 'table_1');
@@ -1275,7 +1280,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     const pap = papRes.snapshot.hazards.paparazzi[0];
     expect(pap.tapsRemaining).toBeGreaterThanOrEqual(1);
 
-    // Queue a guaranteed-valid distant Pip task beforehand to prove tapping Paparazzi does NOT disrupt Pip's queue
+    // Queue a guaranteed-valid distant Dizzy task beforehand to prove tapping Paparazzi does NOT disrupt Dizzy's queue
     const queued = await queueGuaranteedFarTask(page);
     expect(queued.queuedTaskId).not.toBeNull();
     const scoreBefore = queued.preSnap.score;
@@ -1309,14 +1314,14 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     assertZeroExternalAudioRequests(telemetry);
   });
 
-  test('T1-22 SlippyDishes spill spawns & Pip mops it cleanly (+50 pts)', async ({ page }) => {
+  test('T1-22 SlippyDishes spill spawns & Dizzy mops it cleanly (+50 pts)', async ({ page }) => {
     test.setTimeout(45_000);
     const telemetry = attachTelemetry(page);
     await seedProfile(page, ALL_VENUES_PATCH, { seed: 1022 });
     // hustle_hash_4: spillIntervalSec=20 (~13.3s real-time at 1.5x); all 6 spill anchors >= 103.9px from waitressStartPos
     await launchLevel(page, 'hustle_hash_4', { speed15x: true });
 
-    // Seat Wave 1 Poppy (hand-free; Pip stays idle at waitressStartPos far from all spill anchors)
+    // Seat Wave 1 Poppy (hand-free; Dizzy stays idle at waitressStartPos far from all spill anchors)
     const w1 = await waitForSnapshot(
       page,
       (s) => s.waitingParties.some((p) => isSeatReadyInLine(p)),
@@ -1355,14 +1360,14 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     assertZeroExternalAudioRequests(telemetry);
   });
 
-  test('T1-23 Moonbase Malt Shop exhaust blast warning appears & Pip shields booth', async ({ page }) => {
+  test('T1-23 Moonbase Malt Shop exhaust blast warning appears & Dizzy shields booth', async ({ page }) => {
     test.setTimeout(60_000);
     const telemetry = attachTelemetry(page);
     await seedProfile(page, ALL_VENUES_PATCH, { seed: 1023 });
     await launchLevel(page, 'moonbase_malt_1', { speed15x: true });
 
-    // Keep Pip's queue uncontested (maxQueuedWaitressTasks=1, no soothe/spills/snacks/bussing)
-    // so Pip reaches rocket_warning well inside the 4.5s sim window
+    // Keep Dizzy's queue uncontested (maxQueuedWaitressTasks=1, no soothe/spills/snacks/bussing)
+    // so Dizzy reaches rocket_warning well inside the 4.5s sim window
     const rocketRes = await playShiftUntil(
       page,
       (s) => s.hazards.rocketWarningCount >= 1 && s.hazards.rocketWarnings.length >= 1,
@@ -1398,7 +1403,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
       (s) => s.objectiveProgress.current > prevObjective,
       12_000,
       100,
-      'Pip shields Moonbase Malt Shop exhaust blast & increments objective',
+      'Dizzy shields Moonbase Malt Shop exhaust blast & increments objective',
     );
 
     expect(afterShield.objectiveProgress.type).toBe('shield_rockets');
@@ -1603,7 +1608,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     assertZeroExternalAudioRequests(telemetry);
   });
 
-  test('T1-29 VIP Baron Von Crumb (Shift 15 Boss) spawns & Boss Attack canceled cleanly without disrupting Pip queue', async ({ page }) => {
+  test('T1-29 VIP Baron Von Crumb (Shift 15 Boss) spawns & Boss Attack canceled cleanly without disrupting Dizzy queue', async ({ page }) => {
     test.setTimeout(90_000);
     const telemetry = attachTelemetry(page);
     await seedProfile(page, ALL_VENUES_PATCH, { seed: 1029 });
@@ -1653,7 +1658,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     expect(attack).toBeDefined();
     expect(['broken_heart', 'station_bomb', 'character_transform']).toContain(attack.kind);
 
-    // Queue a guaranteed-valid distant Pip task beforehand to prove tapping boss_attack does NOT disrupt Pip's queue
+    // Queue a guaranteed-valid distant Dizzy task beforehand to prove tapping boss_attack does NOT disrupt Dizzy's queue
     const queued = await queueGuaranteedFarTask(page);
     expect(queued.queuedTaskId).not.toBeNull();
     const scoreBefore = queued.preSnap.score;

@@ -1256,7 +1256,7 @@ function drawPassCounterAndBackStations(
     if (!snack.unlocked && sprite(ctx,'props',15,sx,sy-9,42)) {
       glint(ctx,sx-8,sy-17,4*Math.sin(timeMs*.003));
     } else if (!snack.unlocked) {
-      // Venue 1 Hustle & Hash Diner: non-interactive retro diner condiments (napkin dispenser + ketchup/mustard)
+      // Venue 1 Dizzys Diner: non-interactive retro diner condiments (napkin dispenser + ketchup/mustard)
       drawChromeBevel(ctx, sx - 20, sy - 18, 16, 22, 3, { ribs: 1, lineWidth: 1.8 });
       drawInkedRoundedRect(ctx, sx + 2, sy - 20, 10, 24, 3, {
         fill: '#E63946',
@@ -1590,10 +1590,10 @@ export function drawDinerBackLayer(
 // ============================================================================
 
 export function drawCleanupProgress(ctx: CanvasRenderingContext2D, state: GameState, timeMs: number) {
-  const pip = state.waitress;
+  const dizzy = state.waitress;
   const bot = state.stations.helper;
   for (const spill of state.hazards.spills) {
-    const left = spill.id === pip.moppingSpillId ? pip.taskTimer / WAITRESS_MOP_DURATION_SEC
+    const left = spill.id === dizzy.moppingSpillId ? dizzy.taskTimer / WAITRESS_MOP_DURATION_SEC
       : bot?.state === 'working' && bot.targetHazardId === spill.id ? bot.workTimer / bot.workDuration : null;
     if (left === null) continue;
     const { x, y } = spill.pos;
@@ -2058,7 +2058,7 @@ export function drawPodiumStation(
       });
     }
 
-    // Only show a timer while Pip can't take another menu.
+    // Only show a timer while Dizzy can't take another menu.
     if (podium.readyMenus === 0 && podium.restockDuration > 0 && podium.disabledTimer <= 0) {
       const progress = clamp(podium.restockTimer / podium.restockDuration, 0, 1);
       drawRadialTimerRing(ctx, px, py + 12, 10, progress, {
@@ -2784,7 +2784,7 @@ export function drawBoothComposite(
   }
 
   // #tableNumber enamel front placard
-  // Keep the aisle clear of number tags when Pip is at her home position.
+  // Keep the aisle clear of number tags when Dizzy is at her home position.
   const plaqueY = ty + tableH / 2 - 5;
   drawInkedRoundedRect(ctx, tx - 15, plaqueY - 7, 30, 16, 5, {
     fill: tier >= 3 ? '#FFE066' : '#FFFDF7',
@@ -3191,7 +3191,7 @@ export function renderStorefrontBackdrop(
     ctx.fillRect(110, 275, 110, 190);
     ctx.fillRect(1065, 262, 120, 200);
 
-    // 2. Retro Stainless-Steel 1950s Hustle & Hash Diner Exterior Facade
+    // 2. Retro Stainless-Steel 1950s Dizzys Diner Exterior Facade
     drawChromeBevel(ctx, 130, 230, 1020, 360, 16, {
       base: '#D9E2E6',
       highlight: '#FFFFFF',
@@ -3315,7 +3315,7 @@ export function renderStorefrontBackdrop(
     ctx.lineWidth = 2.6;
     ctx.strokeRect(awningLeft, awningTop, stripeCount * stripeW, 44);
 
-    // 5. Roof-Mounted Animated Neon Marquee ("HUSTLE & HASH DINER")
+    // 5. Roof-Mounted Animated Neon Marquee ("DIZZYS DINER")
     drawInkedRoundedRect(ctx, 355, 166, 570, 74, 16, {
       fill: '#1FA2A8',
       shadow: '#14757A',
@@ -3350,7 +3350,7 @@ export function renderStorefrontBackdrop(
     ctx.font = 'bold 28px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('HUSTLE & HASH DINER', 640, 204);
+    ctx.fillText('DIZZYS DINER', 640, 204);
     // Original ampersand medallions flanking the neon sign
     for (const badgeX of [436, 844]) {
       ctx.beginPath();
@@ -3381,7 +3381,7 @@ export function renderStorefrontBackdrop(
       lineWidth: 2.4,
     });
 
-    // Pip smiling beside the open doorway holding a steaming cheeseburger plate!
+    // Dizzy smiling beside the open doorway holding a steaming cheeseburger plate!
     ctx.save();
     try {
       ctx.translate(505, 598);

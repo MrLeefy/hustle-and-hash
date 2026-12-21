@@ -110,7 +110,7 @@ export const MAX_WAITRESS_ACTION_QUEUE = 8;
 export const DEFAULT_WAITRESS_HANDS = 2 as const;
 export const CARRY_FOUR_HANDS = 4 as const;
 export const BASE_WAITRESS_SPEED = 240;
-/** Arrival distance threshold (px) from Pip's center to a queued task's targetPos / station or table servicePos. */
+/** Arrival distance threshold (px) from Dizzy's center to a queued task's targetPos / station or table servicePos. */
 export const WAITRESS_INTERACT_RADIUS = 38;
 export const FAST_WAITRESS_SPEED_MULT = 1.45;
 export const PATIENT_PEOPLE_DECAY_MULT = 0.65;

@@ -25,7 +25,7 @@ const SHELL_FILES = [
   'art/friends.png',
   'art/impatient.png',
   'art/frowns.png',
-  'art/pip.png',
+  'art/dizzy.png',
   'index.html',
   'manifest.webmanifest',
   'favicon.svg',
@@ -38,7 +38,7 @@ const SHELL_FILES = [
 /** Emits dist/sw.js with a build-hash cache version and the hashed asset precache list. */
 function serviceWorkerPlugin(): Plugin {
   return {
-    name: 'hustle-hash-service-worker',
+    name: 'dizzys-diner-service-worker',
     apply: 'build',
     generateBundle(_options, bundle) {
       const assetFiles = Object.keys(bundle).filter((name) => /\.(js|css|webp)$/.test(name));

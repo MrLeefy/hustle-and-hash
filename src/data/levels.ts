@@ -29,7 +29,7 @@ function wave(
 export const VENUES: Readonly<Record<VenueId, VenueConfig>> = {
   hustle_hash: {
     id: 'hustle_hash',
-    name: 'Hustle & Hash Diner',
+    name: 'Dizzys Diner',
     subtitle: '1950s Classic Retro Diner',
     orderIndex: 0,
     baseCookTimeSec: VENUE_BASE_COOK_TIME_SEC.hustle_hash,
@@ -109,7 +109,7 @@ export const VENUE_VIP_ARCHETYPE: Readonly<Record<VenueId, CustomerArchetypeId>>
 // ============================================================================
 
 const OPENING_SHIFTS: readonly LevelConfig[] = [
-  // ── Venue 1: Hustle & Hash Diner (Shifts 1–5) ────────────────────────────────
+  // ── Venue 1: Dizzys Diner (Shifts 1–5) ────────────────────────────────
   {
     id: 'hustle_hash_1',
     venueId: 'hustle_hash',
@@ -145,7 +145,7 @@ const OPENING_SHIFTS: readonly LevelConfig[] = [
     jukeboxUnlockedByDefault: true,
     comicIntro: {
       speaker: 'chef',
-      headline: 'Welcome Back to Hustle & Hash Diner!',
+      headline: 'Welcome Back to Dizzys Diner!',
       line: 'Lord Blackout opened Grub-Mart next door — seat guests at booths, drop tickets on my wheel, and carry hot plates straight out to tables!',
       highlightArchetype: 'poppy',
     },
@@ -641,12 +641,12 @@ const OPENING_SHIFTS: readonly LevelConfig[] = [
     comicIntro: {
       speaker: 'chef',
       headline: 'Welcome to Moonbase Malt Shop!',
-      line: 'Tap Rocket Blast warnings over booths so Pip shields the plates — and watch out for polite Gus Gobble chatting at tables!',
+      line: 'Tap Rocket Blast warnings over booths so Dizzy shields the plates — and watch out for polite Gus Gobble chatting at tables!',
       highlightArchetype: 'gus',
     },
     tutorialTips: [
-      'Tap flashing Rocket Blast warnings above booths so Pip protects plates before exhaust hits!',
-      'Gus Gobble lets others cut ahead in line and chats with Pip for 1.5s per table visit.',
+      'Tap flashing Rocket Blast warnings above booths so Dizzy protects plates before exhaust hits!',
+      'Gus Gobble lets others cut ahead in line and chats with Dizzy for 1.5s per table visit.',
     ],
   },
   {
@@ -912,7 +912,7 @@ export const ENDLESS_LEVELS: Readonly<Record<VenueId, EndlessVenueConfig>> = {
   hustle_hash: {
     id: 'endless_hustle_hash',
     venueId: 'hustle_hash',
-    title: 'Hustle & Hash Diner Endless Shift',
+    title: 'Dizzys Diner Endless Shift',
     tableCount: 4,
     initialSpawnIntervalSec: 10.5,
     minSpawnIntervalSec: 4.2,

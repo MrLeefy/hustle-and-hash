@@ -1,6 +1,6 @@
-# Hustle & Hash
+# Dizzys Diner
 
-**Hustle & Hash** is an original table-service diner management game. Play as Pip, a speedy waitress with twin buns: seat guests, take orders, hand tickets to Chef Bram, carry hot plates straight to the tables, bus and reset booths, build action chains and color-match combos, upgrade your diner, and survive three themed venues (Hustle & Hash Diner, Lagoon Luau Lounge, Moonbase Malt Shop) plus an endless mode. Watch out for Baron Von Crumb, the grand finale boss.
+**Dizzys Diner** is an original table-service diner management game. Play as Dizzy, a speedy waitress with twin buns: seat guests, take orders, hand tickets to Chef Bram, carry hot plates straight to the tables, bus and reset booths, build action chains and color-match combos, upgrade your diner, and survive three themed venues (Dizzys Diner, Lagoon Luau Lounge, Moonbase Malt Shop) plus an endless mode. Watch out for Baron Von Crumb, the grand finale boss.
 
 Everything (art, audio, characters) is procedural and original. It is drawn with Canvas2D, and the sound is synthesized with Web Audio.
 
@@ -32,7 +32,7 @@ PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright npx playwright test --grep @tier1   
 
 ## Installable PWA (offline)
 
-Hustle & Hash is an installable Progressive Web App:
+Dizzys Diner is an installable Progressive Web App:
 
 - `public/manifest.webmanifest` (standalone, landscape, root `/` scope) plus 192/512/maskable PNG icons in `public/icons/` (regenerate with `PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright node scripts/gen-icons.mjs`).
 - `src/pwa/sw.template.js` is turned into `dist/sw.js` by a small Vite plugin at build time. It precaches the app shell and the hashed JS/CSS (cache version = build hash), serves assets cache-first and navigations network-first with an offline `index.html` fallback, and cleans old caches on activate. It never intercepts `/api/*` routes or cross-origin requests, so serverless functions and OAuth sign-in keep working.

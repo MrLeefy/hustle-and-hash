@@ -4,14 +4,14 @@ import { buildDebugSnapshot } from '../../engine';
 import { computeViewport, getInteractiveBounds } from '../../renderer';
 import type {
   CanvasRectLike,
-  HustleDebugHandle,
+  GameDebugHandle,
   GameState,
   InteractiveBound,
   ViewportTransform,
 } from '../../types';
 
 /**
- * Constructs a frozen, strictly read-only `HustleDebugHandle` exposing ONLY
+ * Constructs a frozen, strictly read-only `GameDebugHandle` exposing ONLY
  * `getSnapshot()` and `getInteractiveBounds()`.
  * Measuring `getCanvasRect()` live guarantees pixel-exact parity with `clientToWorld`
  * immediately after viewport resizes.
@@ -21,8 +21,8 @@ export function createReadOnlyDebugHandle(
   getCanvasRect: () => CanvasRectLike | null,
   getDpr: () => number,
   project: (vp: ViewportTransform) => ViewportTransform = vp => vp,
-): Readonly<HustleDebugHandle> {
-  const handle: HustleDebugHandle = {
+): Readonly<GameDebugHandle> {
+  const handle: GameDebugHandle = {
     getSnapshot() {
       return buildDebugSnapshot(getState());
     },

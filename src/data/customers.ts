@@ -9,7 +9,7 @@ import {
 } from './constants';
 
 /**
- * original Hustle & Hash table-service roster:
+ * original Dizzys Diner table-service roster:
  * 12 Tier-1 table-side customers + 3 Venue Boss VIPs (15 total).
  */
 export const CUSTOMER_ARCHETYPES: Readonly<Record<CustomerArchetypeId, CustomerArchetypeConfig>> = {
@@ -310,7 +310,7 @@ export const CUSTOMER_ARCHETYPES: Readonly<Record<CustomerArchetypeId, CustomerA
     spawnsPaparazzi: false,
     triggersBossAttacks: false,
     wrecksTableOnCritical: false,
-    description: 'Insists everyone else go ahead in line and delays Pip with polite small talk at his booth.',
+    description: 'Insists everyone else go ahead in line and delays Dizzy with polite small talk at his booth.',
     allowedPartySizes: [1, 2, 4, 6],
   },
   otto: {

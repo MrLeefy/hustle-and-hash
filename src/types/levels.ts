@@ -49,7 +49,7 @@ export interface CustomerArchetypeConfig {
   dislikesJukebox: boolean;
   escapesAfterEating: boolean;
   letsQueueCut: boolean;
-  /** Seconds Pip is held chatting per visit (1.5 for Gus; 0 others). */
+  /** Seconds Dizzy is held chatting per visit (1.5 for Gus; 0 others). */
   chatDelaySec: number;
   preferredTableSizes?: TableCapacity[];
   dislikedTableSizes?: TableCapacity[];
@@ -108,7 +108,7 @@ export interface StationLayoutConfig {
   doorPos: Vec2;
   /** Canonical 5 waiting-line slot coordinates along red entrance runner. */
   queueSlots: Vec2[];
-  /** Pip's unobstructed walkable X coordinate for delivering Menus to waiting guests in queueSlots[0..4]. */
+  /** Dizzy's unobstructed walkable X coordinate for delivering Menus to waiting guests in queueSlots[0..4]. */
   queueServiceX: number;
   waitressStartPos: Vec2;
 }
@@ -142,7 +142,7 @@ export interface VenueConfig {
   themeTag: 'americana_1950s' | 'nautical_pier' | 'googie_space';
   dishIds: string[];
   /**
-   * Primary signature snack dish ID displayed on the Snack Counter (null for Hustle & Hash Diner).
+   * Primary signature snack dish ID displayed on the Snack Counter (null for Dizzys Diner).
    * Venues 2+ may also serve additional venue snack varieties listed in SNACK_DISHES_BY_VENUE[venueId].
    */
   snackDishId: string | null;

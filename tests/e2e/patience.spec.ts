@@ -30,7 +30,7 @@ test('Extreme shows combined protection before committing coins @patience', asyn
   assertZeroRuntimeErrors(telemetry);
 });
 
-test('A booth tap diverts Pip on the way to the bin and keeps both stacks @patience', async ({ page }) => {
+test('A booth tap diverts Dizzy on the way to the bin and keeps both stacks @patience', async ({ page }) => {
   const telemetry = attachTelemetry(page);
   const state = createInitialState({
     levelId: 'hustle_hash_1', seed: 1005, upgrades: { ...DEFAULT_VENUE_UPGRADES },

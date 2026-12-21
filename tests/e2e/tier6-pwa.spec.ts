@@ -25,8 +25,8 @@ test.describe('Tier 6 — Installable PWA (@tier6)', () => {
     const res = await request.get(href!);
     expect(res.status()).toBe(200);
     const manifest = await res.json();
-    expect(manifest.name).toBe('Hustle & Hash');
-    expect(manifest.short_name).toBe('Hustle&Hash');
+    expect(manifest.name).toBe('Dizzys Diner');
+    expect(manifest.short_name).toBe('Dizzys Diner');
     expect(manifest.start_url).toBe('/');
     expect(manifest.scope).toBe('/');
     expect(manifest.display).toBe('standalone');
@@ -71,7 +71,7 @@ test.describe('Tier 6 — Installable PWA (@tier6)', () => {
     await page.goto('/?forcepwa');
     const gate = page.getByTestId('install-gate');
     await expect(gate).toBeVisible();
-    await expect(gate).toContainText('HUSTLE & HASH');
+    await expect(gate).toContainText('DIZZYS DINER');
     // Headless Chromium fires no beforeinstallprompt: instructions must be shown instead of a dead button.
     await expect(page.getByTestId('btn-install-app')).toHaveCount(0);
     await expect(

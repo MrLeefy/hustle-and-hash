@@ -134,8 +134,8 @@ export const UPGRADES: Readonly<Record<UpgradeId, UpgradeConfig>> = {
   },
   waitress_shoes: {
     id: 'waitress_shoes',
-    name: "Pip's Footwear",
-    description: 'Upgrades Pip’s classic sneakers all the way to retro diner roller skates.',
+    name: "Dizzy's Footwear",
+    description: 'Upgrades Dizzy’s classic sneakers all the way to retro diner roller skates.',
     availableVenues: [...ALL_VENUES],
     maxTier: 3,
     tiers: [
@@ -349,7 +349,7 @@ export const UPGRADES: Readonly<Record<UpgradeId, UpgradeConfig>> = {
         tier: 0,
         costCoins: 0,
         title: 'Not Hired',
-        summary: 'Pip handles venue hazards manually',
+        summary: 'Dizzy handles venue hazards manually',
         statDelta: { active: 0 },
       },
       {
@@ -511,17 +511,17 @@ export interface BoostEffectModifiers {
 export const BOOSTS: Readonly<Record<BoostId, BoostConfig>> = {
   fast_waitress: {
     id: 'fast_waitress',
-    name: 'Fast Pip',
-    shortLabel: 'Fast Pip',
-    description: 'Pip moves 45% faster through the aisles between booths.',
+    name: 'Fast Dizzy',
+    shortLabel: 'Fast Dizzy',
+    description: 'Dizzy moves 45% faster through the aisles between booths.',
     costCoins: 75,
     iconKey: 'boost_fast_waitress',
   },
   carry_four: {
     id: 'carry_four',
-    name: 'Carry Four Pip',
+    name: 'Carry Four Dizzy',
     shortLabel: '4 Hands',
-    description: 'Doubles Pip’s tray capacity from 2 hands to 4 hands for massive multi-table chains.',
+    description: 'Doubles Dizzy’s tray capacity from 2 hands to 4 hands for massive multi-table chains.',
     costCoins: 90,
     iconKey: 'boost_carry_four',
   },
@@ -553,15 +553,15 @@ export const BOOST_EFFECTS: Readonly<Record<BoostId, BoostEffectModifiers>> = {
 } as const;
 
 // ============================================================================
-// 7 Cross-Venue Collectible Pip Hats
+// 7 Cross-Venue Collectible Dizzy Hats
 // ============================================================================
 
 export const HATS: Readonly<Record<HatId, HatConfig>> = {
   none: {
     id: 'none',
     name: 'Twin Buns',
-    description: 'Pip’s signature Hashville look with no extra headgear.',
-    perkLabel: 'Signature Pip look',
+    description: 'Dizzy’s signature Hashville look with no extra headgear.',
+    perkLabel: 'Signature Dizzy look',
     costCoins: 0,
     requiredStars: 0,
     perk: {},
@@ -581,7 +581,7 @@ export const HATS: Readonly<Record<HatId, HatConfig>> = {
     id: 'red_bandanna',
     name: 'Retro Red Bandanna',
     description: 'Polka-dot 1950s headscarf tied for brisk lunch-rush sprints.',
-    perkLabel: '+8% Pip walking speed',
+    perkLabel: '+8% Dizzy walking speed',
     costCoins: 240,
     requiredStars: 3,
     perk: { speedBonusPct: 8 },

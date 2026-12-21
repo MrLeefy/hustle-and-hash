@@ -1,10 +1,11 @@
-/* Hustle & Hash service worker — generated into dist/sw.js at build time.
+/* Dizzys Diner service worker — generated into dist/sw.js at build time.
  * - Precaches the app shell, icons and hashed JS/CSS assets (works fully offline).
  * - Cache-first for static assets, network-first (cached index.html fallback) for navigations.
  * - Never intercepts /api/ routes or cross-origin requests (cloud saves, OAuth sign-in).
  */
 const CACHE_VERSION = '__SW_VERSION__';
-const CACHE_NAME = 'hustle-hash-' + CACHE_VERSION;
+const CACHE_PREFIX = 'dizzys-diner-';
+const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 const PRECACHE_PATHS = __SW_PRECACHE__;
 
 const SCOPE_URL = new URL(self.registration.scope);
@@ -31,7 +32,8 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((k) => k.startsWith('hustle-hash-') && k !== CACHE_NAME)
+            // Clear the former app shell when an existing installation updates.
+            .filter((k) => k !== CACHE_NAME && (k.startsWith(CACHE_PREFIX) || k.startsWith('hustle-hash-')))
             .map((k) => caches.delete(k)),
         ),
       )

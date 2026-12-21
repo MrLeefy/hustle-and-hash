@@ -133,7 +133,7 @@ function applyPowerOutageMonochromePass(
 }
 
 /**
- * Original Hustle & Hash inked cel-shaded Canvas 2D renderer.
+ * Original Dizzys Diner inked cel-shaded Canvas 2D renderer.
  * Implements frozen GameCanvasRenderer with zero GameState mutations and
  * strictly capped pooled VFX.
  */
@@ -389,7 +389,7 @@ export class CanvasRenderer implements GameCanvasRenderer {
           });
         }
 
-        // Pip stands at the same floor depth as the guests.
+        // Dizzy stands at the same floor depth as the guests.
         drawList.push({
           sortY:
             state.waitress.isVaulting || state.waitress.animState === 'vault'

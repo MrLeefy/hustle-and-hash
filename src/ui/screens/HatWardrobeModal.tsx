@@ -70,7 +70,7 @@ export function HatWardrobeModal({
       <section className="modal-panel dressing-room" role="dialog" aria-modal="true"
         aria-labelledby="hats-heading" data-testid="modal-hat-wardrobe" onClick={e => e.stopPropagation()}>
         <header className="dress-header" inert={!!confirm}>
-          <h2 id="hats-heading">Pip’s Wardrobe</h2>
+          <h2 id="hats-heading">Dizzy’s Wardrobe</h2>
           <span className="bank-pill bank-pill-stars" title="Story stars">★ {stars}/270</span>
           <span className="bank-pill" data-testid="wardrobe-coins">🪙 {save.coins.toLocaleString()}</span>
           <button type="button" className="btn-enamel btn-cherry" aria-label="Close Wardrobe"
@@ -80,7 +80,7 @@ export function HatWardrobeModal({
           <aside className="dress-mirror">
             <div className="dress-platform">
               <WardrobePreview hat={equippedHat} outfit={outfit} facing={angles[angle]} />
-              <button type="button" className="dress-turn" aria-label="Turn Pip" data-testid="turn-pip"
+              <button type="button" className="dress-turn" aria-label="Turn Dizzy" data-testid="turn-pip"
                 onClick={() => setAngle((angle + 1) % 4)}>↻</button>
             </div>
             <div className="dress-perks" data-testid="wardrobe-bonus" aria-live="polite">
@@ -131,7 +131,7 @@ export function HatWardrobeModal({
                     </button>
                     <div className="dress-info">
                       <h3>{item.name}</h3>
-                      <span>{id === 'none' ? 'Pip’s original look' :
+                      <span>{id === 'none' ? 'Dizzy’s original look' :
                         perkText(itemPerks(id, rank, paired))}</span>
                       {id !== 'none' && <div className="dress-rank">
                         {owned

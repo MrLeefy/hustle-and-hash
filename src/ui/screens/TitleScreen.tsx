@@ -150,7 +150,7 @@ export function TitleScreen({
         <div className="title-overlay" aria-hidden="true" />
         <div className="title-hero">
           <h1 className="title-logo">
-            <img src="/art/logo.webp" alt="Hustle & Hash" draggable={false} />
+            <img src="/art/logo.webp" alt="Dizzys Diner" draggable={false} />
           </h1>
           <div className="title-cta-stack">
             <button

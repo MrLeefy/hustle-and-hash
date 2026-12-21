@@ -13,7 +13,7 @@ export const roomPainting = {
 } as const;
 
 // Both loading paths use the same lossless RGBA sheets.
-export const characterSheets = ['pip', 'heads', 'friends', 'outfits', 'crew', 'details', 'frowns', 'impatient', 'gestures'] as const;
+export const characterSheets = ['dizzy', 'heads', 'friends', 'outfits', 'crew', 'details', 'frowns', 'impatient', 'gestures'] as const;
 const pngSheets = new Set<string>(characterSheets);
 type Sheet = typeof characterSheets[number] | 'plates' | 'service' | 'props';
 type Art = (typeof roomPainting)[VenueId] | 'splash' | 'wardrobe' | Sheet;
@@ -54,14 +54,14 @@ const details = [
   [77,1004,161,202], [392,1008,151,195], [644,1029,275,148], [976,1018,248,174],
 ];
 
-/** Pip has four poses. The larger 4x4 atlases have transparent gutters. */
+/** Dizzy has four poses. The larger 4x4 atlases have transparent gutters. */
 export function sprite(
   ctx: CanvasRenderingContext2D, sheet: Sheet, cell: number,
   x: number, y: number, width: number, height = width,
 ): boolean {
   const image = artwork(sheet);
   if (!image || !ctx.drawImage) return false;
-  const count = sheet === 'pip' || sheet === 'crew' || sheet === 'gestures' ? 2 : 4;
+  const count = sheet === 'dizzy' || sheet === 'crew' || sheet === 'gestures' ? 2 : 4;
   if (!Number.isInteger(cell) || cell < 0 || cell >= count * count) return false;
   const crop = (sheet === 'crew' ? crew : sheet === 'details' ? details : sheet === 'gestures' ? gestures : undefined)?.[cell];
   if (crop) {
@@ -77,12 +77,12 @@ export function sprite(
 }
 
 // Each row is a complete hairstyle, with the same four directions and
-// expression anchors as pip.png. The bare head is never under the hat.
+// expression anchors as dizzy.png. The bare head is never under the hat.
 export const hatRows: Record<Exclude<HatId, 'none'>, number> = {
   diner_visor: 0, red_bandanna: 1, sailor_cap: 2, coffee_beanie: 3, golden_crown: 4, astro_helmet: 5,
 };
 
-export function pipPortraitStyle(hat: HatId) {
+export function dizzyPortraitStyle(hat: HatId) {
   if (!hat || hat === 'none') return undefined;
   return {
     backgroundImage: 'url(/art/wardrobe.webp)',
@@ -91,10 +91,10 @@ export function pipPortraitStyle(hat: HatId) {
   };
 }
 
-export function drawPipHead(ctx: CanvasRenderingContext2D, hat: HatId, frame: number, size: number, time: number) {
+export function drawDizzyHead(ctx: CanvasRenderingContext2D, hat: HatId, frame: number, size: number, time: number) {
   const image = hat && hat !== 'none' && artwork('wardrobe');
   if (!image || hatRows[hat] === undefined) {
-    return sprite(ctx, 'pip', frame, 0, 0, size);
+    return sprite(ctx, 'dizzy', frame, 0, 0, size);
   }
   const row = hatRows[hat];
   const tile = image.naturalWidth / 4;

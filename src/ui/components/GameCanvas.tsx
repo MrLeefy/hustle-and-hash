@@ -517,11 +517,11 @@ export function GameCanvas({
         renderTimeMsRef.current += clampedDtSec * 1000;
         const stepped = stepSimulation(state, clampedDtSec);
         const consumed = consumeEvents(stepped);
-        const pip = consumed.state.waitress;
-        if ((pip.animState === 'walk' || pip.animState === 'skate_dash') && !pip.isVaulting) {
-          const step = Math.floor(stridePhase(pip) / Math.PI);
+        const dizzy = consumed.state.waitress;
+        if ((dizzy.animState === 'walk' || dizzy.animState === 'skate_dash') && !dizzy.isVaulting) {
+          const step = Math.floor(stridePhase(dizzy) / Math.PI);
           if (step !== Math.floor(stridePhase(state.waitress) / Math.PI)) {
-            audio.playFootfall?.(step % 2 === 1, pip.shoeTier === 3);
+            audio.playFootfall?.(step % 2 === 1, dizzy.shoeTier === 3);
           }
         }
         state = consumed.state;

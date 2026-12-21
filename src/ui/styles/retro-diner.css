@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Hustle & Hash — Retro 1950s Americana Diner Stylesheet
+   Dizzys Diner — Retro 1950s Americana Diner Stylesheet
    Warm-inked cel-shaded chrome, glossy enamel buttons, clipboard briefings,
    and perforated green-pinstripe paper Guest Check receipts.
    Zero external URLs. Zero viewport scrollbars (100% x 100dvh locked).
@@ -1643,7 +1643,7 @@ canvas {
 .service-steps .step-booth { background-image:url('/art/props.webp'); background-position:66.666% 33.333%; }
 .service-steps .step-menu { background-position:33.333% 66.666%; }
 .service-steps .step-burger { background-image:url('/art/plates.webp'); }
-.service-steps .step-pip { background-image:url('/art/pip.png'); background-size:200% 200%; background-position:0 100%; }
+.service-steps .step-dizzy { background-image:url('/art/dizzy.png'); background-size:200% 200%; background-position:0 100%; }
 .service-steps .step-check { background-position:66.666% 0; }
 .service-steps .step-stack { background-position:100% 0; }
 .service-steps .step-bin { background-image:url('/art/props.webp'); background-position:100% 33.333%; }
@@ -2452,7 +2452,7 @@ canvas {
 .comic-avatar {
   width:62px;
   height:62px;
-  background: #ffdf82 url('/art/pip.png') 0 100%/200% 200%;
+  background: #ffdf82 url('/art/dizzy.png') 0 100%/200% 200%;
   border-color:#7e322c;
 }
 .comic-avatar[data-speaker=chef] { background-image:url('/art/heads.png'); background-size:400% 400%; background-position:100% 100%; }

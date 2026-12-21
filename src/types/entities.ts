@@ -26,7 +26,7 @@ export type ColorblindShape = 'diamond' | 'circle' | 'triangle' | 'star' | 'squa
 export type VenueId = 'hustle_hash' | 'lagoon_luau' | 'moonbase_malt';
 
 /**
- * original Hustle & Hash table-service roster:
+ * original Dizzys Diner table-service roster:
  * 12 Tier-1 customers + 3 Venue Boss VIPs.
  * Strictly 100% booth/table-side dining (zero pickup-counter service archetypes).
  */
@@ -174,7 +174,7 @@ export interface TableState {
   pos: Vec2;
   /** Full booth + seating bounding dimensions for nav-mesh & hit-test. */
   size: Size;
-  /** Walkable floor spot adjacent to the table where Pip stands to serve. */
+  /** Walkable floor spot adjacent to the table where Dizzy stands to serve. */
   servicePos: Vec2;
   /** Per-seat relative offsets from pos (length === capacity). */
   seatOffsets: Vec2[];
@@ -223,7 +223,7 @@ export type NonBreakingActionType =
   | 'SHOO_PAPARAZZI'
   | 'CANCEL_BOSS_ATTACK';
 
-/** Action tags that can be placed into Pip's FIFO movement queue. */
+/** Action tags that can be placed into Dizzy's FIFO movement queue. */
 export type WaitressQueuedActionType =
   | 'WALK_TO'
   | ChainableActionType
@@ -258,7 +258,7 @@ export interface QueuedAction {
   slotIndex?: number;
   /** True when queued via the  double-tap Check+Bus shortcut. */
   doubleTapBus?: boolean;
-  /** A one-tap meal delivery waiting on earlier stops to free Pip's hands. */
+  /** A one-tap meal delivery waiting on earlier stops to free Dizzy's hands. */
   readyMealPartyId?: string;
 }
 
@@ -279,7 +279,7 @@ export interface WaitressState {
   pos: Vec2;
   vel: Vec2;
   facing: FacingDir;
-  /** Current effective movement speed in logical px/s (shoes + hat + Fast Pip boost). */
+  /** Current effective movement speed in logical px/s (shoes + hat + Fast Dizzy boost). */
   speed: number;
   /** 2 by default; 4 when 'carry_four' boost is active. */
   maxHands: 2 | 4;
@@ -295,7 +295,7 @@ export interface WaitressState {
   moppingSpillId?: string;
   slippedOn?: string;
   slipRemaining?: number;
-  /** True while Fast Pip is jumping directly across a table. */
+  /** True while Fast Dizzy is jumping directly across a table. */
   isVaulting: boolean;
   /** 0..1 parabolic jump arc progress while isVaulting is true. */
   vaultProgress: number;

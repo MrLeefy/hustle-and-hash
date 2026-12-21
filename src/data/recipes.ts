@@ -2,7 +2,7 @@ import type { DishConfig, VenueId } from '../types';
 import { BASE_COFFEE_BREW_SEC, COFFEE_SOOTHE_HEART_RELIEF } from './constants';
 
 export const DISHES: Readonly<Record<string, DishConfig>> = {
-  // Venue 1 — Hustle & Hash Diner (4 Main Dishes)
+  // Venue 1 — Dizzys Diner (4 Main Dishes)
   gs_cheeseburger: {
     id: 'gs_cheeseburger',
     venueId: 'hustle_hash',

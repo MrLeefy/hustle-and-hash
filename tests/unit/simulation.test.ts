@@ -128,7 +128,7 @@ function stepAuthenticBot(state: GameState, seating: 'plan' | 'first' = 'plan'):
     }
   }
 
-  // Keep Pip's queue lean and responsive (1-2 active tasks at a time)
+  // Keep Dizzy's queue lean and responsive (1-2 active tasks at a time)
   if (s.waitress.currentTask !== null || s.waitress.queue.length > 0 || s.waitress.taskTimer > 0) {
     return s;
   }
@@ -139,7 +139,7 @@ function stepAuthenticBot(state: GameState, seating: 'plan' | 'first' = 'plan'):
     return dispatchAction(s, { type: 'TAP_ROCKET_WARNING', rocketId: urgentRocket.id });
   }
 
-  // 4. Deliver any held items in Pip's hands FIRST
+  // 4. Deliver any held items in Dizzy's hands FIRST
   const heldDish = s.waitress.hands.find((h) => h.kind === 'COOKED_DISH');
   if (heldDish && heldDish.kind === 'COOKED_DISH') {
     return dispatchAction(s, { type: 'TAP_TABLE', tableId: heldDish.tableId });
@@ -551,7 +551,7 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
       return res.state;
     };
 
-    // Scenario A: Hustle & Hash Diner Shift 5 win (covers ARRIVED, SEATED, ORDER_TAKEN, TICKETS_DROPPED, COOK_STARTED,
+    // Scenario A: Dizzys Diner Shift 5 win (covers ARRIVED, SEATED, ORDER_TAKEN, TICKETS_DROPPED, COOK_STARTED,
     // DISH_READY, DISH_SERVED, SNACK_OR_COFFEE_ORDER_SERVED, PARTY_FINISHED_EATING, CHECK_COLLECTED,
     // DISHES_CLEARED, DISHES_BINNED, SOOTHE_COFFEE, JINX_CAUGHT, SPILL_SPAWNED, SPILL_CLEANED,
     // STAR_THRESHOLD_REACHED, LAST_CALL_STARTED, SHIFT_ENDED)
@@ -773,7 +773,7 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
     expect(playForColors(level.id, 'plan')).toBeGreaterThanOrEqual(required);
   });
 
-  it('wins Hustle & Hash Diner Shift 1 and Boss Shift 5 authentically via bot-driven GameActions', () => {
+  it('wins Dizzys Diner Shift 1 and Boss Shift 5 authentically via bot-driven GameActions', () => {
     const gs1 = runCareerShiftWithBot('hustle_hash_1', { seed: 1001 });
     expect(gs1.state.status).toBe('won');
     expect(gs1.state.starsEarned).toBeGreaterThanOrEqual(1);
@@ -1491,7 +1491,7 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
     branchRosie = dispatchAction(branchRosie, { type: 'TAP_TABLE', tableId: 'table_1' });
     expect(branchRosie.tables.find((t) => t.id === 'table_1')!.occupiedByPartyId).toBe(poppy.id);
 
-    // Step forward: Pip still finishes fetching menu and cures Mopsy!
+    // Step forward: Dizzy still finishes fetching menu and cures Mopsy!
     branchRosie = stepSimulation(branchRosie, 6.0);
     const mopsyCured = branchRosie.parties.find((p) => p.id === mopsy.id)!;
     expect(mopsyCured.blueHearts).toBe(false);
@@ -1533,7 +1533,7 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
     expect(consumeEvents(sDual).events.some((e) => e.type === 'ACTION_REJECTED')).toBe(false);
   });
 
-  it('TAP_TABLE on an empty clean booth with no selected party is a silent no-op while Pip is busy and at 8/8 queue cap', () => {
+  it('TAP_TABLE on an empty clean booth with no selected party is a silent no-op while Dizzy is busy and at 8/8 queue cap', () => {
     let s = makeState('hustle_hash_1', {
       seed: 96001,
       upgrades: { coffee_machine: 2, host_podium: 2 },
@@ -1541,7 +1541,7 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
     s.nextWaveIndex = s.totalPlannedParties;
     s.waitress.pos = { x: 1000, y: 650 };
 
-    // Busy Pip (1 currentTask, 0 queued)
+    // Busy Dizzy (1 currentTask, 0 queued)
     s = dispatchAction(s, { type: 'TAP_PODIUM' });
     s = consumeEvents(s).state;
     expect(s.waitress.currentTask?.actionType).toBe('PICK_UP_MENU');
@@ -1725,7 +1725,7 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
       return party;
     };
 
-    // Case 1: Pip holding [MENU] (0 dirty dishes) with currentTask = DROP_DISH_BIN
+    // Case 1: Dizzy holding [MENU] (0 dirty dishes) with currentTask = DROP_DISH_BIN
     const baseMenuOnly = makeState('lagoon_luau_2', { seed: 96020 });
     baseMenuOnly.nextWaveIndex = baseMenuOnly.totalPlannedParties;
     baseMenuOnly.nextSpillAtSec = 0;
@@ -1759,7 +1759,7 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
       ),
     ).toHaveLength(0);
 
-    // Case 2 (Control): Pip holding [DIRTY_DISHES, MENU] with currentTask = DROP_DISH_BIN
+    // Case 2 (Control): Dizzy holding [DIRTY_DISHES, MENU] with currentTask = DROP_DISH_BIN
     // Dish Bin dumps ONLY DIRTY_DISHES, preserving MENU -> tapping Mopsy queues DELIVER_MENU and cures Mopsy!
     const baseDirtyAndMenu = makeState('lagoon_luau_2', { seed: 96021 });
     baseDirtyAndMenu.nextWaveIndex = baseDirtyAndMenu.totalPlannedParties;

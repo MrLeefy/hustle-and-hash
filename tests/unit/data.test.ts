@@ -95,7 +95,7 @@ import type {
   DebugSnapshot,
   DebugTableSummary,
   DecorSlot,
-  HustleDebugHandle,
+  GameDebugHandle,
   GameEvent,
   LevelConfig,
   SeatColor,
@@ -143,7 +143,7 @@ type AssertExact<T, Expected> = [T] extends [Expected]
   : never;
 
 const _ASSERT_DEBUG_HANDLE_KEYS: AssertExact<
-  keyof HustleDebugHandle,
+  keyof GameDebugHandle,
   'getSnapshot' | 'getInteractiveBounds'
 > = true;
 const _ASSERT_TABLE_SNACK_FIELD: AssertExact<
@@ -512,9 +512,9 @@ describe('2. Customer Roster & Anti-Counter-Service Guardrail', () => {
     expect(sources['entities.ts']).not.toMatch(/\bflynn\b|\bariel\b/i);
     expect(sources['game.ts']).not.toMatch(/\b(forceWin|addScore|teleportWaitress|jinxCook|setScore)\b/);
 
-    // Strictly read-only HustleDebugHandle: declares ONLY getSnapshot and getInteractiveBounds
+    // Strictly read-only GameDebugHandle: declares ONLY getSnapshot and getInteractiveBounds
     const debugHandleMatch = sources['game.ts'].match(
-      /export interface HustleDebugHandle\s*\{([\s\S]*?)\}/,
+      /export interface GameDebugHandle\s*\{([\s\S]*?)\}/,
     );
     expect(debugHandleMatch).not.toBeNull();
     const handleBody = debugHandleMatch![1].replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
@@ -524,7 +524,7 @@ describe('2. Customer Roster & Anti-Counter-Service Guardrail', () => {
       .filter((entry) => entry.length > 0)
       .map((entry) => {
         const nameMatch = entry.match(/^([A-Za-z_$][A-Za-z0-9_$]*)\s*(\(|:)/);
-        expect(nameMatch, `Unexpected member in HustleDebugHandle: ${entry}`).not.toBeNull();
+        expect(nameMatch, `Unexpected member in GameDebugHandle: ${entry}`).not.toBeNull();
         return nameMatch![1];
       });
     expect(handleMembers).toEqual(['getSnapshot', 'getInteractiveBounds']);
@@ -971,10 +971,10 @@ describe('4. Floor Geometry, Hitboxes & >= 110px Aisle Proofs', () => {
 });
 
 // ============================================================================
-// Suite 5: Upgrades, Decor, Boosts & Pip Hats
+// Suite 5: Upgrades, Decor, Boosts & Dizzy Hats
 // ============================================================================
 
-describe('5. Upgrades, Decor, Boosts & Pip Hats', () => {
+describe('5. Upgrades, Decor, Boosts & Dizzy Hats', () => {
   it('defines all 10 upgrades with exact maxTiers, strictly increasing costs, and venue scoping', () => {
     const expectedMaxTiers: Record<UpgradeId, number> = {
       coffee_machine: 3,
@@ -1054,7 +1054,7 @@ describe('5. Upgrades, Decor, Boosts & Pip Hats', () => {
     }
   });
 
-  it('defines 4 coin-purchased boosts and 7 collectible Pip hats with valid perks', () => {
+  it('defines 4 coin-purchased boosts and 7 collectible Dizzy hats with valid perks', () => {
     const expectedBoosts: BoostId[] = [
       'fast_waitress',
       'carry_four',

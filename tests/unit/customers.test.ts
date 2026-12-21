@@ -389,7 +389,7 @@ describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 12 
     expect(sSkip.parties.find((p) => p.id === jinx.id)?.state).toBe('JINX_ESCAPING');
     expect(sSkip.tables[0].cleanState).toBe('dirty');
 
-    // Branch A: non-disruptive instant catch preserves Pip's queue & chain!
+    // Branch A: non-disruptive instant catch preserves Dizzy's queue & chain!
     let sCatch = dispatchAction(sSkip, { type: 'TAP_COFFEE_STATION' });
     sCatch.actionChain = {
       lastAction: 'DELIVER_FOOD',
@@ -450,7 +450,7 @@ describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 12 
     expect(CUSTOMER_ARCHETYPES.dahlia.menuSootheBonus).toBe(1.5);
     expect(CUSTOMER_ARCHETYPES.dahlia.fullHeartTipBonus).toBe(150);
 
-    // 2. Gus lets newcomers cut ahead & holds Pip chatting 1.5s (skipped with patient_people!)
+    // 2. Gus lets newcomers cut ahead & holds Dizzy chatting 1.5s (skipped with patient_people!)
     let sGus = makeState('moonbase_malt_1');
     const gus = injectWaitingParty(sGus, 'gus', ['green', 'green']);
     const poppy = injectWaitingParty(sGus, 'poppy', ['red', 'red']);
@@ -460,7 +460,7 @@ describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 12 
     sGus = dispatchAction(sGus, { type: 'SEAT_PARTY', partyId: gus.id, tableId: 'table_1' });
     sGus = stepSimulation(sGus, 6.5); // Gus READY_TO_ORDER
     sGus = dispatchAction(sGus, { type: 'TAP_TABLE', tableId: 'table_1' });
-    // Step until Pip arrives & takes order
+    // Step until Dizzy arrives & takes order
     for (let i = 0; i < 60 && sGus.parties.find((p) => p.id === gus.id)?.state === 'READY_TO_ORDER'; i++) {
       sGus = stepSimulation(sGus, 0.05);
     }
@@ -522,7 +522,7 @@ describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 12 
     expect(sGor.parties.find((p) => p.id === marguerite.id)?.state).toBe('READY_FOR_CHECK');
     expect(sGor.parties.find((p) => p.id === marguerite.id)?.coursesRemaining).toBe(0);
 
-    // 5. VIP Baron Von Crumb wrecks booth at <= 0.5 hearts while still allowing Pip to serve him
+    // 5. VIP Baron Von Crumb wrecks booth at <= 0.5 hearts while still allowing Dizzy to serve him
     let sVan = makeState('moonbase_malt_5');
     const van = injectWaitingParty(sVan, 'vip_baron_crumb', ['purple', 'purple']);
     sVan = dispatchAction(sVan, { type: 'SEAT_PARTY', partyId: van.id, tableId: 'table_1' });
@@ -532,7 +532,7 @@ describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 12 
     expect(sVan.tables[0].wreckedTimer).toBe(BARON_CRUMB_WRECK_DURATION_SEC);
     expect(consumeEvents(sVan).events.some((e) => e.type === 'TABLE_WRECKED')).toBe(true);
 
-    // Pip can STILL take Baron Von Crumb's order while he occupies his wrecked booth!
+    // Dizzy can STILL take Baron Von Crumb's order while he occupies his wrecked booth!
     sVan = consumeEvents(sVan).state;
     sVan = dispatchAction(sVan, { type: 'TAP_TABLE', tableId: 'table_1' });
     sVan = stepSimulation(sVan, 2.5);

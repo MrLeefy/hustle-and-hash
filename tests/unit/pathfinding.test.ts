@@ -86,7 +86,7 @@ function segmentCrossesRawAabb(
   return tMin < tMax - 1e-5 && tMax > 1e-5 && tMin < 1 - 1e-5;
 }
 
-describe('src/engine/pathfinding — Navigation, Fast Pip, Inventory, Queue & Shortcuts', () => {
+describe('src/engine/pathfinding — Navigation, Fast Dizzy, Inventory, Queue & Shortcuts', () => {
   it('routes cleanly inside WALKABLE_FLOOR_BOUNDS around tables and podium across all 3 venues', () => {
     const venueLevels: Array<{ venueId: VenueId; levelId: string }> = [
       { venueId: 'hustle_hash', levelId: 'hustle_hash_1' },
@@ -166,7 +166,7 @@ describe('src/engine/pathfinding — Navigation, Fast Pip, Inventory, Queue & Sh
     }
   });
 
-  it('keeps Fast Pip at boosted speed but routes every leg of her trip around solid booths', () => {
+  it('keeps Fast Dizzy at boosted speed but routes every leg of her trip around solid booths', () => {
     const state = makeState('hustle_hash_1', { activeBoosts: ['fast_waitress'] });
     expect(state.waitress.speed).toBe(Math.round(BASE_WAITRESS_SPEED * FAST_WAITRESS_SPEED_MULT));
     state.waitress.pos = { x: state.tables[0].pos.x, y: 460 };
@@ -196,7 +196,7 @@ describe('src/engine/pathfinding — Navigation, Fast Pip, Inventory, Queue & Sh
     expect(s.waitress.hands[0].kind).toBe('COOKED_DISH');
   });
 
-  it('computes exact Pip movement speeds across all shoe tiers, hats, and Fast Pip boost', () => {
+  it('computes exact Dizzy movement speeds across all shoe tiers, hats, and Fast Dizzy boost', () => {
     expect(computeWaitressSpeed({ ...DEFAULT_VENUE_UPGRADES, waitress_shoes: 0 }, [], 'none')).toBe(240);
     expect(computeWaitressSpeed({ ...DEFAULT_VENUE_UPGRADES, waitress_shoes: 1 }, [], 'none')).toBe(285);
     expect(computeWaitressSpeed({ ...DEFAULT_VENUE_UPGRADES, waitress_shoes: 2 }, [], 'none')).toBe(330);
@@ -212,7 +212,7 @@ describe('src/engine/pathfinding — Navigation, Fast Pip, Inventory, Queue & Sh
     ).toBe(Math.round(380 * 1.08 * 1.45));
   });
 
-  it('enforces 2-hand default capacity vs 4-hand Carry Four Pip boost and rejects when full', () => {
+  it('enforces 2-hand default capacity vs 4-hand Carry Four Dizzy boost and rejects when full', () => {
     // 2 hands default
     let s2 = makeState('hustle_hash_1', {
       upgrades: { coffee_machine: 2 }, // 3 cups ready
@@ -247,7 +247,7 @@ describe('src/engine/pathfinding — Navigation, Fast Pip, Inventory, Queue & Sh
 
   it('enforces MAX_WAITRESS_ACTION_QUEUE (8), supports CANCEL_QUEUE_INDEX & CLEAR_QUEUE, and prunes invalid targets', () => {
     let s = makeState('hustle_hash_1', { upgrades: { coffee_machine: 2, host_podium: 2 } });
-    // Put Pip far from coffee station so currentTask stays active while queue fills
+    // Put Dizzy far from coffee station so currentTask stays active while queue fills
     s.waitress.pos = { x: 200, y: 650 };
 
     // 1 currentTask + 8 queued tasks = 9 dispatches accepted
@@ -336,7 +336,7 @@ describe('src/engine/pathfinding — Navigation, Fast Pip, Inventory, Queue & Sh
     s = stepSimulation(s, 21.0); // table_1 dish is ready on pass slot 0
     expect(s.kitchen.passSlots[0].dishId).not.toBeNull();
 
-    // Now take table_2 order (chain streak -> TAKE_ORDER x2) so Pip holds ORDER_TICKET
+    // Now take table_2 order (chain streak -> TAKE_ORDER x2) so Dizzy holds ORDER_TICKET
     s = dispatchAction(s, { type: 'TAP_TABLE', tableId: 'table_2' });
     s = stepSimulation(s, 3.0);
     expect(s.waitress.hands.some((h) => h.kind === 'ORDER_TICKET')).toBe(true);
@@ -437,7 +437,7 @@ describe('src/engine/pathfinding — Navigation, Fast Pip, Inventory, Queue & Sh
     expect(s.waitress.queue.map((q) => q.actionType)).toEqual(['PICK_UP_SNACK']);
   });
 
-  it('keeps Fast Pip clear of booths when currentTask is pruned in the aisle', () => {
+  it('keeps Fast Dizzy clear of booths when currentTask is pruned in the aisle', () => {
     const isInsideAnyRawTable = (state: GameState): boolean =>
       state.tables.some((t) => {
         const halfW = t.size.width / 2;
@@ -450,14 +450,14 @@ describe('src/engine/pathfinding — Navigation, Fast Pip, Inventory, Queue & Sh
         );
       });
 
-    // Scenario A: Target table's party walks out while Fast Pip is mid-detour around table_1
+    // Scenario A: Target table's party walks out while Fast Dizzy is mid-detour around table_1
     let s = makeState('hustle_hash_1', { activeBoosts: ['fast_waitress'] });
     s = stepSimulation(s, 3.5);
     const partyId = s.waitingQueueIds[0];
     s = dispatchAction(s, { type: 'SEAT_PARTY', partyId, tableId: 'table_3' });
     s = stepSimulation(s, 6.0); // party READY_TO_ORDER at table_3 (485, 566)
 
-    // Place Pip directly above table_1 (485, 360) so straight line to table_3 (485, 484) passes table_1
+    // Place Dizzy directly above table_1 (485, 360) so straight line to table_3 (485, 484) passes table_1
     s.waitress.pos = { x: 485, y: 232 };
     s = dispatchAction(s, { type: 'TAP_TABLE', tableId: 'table_3' });
 
@@ -478,7 +478,7 @@ describe('src/engine/pathfinding — Navigation, Fast Pip, Inventory, Queue & Sh
     triggerAngryWalkout(s, targetParty, pruneWaitressQueueTarget);
     s = stepSimulation(s, 1.0);
 
-    // Pip MUST remain strictly outside every table AABB and settled to idle!
+    // Dizzy MUST remain strictly outside every table AABB and settled to idle!
     expect(isInsideAnyRawTable(s)).toBe(false);
     expect(s.waitress.isVaulting).toBe(false);
     expect(s.waitress.vaultProgress).toBe(0);
@@ -489,7 +489,7 @@ describe('src/engine/pathfinding — Navigation, Fast Pip, Inventory, Queue & Sh
     expect(s.waitress.pos.y).toBeGreaterThanOrEqual(WALKABLE_FLOOR_BOUNDS.y);
     expect(s.waitress.pos.y).toBeLessThanOrEqual(WALKABLE_FLOOR_BOUNDS.y + WALKABLE_FLOOR_BOUNDS.height);
 
-    // Scenario B: Direct pruneWaitressQueueTarget mid-detour (e.g., Moppo cleans target spill while Pip moves)
+    // Scenario B: Direct pruneWaitressQueueTarget mid-detour (e.g., Moppo cleans target spill while Dizzy moves)
     let sSpill = makeState('hustle_hash_4', { activeBoosts: ['fast_waitress'] });
     sSpill.waitress.pos = { x: 485, y: 232 };
     sSpill.hazards.spills.push({
@@ -729,7 +729,7 @@ describe('src/engine/pathfinding — Navigation, Fast Pip, Inventory, Queue & Sh
       'READY_TO_ORDER',
     );
 
-    // Take table_2 order so Pip holds ORDER_TICKET(table_2) and stands at table_2 (idle)
+    // Take table_2 order so Dizzy holds ORDER_TICKET(table_2) and stands at table_2 (idle)
     s = dispatchAction(s, { type: 'TAP_TABLE', tableId: 'table_2' });
     for (let i = 0; i < 200; i++) {
       s = stepSimulation(s, 0.05);
@@ -781,7 +781,7 @@ describe('src/engine/pathfinding — Navigation, Fast Pip, Inventory, Queue & Sh
     expect(s.waitress.currentTask?.actionType).toBe('PICK_UP_COOKED_DISH');
     expect(s.waitress.queue.map((q) => q.actionType)).toEqual(['INTERACT_TABLE']);
 
-    // Verify Pip picks up Plate 1 BEFORE taking table_3's order
+    // Verify Dizzy picks up Plate 1 BEFORE taking table_3's order
     let pickedPlateBeforeTable3Order = false;
     for (let i = 0; i < 400; i++) {
       s = stepSimulation(s, 0.05);
@@ -806,7 +806,7 @@ describe('src/engine/pathfinding — Navigation, Fast Pip, Inventory, Queue & Sh
   });
 
   it('preserves strict FIFO order when Phase 5 (Moppo spill clean) or Phase 6 (guest walkout) prunes currentTask with a non-empty queue', () => {
-    // Subcase A: Phase 5 (stepHazards) — Moppo cleans Pip's targeted spill mid-step
+    // Subcase A: Phase 5 (stepHazards) — Moppo cleans Dizzy's targeted spill mid-step
     let sHazard = makeState('hustle_hash_4', {
       seed: 91008,
       upgrades: { venue_helper: 1, coffee_machine: 2, host_podium: 2 },
@@ -815,7 +815,7 @@ describe('src/engine/pathfinding — Navigation, Fast Pip, Inventory, Queue & Sh
     const spill = spawnSpillAtAnchor(sHazard)!;
     expect(spill).not.toBeNull();
 
-    // Place Pip far from spill and place Moppo on spill about to finish cleaning on the next 1/60s tick
+    // Place Dizzy far from spill and place Moppo on spill about to finish cleaning on the next 1/60s tick
     sHazard.waitress.pos = { x: 200, y: 650 };
     sHazard.stations.helper!.pos = { ...spill.pos };
     sHazard.stations.helper!.state = 'moving_to_target';
@@ -833,7 +833,7 @@ describe('src/engine/pathfinding — Navigation, Fast Pip, Inventory, Queue & Sh
     ]);
 
     sHazard.stations.helper!.state = 'working';
-    // Step 1/60s -> Phase 5 Moppo finishes spill and prunes Pip's currentTask
+    // Step 1/60s -> Phase 5 Moppo finishes spill and prunes Dizzy's currentTask
     sHazard = stepSimulation(sHazard, 1 / 60);
     expect(sHazard.status).toBe('active');
     expect(sHazard.hazards.spills).toHaveLength(0);
@@ -860,7 +860,7 @@ describe('src/engine/pathfinding — Navigation, Fast Pip, Inventory, Queue & Sh
       'DROP_DISH_BIN',
     ]);
 
-    // Subcase B: Phase 6 (stepCustomers) — seated WAITING_FOR_FOOD guest walkout clears pass slot 0 & prunes Pip's PICK_UP_COOKED_DISH
+    // Subcase B: Phase 6 (stepCustomers) — seated WAITING_FOR_FOOD guest walkout clears pass slot 0 & prunes Dizzy's PICK_UP_COOKED_DISH
     let sWalk = makeState('hustle_hash_1', {
       seed: 91009,
       upgrades: { coffee_machine: 2, host_podium: 2 },
@@ -887,7 +887,7 @@ describe('src/engine/pathfinding — Navigation, Fast Pip, Inventory, Queue & Sh
     expect(sWalk.waitress.currentTask?.actionType).toBe('PICK_UP_COOKED_DISH');
     expect(sWalk.waitress.queue.map((q) => q.actionType)).toEqual(['PICK_UP_MENU', 'PICK_UP_COFFEE']);
 
-    // Step 1/60s -> Phase 6 walkout triggers cleanupOrphanedKitchenOrders and prunes Pip's currentTask immediately
+    // Step 1/60s -> Phase 6 walkout triggers cleanupOrphanedKitchenOrders and prunes Dizzy's currentTask immediately
     sWalk = stepSimulation(sWalk, 1 / 60);
     expect(sWalk.status).toBe('active');
     expect(sWalk.walkouts).toBe(1);
@@ -910,8 +910,8 @@ describe('src/engine/pathfinding — Navigation, Fast Pip, Inventory, Queue & Sh
     expect(sWalk.waitress.queue.map((q) => q.actionType)).toEqual(['PICK_UP_COFFEE', 'DROP_DISH_BIN']);
   });
 
-  it('CLEAR_QUEUE cancels currentTask safely during Fast Pip mid-detour and during mid-walk auto-spill mop', () => {
-    // Subcase A: Mid-detour Fast Pip walking to bus dirty table_3
+  it('CLEAR_QUEUE cancels currentTask safely during Fast Dizzy mid-detour and during mid-walk auto-spill mop', () => {
+    // Subcase A: Mid-detour Fast Dizzy walking to bus dirty table_3
     let sVault = makeState('hustle_hash_1', {
       seed: 95001,
       activeBoosts: ['fast_waitress'],
@@ -921,7 +921,7 @@ describe('src/engine/pathfinding — Navigation, Fast Pip, Inventory, Queue & Sh
     t3.cleanState = 'dirty';
     t3.dirtyDishCount = 2;
 
-    // Position Pip directly on opposite side of table_1 along ray from table_3.servicePos through table_1.pos
+    // Position Dizzy directly on opposite side of table_1 along ray from table_3.servicePos through table_1.pos
     const rdx = t1.pos.x - t3.servicePos.x;
     const rdy = t1.pos.y - t3.servicePos.y;
     const rlen = Math.hypot(rdx, rdy) || 1;
@@ -944,7 +944,7 @@ describe('src/engine/pathfinding — Navigation, Fast Pip, Inventory, Queue & Sh
     expect(caughtDetour).toBe(true);
     expect(sVault.waitress.currentTask?.actionType).toBe('INTERACT_TABLE');
 
-    // Dispatch CLEAR_QUEUE mid-detour -> currentTask cleared immediately, Pip stays outside raw table AABBs
+    // Dispatch CLEAR_QUEUE mid-detour -> currentTask cleared immediately, Dizzy stays outside raw table AABBs
     sVault = dispatchAction(sVault, { type: 'CLEAR_QUEUE' });
     expect(sVault.waitress.currentTask).toBeNull();
     expect(sVault.waitress.queue).toHaveLength(0);
@@ -960,7 +960,7 @@ describe('src/engine/pathfinding — Navigation, Fast Pip, Inventory, Queue & Sh
         sVault.waitress.pos.x <= tbl.pos.x + tbl.size.width / 2 &&
         sVault.waitress.pos.y >= tbl.pos.y - tbl.size.height / 2 &&
         sVault.waitress.pos.y <= tbl.pos.y + tbl.size.height / 2;
-      expect(insideRaw, `Pip stranded inside ${tbl.id}`).toBe(false);
+      expect(insideRaw, `Dizzy stranded inside ${tbl.id}`).toBe(false);
     }
     // Cancelled bus task MUST NEVER execute
     expect(sVault.tables.find((t) => t.id === 'table_3')!.cleanState).toBe('dirty');
@@ -1047,7 +1047,7 @@ describe('src/engine/pathfinding — Navigation, Fast Pip, Inventory, Queue & Sh
     expect(poppy).toBeDefined();
     expect(mopsy).toBeDefined();
 
-    // Case A: Busy Pip on hand-free INTERACT_TABLE (check collection on table_1) -> hands finish completely empty!
+    // Case A: Busy Dizzy on hand-free INTERACT_TABLE (check collection on table_1) -> hands finish completely empty!
     let sTable = dispatchAction(base, { type: 'SEAT_PARTY', partyId: poppy.id, tableId: 'table_1' });
     const poppySeated = sTable.parties.find((p) => p.id === poppy.id)!;
     poppySeated.state = 'READY_FOR_CHECK';
@@ -1084,7 +1084,7 @@ describe('src/engine/pathfinding — Navigation, Fast Pip, Inventory, Queue & Sh
     expect(sTable.waitress.hands).toEqual([]);
     expect(sTable.waitress.queue).toEqual([]);
 
-    // Case B: Busy Pip on PICK_UP_COFFEE -> cancel index 0 -> re-queue Podium + Mopsy cures Mopsy with no leftover MENU
+    // Case B: Busy Dizzy on PICK_UP_COFFEE -> cancel index 0 -> re-queue Podium + Mopsy cures Mopsy with no leftover MENU
     let sCoffee = base;
     sCoffee.waitress.pos = { x: 250, y: 650 };
     sCoffee = dispatchAction(sCoffee, { type: 'TAP_COFFEE_STATION' });
@@ -1224,7 +1224,7 @@ describe('src/engine/pathfinding — Navigation, Fast Pip, Inventory, Queue & Sh
     expect(s.parties.find((p) => p.id === p1Id)?.state).toBe('READY_TO_ORDER');
     expect(s.waitress.hands).toEqual([]);
 
-    // Busy Pip walking to Coffee Station, then queue INTERACT_TABLE(table_1) + DROP_ORDER_WHEEL
+    // Busy Dizzy walking to Coffee Station, then queue INTERACT_TABLE(table_1) + DROP_ORDER_WHEEL
     s.waitress.pos = { x: 250, y: 650 };
     s = dispatchAction(s, { type: 'TAP_COFFEE_STATION' });
     s = dispatchAction(s, { type: 'TAP_TABLE', tableId: 'table_1' });

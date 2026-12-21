@@ -98,7 +98,7 @@ const BASE_VENUE_PALETTES: Readonly<Record<VenueId, ResolvedVenuePalette>> = {
   hustle_hash: {
     venueId: 'hustle_hash',
     themeTag: 'americana_1950s',
-    signTitle: 'HUSTLE & HASH DINER',
+    signTitle: 'DIZZYS DINER',
     signSubtitle: 'EST. 1954',
     backdropMatte: '#231712',
     floor: {
@@ -578,7 +578,7 @@ export interface InkedRectOptions {
   shadowHeight?: number;
 }
 
-/** The same paper slip rides on Pip's tray and marks an unposted order. */
+/** The same paper slip rides on Dizzy's tray and marks an unposted order. */
 export function drawTicketSlip(ctx: CanvasRenderingContext2D, x: number, y: number, scale = 1) {
   ctx.save();
   try {

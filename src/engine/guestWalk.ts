@@ -18,9 +18,9 @@ function paths(state: GameState) {
   const { walkableBounds: floor } = VENUE_LAYOUTS[state.venueId];
   const carpet = { ...floor, x: 16, width: floor.width + floor.x - 16 };
   const solids = buildVenueObstacles(state);
-  return (from: Vec2, to: Vec2, pip = false): Point[] => {
+  return (from: Vec2, to: Vec2, dizzy = false): Point[] => {
     const points = [{ x: from.x, y: from.y, at: 0 }];
-    for (const p of computePath(from, to, pip ? floor : carpet, solids)) {
+    for (const p of computePath(from, to, dizzy ? floor : carpet, solids)) {
       const prev = points.at(-1)!;
       const d = distance(prev, p);
       if (d > 1e-6) points.push({ ...p, at: prev.at + d });
@@ -62,19 +62,19 @@ function benchEntry(table: TableState, i: number) {
 
 export function startSeating(state: GameState, party: CustomerParty, table: TableState) {
   const route = paths(state);
-  const pip = state.waitress;
+  const dizzy = state.waitress;
   // Carrying a meal or a ticket is already a commitment. Let the party
   // seat itself instead of walking it across the room with full hands.
-  const guide = !pip.hands.length && !pip.slipRemaining && !pip.escortId && !pip.queue.length && !pip.taskTimer &&
-    !pip.currentTask;
+  const guide = !dizzy.hands.length && !dizzy.slipRemaining && !dizzy.escortId && !dizzy.queue.length && !dizzy.taskTimer &&
+    !dizzy.currentTask;
   // Meet at the mouth of the main aisle. Walk together to the booth,
   // the guests stepping off in order from the near end of the line.
   const meet = { x: state.stations.podium.pos.x + 68, y: table.servicePos.y };
-  const approach = guide ? route(pip.pos, meet, true) : undefined;
+  const approach = guide ? route(dizzy.pos, meet, true) : undefined;
   const speed = PARTY_SEAT_WALK_SPEED_PX;
   const first = route(lineStart(party, party.size - 1), meet);
   const meetAt = Math.max(first.at(-1)!.at / speed - .13,
-    approach ? approach.at(-1)!.at / Math.max(410, pip.speed * 1.25) : 0);
+    approach ? approach.at(-1)!.at / Math.max(410, dizzy.speed * 1.25) : 0);
   const tracks = party.seatColors.map((_, i) => {
     const rank = party.size - 1 - i;
     const start = rank === 0 ? first : route(lineStart(party, i), meet);
@@ -94,9 +94,9 @@ export function startSeating(state: GameState, party: CustomerParty, table: Tabl
     }, true);
     guidePath = [...timed(approach, 0, meetAt),
       ...timed(service, meetAt, Math.min(duration - .13, meetAt + service.at(-1)!.at / speed)).slice(1)];
-    pip.currentTask = null;
-    pip.waypoints = [];
-    pip.escortId = party.id;
+    dizzy.currentTask = null;
+    dizzy.waypoints = [];
+    dizzy.escortId = party.id;
   }
   party.trippedOn = undefined;
   party.walk = { tracks, duration, guide: guidePath, boarding: true };
@@ -141,23 +141,23 @@ export function slipDuration(recoveryPct = 0) {
 // Stop the route clock without changing the path, queued taps or held items.
 // The party and its guide wait together, once per puddle on each trip.
 export function stepFooting(state: GameState, dt: number) {
-  const pip = state.waitress;
+  const dizzy = state.waitress;
   const spills = state.hazards.spills;
-  if (!spills.length && !pip.slippedOn && !pip.slipRemaining && !state.parties.some(p => p.slipRemaining)) return;
+  if (!spills.length && !dizzy.slippedOn && !dizzy.slipRemaining && !state.parties.some(p => p.slipRemaining)) return;
   const wet = (pos: Vec2, ignore?: string) => spills.find(spill =>
     (!spill.kind || (spill.kind === 'drink' && spill.ageSec >= SPILL_FLIGHT_SEC)) &&
     spill.id !== ignore && ((pos.x - spill.pos.x) / spill.radius) ** 2 +
       ((pos.y - spill.pos.y) / (spill.radius * .64)) ** 2 <= 1);
   const remaining = (time: number) => time > dt + 1e-7 ? time - dt : 0;
-  if (pip.slipRemaining) pip.slipRemaining = remaining(pip.slipRemaining);
-  const escort = pip.escortId ? state.parties.find(p => p.id === pip.escortId) : undefined;
-  const contact = wet(pip.pos, pip.currentTask?.actionType === 'CLEAN_SPILL' ? pip.currentTask.targetId : undefined);
-  if (!contact) pip.slippedOn = undefined;
-  else if (contact.id !== pip.slippedOn && !pip.slipRemaining && !pip.taskTimer && !pip.isVaulting &&
-      (pip.currentTask || escort)) {
-    pip.slippedOn = contact.id;
+  if (dizzy.slipRemaining) dizzy.slipRemaining = remaining(dizzy.slipRemaining);
+  const escort = dizzy.escortId ? state.parties.find(p => p.id === dizzy.escortId) : undefined;
+  const contact = wet(dizzy.pos, dizzy.currentTask?.actionType === 'CLEAN_SPILL' ? dizzy.currentTask.targetId : undefined);
+  if (!contact) dizzy.slippedOn = undefined;
+  else if (contact.id !== dizzy.slippedOn && !dizzy.slipRemaining && !dizzy.taskTimer && !dizzy.isVaulting &&
+      (dizzy.currentTask || escort)) {
+    dizzy.slippedOn = contact.id;
     if (!escort?.trippedOn?.includes(contact.id)) {
-      pip.slipRemaining = slipDuration(pip.outfit?.perks.slipRecoveryPct);
+      dizzy.slipRemaining = slipDuration(dizzy.outfit?.perks.slipRecoveryPct);
       if (escort) escort.trippedOn = [...(escort.trippedOn ?? []), contact.id];
     }
   }
@@ -167,8 +167,8 @@ export function stepFooting(state: GameState, dt: number) {
       party.slipRemaining = remaining(party.slipRemaining);
       if (!party.slipRemaining) party.slippingMember = undefined;
     }
-    if (party === escort && pip.slipRemaining && !party.slipRemaining) {
-      party.slipRemaining = pip.slipRemaining;
+    if (party === escort && dizzy.slipRemaining && !party.slipRemaining) {
+      party.slipRemaining = dizzy.slipRemaining;
       party.slippingMember = undefined;
     }
     if (!spills.length || party.slipRemaining) continue;
@@ -188,29 +188,29 @@ export function stepFooting(state: GameState, dt: number) {
 }
 
 export function stepEscort(state: GameState, dt: number): boolean {
-  const pip = state.waitress;
-  const party = state.parties.find(p => p.id === pip.escortId);
+  const dizzy = state.waitress;
+  const party = state.parties.find(p => p.id === dizzy.escortId);
   const guide = party?.walk?.guide;
   if (!party || !guide || party.state !== 'WALKING_TO_TABLE') {
-    pip.escortId = undefined;
+    dizzy.escortId = undefined;
     return false;
   }
   if (party.slipRemaining) {
-    pip.vel = { x: 0, y: 0 };
-    pip.animState = 'idle';
+    dizzy.vel = { x: 0, y: 0 };
+    dizzy.animState = 'idle';
     return true;
   }
   const t = party.stateTimer + dt;
   const { x, y, dx, dy } = samplePath(guide, t);
-  pip.vel = { x: (x - pip.pos.x) / dt, y: (y - pip.pos.y) / dt };
-  pip.pos = { x, y };
+  dizzy.vel = { x: (x - dizzy.pos.x) / dt, y: (y - dizzy.pos.y) / dt };
+  dizzy.pos = { x, y };
   if (dx || dy) {
-    pip.animState = pip.shoeTier === 3 ? 'skate_dash' : 'walk';
-    pip.facing = Math.abs(dx) >= Math.abs(dy) ? dx > 0 ? 'right' : 'left' : dy > 0 ? 'down' : 'up';
+    dizzy.animState = dizzy.shoeTier === 3 ? 'skate_dash' : 'walk';
+    dizzy.facing = Math.abs(dx) >= Math.abs(dy) ? dx > 0 ? 'right' : 'left' : dy > 0 ? 'down' : 'up';
   } else {
-    pip.facing = 'left';
-    pip.animState = 'serve';
+    dizzy.facing = 'left';
+    dizzy.animState = 'serve';
   }
-  if (t + 1e-6 >= party.stateDuration) pip.escortId = undefined;
+  if (t + 1e-6 >= party.stateDuration) dizzy.escortId = undefined;
   return true;
 }

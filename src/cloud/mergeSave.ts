@@ -1,4 +1,4 @@
-// Pure, deterministic cross-device save merging for Hustle & Hash cloud sync.
+// Pure, deterministic cross-device save merging for Dizzys Diner cloud sync.
 
 import {
   DEFAULT_OWNED_DECOR,
