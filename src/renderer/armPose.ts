@@ -1,5 +1,21 @@
 type Point = [number, number];
 
+// In the turned dress the forearms point forward. The far elbow stays
+// close to the waist while its wrist just clears the skirt. All positions
+// are in torso space, before the left-facing reflection.
+export function dizzyRestArm(profile: boolean, side: number, sway: number): { elbow: Point; wrist: Point } {
+  if (profile) {
+    return {
+      elbow: [side < 0 ? -16.2 : 9.9, -41],
+      wrist: [(side < 0 ? -12.7 : 16.2) + .45 * sway, (side < 0 ? -35.6 : -36.6) + .28 * sway],
+    };
+  }
+  return {
+    elbow: [side * 17.4, -41],
+    wrist: [side * (15.3 + .45 * sway), -35.1 + .28 * sway],
+  };
+}
+
 // Shoulder to elbow is one bone. The sleeve has already covered the
 // proximal part of it, regardless of the angle or length of the cuff.
 export function fitArm(

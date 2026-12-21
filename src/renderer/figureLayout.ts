@@ -5,6 +5,20 @@ import type { CustomerParty, TableState, WaitressState } from '../types';
 export const FIGURE_SCALE = 1;
 export const HEAD_SIZE = 46;
 
+// Measured from the centre of each sprite at HEAD_SIZE, in right-facing
+// torso space. The helmet sits lower than the hair. Both eye frames use
+// the same pivot so blinking doesn't shift the face or hat.
+const jawAnchors = {
+  bare:   { side: [-.3, 19.6], front: [1.2, 21], back: [0, 19.1] },
+  hat:    { side: [-1.8, 19.7], front: [1.6, 20.8], back: [0, 18.6] },
+  helmet: { side: [2, 21.1], front: [.4, 22], back: [-.7, 21.9] },
+} as const;
+
+export function dizzyJaw(hat: WaitressState['equippedHat'], frame: 0 | 1 | 2 | 3) {
+  const anchors = hat === 'astro_helmet' ? jawAnchors.helmet : hat === 'none' ? jawAnchors.bare : jawAnchors.hat;
+  return frame === 3 ? anchors.back : frame === 2 ? anchors.front : anchors.side;
+}
+
 export function stridePhase(dizzy: WaitressState) {
   return dizzy.animTimer * (dizzy.shoeTier === 3 ? 12 : 19);
 }

@@ -1,6 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { fitArm } from '../../src/renderer/armPose';
+import { dizzyRestArm, fitArm } from '../../src/renderer/armPose';
 import { shoulderJoint } from '../../src/renderer/costumes';
+import { dizzyJaw } from '../../src/renderer/figureLayout';
+import { hatRows } from '../../src/renderer/art';
+import type { HatId } from '../../src/types';
+
+describe('Dizzy on turns', () => {
+  it('keeps the same jaw pivot when blinking with every hat', () => {
+    for (const hat of ['none', ...Object.keys(hatRows)] as HatId[]) {
+      expect(dizzyJaw(hat, 0)).toEqual(dizzyJaw(hat, 1));
+    }
+  });
+
+  it('keeps the far elbow behind the wrist through the idle sway', () => {
+    for (const sway of [-1, 0, 1]) {
+      const target = dizzyRestArm(true, 1, sway);
+      const shoulder = shoulderJoint([9, -56], [11, -49], target.elbow, .27 * sway);
+      const { elbow, wrist } = fitArm(shoulder, target.elbow, target.wrist, 12.1, 10.7);
+      // The forearm angles farther forward than the upper arm in torso space.
+      const [x, y] = shoulder.cuff;
+      expect(wrist[0]).toBeGreaterThan(elbow[0]);
+      expect(wrist[1]).toBeGreaterThan(elbow[1]);
+      expect((wrist[0] - elbow[0]) * (elbow[1] - y)).toBeGreaterThan((elbow[0] - x) * (wrist[1] - elbow[1]));
+    }
+  });
+});
 
 describe('Animated sleeves', () => {
   it('carries the cuff with the elbow without stretching the sleeve', () => {
