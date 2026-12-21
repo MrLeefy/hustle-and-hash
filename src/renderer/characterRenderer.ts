@@ -722,10 +722,11 @@ export function drawWaitress(
     if (dressed) {
       ctx.translate(fx, fy + jumpOffsetY + (waitress.animState === 'celebrate' ? bobY : 0));
       ctx.scale(FIGURE_SCALE, FIGURE_SCALE);
-      dizzyFigure(ctx, waitress, timeSec, (i, x, y) => {
+      dizzyFigure(ctx, waitress, timeSec, (i, x, y, scale = 1) => {
         ctx.save();
         try {
           ctx.translate(x, y);
+          if (scale !== 1) ctx.scale(scale, scale);
           ctx.rotate(stride * .065);
           drawChromeBevel(ctx, -17, 5, 34, 4, 2, { ribs: 0, lineWidth: 1.4 });
           drawCarryItem(ctx, waitress.hands[i], 0, 0, timeMs);

@@ -1,7 +1,7 @@
 import type { OutfitSlots } from '../types';
 import { drawCape, tailorShoes, shoeTrim } from './wardrobeArt';
 import { slipDuration } from '../engine/guestWalk';
-import { dizzyRestArm, fitArm } from './armPose';
+import { dizzyRestArm, fitArm, mopStroke } from './armPose';
 import { costume, drawTorso, rollSleeve, type Costume } from './costumes';
 import { dizzyJaw, HEAD_SIZE, stridePhase } from './figureLayout';
 import type { CustomerParty, SeatColor, WaitressState } from '../types';
@@ -104,7 +104,9 @@ interface Pose {
   stance?: number;
   trays?: Point[];
   menuGrips?: Point[];
-  mopGrip?: Point;
+  leftElbow?: Point;
+  rightElbow?: Point;
+  mop?: ReturnType<typeof mopStroke>;
 }
 const dresses = new Set([0, 1, 7, 8, 11, 12, 13, 15]);
 
@@ -223,7 +225,14 @@ export function inkedParts(skin?: string, style?: OutfitSlots['shoes']) {
     const data = pixels.data;
     for (let i = 0; i < data.length; i += 4) {
       if (!data[i + 3] || data[i] < 105) continue;
-      const light = data[i+1] / (i / 4 % source.width < n * 4 ? 169 : 181);
+      // Map the flat midtone on each source sheet to the exact arm
+      // colour. Keep the painted finger shadows and highlights.
+      // The grip sheet has almost-opaque interiors (alpha 253). Prevent
+      // the expanded ink beneath them from tinting skin at the seam.
+      if (data[i + 3] >= 250) data[i + 3] = 255;
+      const midtone = i / 4 % source.width < n * 4 ? 184 : 172;
+      const tone = data[i + 1] - midtone;
+      const light = Math.abs(tone) <= 2 ? 1 : data[i + 1] / midtone;
       for (let k = 0; k < 3; k++) {
         data[i+k] = values[k] * Math.min(1, light) + (255 - values[k]) * Math.max(0, light - 1) * 1.9;
       }
@@ -246,7 +255,14 @@ export function inkedParts(skin?: string, style?: OutfitSlots['shoes']) {
   return sheet;
 }
 
+// The interior join uses the very same radius as the end of the
+// forearm. The outer ink can never thicken the seam across the grip.
+const wristRatio = .71;
+function armRadius(pose: Pose) { return builds[pose.cell][0] * .91; }
+
 function hand(ctx: Context, x: number, y: number, pose: Pose, gesture: Gesture, side: number, angle = 0) {
+  // Menu hands face inward from opposite edges of the page.
+  const facing = gesture === 'menu' ? -side : side;
   const sheet = inkedParts(pose.skin);
   if (!sheet) {
     oval(ctx, x, y, 3.2, 3.6, pose.skin, 1);
@@ -261,19 +277,39 @@ function hand(ctx: Context, x: number, y: number, pose: Pose, gesture: Gesture, 
     // Hands drawn lengthwise point to the right. Flip about the axis
     // of the forearm so the thumb stays on its anatomical side.
     if (gesture === 'swing' || gesture === 'knuckles') ctx.scale(size, -side * size);
-    else ctx.scale(size * side, size);
+    else ctx.scale(size * facing, size);
     const index = gestures[gesture];
     const [left, top, width, height] = handFrames[index];
-    ctx.drawImage(sheet, index * n, 0, n, n, left, top, width, height);
-    // Continue the inside of the wrist across the cut edge of the hand.
-    // The outside contour and the folds between the fingers stay intact.
-    if (gesture === 'relaxed') oval(ctx, -.13, -1.53, 1.32, 1.66, pose.skin);
-    if (gesture === 'hold' || gesture === 'swing' || gesture === 'knuckles') {
-      oval(ctx, -1.43, .04, 1.78, 1.22, pose.skin);
-    }
-    if (gesture === 'menu') oval(ctx, -1.13, -.15, 1.31, .92, pose.skin);
-    if (gesture === 'wave' || gesture === 'backWave') oval(ctx, 0, 1.23, 1.12, 1.15, pose.skin);
+    // The closed grip includes a square-ended wrist. Stop at the pivot:
+    // the arm already supplies that contour, even at maximum flexion.
+    const trim = gesture === 'knuckles' ? -left : 0;
+    const crop = n * trim / width;
+    ctx.drawImage(sheet, index * n + crop, 0, n - crop, n, left + trim, top, width - trim, height);
   } finally { ctx.restore(); }
+
+  // Join the painted wrist to the forearm along its actual centreline.
+  // A grip can pivot independently of the arm as the shaft swings.
+  const elbow = side < 0 ? pose.leftElbow : pose.rightElbow;
+  if (elbow) {
+    const dx = elbow[0] - x, dy = elbow[1] - y;
+    const back = Math.min(1, 3.2 / Math.max(.01, Math.hypot(dx, dy)));
+    const direction = gesture === 'relaxed' ? angle + Math.PI / 2
+      : gesture === 'wave' || gesture === 'backWave' ? angle - Math.PI / 2
+      : (gesture === 'balance' || gesture === 'menu') && facing < 0 ? angle + Math.PI : angle;
+    const radius = armRadius(pose) * wristRatio;
+    ctx.save();
+    try {
+      ctx.beginPath();
+      ctx.moveTo(x + dx * back, y + dy * back);
+      ctx.lineTo(x, y);
+      ctx.lineTo(x + Math.cos(direction) * radius * .45, y + Math.sin(direction) * radius * .45);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 2 * radius;
+      ctx.strokeStyle = pose.skin;
+      ctx.stroke();
+    } finally { ctx.restore(); }
+  }
 }
 
 // A tapered, curved outline has the same winding as the round joint at
@@ -335,11 +371,11 @@ function leg(ctx: Context, pose: Pose, hip: Point, knee: Point, ankle: Point, fa
 }
 
 function drawArm(ctx: Context, cuff: Point, elbow: Point, wrist: Point, pose: Pose) {
-  const radius = builds[pose.cell][0] * .91;
+  const radius = armRadius(pose);
   const contour = (stroke: number) => {
     ctx.beginPath();
     taperedSegment(ctx, cuff, elbow, radius + stroke, radius * .91 + stroke);
-    taperedSegment(ctx, elbow, wrist, radius * .91 + stroke, radius * .71 + stroke);
+    taperedSegment(ctx, elbow, wrist, radius * .91 + stroke, radius * wristRatio + stroke);
     ctx.fill();
   };
   ctx.fillStyle = ink;
@@ -408,9 +444,9 @@ function arm(ctx: Context, pose: Pose, suit: Costume, side: number, behind = fal
   const bite = seated && party?.state === 'EATING' && side > 0;
   const reads = seated && party?.state === 'READING_MENU';
   const present = dizzy?.escortId && dizzy.animState === 'serve' && !dizzy.hands.length && side > 0;
-  const serving = dizzy && (side < 0 ? dizzy.hands.length > 0 : dizzy.hands.length > 1);
+  const serving = dizzy && (side < 0 ? dizzy.hands.length > 0 : !pose.mop && dizzy.hands.length > 1);
   const writing = dizzy?.animState === 'scribble' && side > 0;
-  const wiping = dizzy?.animState === 'mop_spill' && side > 0;
+  const wiping = pose.mop && !serving;
   const raised = dizzy?.animState === 'celebrate';
   const x = cuff[0];
   const sway = Math.sin(time * (party?.moodTier === 'annoyed' ? 13 : 4) + side);
@@ -427,8 +463,11 @@ function arm(ctx: Context, pose: Pose, suit: Costume, side: number, behind = fal
   } else if (present) {
     elbow = [x + 6, cuff[1] + 9];
     palm = [x + 15, cuff[1] + 3 + 2 * sway];
-  } else if (wiping || writing) {
-    palm = [12 + Math.sin(time * (wiping ? 9 : 19)) * 8, wiping ? -23 : -50];
+  } else if (pose.mop) {
+    elbow = side < 0 ? [-14, -46] : [13, -44];
+    palm = side < 0 ? pose.mop.upper : pose.mop.lower;
+  } else if (writing) {
+    palm = [12 + Math.sin(time * 19) * 8, -50];
   } else if (wave || raised) {
     elbow = [x + side * 9.5, cuff[1] + 1];
     const turn = .39 + Math.sin(time * 9) * .28;
@@ -472,8 +511,9 @@ function arm(ctx: Context, pose: Pose, suit: Costume, side: number, behind = fal
   const reach = fitArm(shoulder, elbow, palm, upper, lower, (moving && !serving) || !!wave || !!raised);
   elbow = reach.elbow;
   palm = reach.wrist;
+  if (side < 0) pose.leftElbow = elbow;
+  else pose.rightElbow = elbow;
   if (reads && pose.menuGrips) pose.menuGrips[side > 0 ? 1 : 0] = palm;
-  if (wiping && !serving) pose.mopGrip = palm;
   if (serving && pose.trays) pose.trays[side > 0 ? 1 : 0] = [palm[0] + side * 6.5, palm[1] - 2.4];
   drawArm(ctx, shoulder.cuff, elbow, palm, pose);
   if (bite) {
@@ -481,7 +521,7 @@ function arm(ctx: Context, pose: Pose, suit: Costume, side: number, behind = fal
     metalRod(ctx, [hx + 1, hy + 3], [hx - 3, hy - 6], [hx - 8, hy - 12], 1.5, '#fff8cf', '#a7b0ac');
     oval(ctx, hx - 8, hy - 13, 3.8, 2.6, '#ffbd36', 1.1);
   }
-  if (reads) return;
+  if (reads || wiping) return;
   const angle = Math.atan2(palm[1] - elbow[1], palm[0] - elbow[0]);
   const drawHand = () => {
     if (serving || present) hand(ctx, ...palm, pose, 'balance', side);
@@ -501,7 +541,7 @@ function arm(ctx: Context, pose: Pose, suit: Costume, side: number, behind = fal
       hand(ctx, ...palm, pose, 'swing', side, angle);
     }
   };
-  if (behind && (wiping || writing)) return drawHand;
+  if (behind && writing) return drawHand;
   drawHand();
 }
 
@@ -562,7 +602,7 @@ function positionTorso(ctx: Context, pose: Pose) {
 }
 
 function body(ctx: Context, pose: Pose, head: (behind: boolean) => void) {
-  const { dizzy, moving, seated, cell, bob, phase, time } = pose;
+  const { dizzy, moving, seated, cell, phase, time } = pose;
   const skirt = dresses.has(cell);
   const crew = dizzy && artwork('crew') ? pose.back ? 1 : pose.side ? 2 : 0 : -1;
   const suit = costume(cell, pose.color, skirt, crew, dizzy?.outfit?.uniform);
@@ -631,18 +671,23 @@ function body(ctx: Context, pose: Pose, head: (behind: boolean) => void) {
     if (pose.menuGrips) {
       const open = Math.min(1, (pose.party?.stateTimer ?? 1) / .24);
       sprite(ctx, 'service', 9, 2, -43 + Math.sin(time * 4), 30 + open, 17 + open * 9);
-      hand(ctx, ...pose.menuGrips[0], pose, 'menu', 1);
-      hand(ctx, ...pose.menuGrips[1], pose, 'menu', -1);
+      hand(ctx, ...pose.menuGrips[0], pose, 'menu', -1);
+      hand(ctx, ...pose.menuGrips[1], pose, 'menu', 1);
     }
-    if (pose.mopGrip) {
-      // Project the mop head back through Dizzy's lean so it hugs the floor.
-      const sweep = 3 + Math.sin(time * 9) * 15;
-      const [gx, gy] = pose.mopGrip;
-      const bottom = 39 - bob;
-      const end: Point = [sweep * Math.cos(pose.lean) + bottom * Math.sin(pose.lean),
-        bottom * Math.cos(pose.lean) - sweep * Math.sin(pose.lean) - 32];
-      metalRod(ctx, [gx, gy + 2], [(gx + end[0]) / 2, (gy + end[1]) / 2], end, 2.8, '#fff4ac', '#be612e');
-      ctx.translate(...end);
+    if (pose.mop) {
+      // Draw the shaft over the forearms, then curl the fingers over it.
+      const { base, angle, upper, lower } = pose.mop;
+      ctx.save();
+      try {
+        ctx.translate(...base);
+        ctx.rotate(angle);
+        drawInkedRoundedRect(ctx, -1.65, -57, 3.3, 57, 1.6, { fill: '#dd8742', lineWidth: 1.25 });
+        ctx.fillStyle = '#ffeb9e';
+        ctx.fillRect(-.95, -55, .95, 53);
+      } finally { ctx.restore(); }
+      if (!dizzy?.hands.length) hand(ctx, ...upper, pose, 'knuckles', -1, angle);
+      hand(ctx, ...lower, pose, 'knuckles', 1, angle + Math.PI);
+      ctx.translate(...base);
       ctx.rotate(-pose.lean);
       for (let i = -3; i <= 3; i++) oval(ctx, i * 4, 3 - Math.abs(i) * .5, 3, 4, '#e8fff5', 1.1);
       drawInkedRoundedRect(ctx, -13, -4, 26, 7, 3, { fill: '#169cab', highlight: '#9afff4', lineWidth: 1.8 });
@@ -780,7 +825,7 @@ export function guestFigure(
 
 export function dizzyFigure(
   ctx: Context, dizzy: WaitressState, time: number,
-  carry: (index: number, x: number, y: number) => void,
+  carry: (index: number, x: number, y: number, scale?: number) => void,
 ) {
   const slip = dizzy.slipRemaining ?? 0;
   const fall = slip ? fallPose(slip, dizzy.outfit?.perks.slipRecoveryPct) : 0;
@@ -791,9 +836,12 @@ export function dizzyFigure(
   const bob = fall ? 23 * fall : moving ? 1.9 * Math.sin(phase * 2 + .27) : Math.sin(time * 3.4) * 1.2
     + (dizzy.animState === 'mop_spill' ? 5 : 0);
   const strideLean = side ? .13 : .025 * Math.cos(phase);
+  const mopping = !fall && !moving && dizzy.animState === 'mop_spill';
+  const mop = mopping ? mopStroke(Math.sin(time * 9), bob) : undefined;
   const pose: Pose = {
     cell: 15, color: 'red', skin: '#ffbc8e', shadow: '#bc5934', phase, moving, side,
-    bob, fall, lean: fall ? -.32 * fall : dizzy.isVaulting ? .28 : moving ? strideLean : dizzy.animState === 'mop_spill' ? .32 : dizzy.animState === 'serve' ? .17 : 0,
+    bob, fall, mop, lean: mop?.lean ?? (fall ? -.32 * fall : dizzy.isVaulting ? .28
+      : moving ? strideLean : dizzy.animState === 'serve' ? .17 : 0),
     time, dizzy, back, trays: dizzy.hands.length ? [] : undefined,
   };
   const flip = dizzy.facing === 'left' ? -1 : 1;
@@ -823,14 +871,27 @@ export function dizzyFigure(
   for (let i = 0; i < dizzy.hands.length; i++) {
     // Project each wrist through the same torso transform. Tray height
     // and the supporting hand stay together on turns and at full stride.
-    const side = i % 2 ? 1 : -1;
-    const contact = pose.trays?.[i % 2];
+    const slot = mopping ? 0 : i % 2;
+    const side = slot ? 1 : -1;
+    const contact = pose.trays?.[slot];
     if (!contact) continue;
     const wristY = contact[1] + 32;
     const x = flip * (contact[0] * Math.cos(pose.lean) - wristY * Math.sin(pose.lean)
       + (moving ? Math.sin(phase) * 1.4 : 0));
-    const y = -32 + bob + contact[0] * Math.sin(pose.lean) + wristY * Math.cos(pose.lean)
-      - (i < 2 ? 9 : 41);
+    const trayY = -32 + bob + contact[0] * Math.sin(pose.lean) + wristY * Math.cos(pose.lean) - 9;
+    if (mopping && dizzy.hands.length > 1) {
+      // Nest dishes on the free arm's tiered tray during the stroke.
+      const double = dizzy.hands.length > 2;
+      const shelfY = trayY - (i % 2) * 30;
+      if (i === 1) {
+        const post = x - flip * (double ? 7 : 13);
+        metalRod(ctx, [post, trayY + 6], [post, trayY - 9], [post, trayY - 24], 1.5, '#fffdf0', '#8198ae');
+      }
+      const shelfX = double ? x + flip * (i < 2 ? 3.5 : -19) : x;
+      carry(i, shelfX, shelfY, double ? .68 : .84);
+      continue;
+    }
+    const y = i < 2 ? trayY : trayY - 32;
     if (i >= 2) {
       const post = x + side * flip * 14;
       metalRod(ctx, [post, y + 36], [post, y + 21], [post, y + 5], 1.65, '#fffdf0', '#8198ae');

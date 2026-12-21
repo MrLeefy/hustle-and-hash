@@ -16,6 +16,29 @@ export function dizzyRestArm(profile: boolean, side: number, sway: number): { el
   };
 }
 
+// Invert the torso transform so the mop stays on the floor. The lower
+// grip travels less than the mop head, steering a fixed-length shaft.
+export function mopStroke(sweep: number, bob: number) {
+  const lean = .21 + .09 * sweep;
+  const floorX = 3 + 15 * sweep;
+  const floorY = 39 - bob;
+  const base: Point = [
+    floorX * Math.cos(lean) + floorY * Math.sin(lean),
+    floorY * Math.cos(lean) - floorX * Math.sin(lean) - 32,
+  ];
+  const gripX = 4 + 3 * sweep;
+  const lowerHeight = 43;
+  const angle = -lean - Math.asin((floorX - gripX) / lowerHeight);
+  const sin = Math.sin(angle), cos = Math.cos(angle);
+  // The centre of the curled fingers is 3.45 units beyond the wrist
+  // in the painted knuckles frame. Put that centre on the pole.
+  function wrist(height: number, side: number): Point {
+    const offset = side * 3.45;
+    return [base[0] + height * sin + offset * cos, base[1] - height * cos + offset * sin];
+  }
+  return { base, angle, lean, upper: wrist(lowerHeight + 9, -1), lower: wrist(lowerHeight, 1) };
+}
+
 // Shoulder to elbow is one bone. The sleeve has already covered the
 // proximal part of it, regardless of the angle or length of the cuff.
 export function fitArm(

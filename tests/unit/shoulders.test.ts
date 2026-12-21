@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dizzyRestArm, fitArm } from '../../src/renderer/armPose';
+import { dizzyRestArm, fitArm, mopStroke } from '../../src/renderer/armPose';
 import { shoulderJoint } from '../../src/renderer/costumes';
 import { dizzyJaw } from '../../src/renderer/figureLayout';
 import { hatRows } from '../../src/renderer/art';
@@ -22,6 +22,31 @@ describe('Dizzy on turns', () => {
       expect(wrist[0]).toBeGreaterThan(elbow[0]);
       expect(wrist[1]).toBeGreaterThan(elbow[1]);
       expect((wrist[0] - elbow[0]) * (elbow[1] - y)).toBeGreaterThan((elbow[0] - x) * (wrist[1] - elbow[1]));
+    }
+  });
+});
+
+describe('Mop grip', () => {
+  it('keeps both fists on one rigid handle and the mop head on the floor', () => {
+    for (let step = 0; step <= 16; step++) {
+      for (const bob of [3.8, 6.2]) {
+        const { base, angle, lean, upper, lower } = mopStroke(step / 8 - 1, bob);
+        const floorY = base[0] * Math.sin(lean) + (base[1] + 32) * Math.cos(lean) - 32 + bob;
+        expect(floorY).toBeCloseTo(7);
+        for (const [wrist, side, height] of [[upper, -1, 52], [lower, 1, 43]] as const) {
+          // Project the centre of the fingers back onto the shaft.
+          const x = wrist[0] - base[0], y = wrist[1] - base[1];
+          expect(x * Math.cos(angle) + y * Math.sin(angle)).toBeCloseTo(side * 3.45);
+          expect(x * Math.sin(angle) - y * Math.cos(angle)).toBeCloseTo(height);
+
+          // Front uniform pivots and cuffs, in torso coordinates.
+          const guide: [number, number] = side < 0 ? [-14, -46] : [13, -44];
+          const joint = side < 0
+            ? shoulderJoint([-10, -55.39], [-11.875, -48.86], guide, .27)
+            : shoulderJoint([9.69, -55.73], [11.72, -48.86], guide, .27);
+          expect(fitArm(joint, guide, wrist, 12.1, 10.7).wrist).toEqual(wrist);
+        }
+      }
     }
   });
 });
