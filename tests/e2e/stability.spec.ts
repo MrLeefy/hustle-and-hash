@@ -1,9 +1,108 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+import { DEFAULT_VENUE_DECOR, DEFAULT_VENUE_UPGRADES } from '../../src/data';
+import { createInitialState } from '../../src/engine';
+import { SAVE_STORAGE_KEY } from '../../src/storage';
+import { SHIFT_KEY } from '../../src/storage/shiftCheckpoint';
 import {
   assertZeroRuntimeErrors, attachTelemetry, getSnapshot, goToVenueMap, isSeatReadyInLine,
   launchLevel, openGame, openLevelBriefing, readPersistedSave, RICH_SHOP_PATCH, seedProfile,
   waitForEntityBound, waitForSnapshot,
 } from './helpers/dinerDriver';
+
+async function blockWrite(page: Page, key: string) {
+  await page.evaluate(storageKey => {
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (name, value) {
+      if (name === storageKey && sessionStorage.getItem('allow-retry') !== 'yes') {
+        throw new DOMException('Storage is full', 'QuotaExceededError');
+      }
+      return write.call(this, name, value);
+    };
+  }, key);
+}
+
+test('A failed device write retries the latest purchases without charging again @stability @save-retry', async ({ page, context }) => {
+  const errors = attachTelemetry(page);
+  await seedProfile(page, { ...RICH_SHOP_PATCH, coins: 8000 });
+  const other = await context.newPage();
+  await openGame(other);
+  await goToVenueMap(page);
+  await blockWrite(page, SAVE_STORAGE_KEY);
+  await page.getByTestId('btn-open-shop').click();
+  await page.getByTestId('btn-buy-upgrade-coffee_machine').click();
+  await page.getByTestId('btn-buy-upgrade-stove_grill').click();
+  await page.getByTestId('btn-close-shop').click();
+  expect((await readPersistedSave(page))?.coins).toBe(8000);
+  const retry = page.getByTestId('retry-save');
+  await expect(retry).toBeInViewport();
+  await retry.click();
+  await expect(retry).toBeVisible();
+  await other.getByTestId('btn-toggle-bgm').click();
+  await expect(page.getByTestId('retry-save')).toBeVisible();
+  await page.getByTestId('btn-back-title').click();
+  await expect(page.getByTestId('btn-toggle-bgm')).toHaveAttribute('aria-pressed', 'true');
+  await page.evaluate(() => sessionStorage.setItem('allow-retry', 'yes'));
+  await retry.click();
+  await expect(retry).toHaveCount(0);
+  await page.reload();
+  const saved = (await readPersistedSave(page))!;
+  expect(saved.upgradesByVenue.hustle_hash).toMatchObject({ coffee_machine: 1, stove_grill: 1 });
+  expect(saved.coins).toBe(7190);
+  expect(saved.settings.bgmMuted).toBe(true);
+  assertZeroRuntimeErrors(errors);
+});
+
+test('A paused paid shift warns when checkpoint storage fills and recovers in place @stability @save-retry', async ({ page }) => {
+  const errors = attachTelemetry(page);
+  await seedProfile(page, RICH_SHOP_PATCH);
+  await blockWrite(page, SHIFT_KEY);
+  await launchLevel(page, 'hustle_hash_1', { boosts: ['carry_four'] });
+  await waitForSnapshot(page, s => s.elapsedSec >= .4);
+  await page.getByTestId('btn-pause').click();
+  const retry = page.getByTestId('retry-save');
+  await expect(retry).toBeInViewport();
+  await page.evaluate(() => sessionStorage.setItem('allow-retry', 'yes'));
+  await retry.click();
+  await expect(retry).toHaveCount(0);
+  await page.reload();
+  await page.getByTestId('btn-continue-shift').click();
+  const restored = await getSnapshot(page);
+  expect(restored.elapsedSec).toBeGreaterThanOrEqual(.4);
+  expect(restored.waitress.maxHands).toBe(4);
+  expect((await readPersistedSave(page))?.coins).toBe(1110);
+  assertZeroRuntimeErrors(errors);
+});
+
+test('Retrying a receipt records one payout and one play @stability @save-retry', async ({ page }) => {
+  const errors = attachTelemetry(page);
+  const state = createInitialState({
+    levelId: 'hustle_hash_1', seed: 425, upgrades: { ...DEFAULT_VENUE_UPGRADES },
+    decor: { ...DEFAULT_VENUE_DECOR.hustle_hash }, activeBoosts: [], equippedHat: 'none',
+  });
+  state.nextWaveIndex = state.totalPlannedParties;
+  state.breakdown.checkAndTipPoints = 4500;
+  state.partiesServed = state.objective.target;
+  const { save } = await seedProfile(page, { coins: 200 });
+  await page.evaluate(([key, raw]) => localStorage.setItem(key, raw), [SHIFT_KEY, JSON.stringify({ state })]);
+  await page.reload();
+  await blockWrite(page, SAVE_STORAGE_KEY);
+  await page.getByTestId('btn-continue-shift').click();
+  const receipt = page.getByTestId('modal-shift-result');
+  await expect(receipt).toBeVisible();
+  const earned = Number(await page.getByTestId('receipt-coins-earned').getAttribute('data-coins'));
+  expect(earned).toBeGreaterThan(0);
+  const retry = receipt.getByTestId('retry-save');
+  await retry.click({ timeout: 3000 });
+  await expect(retry).toBeVisible();
+  await page.evaluate(() => sessionStorage.setItem('allow-retry', 'yes'));
+  await retry.click();
+  await expect(retry).toHaveCount(0);
+  await page.reload();
+  const restored = (await readPersistedSave(page))!;
+  expect(restored.coins).toBe(save.coins + earned);
+  expect(restored.levels[state.levelId].timesPlayed).toBe(save.levels[state.levelId].timesPlayed + 1);
+  assertZeroRuntimeErrors(errors);
+});
 
 test('A second open game cannot undo an upgrade by changing a setting @stability', async ({ page, context }) => {
   const other = await context.newPage();
@@ -79,8 +178,20 @@ test('Keyboard focus stays in the active dialog and returns to its opener @stabi
   await expect(page.getByTestId('modal-pre-shift')).toBeVisible();
 });
 
-test('A replacement worker can reload a paid shift offline without covering the floor or charging twice @stability', async ({ page, context }) => {
-  const errors = attachTelemetry(page);
+test('Opening a same-origin image leaves the offline game intact @stability @offline-shell', async ({ page, context }) => {
+  await page.goto('/?forcepwa');
+  await page.getByTestId('btn-install-dismiss').click();
+  await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
+  const image = await page.goto('/icons/apple-touch-icon.png');
+  expect(image?.headers()['content-type']).toContain('image/png');
+  await context.setOffline(true);
+  const reopen = await page.goto('/?nopwa');
+  expect(reopen?.headers()['content-type']).toContain('text/html');
+  await page.getByTestId('btn-play-career').click();
+  await expect(page.getByTestId('screen-venue-map')).toBeVisible();
+});
+
+async function openWithUpdate(page: Page) {
   await seedProfile(page, RICH_SHOP_PATCH);
   // Give this tab a previous controller. The normal game boot will replace
   // it with /sw.js and fire a real controllerchange before we go offline.
@@ -92,6 +203,24 @@ test('A replacement worker can reload a paid shift offline without covering the 
   await page.getByTestId('btn-install-dismiss').click();
   const notice = page.getByTestId('update-notice');
   await expect(notice).toBeInViewport();
+  return notice;
+}
+
+test('Later on the title defers that update across a shift and back to the map @stability @offline-shell', async ({ page }) => {
+  const notice = await openWithUpdate(page);
+  await page.getByTestId('update-later').click();
+  await expect(notice).toHaveCount(0);
+  await launchLevel(page, 'hustle_hash_1');
+  await expect(notice).toHaveCount(0);
+  await page.getByTestId('btn-pause').click();
+  await page.getByTestId('btn-quit-to-map').click();
+  await expect(page.getByTestId('screen-venue-map')).toBeVisible();
+  await expect(notice).toHaveCount(0);
+});
+
+test('A replacement worker can reload a paid shift offline without covering the floor or charging twice @stability', async ({ page, context }) => {
+  const errors = attachTelemetry(page);
+  const notice = await openWithUpdate(page);
   await page.getByTestId('btn-how-to-play').click();
   await page.getByTestId('btn-close-how-to-play').click();
   await launchLevel(page, 'hustle_hash_1', { boosts: ['carry_four'] });

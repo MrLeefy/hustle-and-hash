@@ -20,10 +20,46 @@ function fixture() {
     session.queue(current, force);
     return current;
   }
-  return { session, edit, requests, synced, apply };
+  return { session, edit, requests, synced, apply, replaceFromTab: (save: SaveData) => { current = save; } };
 }
 
 describe('Cloud sync across interruptions', () => {
+  it('keeps purchases syncing if sign-out fails, then closes once on a successful retry', async () => {
+    const { session, edit, requests, synced } = fixture();
+    const logout = vi.fn().mockRejectedValueOnce(new Error('unavailable')).mockResolvedValue(undefined);
+    const first = session.signOut(logout);
+    expect(session.signOut(logout)).toBe(first);
+    await expect(first).rejects.toThrow('unavailable');
+    expect(logout).toHaveBeenCalledTimes(1);
+    const purchase = edit(845);
+    const transfer = session.sync();
+    expect(requests[0].write?.save).toEqual(purchase);
+    requests[0].reply(purchase);
+    await transfer;
+    expect(synced).toHaveBeenCalledTimes(1);
+    await session.signOut(logout);
+    edit(405);
+    await session.sync();
+    expect(requests).toHaveLength(1);
+    expect(logout).toHaveBeenCalledTimes(2);
+  });
+
+  it('checks a newer profile from another tab before retrying a failed reset', async () => {
+    const { session, edit, requests, replaceFromTab, apply } = fixture();
+    edit(0, true);
+    const reset = session.sync();
+    requests[0].fail();
+    await expect(reset).rejects.toThrow('offline');
+    const newer = { ...createDefaultSaveData(), coins: 240 };
+    replaceFromTab(newer);
+    const retry = session.sync();
+    expect(requests[1].write).toBeUndefined();
+    requests[1].reply(newer);
+    await retry;
+    expect(requests).toHaveLength(2);
+    expect(apply).not.toHaveBeenCalled();
+  });
+
   it('serializes a second purchase and a reward behind a slow upload', async () => {
     const { session, edit, requests, synced, apply } = fixture();
     const first = edit(1400);

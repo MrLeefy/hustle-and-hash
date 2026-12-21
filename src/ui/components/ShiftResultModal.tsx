@@ -13,6 +13,7 @@ import {
 export interface ShiftResultModalProps {
   result: ShiftResult;
   save: SaveData;
+  retrySave?: () => void;
   onNextShift: (nextLevelId: string) => void;
   onReplayShift: () => void;
   onOpenShop: () => void;
@@ -22,6 +23,7 @@ export interface ShiftResultModalProps {
 export function ShiftResultModal({
   result,
   save,
+  retrySave,
   onNextShift,
   onReplayShift,
   onOpenShop,
@@ -78,6 +80,14 @@ export function ShiftResultModal({
         </div>
 
         <div className="modal-body">
+          {retrySave && (
+            <div role="alert">
+              <button type="button" className="btn-enamel btn-sm btn-cherry"
+                data-testid="retry-save" onClick={retrySave}>
+                Device save failed · Retry
+              </button>
+            </div>
+          )}
           <div
             className="receipt-stars-box"
             data-testid="receipt-stars"

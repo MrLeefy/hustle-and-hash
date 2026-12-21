@@ -60,7 +60,7 @@ export interface SaveData {
 
 export interface PersistenceApi {
   loadSaveData(): SaveData;
-  saveSaveData(data: SaveData): void;
+  saveSaveData(data: SaveData): boolean;
   resetSaveData(): SaveData;
   recordShiftResult(data: SaveData, result: ShiftResult): SaveData;
   purchaseUpgrade(data: SaveData, venueId: VenueId, upgradeId: UpgradeId): SaveData;

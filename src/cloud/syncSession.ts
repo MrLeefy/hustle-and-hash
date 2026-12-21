@@ -21,12 +21,17 @@ export function createSyncSession({ local, apply, request, synced }: SyncOptions
   const { signal } = controller;
   let pending: PendingSave | undefined;
   let running: Promise<void> | undefined;
+  let signingOut: Promise<void> | undefined;
 
   function queue(save: SaveData, forceOverwrite = false) {
     if (!signal.aborted) pending = { save, forceOverwrite: forceOverwrite || !!pending?.forceOverwrite };
   }
 
   async function transfer() {
+    // An open PWA can receive a newer profile from another tab without
+    // queuing a write here. Reconcile before replaying any old edit,
+    // especially a forced reset that failed while offline.
+    if (pending && !areSavesEquivalent(pending.save, local())) pending = undefined;
     if (!pending) {
       const remote = await request(signal);
       if (signal.aborted) return;
@@ -65,5 +70,14 @@ export function createSyncSession({ local, apply, request, synced }: SyncOptions
     running ??= transfer().finally(() => { running = undefined; });
     return running;
   }
-  return { queue, sync, close: () => controller.abort() };
+  function signOut(endAccount: () => Promise<void>) {
+    if (signal.aborted) return Promise.resolve();
+    // Keep this account's queue usable if the identity provider rejects
+    // sign-out. An actual account change still aborts via close().
+    signingOut ??= endAccount()
+      .then(() => controller.abort())
+      .finally(() => { signingOut = undefined; });
+    return signingOut;
+  }
+  return { queue, sync, signOut, close: () => controller.abort() };
 }

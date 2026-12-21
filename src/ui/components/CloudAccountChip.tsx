@@ -149,10 +149,7 @@ export function CloudAccountChip({ variant }: CloudAccountChipProps) {
               type="button"
               className="btn-enamel btn-chrome"
               data-testid="btn-google-signout-topbar"
-              onClick={() => {
-                panel.current?.close();
-                void cloud.signOut();
-              }}
+              onClick={() => void cloud.signOut()}
             >
               Sign Out
             </button>

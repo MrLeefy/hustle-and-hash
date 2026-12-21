@@ -4,6 +4,12 @@ let ready = false;
 const listeners = new Set<() => void>();
 
 export function updateReady() { return ready; }
+// The title, map and shift mount separate notices. Defer this worker across
+// those screens until the next launch or a newer worker takes control.
+export function deferUpdate() {
+  ready = false;
+  for (const notify of listeners) notify();
+}
 export function subscribeUpdates(fn: () => void) {
   listeners.add(fn);
   return () => { listeners.delete(fn); };

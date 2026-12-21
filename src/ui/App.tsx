@@ -11,7 +11,7 @@ import {
 import { getAudioController } from '../audio';
 import { invalidateCanvasLayers } from '../renderer/canvasLayers';
 import { DECORS, ENDLESS_LEVELS, getEndlessById, getLevelById } from '../data';
-import { persistence, SAVE_STORAGE_KEY } from '../storage';
+import { createDefaultSaveData, persistence, SAVE_STORAGE_KEY } from '../storage';
 import { consumeEvents, createInitialHelperBot, createInitialState, dispatchAction } from '../engine';
 import { beginShift, clearShift, loadShift, takeUpdateResume, SHIFT_KEY, type ShiftRun } from '../storage/shiftCheckpoint';
 import type {
@@ -30,6 +30,7 @@ import { UpdateNotice } from './components/UpdateNotice';
 import { GameCanvas } from './components/GameCanvas';
 import { HowToPlayModal } from './components/HowToPlayModal';
 import { CloudSyncProvider, useCloudSync } from '../cloud/CloudSyncContext';
+import { areSavesEquivalent } from '../cloud/mergeSave';
 import { resolveShiftSeed } from './helpers/seed';
 import {
   createPreShiftLaunchLatch,
@@ -110,6 +111,21 @@ export function App() {
 
   const getLocalSave = useCallback(() => saveRef.current, []);
 
+  // A retry persists the latest immutable profile. Never re-run a purchase
+  // or a shift payout, and never replay an older profile from another tab.
+  const pendingSave = useRef<SaveData | null>(null);
+  const lastSaved = useRef(save);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const saveToDevice = useCallback((next: SaveData) => {
+    const saved = persistence.saveSaveData(next);
+    if (saved) lastSaved.current = next;
+    pendingSave.current = saved ? null : next;
+    setSaveFailed(!saved);
+  }, []);
+  const retrySave = useCallback(() => {
+    if (pendingSave.current) saveToDevice(pendingSave.current);
+  }, [saveToDevice]);
+
   const showSave = useCallback(
     (merged: SaveData) => {
       saveRef.current = merged;
@@ -123,9 +139,9 @@ export function App() {
   );
 
   const applyCloudSave = useCallback((merged: SaveData) => {
-    persistence.saveSaveData(merged);
+    saveToDevice(merged);
     showSave(merged);
-  }, [showSave]);
+  }, [saveToDevice, showSave]);
 
   // A browser tab and the installed game can share a profile. Read the
   // latest stored version, since a suspended tab may receive old events
@@ -134,15 +150,38 @@ export function App() {
     const refresh = (event: StorageEvent) => {
       if (event.key !== SAVE_STORAGE_KEY && event.key !== null) return;
       if (event.storageArea !== window.localStorage) return;
-      showSave(persistence.loadSaveData());
+      const incoming = persistence.loadSaveData();
+      const previous = lastSaved.current;
+      lastSaved.current = incoming;
+      // A settings-only change in a second window must not roll back a
+      // purchase that is still waiting for room on this device.
+      const pending = pendingSave.current;
+      if (pending && event.newValue && areSavesEquivalent({ ...previous, settings: incoming.settings }, incoming)) {
+        const changed = Object.fromEntries(Object.entries(incoming.settings)
+          .filter(([key, value]) => key !== 'seenTutorials' && value !== previous.settings[key as keyof SaveData['settings']]));
+        const seenTutorials = [...new Set([...pending.settings.seenTutorials, ...incoming.settings.seenTutorials])];
+        pendingSave.current = persistence.updateSettings(pending, { ...changed, seenTutorials });
+        showSave(pendingSave.current);
+        return;
+      }
+      pendingSave.current = null;
+      setSaveFailed(false);
+      showSave(incoming);
     };
     window.addEventListener('storage', refresh);
-    return () => window.removeEventListener('storage', refresh);
-  }, [showSave]);
+    window.addEventListener('pagehide', retrySave);
+    document.addEventListener('visibilitychange', retrySave);
+    return () => {
+      window.removeEventListener('storage', refresh);
+      window.removeEventListener('pagehide', retrySave);
+      document.removeEventListener('visibilitychange', retrySave);
+    };
+  }, [retrySave, showSave]);
 
   return (
     <CloudSyncProvider getLocalSave={getLocalSave} onApplyCloudSave={applyCloudSave}>
-      <AppShell save={save} saveRef={saveRef} setSave={setSave} />
+      <AppShell save={save} saveRef={saveRef} setSave={setSave}
+        saveToDevice={saveToDevice} retrySave={saveFailed ? retrySave : undefined} />
     </CloudSyncProvider>
   );
 }
@@ -151,9 +190,11 @@ interface AppShellProps {
   save: SaveData;
   saveRef: MutableRefObject<SaveData>;
   setSave: Dispatch<SetStateAction<SaveData>>;
+  saveToDevice: (next: SaveData) => void;
+  retrySave?: () => void;
 }
 
-function AppShell({ save, saveRef, setSave }: AppShellProps) {
+function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellProps) {
   const audio = getAudioController();
   const cloudSync = useCloudSync();
 
@@ -205,12 +246,12 @@ function AppShell({ save, saveRef, setSave }: AppShellProps) {
     (next: SaveData, opts?: { forceOverwrite?: boolean; immediate?: boolean }): boolean => {
       if (next === saveRef.current) return false;
       saveRef.current = next;
-      persistence.saveSaveData(next);
+      saveToDevice(next);
       setSave(next);
       cloudSync.pushSave(next, opts);
       return true;
     },
-    [cloudSync, saveRef, setSave],
+    [cloudSync, saveRef, saveToDevice, setSave],
   );
 
   const playUiSfx = useCallback(
@@ -332,7 +373,8 @@ function AppShell({ save, saveRef, setSave }: AppShellProps) {
   const handleResetSave = useCallback(() => {
     clearShift();
     setCanContinue(false);
-    const fresh = persistence.resetSaveData();
+    const fresh = createDefaultSaveData();
+    saveToDevice(fresh);
     saveRef.current = fresh;
     setSave(fresh);
     cloudSync.pushSave(fresh, { forceOverwrite: true, immediate: true });
@@ -347,7 +389,7 @@ function AppShell({ save, saveRef, setSave }: AppShellProps) {
     audio.setSfxVolume(fresh.settings.sfxVolume);
     audio.setBgmVolume(fresh.settings.bgmVolume);
     playUiSfx('seat_pop', { volumeScale: 0.65 });
-  }, [audio, cloudSync, playUiSfx, saveRef, setSave]);
+  }, [audio, cloudSync, playUiSfx, saveRef, saveToDevice, setSave]);
 
   const openPreShift = useCallback(
     (levelId: string) => {
@@ -431,7 +473,7 @@ function AppShell({ save, saveRef, setSave }: AppShellProps) {
         saveRef.current,
         result,
         persistence.recordShiftResult,
-        persistence.saveSaveData,
+        saveToDevice,
       );
       if (recorded.recorded && recorded.nextSave !== saveRef.current) {
         saveRef.current = recorded.nextSave;
@@ -439,7 +481,7 @@ function AppShell({ save, saveRef, setSave }: AppShellProps) {
         cloudSync.pushSave(recorded.nextSave, { immediate: true });
       }
     },
-    [cloudSync, saveRef, setSave],
+    [cloudSync, saveRef, saveToDevice, setSave],
   );
 
   const handleRestartShift = useCallback(() => {
@@ -530,7 +572,7 @@ function AppShell({ save, saveRef, setSave }: AppShellProps) {
 
   return (
     <>
-      {screen !== 'gameplay' && !showInstallGate && <UpdateNotice />}
+      {screen !== 'gameplay' && !showInstallGate && <UpdateNotice retrySave={retrySave} />}
       {showInstallGate && <InstallGate onContinue={handleInstallGateContinue} />}
 
       {screen === 'title' && (
@@ -597,6 +639,7 @@ function AppShell({ save, saveRef, setSave }: AppShellProps) {
           shiftInstanceId={activeShift.instanceId}
           levelId={activeShift.levelId}
           run={activeShift.run}
+          retrySave={retrySave}
           save={save}
           audio={audio}
           externalModalOpen={shopVenueId !== null || showHats || showHowToPlay}

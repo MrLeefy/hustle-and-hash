@@ -183,6 +183,28 @@ describe('Story and Extreme service', () => {
     expect(s.parties[0].members![1].meal).toBe('served');
   });
 
+  it.each(['extreme_', ''])('queues the wheel for Fizz only when companions need food (%s)', prefix => {
+    let state = stepSimulation(game(prefix), 4);
+    const table = state.tables[0];
+    const party = state.parties[0];
+    party.archetype = 'fizz';
+    party.size = 2;
+    party.seatColors = ['red', 'red'];
+    if (prefix) party.members = assembleParty(party, 0);
+    party.state = 'READY_TO_ORDER';
+    party.assignedTableId = table.id;
+    table.occupiedByPartyId = party.id;
+    state.waitingQueueIds = [];
+    state.nextWaveIndex = state.totalPlannedParties;
+    state.waitress.hands.push({ kind: 'COFFEE_CUP' });
+    state = dispatchAction(state, { type: 'TAP_TABLE', tableId: table.id });
+    state = dispatchAction(state, { type: 'TAP_ORDER_WHEEL' });
+    expect(state.waitress.queue.map(q => q.targetId)).toEqual(prefix ? ['order_wheel'] : []);
+    state = stepSimulation(state, 7);
+    expect(state.waitress.hands).toEqual([]);
+    expect(state.pendingEvents.filter(e => e.type === 'TICKETS_DROPPED')).toHaveLength(prefix ? 1 : 0);
+  });
+
   it('distinguishes Fizz’s delivered cup from companions’ meals in Extreme', () => {
     const s = booth(2, true, 1);
     const table = s.tables[2];

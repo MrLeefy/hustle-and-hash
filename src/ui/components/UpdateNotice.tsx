@@ -1,14 +1,12 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { subscribeUpdates, updateReady } from '../../pwa/updates';
+import { deferUpdate, subscribeUpdates, updateReady } from '../../pwa/updates';
 
-export function UpdateNotice({ prepare }: { prepare?: () => boolean }) {
+export function UpdateNotice({ prepare, retrySave }: { prepare?: () => boolean; retrySave?: () => void }) {
   const ready = useSyncExternalStore(subscribeUpdates, updateReady);
-  const [deferred, defer] = useState(false);
   const [seconds, setSeconds] = useState(12);
   const [failed, setFailed] = useState(false);
   const applying = useRef(false);
-  const visible = ready && !deferred;
-  const auto = visible && !!prepare && !failed;
+  const auto = ready && !!prepare && !failed && !retrySave;
 
   useEffect(() => {
     if (!auto) return;
@@ -32,13 +30,26 @@ export function UpdateNotice({ prepare }: { prepare?: () => boolean }) {
     if (auto && seconds === 0) update();
   }, [auto, seconds]);
 
-  if (!visible) return null;
+  if (retrySave) {
+    return (
+      <div className="update-tab" role="alert">
+        <button type="button" data-testid="retry-save" onClick={retrySave}>
+          Device save failed · Retry
+        </button>
+      </div>
+    );
+  }
+  if (!ready) return null;
   return (
     <div className="update-tab" data-testid="update-notice" role="group" aria-label="Game update ready">
       <button type="button" onClick={update} data-testid="update-now">
         {failed ? 'Save failed · Retry' : prepare ? 'Save & update · ' + seconds + 's' : 'Update ready'}
       </button>
-      <button type="button" onClick={() => defer(true)} data-testid="update-later">Later</button>
+      <button type="button" onClick={() => {
+        deferUpdate();
+        setSeconds(12);
+        setFailed(false);
+      }} data-testid="update-later">Later</button>
     </div>
   );
 }

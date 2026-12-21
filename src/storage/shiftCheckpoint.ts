@@ -89,6 +89,9 @@ export function loadShift(store = localStore()): ShiftCheckpoint | null {
 
     // Exercise the engine's nested state readers on a disposable copy. A bad
     // or incompatible checkpoint must never prevent booting the main menu.
+    // Never let a corrupt multiplier stall the clock or make the fixed-step
+    // loop unbounded. Keep the rest of the run, including purchased boosts.
+    if (state.speedMultiplier !== 1 && state.speedMultiplier !== 1.5) state.speedMultiplier = 1;
     const restored = cloneGameState(state);
     restored.pendingEvents = [];
     const ready = dispatchAction(restored, { type: 'SET_PAUSED', paused: false });
@@ -110,12 +113,16 @@ export function beginShift(initial: ShiftCheckpoint, store = localStore()) {
   // Only the latest tab to start or resume this run may update it. In
   // particular, a pagehide from an old tab must not revive a finished run.
   const writer = Date.now() + '-' + Math.random().toString(36).slice(2);
-  let lastWrite: string | undefined;
+  // Remember an empty slot as well as a saved one. Even if our initial
+  // write fails, a later retry may only replace what we started with.
+  let lastWrite: string | null | undefined;
   let finished = false;
   function ownsShift() {
     if (finished) return false;
     try {
-      return !lastWrite || store?.getItem(SHIFT_KEY) === lastWrite;
+      const current = store?.getItem(SHIFT_KEY);
+      if (lastWrite === undefined) lastWrite = current;
+      return current === lastWrite;
     } catch {
       return true;
     }

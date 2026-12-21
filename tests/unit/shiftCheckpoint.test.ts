@@ -67,6 +67,16 @@ describe('Unfinished shifts', () => {
     expect(loadShift(store)?.state.elapsedSec).toBe(0);
   });
 
+  it.each([0, -1, 3, null])('repairs invalid speed %s before simulating a saved shift', speedMultiplier => {
+    const store = testStore();
+    const original = game();
+    store.setItem(SHIFT_KEY, JSON.stringify({ state: { ...original, speedMultiplier } }));
+    const restored = loadShift(store)!.state;
+    expect(restored.speedMultiplier).toBe(1);
+    expect(restored.activeBoosts).toEqual(original.activeBoosts);
+    expect(stepSimulation(restored, 1).elapsedSec).toBeCloseTo(1);
+  });
+
   it('keeps a damaged booth or a dangling party reference out of the renderer', () => {
     const store = testStore();
     for (const damage of [
@@ -93,6 +103,20 @@ describe('Unfinished shifts', () => {
     expect(second.finish()).toBe(false);
     second.write(game());
     expect(loadShift(store)).toBeNull();
+  });
+
+  it('a failed first write cannot claim a newer shift when storage recovers', () => {
+    const store = testStore();
+    const originalWrite = store.setItem;
+    store.setItem = () => { throw Error('storage full'); };
+    const older = beginShift({ state: game() }, store);
+    store.setItem = originalWrite;
+    const newer = beginShift({ state: game('lagoon_luau_1') }, store);
+    expect(older.ownsShift()).toBe(false);
+    expect(older.write(game())).toBe(false);
+    expect(older.finish()).toBe(false);
+    expect(newer.ownsShift()).toBe(true);
+    expect(loadShift(store)?.state.levelId).toBe('lagoon_luau_1');
   });
 
   it('tolerates corrupt or unavailable storage, and clears recovery on a reset', () => {

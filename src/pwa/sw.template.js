@@ -13,7 +13,7 @@ const toUrl = (path) => new URL(path, SCOPE_URL).toString();
 const INDEX_URL = toUrl('index.html');
 const MANIFEST_URL = toUrl('manifest.webmanifest');
 // Hosts may send `Vary: Origin` (CORS); module-script requests then never match precached entries.
-const MATCH_OPTIONS = { ignoreVary: true };
+const MATCH_OPTIONS = { ignoreVary: true, cacheName: CACHE_NAME };
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -64,37 +64,26 @@ self.addEventListener('fetch', (event) => {
     event.respondWith((async () => {
       const live = await fetch(request, { cache: 'no-cache' }).catch(() => undefined);
       if (live?.ok && live.headers.get('content-type')?.includes('json')) return live;
-      const installed = await caches.match(MANIFEST_URL, { ...MATCH_OPTIONS, cacheName: CACHE_NAME });
+      const installed = await caches.match(MANIFEST_URL, MATCH_OPTIONS);
       return installed || live || Response.error();
     })());
     return;
   }
 
-  if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          if (response && response.ok) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(INDEX_URL, copy));
-          }
-          return response;
-        })
-        .catch(() => caches.match(INDEX_URL, MATCH_OPTIONS).then((cached) => cached || Response.error())),
-    );
+  if (request.mode === 'navigate' &&
+      (url.pathname === SCOPE_URL.pathname || url.pathname === SCOPE_URL.pathname + 'index.html')) {
+    // Only installation publishes an offline index. A live page can refer
+    // to newer bundles, and other navigations can even be images.
+    event.respondWith((async () => {
+      const live = await fetch(request).catch(() => undefined);
+      if (live && live.status < 500) return live;
+      const installed = await caches.match(INDEX_URL, MATCH_OPTIONS);
+      return installed || live || Response.error();
+    })());
     return;
   }
 
-  event.respondWith(
-    caches.match(request, MATCH_OPTIONS).then((cached) => {
-      if (cached) return cached;
-      return fetch(request).then((response) => {
-        if (response && response.ok && response.type === 'basic') {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-        }
-        return response;
-      });
-    }),
-  );
+  // The install list already includes every offline asset. Avoid accumulating
+  // arbitrary query strings and never read another release's partial cache.
+  event.respondWith(caches.match(request, MATCH_OPTIONS).then(cached => cached || fetch(request)));
 });

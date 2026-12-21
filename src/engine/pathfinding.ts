@@ -251,7 +251,9 @@ function advanceCausalTask(
         }
       } else if (
         table.cleanState === 'clean' &&
-        !CUSTOMER_ARCHETYPES[party.archetype].coffeeOnly &&
+        // In Hard Mode, serving Fizz's coffee also takes the food order
+        // for his companions. Keep the wheel stop behind that delivery.
+        (!CUSTOMER_ARCHETYPES[party.archetype].coffeeOnly || party.members) &&
         (party.state === 'WALKING_TO_TABLE' ||
           party.state === 'READING_MENU' ||
           party.state === 'READY_TO_ORDER')

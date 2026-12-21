@@ -988,16 +988,16 @@ export function createPersistenceApi(options?: CreatePersistenceOptions): Persis
       return sanitizeSaveData(parsed, now);
     },
 
-    saveSaveData(data: SaveData): void {
+    saveSaveData(data: SaveData): boolean {
       const sanitized = sanitizeSaveData(data, now);
       const storage = resolveStorage();
-      if (!storage) {
-        return;
-      }
+      if (!storage) return false;
       try {
         storage.setItem(storageKey, JSON.stringify(sanitized));
+        return true;
       } catch {
-        // Gracefully ignore QuotaExceededError / SecurityError in restricted environments.
+        // Keep the previous valid snapshot and let the UI retry the latest one.
+        return false;
       }
     },
 
@@ -1088,8 +1088,8 @@ export function loadSaveData(): SaveData {
   return persistence.loadSaveData();
 }
 
-export function saveSaveData(data: SaveData): void {
-  persistence.saveSaveData(data);
+export function saveSaveData(data: SaveData): boolean {
+  return persistence.saveSaveData(data);
 }
 
 export function resetSaveData(): SaveData {

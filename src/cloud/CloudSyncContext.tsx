@@ -206,13 +206,23 @@ function ClerkSyncBridge({ getLocalSave, onApplyCloudSave, publish }: CloudSyncB
   }, [clerk]);
 
   const signOut = useCallback(async () => {
+    const session = sessionRef.current;
+    if (!session) return;
+    try {
+      await session.signOut(() => clerk.signOut({ redirectUrl: '/' }));
+    } catch {
+      if (sessionRef.current === session) {
+        setStatus('error');
+        setErrorMessage('Could not sign out. You’re still signed in. Try again.');
+      }
+      return;
+    }
+    if (sessionRef.current !== session) return;
     if (debounceTimerRef.current !== null) {
       window.clearTimeout(debounceTimerRef.current);
       debounceTimerRef.current = null;
     }
-    sessionRef.current?.close();
     sessionRef.current = null;
-    await clerk.signOut({ redirectUrl: '/' });
   }, [clerk]);
 
   const userDisplayName =

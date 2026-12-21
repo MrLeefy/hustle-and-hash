@@ -66,6 +66,7 @@ export interface GameCanvasProps {
   shiftInstanceId: number;
   levelId: string;
   run: ShiftRun;
+  retrySave?: () => void;
   save: SaveData;
   audio: AudioController;
   externalModalOpen: boolean;
@@ -117,6 +118,7 @@ export function GameCanvas({
   shiftInstanceId,
   levelId,
   run,
+  retrySave,
   save,
   audio,
   externalModalOpen,
@@ -176,8 +178,10 @@ export function GameCanvas({
   const doubleTapRef = useRef<DoubleTapTracker | null>(null);
   const renderTimeMsRef = useRef(run.initial.state.elapsedSec * 1000);
   const nextCheckpointAt = useRef(0);
+  const [checkpointFailed, setCheckpointFailed] = useState(false);
   const saveProgress = useCallback(() => {
-    run.write(stateRef.current, camera.snapshot());
+    const saved = run.write(stateRef.current, camera.snapshot());
+    setCheckpointFailed(!saved && !stateRef.current.result && run.ownsShift());
     nextCheckpointAt.current = performance.now() + 750;
   }, [run, camera]);
   const endedNotifiedRef = useRef<boolean>(false);
@@ -870,7 +874,8 @@ export function GameCanvas({
 
       {playable && isPortraitNarrow && zoom === 1 &&
         <PortraitOverview state={hudState} tap={hit => tapAt(stateRef.current!, hit, hit.worldPos)} />}
-      {!isTerminal && <UpdateNotice prepare={prepareUpdate} />}
+      {!isTerminal && <UpdateNotice prepare={prepareUpdate}
+        retrySave={checkpointFailed || retrySave ? () => { retrySave?.(); saveProgress(); } : undefined} />}
       {playable && (
         <div className="room-camera" role="group" aria-label="Room view">
           {isPortraitNarrow && (
@@ -941,6 +946,7 @@ export function GameCanvas({
         <ShiftResultModal
           result={hudState.result}
           save={save}
+          retrySave={retrySave}
           onNextShift={onNextShift}
           onReplayShift={onRestartShift}
           onOpenShop={onOpenShopFromResult}
