@@ -805,11 +805,11 @@ export function dizzyFigure(
       try {
         const lift = moving ? Math.cos(phase * 2 - .7) * .32 : 0;
         const tilt = moving ? (side ? -.07 : 0) + .035 * Math.sin(phase) : .024 * Math.sin(time * 2.5);
-        // Lower the jaw to the collar before adding head tilt. The turned
-        // dress has a forward neckline, mirrored with the rest of the body.
+        // In three-quarter view the chin projects ahead of the fixed neck.
+        // The torso reflection mirrors this offset when Dizzy faces left.
         const hat = dizzy.equippedHat !== 'none' && artwork('wardrobe') ? dizzy.equippedHat : 'none';
         const [jawX, jawY] = dizzyJaw(hat, head);
-        ctx.translate(back ? 0 : side ? 2.6 : 0, (back ? -63.6 : side ? -62.45 : -62) + lift);
+        ctx.translate(side ? 4.35 : 0, (back ? -63.6 : side ? -62.45 : -62) + lift);
         ctx.rotate(tilt - (side ? .075 : 0));
         ctx.translate(-jawX, -jawY);
         if (head < 2) ctx.scale(-1, 1);
