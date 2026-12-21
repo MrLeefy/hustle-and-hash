@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { JUKEBOX_SONGS, JukeboxDeck } from '../../src/audio/jukebox';
 import type { AudioController, BgmPhase, GameEvent, SoundEffectId } from '../../src/types';
 import {
   ALL_SOUND_EFFECT_IDS,
@@ -1189,6 +1190,68 @@ describe('6. Exhaustive handleGameEvents coverage (34 GameEvent variants -> 18 S
 // ============================================================================
 // Suite 7: 1950s Swing BGM Lookahead Sequencer, 118->132 BPM & Zero Burst
 // ============================================================================
+
+describe('Jukebox records', () => {
+  it('shuffles distinct four-bar tunes without repeating across the shuffle boundary', () => {
+    const count = JUKEBOX_SONGS.length;
+    expect(count).toBeGreaterThanOrEqual(24);
+    expect(new Set(JUKEBOX_SONGS.map(song => song.melody)).size).toBe(count);
+    for (const song of JUKEBOX_SONGS) {
+      expect(song.melody, song.title).toMatch(/^[A-Ga-g.-]{32}$/);
+      expect(song.changes).toHaveLength(8);
+      expect(16 * 60 / song.bpm).toBeGreaterThan(7);
+      expect(16 * 60 / song.bpm).toBeLessThan(10);
+    }
+    const deck = new JukeboxDeck();
+    const draws = Array.from({ length: count * 3 }, () => deck.next());
+    for (let i = 0; i < draws.length; i += count) {
+      expect(new Set(draws.slice(i, i + count))).toEqual(new Set(JUKEBOX_SONGS));
+      if (i) expect(draws[i]).not.toBe(draws[i - 1]);
+    }
+  });
+
+  it('plays on the music channel, pauses, then hands the beat back to the venue', () => {
+    vi.useFakeTimers();
+    installGlobalMockAudioContext();
+    const audio = registerController(createAudioController());
+    audio.setSfxMuted(true);
+    audio.setBgmContext('playing');
+    audio.unlock();
+    const ctx = createdContexts[0];
+    ctx.snapshotPersistentNodes();
+    const draw = vi.spyOn(JukeboxDeck.prototype, 'next').mockReturnValue(JUKEBOX_SONGS[0]);
+    try {
+      const play = () => audio.handleGameEvents([{
+        type: 'JUKEBOX_PLAYED', pos: { x: 10, y: 10 }, calmedPartyIds: ['p1'], annoyedPartyIds: [],
+      }]);
+      const kicks = () => ctx.oscillators.filter(o => o.frequency.getInitialValue() === 141);
+      play();
+      stepAudioAndTimers(ctx, 3100);
+      expect(kicks()).toHaveLength(4);
+      audio.setBgmContext('paused');
+      stepAudioAndTimers(ctx, 2000);
+      expect(ctx.getLeakedTransientNodes()).toEqual([]);
+      audio.setBgmContext('rush');
+      stepAudioAndTimers(ctx, 5500);
+      expect(kicks()).toHaveLength(8);
+      const count = ctx.oscillators.length;
+      stepAudioAndTimers(ctx, 1500);
+      expect(ctx.oscillators.length).toBeGreaterThan(count);
+      expect(kicks()).toHaveLength(8);
+      play();
+      stepAudioAndTimers(ctx, 250);
+      expect(kicks()).toHaveLength(9);
+      audio.setBgmMuted(true);
+      play();
+      expect(draw).toHaveBeenCalledTimes(2);
+      audio.setBgmMuted(false);
+      stepAudioAndTimers(ctx, 1600);
+      expect(kicks()).toHaveLength(9);
+    } finally {
+      draw.mockRestore();
+    }
+  });
+});
 
 describe('7. 1950s Swing BGM lookahead scheduler, 118->132 BPM rush & zero suspend/resume burst', () => {
   it('schedules walking bass, swung percussion & comping chords with zero leaks and transitions 118 -> 132 BPM', () => {

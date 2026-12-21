@@ -178,6 +178,7 @@ export class SoundEngine implements AudioController {
 
   public setBgmMuted(muted: boolean): void {
     this.bgmMuted = Boolean(muted);
+    if (this.bgmMuted) this.bgmSequencer?.clearJukebox();
     this.applyBgmBusGain();
     this.syncBgmPlayback();
   }
@@ -585,6 +586,7 @@ export class SoundEngine implements AudioController {
       }
       case 'JUKEBOX_PLAYED': {
         this.playSfx('jukebox_riff');
+        this.bgmSequencer?.playJukebox();
         if (Array.isArray(event.annoyedPartyIds) && event.annoyedPartyIds.length > 0) {
           this.playSfx('angry_steam_buzz', { volumeScale: 0.75 });
         }

@@ -253,7 +253,7 @@ interface ToneVoiceParams {
   };
 }
 
-function scheduleToneVoice(
+export function scheduleToneVoice(
   ctx: AudioContext,
   destination: AudioNode,
   params: ToneVoiceParams,
@@ -374,7 +374,7 @@ interface NoiseBurstParams {
   bufferOffsetSec?: number;
 }
 
-function scheduleNoiseBurst(
+export function scheduleNoiseBurst(
   ctx: AudioContext,
   destination: AudioNode,
   params: NoiseBurstParams,
@@ -907,34 +907,17 @@ export function synthesizeSfx(
     }
 
     case 'jukebox_riff': {
-      // 15. 5-note 1950s doo-wop riff C4-E4-G4-A4-G4 (520ms)
-      const riff: ReadonlyArray<{ freq: number; offset: number; dur: number }> = [
-        { freq: 261.63, offset: 0.0, dur: 0.085 },
-        { freq: 329.63, offset: 0.095, dur: 0.085 },
-        { freq: 392.0, offset: 0.190, dur: 0.085 },
-        { freq: 440.0, offset: 0.285, dur: 0.085 },
-        { freq: 392.0, offset: 0.380, dur: 0.140 },
-      ];
-      for (const n of riff) {
+      // Coin drop and a soft needle click. The music sequencer plays the record.
+      for (const [offset, pitch] of [[0, 1760], [.046, 2349]] as const) {
         scheduleToneVoice(ctx, destination, {
-          type: 'sawtooth',
-          freqStart: n.freq,
-          startTime: t0 + n.offset,
-          endTime: t0 + n.offset + n.dur,
-          attackSec: 0.006,
-          peakGain: g(0.24),
-          filter: { type: 'lowpass', frequency: 1600, q: 1.5 },
-        });
-        scheduleToneVoice(ctx, destination, {
-          type: 'triangle',
-          freqStart: n.freq,
-          startTime: t0 + n.offset,
-          endTime: t0 + n.offset + n.dur,
-          attackSec: 0.006,
-          peakGain: g(0.12),
-          filter: { type: 'lowpass', frequency: 1600, q: 1.5 },
+          type: 'sine', freqStart: pitch, startTime: t0 + offset, endTime: t0 + offset + .10,
+          attackSec: .002, peakGain: g(.073),
         });
       }
+      scheduleNoiseBurst(ctx, destination, {
+        startTime: t0 + .08, endTime: t0 + .217, attackSec: .003, peakGain: g(.121),
+        filterType: 'bandpass', freqStart: 1650, freqEnd: 460, q: .8,
+      });
       break;
     }
 

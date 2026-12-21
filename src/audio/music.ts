@@ -2,6 +2,7 @@ import type { VenueId } from '../types';
 // 1950s Soda-Fountain Swing-Diner BGM Lookahead Sequencer (Procedural Web Audio API).
 // 8-bar C6-Am7-Dm7-G7 walking upright bass, 62% swung brushed snare/ride, and vibraphone/EP comping.
 
+import { JukeboxDeck, playRecordStep, type JukeboxSong } from './jukebox';
 import type { BgmPhase } from '../types/audio';
 import {
   bindAutoDisconnect,
@@ -78,6 +79,9 @@ export class SwingBgmSequencer {
   private timerId: ReturnType<typeof globalThis.setInterval> | null = null;
   private nextNoteTime = 0;
   private currentStep = 0;
+  private readonly deck = new JukeboxDeck();
+  private record: JukeboxSong | null = null;
+  private recordStep = 0;
   private duckHoldUntilSec = 0;
   private duckLevel = 1;
   private rushMix = 0;
@@ -97,9 +101,24 @@ export class SwingBgmSequencer {
       return;
     }
     this.phase = phase;
+    if (phase === 'menu') this.clearJukebox();
     if (phase === 'paused') {
       this.stop();
     }
+  }
+
+  public clearJukebox(): void {
+    this.record = null;
+  }
+
+  public playJukebox(): void {
+    if (!this.isRunning() || this.phase === 'menu') return;
+    this.record = this.deck.next();
+    this.recordStep = 0;
+    // Give the coin time to land, then start on a fresh downbeat. Only one
+    // record can be active, even at 1.5x speed with the shortest cooldown.
+    this.nextNoteTime = safeCurrentTime(this.ctx) + .13;
+    this.currentStep = 0;
   }
 
   public getPhase(): BgmPhase {
@@ -199,19 +218,21 @@ export class SwingBgmSequencer {
       const horizon = now + BGM_SCHEDULE_AHEAD_SEC;
 
       while (this.nextNoteTime < horizon && stepsScheduled < BGM_MAX_STEPS_PER_TICK) {
-        const beatSec = 60 / this.getCurrentBpm();
+        const record = this.record;
+        const beatSec = 60 / (record?.bpm ?? this.getCurrentBpm());
         const stepTime = Math.max(now, this.nextNoteTime);
-        const stepToPlay = this.currentStep;
-
-        const isEvenStep = stepToPlay % 2 === 0;
-        const stepDelta = isEvenStep
-          ? beatSec * BGM_SWING_RATIO
-          : beatSec * (1 - BGM_SWING_RATIO);
-        this.nextNoteTime += stepDelta;
-        this.currentStep = (stepToPlay + 1) % TOTAL_STEPS;
+        const step = record ? this.recordStep : this.currentStep;
+        const swing = record?.swing ?? BGM_SWING_RATIO;
+        this.nextNoteTime += beatSec * (step % 2 ? 1 - swing : swing);
         stepsScheduled += 1;
 
-        this.scheduleStep(stepToPlay, stepTime, beatSec);
+        if (record) {
+          if (++this.recordStep === record.melody.length) this.record = null;
+          playRecordStep(this.ctx, this.duckGain, record, step, stepTime);
+        } else {
+          this.currentStep = (step + 1) % TOTAL_STEPS;
+          this.scheduleStep(step, stepTime, beatSec);
+        }
       }
     } catch {
       // Never allow transient Web Audio errors to escape setInterval
