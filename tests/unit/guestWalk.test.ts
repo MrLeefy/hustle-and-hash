@@ -95,16 +95,18 @@ describe('Escorting each guest through the aisle', () => {
     expect(next.waitress.pos).toEqual(state.waitress.pos);
   });
 
-  it('yields to service or a floor tap and keeps the reserved booth', () => {
+  it('finishes the escort before a later service or floor tap', () => {
     const state = shift();
     const partyId = state.waitingQueueIds[0];
     const next = stepSimulation(dispatchAction(state, { type: 'SEAT_PARTY', partyId, tableId: 'table_2' }), .4);
     for (const command of [{ type: 'TAP_COFFEE_STATION' }, { type: 'TAP_FLOOR', pos: { x: 320, y: 460 } }] as const) {
       const acted = dispatchAction(next, command);
-      expect(acted.waitress.escortId).toBeUndefined();
-      const done = stepSimulation(acted, 4);
+      expect(acted.waitress.escortId).toBe(partyId);
+      expect(acted.waitress.queue).toHaveLength(1);
+      const done = stepSimulation(acted, 6);
+      expect(done.waitress.escortId).toBeUndefined();
       expect(done.tables[1].occupiedByPartyId).toBe(partyId);
-      expect(done.parties.find(p => p.id === partyId)?.state).toBe('READING_MENU');
+      expect(done.parties.find(p => p.id === partyId)?.state).toBe('READY_TO_ORDER');
       if (command.type === 'TAP_FLOOR') expect(done.waitress.pos).toEqual(command.pos);
       else expect(done.waitress.hands).toEqual([{ kind: 'COFFEE_CUP' }]);
     }

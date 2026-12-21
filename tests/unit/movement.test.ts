@@ -114,57 +114,73 @@ describe('Walking between tables', () => {
     expect(s.parties[0].walk).toBeUndefined();
   });
 
-  it('diverts a bin trip to a second dirty booth without losing dishes or resuming the stale route', () => {
+  it('finishes a full bin trip before collecting the next dirty booth', () => {
     const s = shift();
     Object.assign(s.tables[0], { cleanState: 'dirty', dirtyDishCount: 2 });
-    s.waitress.hands.push({ kind: 'DIRTY_DISHES', tableId: 'table_2', dishCount: 3 });
+    s.waitress.hands.push({ kind: 'DIRTY_DISHES', tableId: 'table_2', dishCount: 3 },
+      { kind: 'DIRTY_DISHES', tableId: 'table_3', dishCount: 2 });
     const walking = stepSimulation(dispatchAction(s, { type: 'TAP_DISH_BIN' }), .22);
     expect(walking.waitress.currentTask?.actionType).toBe('DROP_DISH_BIN');
-    const detour = dispatchAction(walking, { type: 'TAP_TABLE', tableId: 'table_1' });
+    const planned = dispatchAction(walking, { type: 'TAP_TABLE', tableId: 'table_1' });
     expect(walking.waitress.currentTask?.actionType).toBe('DROP_DISH_BIN');
-    expect(detour.waitress.currentTask?.targetId).toBe('table_1');
-    expect(detour.waitress.queue).toEqual([]);
-    const bus = stepSimulation(detour, 4);
-    expect(bus.waitress.hands.map(h => h.kind)).toEqual(['DIRTY_DISHES', 'DIRTY_DISHES']);
+    expect(planned.waitress.currentTask?.targetId).toBe('dish_bin');
+    expect(planned.waitress.queue.map(q => q.targetId)).toEqual(['table_1']);
+    const bus = stepSimulation(planned, 6);
+    expect(bus.pendingEvents.findIndex(e => e.type === 'DISHES_BINNED')).toBeGreaterThanOrEqual(0);
+    expect(bus.pendingEvents.findIndex(e => e.type === 'DISHES_CLEARED')).toBeGreaterThan(
+      bus.pendingEvents.findIndex(e => e.type === 'DISHES_BINNED'));
+    expect(bus.waitress.hands).toMatchObject([{kind: 'DIRTY_DISHES', tableId: 'table_1'}]);
     expect(bus.tables[0].cleanState).toBe('clean');
     expect(stepSimulation(dispatchAction(bus, { type: 'TAP_DISH_BIN' }), 5).waitress.hands).toEqual([]);
   });
 
-  it('keeps a linked pickup, redirects on a floor tap and ignores a stale pass slot', () => {
+  it('keeps a linked pickup before a floor tap and ignores a stale pass slot', () => {
     const walk = stepSimulation(dispatchAction(shift(), { type: 'TAP_COFFEE_STATION' }), .15);
     expect(walk.waitress.currentTask?.actionType).toBe('PICK_UP_COFFEE');
     const rejected = dispatchAction(walk, { type: 'TAP_PASS_SLOT', slotIndex: 0 });
     expect(rejected.waitress.currentTask).toEqual(walk.waitress.currentTask);
     const redirect = dispatchAction(walk, { type: 'TAP_FLOOR', pos: { x: 730, y: 290 } });
-    expect(redirect.waitress.currentTask?.actionType).toBe('WALK_TO');
-    expect(stepSimulation(redirect, 3).waitress.pos).toEqual({ x: 730, y: 290 });
+    expect(redirect.waitress.currentTask).toEqual(walk.waitress.currentTask);
+    expect(redirect.waitress.queue[0].actionType).toBe('WALK_TO');
+    const after = stepSimulation(redirect, 4);
+    expect(after.waitress.pos).toEqual({ x: 730, y: 290 });
+    expect(after.waitress.hands).toEqual([{kind:'COFFEE_CUP'}]);
   });
 
-  it('redirects the current walk and stops on the exact new floor point', () => {
+  it('visits both floor points in tap order', () => {
     const before = shift();
     let s = stepSimulation(walk(before, 730, 290), .15);
     expect(s.waitress.pos).not.toEqual(before.waitress.pos);
     expect(s.waitress.animState).toBe('walk');
     s = walk(s, 659, 515);
-    expect(s.waitress.queue).toHaveLength(0);
-    expect(s.waitress.currentTask?.targetPos).toEqual({ x: 659, y: 515 });
-    s = stepSimulation(s, 1);
+    expect(s.waitress.queue).toHaveLength(1);
+    expect(s.waitress.currentTask?.targetPos).toEqual({ x: 730, y: 290 });
+    expect(s.waitress.queue[0].targetPos).toEqual({ x: 659, y: 515 });
+    for (let i = 0; i < 150 && s.waitress.currentTask; i++) s = stepSimulation(s, .02);
+    expect(s.waitress.pos).toEqual({x: 730, y: 290});
+    s = stepSimulation(s, 3);
     expect(s.waitress.pos).toEqual({ x: 659, y: 515 });
     expect(s.waitress.currentTask).toBeNull();
     expect(s.waitress.animState).toBe('idle');
     expect(s.score).toBe(before.score);
   });
 
-  it('keeps service tasks, replaces stale walks and prioritizes service', () => {
+  it('keeps interleaved service and walk commands until explicitly canceled', () => {
     const s = walk(shift(), 940, 269);
     const serving = dispatchAction(s, { type: 'TAP_PODIUM' });
-    expect(serving.waitress.currentTask?.actionType).toBe('PICK_UP_MENU');
+    expect(serving.waitress.currentTask?.actionType).toBe('WALK_TO');
     const waiting = walk(walk(serving, 650, 450), 625, 369);
     expect(waiting.waitress.currentTask).toEqual(serving.waitress.currentTask);
-    expect(waiting.waitress.queue).toHaveLength(1);
-    expect(waiting.waitress.queue[0].targetPos).toEqual({ x: 625, y: 369 });
+    expect(waiting.waitress.queue).toHaveLength(3);
+    expect(waiting.waitress.queue[2].targetPos).toEqual({ x: 625, y: 369 });
     const next = dispatchAction(waiting, { type: 'TAP_COFFEE_STATION' });
-    expect(next.waitress.queue.map(q => q.actionType)).toEqual(['PICK_UP_COFFEE']);
+    expect(next.waitress.queue.map(q => q.actionType)).toEqual([
+      'PICK_UP_MENU', 'WALK_TO', 'WALK_TO', 'PICK_UP_COFFEE',
+    ]);
+    const revised = dispatchAction(next, { type: 'CANCEL_QUEUE_INDEX', index: 1 });
+    expect(revised.waitress.currentTask).toEqual(serving.waitress.currentTask);
+    expect(revised.waitress.queue.map(q => q.targetId)).toEqual(['podium','floor','coffee']);
+    expect(revised.waitress.queue[1].targetPos).toEqual({ x: 625, y: 369 });
   });
 
   it('ignores invalid coordinates and paused taps, and stops at the room boundary', () => {
@@ -180,7 +196,7 @@ describe('Walking between tables', () => {
     const partyId = s.parties[0].id;
     s = dispatchAction(s, { type: 'SEAT_PARTY', partyId, tableId: 'table_1' });
     s = walk(s, 320, 244);
-    for (let i = 0; i < 70; i++) {
+    for (let i = 0; i < 150; i++) {
       s = stepSimulation(s, .04);
       const { x, y } = s.waitress.pos;
       expect(Math.abs(x - 485) < 54 && Math.abs(y - 360) < 42).toBe(false);

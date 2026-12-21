@@ -26,7 +26,7 @@ import {
   VENUE_LAYOUTS,
   getUpgradeTierEffect,
 } from '../data';
-import { TIMER_EPS } from './rng';
+import { allocateId, TIMER_EPS } from './rng';
 import {
   cleanSpill,
   isStationDisabled,
@@ -314,7 +314,7 @@ function isTaskValid(state: GameState, task: QueuedAction, isCurrent: boolean): 
       return state.stations.jukebox.unlocked && !isStationDisabled(state, 'jukebox');
     case 'INTERACT_TABLE': {
       const table = state.tables.find((t) => t.id === task.targetId);
-      if (!table) return false;
+      if (!table || (task.readyMealPartyId && table.occupiedByPartyId !== task.readyMealPartyId)) return false;
       // Only prune wrecked tables if unoccupied (still allow rescuing Baron Von Crumb while seated!)
       if (table.wreckedTimer > 0 && table.occupiedByPartyId === null) return false;
       if (table.occupiedByPartyId === null && table.cleanState === 'clean') return false;
@@ -392,27 +392,175 @@ export function assignCurrentTaskWithPath(state: GameState, task: QueuedAction):
   const obstacles = buildVenueObstacles(state);
   const pip = state.waitress;
   pip.escortId = undefined;
-  pip.waypoints = computePath(pip.pos, task.targetPos, layout.walkableBounds, obstacles);
+  // Resolve the side when the job starts, after all earlier stops. Queued
+  // badge coordinates remain stable even if the player cancels a stop.
+  const tableId = task.actionType === 'SHIELD_ROCKET'
+    ? state.hazards.rocketWarnings.find(w => w.id === task.targetId)?.tableId
+    : task.targetId;
+  const booth = obstacles.find(o => o.kind === 'table' && o.id === tableId);
+  pip.waypoints = computePath(pip.pos, task.targetPos, layout.walkableBounds, obstacles, booth);
   const end = pip.waypoints.at(-1);
   // A tap on solid scenery stops on the nearest accessible edge.
   pip.currentTask = end ? { ...task, targetPos: { ...end } } : null;
 }
 
-/** A floor destination is replaceable. A tap never discards outstanding
- * orders, never spends an action ID, and never leaves Pip inside a booth. */
-export function walkToFloor(state: GameState, point: Vec2): void {
-  const pip = state.waitress;
+/** A walk takes its place in the same queue as every other stop. */
+export function walkToFloor(state: GameState, point: Vec2, tableId?: string): void {
   const bounds = VENUE_LAYOUTS[state.venueId].walkableBounds;
-  const destination = escapeFromObstacles(point, bounds, buildVenueObstacles(state));
-  const task: QueuedAction = {
-    id: 'walk', actionType: 'WALK_TO', targetId: 'floor', targetPos: destination,
+  enqueueWaitressTask(state, {
+    id: allocateId(state, 'act'), actionType: 'WALK_TO', targetId: tableId ?? 'floor',
+    targetPos: escapeFromObstacles(point, bounds, buildVenueObstacles(state)),
+  });
+}
+
+export function makePlatePickup(state: GameState, slotIndex: number): QueuedAction {
+  const slot = state.kitchen.passSlots[slotIndex];
+  return {
+    id: allocateId(state, 'act'),
+    actionType: 'PICK_UP_COOKED_DISH',
+    targetId: 'pass_' + slotIndex,
+    targetPos: { x: slot.pos.x, y: VENUE_LAYOUTS[state.venueId].stations.passServiceY },
+    slotIndex,
   };
-  pip.queue = pip.queue.filter(item => item.actionType !== 'WALK_TO');
-  if (pip.currentTask?.actionType === 'WALK_TO' || (!pip.currentTask && !pip.queue.length && !pip.taskTimer)) {
-    assignCurrentTaskWithPath(state, task);
-  } else if (pip.queue.length < MAX_WAITRESS_ACTION_QUEUE) {
-    pip.queue.push(task);
+}
+
+// Do the final capacity check only when a stop becomes current. Earlier
+// jobs may free hands, get canceled or fail. Checks themselves are hand-free.
+function rejectFullPickup(state: GameState, task: QueuedAction): boolean {
+  const pip = state.waitress;
+  if (hasFreeHand(pip)) return false;
+  switch (task.actionType) {
+    case 'PICK_UP_COOKED_DISH':
+      if (pip.hands.some(h => h.kind === 'ORDER_TICKET')) return false;
+      break;
+    case 'PICK_UP_COFFEE':
+    case 'PICK_UP_MENU':
+    case 'PICK_UP_SNACK':
+      break;
+    case 'INTERACT_TABLE': {
+      const goal = collectionGoal(state, task);
+      if (!goal) return false;
+      // Always collect a check, even when the optional bus has to wait.
+      if (task.doubleTapBus && state.tables.some(t => t.id === task.targetId && t.occupiedByPartyId)) return false;
+      if (goal === 'DROP_ORDER_WHEEL' && pip.hands.some(h => h.kind === 'COFFEE_CUP')) return false;
+      break;
+    }
+    default:
+      return false;
   }
+  state.pendingEvents.push({
+    type: 'ACTION_REJECTED', reason: 'hands_full', targetId: task.targetId,
+    pos: { ...task.targetPos }, message: 'Pip’s hands are full!',
+  });
+  return true;
+}
+
+// Only combine work with an explicitly requested destination. A coffee
+// delivery, snack, or check can't be treated as another order ticket.
+type PlannedItem = { kind: CarryItem['kind']; tableId?: string };
+
+function collectionGoal(state: GameState, task: QueuedAction, hands: PlannedItem[] = state.waitress.hands) {
+  if (task.actionType !== 'INTERACT_TABLE') return null;
+  const table = state.tables.find(t => t.id === task.targetId);
+  if (!table || table.wreckedTimer > 0) return null;
+  if (!table.occupiedByPartyId) return table.cleanState === 'dirty' ? 'DROP_DISH_BIN' : null;
+  const party = state.parties.find(p => p.id === table.occupiedByPartyId);
+  if (task.doubleTapBus && party?.state === 'READY_FOR_CHECK') return 'DROP_DISH_BIN';
+  if (party?.state !== 'READY_TO_ORDER' || CUSTOMER_ARCHETYPES[party.archetype].coffeeOnly) return null;
+  if (party.snackRequested && !party.snackServed && hands.some(h => h.kind === 'SNACK_PLATE')) return null;
+  return 'DROP_ORDER_WHEEL';
+}
+
+// Forecast only on a tap. These reservations decide where an extra pickup
+// fits, never whether to discard it. Live hands are checked at job start.
+function reserveStop(state: GameState, stop: QueuedAction, hands: PlannedItem[]): void {
+  const take = (kind: PlannedItem['kind'], tableId?: string) => {
+    if (hands.length < state.waitress.maxHands) hands.push({ kind, tableId });
+  };
+  const release = (kind: PlannedItem['kind'], all = false, tableId?: string) => {
+    for (let i = hands.length - 1; i >= 0; i--) {
+      if (hands[i].kind !== kind || (tableId && hands[i].tableId !== tableId)) continue;
+      hands.splice(i, 1);
+      if (!all) return;
+    }
+  };
+
+  switch (stop.actionType) {
+    case 'DROP_ORDER_WHEEL': return release('ORDER_TICKET', true);
+    case 'DROP_DISH_BIN':
+      if (hands.some(h => h.kind === 'DIRTY_DISHES')) return release('DIRTY_DISHES', true);
+      release('COFFEE_CUP', true);
+      release('SNACK_PLATE', true);
+      return release('MENU', true);
+    case 'PICK_UP_COFFEE': return take('COFFEE_CUP');
+    case 'PICK_UP_MENU': return take('MENU');
+    case 'PICK_UP_SNACK': return take('SNACK_PLATE');
+    case 'DELIVER_MENU': return release('MENU');
+    case 'PICK_UP_COOKED_DISH': {
+      const slot = state.kitchen.passSlots[stop.slotIndex ?? -1];
+      if (!slot?.tableId) return;
+      release('ORDER_TICKET', true);
+      const guests = state.parties.find(p => p.id === slot.partyId)?.members;
+      const ready = guests?.filter(m => m.meal === 'ordered' && m.cookUntilSec === undefined).length ?? 1;
+      for (let n = 0; n < ready; n += 3) take('COOKED_DISH', slot.tableId);
+      return;
+    }
+    case 'INTERACT_TABLE': {
+      const table = state.tables.find(t => t.id === stop.targetId);
+      if (!table) return;
+      const goal = collectionGoal(state, stop, hands);
+      if (goal === 'DROP_DISH_BIN') return take('DIRTY_DISHES', table.id);
+      const party = state.parties.find(p => p.id === table.occupiedByPartyId);
+      if (!party || party.state === 'READY_FOR_CHECK') return;
+      if (party.state === 'WAITING_FOR_FOOD' &&
+          hands.some(h => h.kind === 'COOKED_DISH' && h.tableId === table.id)) {
+        return release('COOKED_DISH', true, table.id);
+      }
+      if (goal === 'DROP_ORDER_WHEEL' && hands.length < state.waitress.maxHands) {
+        return take('ORDER_TICKET', table.id);
+      }
+      if (party.snackRequested && !party.snackServed && hands.some(h => h.kind === 'SNACK_PLATE')) {
+        return release('SNACK_PLATE');
+      }
+      release('COFFEE_CUP');
+      if (party.members && party.state === 'READY_TO_ORDER' && CUSTOMER_ARCHETYPES[party.archetype].coffeeOnly) {
+        take('ORDER_TICKET', table.id);
+      }
+    }
+  }
+}
+
+function addToCollectionTrip(state: GameState, task: QueuedAction): boolean {
+  if (task.actionType !== 'INTERACT_TABLE') return false;
+  const pip = state.waitress;
+  const stops = pip.currentTask ? [pip.currentTask, ...pip.queue] : pip.queue;
+  const hands: PlannedItem[] = [...pip.hands];
+  const drop = stops.findIndex(stop => {
+    if (stop.actionType === 'DROP_DISH_BIN' || stop.actionType === 'DROP_ORDER_WHEEL') {
+      const cargo = stop.actionType === 'DROP_DISH_BIN' ? 'DIRTY_DISHES' : 'ORDER_TICKET';
+      if (collectionGoal(state, task, hands) === stop.actionType &&
+          hands.some(h => h.kind === cargo) && hands.length < pip.maxHands) return true;
+    }
+    reserveStop(state, stop, hands);
+    return false;
+  });
+  if (drop < 0) return false;
+  if (hands.some(h => h.tableId === task.targetId)) return true;
+
+  if (drop === 0 && pip.currentTask) {
+    // Already en route. Keep the station and every later stop, and replan
+    // the path to the station from the new booth when that leg begins.
+    const destination = pip.currentTask;
+    assignCurrentTaskWithPath(state, task);
+    if (!pip.currentTask) {
+      assignCurrentTaskWithPath(state, destination);
+      return false;
+    }
+    pip.queue.unshift(destination);
+  } else {
+    pip.queue.splice(drop - (pip.currentTask ? 1 : 0), 0, task);
+  }
+  return true;
 }
 
 /**
@@ -421,12 +569,11 @@ export function walkToFloor(state: GameState, point: Vec2): void {
  */
 export function enqueueWaitressTask(state: GameState, task: QueuedAction): boolean {
   const waitress = state.waitress;
-  // Service taps take priority over walking to an unused patch of floor.
-  if (waitress.currentTask?.actionType === 'WALK_TO') clearCurrentTaskSafely(state);
-  if (waitress.queue.some(q => q.actionType === 'WALK_TO')) {
-    waitress.queue = waitress.queue.filter(q => q.actionType !== 'WALK_TO');
+  if (waitress.escortId && !state.parties.some(p => p.id === waitress.escortId && p.state === 'WALKING_TO_TABLE')) {
+    waitress.escortId = undefined;
   }
-  if (waitress.currentTask === null && waitress.queue.length === 0 && waitress.taskTimer <= 0) {
+  if (!waitress.escortId && waitress.currentTask === null && waitress.queue.length === 0 && waitress.taskTimer <= 0) {
+    if (rejectFullPickup(state, task)) return false;
     assignCurrentTaskWithPath(state, task);
     return true;
   }
@@ -440,7 +587,7 @@ export function enqueueWaitressTask(state: GameState, task: QueuedAction): boole
     });
     return false;
   }
-  waitress.queue.push(task);
+  if (!addToCollectionTrip(state, task)) waitress.queue.push(task);
   return true;
 }
 
@@ -468,9 +615,13 @@ function executeArrivedTask(state: GameState, task: QueuedAction): void {
     case 'DELIVER_DRINK_OR_DESSERT':
     case 'PICK_UP_CHECK':
     case 'CLEAR_DISHES':
-    case 'DELIVER_SOOTHING_COFFEE':
+    case 'DELIVER_SOOTHING_COFFEE': {
+      const table = state.tables.find(t => t.id === task.targetId);
+      const pip = state.waitress;
+      if (table) pip.facing = computeFacingDir(table.pos.x - pip.pos.x, table.pos.y - pip.pos.y, pip.facing);
       interactWithTable(state, task.targetId, Boolean(task.doubleTapBus));
       break;
+    }
 
     case 'DROP_ORDER_WHEEL':
       dropTicketsOnOrderWheel(state);
@@ -569,12 +720,26 @@ export function stepWaitress(state: GameState, dt: number): void {
     }
   }
 
+  // Finish guiding the group before starting a later tap.
+  if (!waitress.currentTask && waitress.escortId && stepEscort(state, dt)) return;
+
   // 3. Pop next queued task when idle
   if (waitress.currentTask === null) {
     while (waitress.queue.length > 0) {
       const nextTask = waitress.queue.shift()!;
-      if (!isTaskValid(state, nextTask, true)) {
+      if (!isTaskValid(state, nextTask, true) || rejectFullPickup(state, nextTask)) {
         continue;
+      }
+      if (nextTask.readyMealPartyId && !waitress.hands.length) {
+        const ready = state.kitchen.passSlots.find(slot => slot.dishId &&
+          slot.partyId === nextTask.readyMealPartyId && slot.tableId === nextTask.targetId);
+        if (!ready) continue;
+        // Reuse the queue space just freed. Never fetch a second portion
+        // for the same tap if a pickup fails or is canceled.
+        delete nextTask.readyMealPartyId;
+        waitress.queue.unshift(nextTask);
+        assignCurrentTaskWithPath(state, makePlatePickup(state, ready.slotIndex));
+        break;
       }
       // Refresh live waiting-line Y for DELIVER_MENU in case queue compacted
       if (nextTask.actionType === 'DELIVER_MENU') {
@@ -597,9 +762,6 @@ export function stepWaitress(state: GameState, dt: number): void {
   }
 
   if (waitress.currentTask === null) {
-    if (waitress.escortId && stepEscort(state, dt)) {
-      return;
-    }
     waitress.waypoints = [];
     waitress.vel = { x: 0, y: 0 };
     waitress.isVaulting = false;
@@ -621,14 +783,15 @@ export function stepWaitress(state: GameState, dt: number): void {
       if (Math.abs(nextY - waitress.currentTask.targetPos.y) > 4) {
         waitress.currentTask.targetPos = { x: layout.stations.queueServiceX, y: nextY };
         assignCurrentTaskWithPath(state, waitress.currentTask);
-    if (!waitress.currentTask) return;
+        if (!waitress.currentTask) return;
       }
     }
   }
 
   // 5. Check immediate arrival before stepping
   const arrivalRadius = waitress.currentTask.actionType === 'WALK_TO' ? .15
-    : waitress.currentTask.actionType === 'CLEAN_SPILL' ? 6 : WAITRESS_INTERACT_RADIUS;
+    : waitress.currentTask.actionType === 'CLEAN_SPILL' ? 6
+    : state.tables.some(t => t.id === waitress.currentTask?.targetId) ? 15 : WAITRESS_INTERACT_RADIUS;
   const distToGoal = Math.hypot(
     waitress.currentTask.targetPos.x - waitress.pos.x,
     waitress.currentTask.targetPos.y - waitress.pos.y,

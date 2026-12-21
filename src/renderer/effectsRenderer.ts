@@ -1584,6 +1584,45 @@ function traceHeartPath(
   ctx.closePath();
 }
 
+/** A fixed dining symbol, distinct from a request for a particular meal. */
+function drawEatingUtensils(ctx: CanvasRenderingContext2D): void {
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = INK_PRIMARY;
+  ctx.fillStyle = INK_PRIMARY;
+  // Three tines separated all the way down to the fork's shoulder.
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  for (const x of [-10, -6, -2]) {
+    ctx.moveTo(x, -10);
+    ctx.lineTo(x, -4);
+  }
+  ctx.moveTo(-10, -4);
+  ctx.quadraticCurveTo(-6, 1, -2, -4);
+  ctx.stroke();
+  ctx.lineWidth = 3.6;
+  ctx.beginPath();
+  ctx.moveTo(-6, -2);
+  ctx.lineTo(-6, 9);
+  ctx.moveTo(8, 1);
+  ctx.lineTo(8, 9);
+  ctx.stroke();
+  // Rounded table knife with a bright edge.
+  ctx.beginPath();
+  ctx.moveTo(9.8, 2);
+  ctx.lineTo(9.8, -9);
+  ctx.quadraticCurveTo(9, -13, 5, -8);
+  ctx.quadraticCurveTo(2, -4, 2, 1);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#BDE6EB';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(7, -7);
+  ctx.quadraticCurveTo(5, -4, 5, -1);
+  ctx.stroke();
+}
+
 const HEART_VISIBLE_SEATED_STATES: ReadonlySet<PartyState> = new Set<PartyState>([
   'READING_MENU',
   'READY_TO_ORDER',
@@ -2031,18 +2070,8 @@ export function drawSpeechBubbles(
           try {
             ctx.translate(pos.x, pos.y);
             ctx.scale(pop, pop);
-            drawBubbleShell(ctx, 0, 0, 34, 26, { fill: '#FFFDF7' });
-            if (!sprite(ctx, 'service', 8, 0, 0, 24)) {
-              // Crossed fork & knife icon
-              ctx.strokeStyle = INK_PRIMARY;
-              ctx.lineWidth = 2;
-              ctx.beginPath();
-              ctx.moveTo(-7, 6);
-              ctx.lineTo(7, -6);
-              ctx.moveTo(7, 6);
-              ctx.lineTo(-7, -6);
-              ctx.stroke();
-            }
+            drawBubbleShell(ctx, 0, 0, 38, 32, { fill: '#FFFDF7' });
+            drawEatingUtensils(ctx);
           } finally {
             ctx.restore();
           }

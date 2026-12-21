@@ -878,7 +878,7 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     expect(consumeEvents(sBossInc).events.some((e) => e.type === 'BOSS_ATTACK_HIT')).toBe(true);
   });
 
-  it('preempts routine tasks on TAP_ROCKET_WARNING during Gus chat and active cross-diner DROP_ORDER_WHEEL while enforcing MAX_WAITRESS_ACTION_QUEUE', () => {
+  it('preserves routine tasks ahead of TAP_ROCKET_WARNING during Gus chat and active cross-diner DROP_ORDER_WHEEL while enforcing MAX_WAITRESS_ACTION_QUEUE', () => {
     // 1. moonbase_malt_1 Gus Gobble 1.5s chat taskTimer + queued DROP_ORDER_WHEEL + TAP_ROCKET_WARNING at t=22s
     let sGus = makeState('moonbase_malt_1', { seed: 1023 });
     sGus.nextWaveIndex = sGus.totalPlannedParties;
@@ -905,11 +905,11 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     const wGus = spawnRocketWarning(sGus, 'table_3')!;
     sGus = consumeEvents(sGus).state;
 
-    // Tap rocket warning -> jumps ahead of DROP_ORDER_WHEEL without dropping it!
+    // A warning tapped after the order wheel stays behind it.
     sGus = dispatchAction(sGus, { type: 'TAP_ROCKET_WARNING', rocketId: wGus.id });
-    expect(sGus.waitress.queue.map((q) => q.actionType)).toEqual(['SHIELD_ROCKET', 'DROP_ORDER_WHEEL']);
+    expect(sGus.waitress.queue.map((q) => q.actionType)).toEqual(['DROP_ORDER_WHEEL', 'SHIELD_ROCKET']);
 
-    // Step across full 4.5s window -> table_3 shielded cleanly with ZERO ROCKET_HIT, AND ticket dropped afterward!
+    // The ticket must post first, then Pip reaches the nearest side of the booth.
     sGus = stepSimulation(sGus, ROCKET_WARNING_DURATION_SEC + 0.5);
     const gusEvs = consumeEvents(sGus).events;
     expect(gusEvs.some((e) => e.type === 'ROCKET_SHIELDED' && e.tableId === 'table_3' && !e.byHelper)).toBe(true);
@@ -940,13 +940,13 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     const wCross = spawnRocketWarning(sCross, 'table_3')!;
     sCross = consumeEvents(sCross).state;
 
-    // Tap rocket warning -> preempts mid-walk DROP_ORDER_WHEEL onto queue[0] and starts SHIELD_ROCKET immediately!
+    // A warning cannot cut in front of a walk already in progress.
+    const orderTrip = sCross.waitress.currentTask;
     sCross = dispatchAction(sCross, { type: 'TAP_ROCKET_WARNING', rocketId: wCross.id });
-    expect(sCross.waitress.currentTask?.actionType).toBe('SHIELD_ROCKET');
-    expect(sCross.waitress.currentTask?.targetId).toBe(wCross.id);
-    expect(sCross.waitress.queue.map((q) => q.actionType)).toEqual(['DROP_ORDER_WHEEL']);
+    expect(sCross.waitress.currentTask).toEqual(orderTrip);
+    expect(sCross.waitress.queue).toMatchObject([{ actionType: 'SHIELD_ROCKET', targetId: wCross.id }]);
 
-    // Shield completes cleanly BEFORE 4.5s and Pip still resumes DROP_ORDER_WHEEL afterward!
+    // Reach both stations before the rocket lands.
     sCross = stepSimulation(sCross, ROCKET_WARNING_DURATION_SEC + 0.5);
     const crossEvs = consumeEvents(sCross).events;
     expect(crossEvs.some((e) => e.type === 'ROCKET_SHIELDED' && e.tableId === 'table_3' && !e.byHelper)).toBe(true);
@@ -957,7 +957,7 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
         sCross.kitchen.passSlots.some((slot) => slot.tableId === 'table_3' && slot.dishId !== null),
     ).toBe(true);
 
-    // 3. MAX_WAITRESS_ACTION_QUEUE cap enforcement (both active-walk preemption and busy-timer insertion)
+    // 3. MAX_WAITRESS_ACTION_QUEUE cap enforcement (both active walk and busy timer)
     let sFull = makeState('moonbase_malt_1', { seed: 1023 });
     sFull.nextWaveIndex = sFull.totalPlannedParties;
     sFull.nextSpillAtSec = 0;

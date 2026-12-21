@@ -1246,3 +1246,152 @@ describe('src/engine/pathfinding — Navigation, Fast Pip, Inventory, Queue & Sh
   });
 });
 
+
+describe('Flexible booth service and collection trips', () => {
+  function dirty(state: GameState, ...ids: number[]) {
+    for (const index of ids) Object.assign(state.tables[index], {cleanState:'dirty', dirtyDishCount:2});
+    return state;
+  }
+  const tap = (state: GameState, n: number) =>
+    dispatchAction(state, {type:'TAP_TABLE',tableId:state.tables[n].id});
+
+  it('uses the closest point on all four sides and corners without looping around', () => {
+    const s = dirty(makeState('hustle_hash_1'), 0);
+    const [{x1, x2, y1, y2}] = buildVenueObstacles(s);
+    const {x,y} = s.tables[0].pos;
+    for (const [a,b,u,v] of [
+      [x+14,245,x+14,y1], [x-9,460,x-9,y2], [320,y+10,x1,y+10],
+      [610,y-17,x2,y-17], [324,242,x1,y1], [625,455,x2,y2],
+    ]) {
+      s.waitress.pos = {x:a,y:b};
+      const planned = tap(s, 0);
+      expect(planned.waitress.waypoints).toEqual([{x:u,y:v}]);
+      const finished = stepSimulation(planned, 2);
+      expect(finished.tables[0].cleanState).toBe('clean');
+      expect(finished.waitress.hands[0]).toMatchObject({kind:'DIRTY_DISHES',tableId:'table_1'});
+    }
+  });
+
+  it('finds a reachable edge behind obstacles on every floor plan', () => {
+    for (const venue of ['hustle_hash','lagoon_luau','moonbase_malt']) {
+      for (const level of [1,6,11,21]) {
+        const s = makeState(venue + '_' + level);
+        const obstacles = buildVenueObstacles(s);
+        for (const [i, table] of s.tables.entries()) {
+          dirty(s, i);
+          for (const start of [s.stations.dishBin.servicePos, s.stations.coffee.servicePos, {x: 156,y: 652}]) {
+            s.waitress.pos = {...start};
+            const plan = tap(s, i).waitress;
+            const rect = obstacles[i];
+            let a = start;
+            expect(plan.waypoints.length).toBeGreaterThan(0);
+            for (const b of plan.waypoints) {
+              expect(hasLineOfSight(a,b,obstacles)).toBe(true);
+              a = b;
+            }
+            expect([rect.x1,rect.x2].includes(a.x) || [rect.y1,rect.y2].includes(a.y)).toBe(true);
+            expect(Math.abs(a.x - table.pos.x)).toBeLessThanOrEqual(rect.x2-table.pos.x);
+            expect(Math.abs(a.y - table.pos.y)).toBeLessThanOrEqual(rect.y2-table.pos.y);
+          }
+        }
+      }
+    }
+  });
+
+  it.each([false,true])('adds a second bottom booth before the same bin, already walking to bin = %s', moving => {
+    const s = dirty(makeState('hustle_hash_1'),2,3);
+    s.waitress.pos = {x:285,y:551};
+    let route = dispatchAction(tap(s,2),{type:'TAP_DISH_BIN'});
+    if (moving) {
+      route = stepSimulation(route,1.1);
+      expect(route.waitress.currentTask?.actionType).toBe('DROP_DISH_BIN');
+    }
+    route = dispatchAction(route,{type:'TAP_PODIUM'});
+    const original = [route.waitress.currentTask, ...route.waitress.queue].map(t => t!.id);
+    route = tap(route,3);
+    const stops = [route.waitress.currentTask!, ...route.waitress.queue];
+    expect(stops.map(t=>t.targetId)).toEqual([...(moving ? [] : ['table_3']), 'table_4', 'dish_bin', 'podium']);
+    expect(stops.filter(t=>t.targetId!=='table_4').map(t=>t.id)).toEqual(original);
+    const done = stepSimulation(route,12);
+    expect(done.pendingEvents.filter(e=>e.type==='DISHES_BINNED')).toMatchObject([{count:2}]);
+    expect(done.waitress.hands).toEqual([{kind:'MENU'}]);
+    expect(done.waitress.queue).toHaveLength(0);
+  });
+
+  it('reserves space for the first two pickups and keeps overflow behind the bin', () => {
+    const s = dirty(makeState('hustle_hash_1'),0,1,2);
+    let route = dispatchAction(tap(s,0),{type:'TAP_DISH_BIN'});
+    route = tap(tap(route,1),2);
+    expect(route.waitress.queue.map(t=>t.targetId)).toEqual(['table_2','dish_bin','table_3']);
+    const large = dirty(makeState('hustle_hash_1',{activeBoosts:['carry_four']}),0,1,2,3);
+    const batch = tap(tap(tap(dispatchAction(tap(large,0),{type:'TAP_DISH_BIN'}),1),2),3);
+    expect(batch.waitress.queue.map(t=>t.targetId)).toEqual(['table_2','table_3','table_4','dish_bin']);
+    expect(stepSimulation(batch,11).pendingEvents.filter(e=>e.type==='DISHES_BINNED')).toMatchObject([{count:4}]);
+  });
+
+  it('reserves the hands freed by an earlier drop, then collects two stacks on one trip', () => {
+    const s = dirty(makeState('hustle_hash_1'), 2, 3);
+    s.waitress.hands = [{ kind: 'MENU' }, { kind: 'COFFEE_CUP' }];
+    let route = dispatchAction(s, { type: 'TAP_DISH_BIN' });
+    route = dispatchAction(tap(route, 2), { type: 'TAP_DISH_BIN' });
+    route = tap(route, 3);
+    expect(route.waitress.queue.map(t => t.targetId)).toEqual(['table_3', 'table_4', 'dish_bin']);
+    const after = stepSimulation(route, 15);
+    expect(after.pendingEvents.filter(e => e.type === 'DISHES_BINNED')).toMatchObject([{ count: 2 }, { count: 2 }]);
+    expect(after.pendingEvents.some(e => e.type === 'ACTION_REJECTED' && e.reason === 'hands_full')).toBe(false);
+    expect(after.waitress.hands).toEqual([]);
+  });
+
+  it.each([false, true])('rechecks capacity when a queued pickup starts, canceled drop = %s', canceled => {
+    const s = makeState('hustle_hash_1');
+    s.waitress.hands = [{ kind: 'DIRTY_DISHES', tableId: 'table_1' }, { kind: 'MENU' }];
+    const walk = { type: 'TAP_FLOOR', pos: { x: 214, y: 421 } } as const;
+    let route = dispatchAction(dispatchAction(s, walk), { type: 'TAP_DISH_BIN' });
+    route = dispatchAction(route, { type: 'TAP_COFFEE_STATION' });
+    route = dispatchAction(route, walk);
+    if (canceled) route = dispatchAction(route, { type: 'CANCEL_QUEUE_INDEX', index: 0 });
+    expect(route.pendingEvents.some(e => e.type === 'ACTION_REJECTED')).toBe(false);
+    const after = stepSimulation(route, 16);
+    const full = after.pendingEvents.filter(e => e.type === 'ACTION_REJECTED' && e.reason === 'hands_full');
+    expect(full).toHaveLength(canceled ? 1 : 0);
+    expect(after.waitress.hands.map(h => h.kind)).toEqual(canceled ? ['DIRTY_DISHES', 'MENU'] : ['MENU', 'COFFEE_CUP']);
+    expect(after.waitress.pos).toEqual(walk.pos);
+    expect(after.waitress.queue).toHaveLength(0);
+  });
+
+  it('finishes the bin trip before fetching a queued booth’s ready meal', () => {
+    let s = stepSimulation(makeState('hustle_hash_1'), 5);
+    s = dispatchAction(s, { type: 'SEAT_PARTY', partyId: s.waitingQueueIds[0], tableId: 'table_1' });
+    s = stepSimulation(s, 7);
+    s = stepSimulation(dispatchAction(tap(s, 0), { type: 'TAP_ORDER_WHEEL' }), 22);
+    expect(s.kitchen.passSlots[0].dishId).not.toBeNull();
+    s = dirty(consumeEvents(s).state, 2, 3);
+    s = dispatchAction(tap(s, 2), { type: 'TAP_DISH_BIN' });
+    s = tap(tap(s, 0), 3);
+    expect(s.waitress.queue.map(t => t.targetId)).toEqual(['table_4', 'dish_bin', 'table_1']);
+    const after = stepSimulation(s, 15);
+    const events = after.pendingEvents.filter(e => e.type === 'DISHES_BINNED' || e.type === 'DISH_SERVED');
+    expect(events).toMatchObject([{ type: 'DISHES_BINNED', count: 2 }, { type: 'DISH_SERVED' }]);
+    expect(after.waitress.hands).toHaveLength(0);
+  });
+
+  it('collects another order before posting both tickets, keeping later errands', () => {
+    const s = stepSimulation(makeState('hustle_hash_1'), 5);
+    const first = s.parties[0];
+    s.waitingQueueIds = [];
+    s.parties = s.tables.slice(0,2).map((t,i) => {
+      t.occupiedByPartyId = 'test' + i;
+      return {...first,id:t.occupiedByPartyId,assignedTableId:t.id,state:'READY_TO_ORDER',queueSlot:null};
+    });
+    s.waitress.pos = {...s.tables[0].servicePos};
+    let route = dispatchAction(tap(s,0),{type:'TAP_ORDER_WHEEL'});
+    route = stepSimulation(route,.6);
+    expect(route.waitress.currentTask?.actionType).toBe('DROP_ORDER_WHEEL');
+    route = tap(dispatchAction(route,{type:'TAP_COFFEE_STATION'}),1);
+    expect(route.waitress.currentTask?.targetId).toBe('table_2');
+    expect(route.waitress.queue.map(t=>t.targetId)).toEqual(['order_wheel','coffee']);
+    const after = stepSimulation(route, 10);
+    expect(after.pendingEvents.filter(e=>e.type==='TICKETS_DROPPED')).toMatchObject([{count:2}]);
+    expect(after.waitress.hands).toMatchObject([{kind:'COFFEE_CUP'}]);
+  });
+});

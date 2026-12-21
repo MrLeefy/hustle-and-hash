@@ -673,8 +673,13 @@ describe('2. All 18 SFX cues, valid envelopes, cached noise buffer & zero leaks'
         ).toBe(true);
       }
 
-      // Advance past longest cue (650ms walkout_trombone + release margin)
-      ctx.advanceTime(1.0);
+      // The dinner bell has a second strike and a longer decay.
+      if (cue === 'cook_ready_bell') {
+        expect(newBufs).toHaveLength(2);
+        expect(newBufs[1].startedAt! - newBufs[0].startedAt!).toBeCloseTo(.202);
+        expect(Math.max(...newOscs.map(o => o.stoppedAt! - o.startedAt!))).toBeGreaterThan(1.5);
+      }
+      ctx.advanceTime(cue === 'cook_ready_bell' ? 2.4 : 1.0);
       expect(
         ctx.getLeakedTransientNodes(),
         `Cue '${cue}' must disconnect 100% of temporary nodes on onended`,

@@ -106,7 +106,7 @@ export function HowToPlayModal({ onClose, hat = 'none' }: HowToPlayModalProps) {
           </div>
           <div className="htp-tips-bar">
             <strong>Tap the floor to move Pip.</strong> Tap a numbered task to cancel it. Pinch or use Zoom for a closer look.
-            Tap a new destination to redirect Pip mid-walk. She keeps what she’s holding. Swipe the floor to pan. Tap Fit to see the whole room.<br />
+            Pip uses the nearest open side. On the way to the bin or order wheel, tap another dirty booth or ready order to add it if Pip has room. Other taps wait their turn. Swipe the floor to pan. Tap Fit to see the whole room.<br />
             Tap a spilled drink, dropped food or litter to clean it. After 6 seconds nearby guests start losing patience. Only puddles cause a 3-second fall. Grip shoes help Pip recover. Hired helpers clean all three. Clear the floor before closing.
           </div>
         </div>

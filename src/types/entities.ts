@@ -258,6 +258,8 @@ export interface QueuedAction {
   slotIndex?: number;
   /** True when queued via the  double-tap Check+Bus shortcut. */
   doubleTapBus?: boolean;
+  /** A one-tap meal delivery waiting on earlier stops to free Pip's hands. */
+  readyMealPartyId?: string;
 }
 
 export type WaitressAnimState =

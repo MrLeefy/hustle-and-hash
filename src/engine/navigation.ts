@@ -156,19 +156,26 @@ export function buildVenueObstacles(state: GameState): ObstacleRect[] {
 }
 
 /**
- * Exact Visibility-Graph + Deterministic A* pathfinder inside walkableBounds.
+ * A* on the aisle visibility graph. For table service the goal is the whole
+ * inflated booth perimeter. The distance to its nearest point is a lower
+ * bound on the remaining walk, including when another booth blocks the way.
  */
 export function computePath(
   from: Vec2,
   to: Vec2,
   walkableBounds: Rect,
   obstacles: readonly ObstacleRect[],
+  booth?: ObstacleRect,
 ): Vec2[] {
 
   const start = clampToRect(from, walkableBounds);
-  const goal = clampToRect(to, walkableBounds);
   const safeStart = escapeFromObstacles(start, walkableBounds, obstacles);
-  const safeGoal = escapeFromObstacles(goal, walkableBounds, obstacles);
+  const fixed = booth ? to : escapeFromObstacles(to, walkableBounds, obstacles);
+  const nearest = (p: Vec2): Vec2 => booth ? {
+    x: clamp(p.x, booth.x1, booth.x2),
+    y: clamp(p.y, booth.y1, booth.y2),
+  } : fixed;
+  const safeGoal = nearest(safeStart);
 
   const prefix: Vec2[] =
     Math.hypot(safeStart.x - start.x, safeStart.y - start.y) > 0.5 ? [safeStart] : [];
@@ -181,8 +188,8 @@ export function computePath(
     return [...prefix, safeGoal];
   }
 
-  // Construct visibility nodes: [0 = safeStart, 1 = safeGoal, ...obstacle corners]
-  const nodes: Vec2[] = [safeStart, safeGoal];
+  // The best endpoint can change at each turn, so only corners are nodes.
+  const nodes: Vec2[] = [safeStart];
   for (const obs of obstacles) {
     const corners: Vec2[] = [
       { x: obs.x1 - CORNER_EPSILON_PX, y: obs.y1 - CORNER_EPSILON_PX },
@@ -220,16 +227,12 @@ export function computePath(
     }
     if (current < 0) break;
 
-    if (current === 1) {
-      // Reconstruct path excluding start (index 0)
-      const reversed: Vec2[] = [];
-      let cursor = 1;
-      while (cursor !== 0 && cursor >= 0) {
-        reversed.push({ x: nodes[cursor].x, y: nodes[cursor].y });
-        cursor = cameFrom[cursor];
-      }
-      reversed.reverse();
-      return [...prefix, ...reversed];
+    // A visible final leg realizes the minimum open fScore exactly.
+    const end = nearest(nodes[current]);
+    if (hasLineOfSight(nodes[current], end, obstacles)) {
+      const reversed = [end];
+      for (let i = current; i > 0; i = cameFrom[i]) reversed.push(nodes[i]);
+      return [...prefix, ...reversed.reverse()];
     }
 
     inOpen[current] = 0;
@@ -247,9 +250,8 @@ export function computePath(
       if (tentativeG < gScore[neighbor] - 1e-9) {
         cameFrom[neighbor] = current;
         gScore[neighbor] = tentativeG;
-        fScore[neighbor] =
-          tentativeG +
-          Math.hypot(safeGoal.x - nodes[neighbor].x, safeGoal.y - nodes[neighbor].y);
+        const dest = nearest(nodes[neighbor]);
+        fScore[neighbor] = tentativeG + Math.hypot(dest.x - nodes[neighbor].x, dest.y - nodes[neighbor].y);
         inOpen[neighbor] = 1;
       }
     }

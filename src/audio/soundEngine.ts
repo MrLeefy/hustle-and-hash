@@ -487,7 +487,9 @@ export class SoundEngine implements AudioController {
     if (!this.bgmSequencer) {
       return;
     }
-    if (cue === 'cook_ready_bell' || cue === 'cash_register') {
+    if (cue === 'cook_ready_bell') {
+      this.bgmSequencer.duck(.42, .7);
+    } else if (cue === 'cash_register') {
       this.bgmSequencer.duck(.145, .78);
     } else if (cue === 'star_unlock') {
       this.bgmSequencer.duck(0.62);

@@ -40,7 +40,7 @@ export const SFX_COOLDOWNS_MS: Readonly<Record<SoundEffectId, number>> = {
   order_scribble: 60,
   order_wheel_ding: 60,
   kitchen_sizzle: 120,
-  cook_ready_bell: 80,
+  cook_ready_bell: 320,
   dish_serve_clink: 50,
   eat_happy_chime: 100,
   cash_register: 70,
@@ -619,23 +619,28 @@ export function synthesizeSfx(
     }
 
     case 'cook_ready_bell': {
-      // 6. Iconic chrome service bell inharmonic sine cluster (480ms)
-      const partials: ReadonlyArray<{ freq: number; gain: number; dur: number }> = [
-        { freq: 880, gain: .14, dur: .31 },
-        { freq: 1760, gain: 0.24, dur: 0.480 },
-        { freq: 2637, gain: 0.18, dur: 0.390 },
-        { freq: 4186, gain: 0.11, dur: 0.280 },
-        { freq: 5274, gain: 0.07, dur: 0.210 },
-      ];
-      for (const p of partials) {
-        scheduleToneVoice(ctx, destination, {
-          type: 'sine',
-          freqStart: p.freq,
-          startTime: t0,
-          endTime: t0 + p.dur,
-          attackSec: 0.005,
-          peakGain: g(p.gain),
+      // A brass dinner bell. Two slightly split modes make the rim pulse as
+      // it rings out. The softer return stroke catches the still-vibrating bell.
+      const modes = [
+        // Hz, peak, decay seconds
+        [493, .185, 1.85], [497, .076, 1.55],
+        [988, .205, 2.15], [1476, .103, 1.29],
+        [2084, .094, .86], [2716, .068, .58], [3970, .043, .32],
+      ] as const;
+      for (const [delay, strength] of [[0, 1], [.202, .68]] as const) {
+        const strike = t0 + delay;
+        scheduleNoiseBurst(ctx, destination, {
+          startTime: strike, endTime: strike + .036, attackSec: .002,
+          peakGain: g(.16 * strength), filterType: 'bandpass',
+          freqStart: 2240, q: 1.8, bufferOffsetSec: .15 + delay,
         });
+        for (const [freq, level, decay] of modes) {
+          scheduleToneVoice(ctx, destination, {
+            type: 'sine', freqStart: freq,
+            startTime: strike, endTime: strike + decay,
+            attackSec: .003, holdSec: .012, peakGain: g(level * strength),
+          });
+        }
       }
       break;
     }

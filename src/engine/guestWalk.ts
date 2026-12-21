@@ -63,8 +63,10 @@ function benchEntry(table: TableState, i: number) {
 export function startSeating(state: GameState, party: CustomerParty, table: TableState) {
   const route = paths(state);
   const pip = state.waitress;
-  const guide = !pip.slipRemaining && !pip.escortId && !pip.queue.length && !pip.taskTimer &&
-    (!pip.currentTask || pip.currentTask.actionType === 'WALK_TO');
+  // Carrying a meal or a ticket is already a commitment. Let the party
+  // seat itself instead of walking it across the room with full hands.
+  const guide = !pip.hands.length && !pip.slipRemaining && !pip.escortId && !pip.queue.length && !pip.taskTimer &&
+    !pip.currentTask;
   // Meet at the mouth of the main aisle. Walk together to the booth,
   // the guests stepping off in order from the near end of the line.
   const meet = { x: state.stations.podium.pos.x + 68, y: table.servicePos.y };

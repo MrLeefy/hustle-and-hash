@@ -4,7 +4,7 @@ import {
   openGame, waitForEntityBound, waitForSnapshot,
 } from './helpers/dinerDriver';
 
-test('Tap to walk, redirect while zoomed, then pan without walking @movement', async ({ page }, info) => {
+test('Tap to walk, queue another stop while zoomed, then pan without walking @movement', async ({ page }, info) => {
   const telemetry = attachTelemetry(page);
   await openGame(page);
   await launchLevel(page, 'hustle_hash_1');
