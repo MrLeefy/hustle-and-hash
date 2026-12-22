@@ -1,4 +1,5 @@
-// Customer 13-State FSM, Wave Spawners (Career & Endless), Color Matching, 12 Customers + 3 VIPs.
+// Customer lifecycle, career and Endless arrivals, seating and table service.
+import { adjacentCushion } from '../data/guestLayout';
 
 import type {
   ActionRejectReason,
@@ -20,6 +21,7 @@ import {
   BOOST_EFFECTS,
   COLOR_MATCH_HEART_RELIEF,
   CUSTOMER_ARCHETYPES,
+  seatsRequired,
   ENDLESS_LEVELS,
   FLAMING_EYES_HEART_THRESHOLD,
   FLASH_HEART_THRESHOLD,
@@ -459,7 +461,7 @@ function spawnPartyEntity(
       ? Boolean(getLevelById(state.levelId)?.enableSnackOrders)
       : ENDLESS_LEVELS[state.venueId].enableSnackOrders;
   const wantsSnack = Boolean(
-    params.requestsSnack &&
+    params.requestsSnack && params.archetype !== 'kai' &&
       snackEnabled &&
       !arch.coffeeOnly &&
       !arch.isVip &&
@@ -507,6 +509,13 @@ function spawnPartyEntity(
     party.members = assembleParty(party, state.nextWaveIndex);
     party.hearts = Math.min(...party.members.map(m => m.hearts));
     party.moodTier = computeMoodTier(party.hearts, party.blueHearts, 0);
+  } else {
+    // Carry the rotation forward by the actual number of companions, even
+    // when parties reorder in line. Never consume a gameplay random roll.
+    const prior = state.parties.at(-1);
+    party.companionOffset = prior?.companionOffset !== undefined
+      ? prior.companionOffset + prior.size - 1
+      : (getLevelById(state.levelId)?.globalShiftIndex ?? 1) * 5 + state.partiesSpawned;
   }
   state.parties.push(party);
   insertPartyIntoWaitingQueue(state, party);
@@ -583,7 +592,12 @@ export function stepWaveSpawner(state: GameState): void {
           selectedPool = tier.archetypes;
         }
       }
-      const aPick = pickOne(state.rngState, selectedPool);
+      // Use the same single RNG draw. Rotate away from recent arrivals and
+      // don't stack two three-course diners in a busy room.
+      const recent = state.parties.slice(-2);
+      const fresh = selectedPool.filter(id => !recent.some(p => p.archetype === id) &&
+        (id !== 'kai' || !state.parties.some(p => p.archetype === 'kai')));
+      const aPick = pickOne(state.rngState, fresh.length ? fresh : selectedPool);
       state.rngState = aPick.nextState;
       archetype = aPick.value;
     }
@@ -611,7 +625,7 @@ export function stepWaveSpawner(state: GameState): void {
     // an open, painted booth without consuming another roll.
     if (state.partiesSpawned % 5 === 0) {
       const open = state.tables.filter(t => !t.occupiedByPartyId && t.cleanState === 'clean' &&
-        t.wreckedTimer <= 0 && t.capacity >= partySize && t.tableColors[0] != null);
+        t.wreckedTimer <= 0 && t.capacity >= seatsRequired({ archetype, size: partySize }) && t.tableColors[0] != null);
       if (!open.some(t => t.tableColors[0] === primary)) {
         open.sort((a, b) => a.capacity - b.capacity || b.colorStreak - a.colorStreak);
         primary = open[0]?.tableColors[0] ?? primary;
@@ -691,16 +705,19 @@ export function evaluateSeatingPreview(
   if (table.cleanState === 'dirty') {
     return { canSeat: false, matchedSeats: 0, rejectReason: 'table_dirty' };
   }
-  if (table.capacity < party.size) {
+  if (table.capacity < seatsRequired(party)) {
     return { canSeat: false, matchedSeats: 0, rejectReason: 'table_too_small' };
   }
 
   let matchedSeats = 0;
   let firstMatchedColor: SeatColor | undefined;
-  for (let i = 0; i < party.seatColors.length; i++) {
-    if (table.tableColors[i] === party.seatColors[i]) {
+  const extra = party.archetype === 'kai' ? adjacentCushion(table) : -1;
+  for (let i = 0; i < table.capacity; i++) {
+    if (i >= party.size && i !== extra) continue;
+    const color = party.seatColors[i] ?? party.seatColors[0];
+    if (table.tableColors[i] === color) {
       matchedSeats += 1;
-      firstMatchedColor ??= party.seatColors[i];
+      firstMatchedColor ??= color;
     }
   }
   if (!matchedSeats) return { canSeat: true, matchedSeats };
@@ -754,7 +771,9 @@ export function seatParty(state: GameState, partyId: string, tableId: string): b
           preview.rejectReason === 'mopsy_needs_menu'
             ? { x: party.pos.x, y: party.pos.y }
             : { x: table.pos.x, y: table.pos.y },
-        message: getSeatRejectMessage(preview.rejectReason),
+        message: party.archetype === 'kai' && preview.rejectReason === 'table_too_small'
+          ? 'Kai needs two seats side by side. Choose a 4- or 6-seat booth.'
+          : getSeatRejectMessage(preview.rejectReason),
       });
     }
     return false;
@@ -763,9 +782,11 @@ export function seatParty(state: GameState, partyId: string, tableId: string): b
   const { matchedSeats, firstMatchedColor } = preview;
 
   // 2. Paint booth seats (clearing unseated residual slots ONLY on mismatch repaint)
+  const extra = party.archetype === 'kai' ? adjacentCushion(table) : -1;
   for (let i = 0; i < table.capacity; i++) {
-    if (i < party.seatColors.length) {
-      table.tableColors[i] = party.seatColors[i];
+    if (i < party.size || i === extra) {
+      // Paint the two adjacent cushions. The board cannot earn or paint a match.
+      table.tableColors[i] = party.seatColors[i] ?? party.seatColors[0];
     } else if (matchedSeats === 0) {
       table.tableColors[i] = null;
     }
@@ -918,7 +939,9 @@ export function deliverMenuToWaitingParty(state: GameState, partyId: string): bo
 
 function takeTableOrder(state: GameState, table: TableState, party: CustomerParty) {
   const venueDishes = MAIN_DISHES_BY_VENUE[state.venueId];
-  const pick = pickOne(state.rngState, venueDishes);
+  const remaining = party.archetype === 'kai'
+    ? venueDishes.filter(dish => !party.previousCourses?.includes(dish.id)) : venueDishes;
+  const pick = pickOne(state.rngState, remaining.length ? remaining : venueDishes);
   state.rngState = pick.nextState;
   const dish = pick.value;
 
@@ -998,6 +1021,7 @@ export function deliverDishToTable(
 
   const arch = CUSTOMER_ARCHETYPES[party.archetype];
   party.coursesRemaining = Math.max(0, party.coursesRemaining - 1);
+  if (party.archetype === 'kai') party.previousCourses = [...(party.previousCourses ?? []), dishId];
   party.orderedDishId = party.orderedDishId ?? dishId;
   party.state = 'EATING';
   party.stateTimer = 0;
@@ -1141,6 +1165,7 @@ export function interactWithTable(
       pos: { x: table.pos.x, y: table.pos.y },
       points: award.totalPoints,
       tipCoins: award.tipCoins,
+      ...(award.extraTip ? { extraTip: award.extraTip } : {}),
       chainStreak: award.chainStreak,
     });
 
@@ -1282,6 +1307,7 @@ export function interactWithTable(
     if (coffeeIdx >= 0) {
       state.waitress.hands.splice(coffeeIdx, 1);
       const prevHearts = party.hearts;
+      if (party.archetype === 'freya') party.servedHotCoffee = true;
       party.sootheSparkleTimer = SOOTHE_SPARKLE_DURATION_SEC;
       applyPartyHeartDelta(state, party, arch.coffeeSootheBonus, {
         memberDelta: m => CUSTOMER_ARCHETYPES[m.archetype].coffeeSootheBonus,

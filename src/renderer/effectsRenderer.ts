@@ -1,5 +1,6 @@
 import { createLayerCanvas, onLayerReset } from './canvasLayers';
 import { evaluateSeatingPreview } from '../engine/customers';
+import { checkSpecial } from '../engine/scoring';
 import { boothPrompts, matchBadgeY, lineMember, lineOffset, lineWidth, seatAnchor } from './figureLayout';
 import { artwork, sprite } from './art';
 import {
@@ -680,11 +681,11 @@ export function ingestGameEvents(
         spawnShockwave(pool, ev.pos.x, ev.pos.y, '#2EB85C', { endRadius: 56 });
         spawnPopup(
           pool,
-          `+$${ev.points}`,
+          ev.extraTip ? `★ +$${ev.points}` : `+$${ev.points}`,
           ev.pos.x,
           ev.pos.y - 28,
-          '#4ADE80',
-          { scale: 1.08 },
+          ev.extraTip ? '#FFE066' : '#4ADE80',
+          { scale: 1.08, bgColor: ev.extraTip ? INK_PRIMARY : null },
         );
         if (ev.chainStreak >= 2) {
           spawnBanner(
@@ -749,6 +750,8 @@ export function ingestGameEvents(
       }
 
       case 'JUKEBOX_PLAYED': {
+        if (ev.singalong) spawnPopup(pool, 'Sing-along! +♥', ev.pos.x, ev.pos.y + 24, '#FFE066',
+          { bgColor: INK_PRIMARY, life: 1.3 });
         spawnShockwave(pool, ev.pos.x, ev.pos.y, '#FFB703', {
           endRadius: 95,
           lineWidth: 4,
@@ -1546,7 +1549,7 @@ export function drawHeartMeters(
         const table = party.assignedTableId && tableById.get(party.assignedTableId);
         party.members.forEach((guest, index) => {
           const offset = table && table.seatOffsets[index];
-          const seat = table && offset ? seatAnchor(table, offset) : null;
+          const seat = table && offset ? seatAnchor(table, offset, party) : null;
           const line = lineMember(party.size, party.queueSlot, index);
           // Put every bar outside the widest pair of shoulders, including
           // the middle row that fans out beyond the six-top's back seats.
@@ -1795,7 +1798,16 @@ export function drawSpeechBubbles(
           break;
 
         case 'WAITING_IN_LINE': {
-          if (party.archetype === 'fizz') {
+          if (party.archetype === 'kai' || party.archetype === 'frankie') {
+            const pos = deconflictAnchor(promptX, lineY + 11 + bob);
+            const surfer = party.archetype === 'kai';
+            drawBubbleShell(ctx, pos.x, pos.y, surfer ? 62 : 34, 28, { stroke: '#FFB703' });
+            ctx.fillStyle = INK_PRIMARY;
+            ctx.font = surfer ? 'bold 12px sans-serif' : 'bold 20px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(surfer ? '4+ seats' : '♫', pos.x, pos.y);
+          } else if (party.archetype === 'fizz') {
             const pos = deconflictAnchor(promptX, lineY + 11 + bob);
             drawBubbleShell(ctx, pos.x, pos.y, 34, 28, { stroke: '#FFB703' });
             drawCoffeeMug(ctx, pos.x, pos.y, 0.78, { steam: true, timeMs });
@@ -1900,6 +1912,13 @@ export function drawSpeechBubbles(
             if (party.archetype === 'fizz') {
               drawBubbleShell(ctx, 0, 0, 38, 34, { stroke: '#FFB703' });
               drawCoffeeMug(ctx, 0, 0, 0.88, { steam: true, timeMs });
+            } else if (party.archetype === 'kai') {
+              drawBubbleShell(ctx, 0, 0, 46, 34, { fill: '#FFF8D6', stroke: '#e34934' });
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillStyle = INK_PRIMARY;
+              ctx.font = 'bold 15px sans-serif';
+              ctx.fillText('! ' + (4 - party.coursesRemaining) + '/3', 0, 1);
             } else {
               const isSpecial = party.isVip || party.coursesRemaining > 1;
               drawBubbleShell(ctx, 0, 0, 36, 34, {
@@ -1983,15 +2002,17 @@ export function drawSpeechBubbles(
               pop * (1 + 0.05 * Math.sin(timeSec * 8)),
               pop * (1 + 0.05 * Math.sin(timeSec * 8)),
             );
-            drawBubbleShell(ctx, 0, 0, 38, 34, {
-              fill: '#2EB85C',
+            const bonus = checkSpecial(party, state.actionChain.lastAction === 'PICK_UP_CHECK'
+              ? state.actionChain.streak + 1 : 1);
+            drawBubbleShell(ctx, 0, 0, bonus ? 52 : 38, 34, {
+              fill: bonus ? '#ffcd43' : '#2EB85C',
               stroke: INK_PRIMARY,
             });
-            ctx.fillStyle = '#FFE066';
-            ctx.font = 'bold 19px sans-serif';
+            ctx.fillStyle = bonus ? INK_PRIMARY : '#FFE066';
+            ctx.font = bonus ? 'bold 13px sans-serif' : 'bold 19px sans-serif';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillText('$', 0, 1);
+            ctx.fillText(bonus ? '+$' + bonus : '$', 0, 1);
           } finally {
             ctx.restore();
           }

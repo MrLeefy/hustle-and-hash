@@ -1026,7 +1026,7 @@ describe('CanvasRenderer &  Art Modules — Exhaustive Mock-Canvas2D Verificatio
     }
   });
 
-  it('renders all 15 customer archetypes x all 13 PartyStates x all 6 MoodTiers + 3Hz flash + flaming eyes + colorblind badges', () => {
+  it('renders all 23 customer archetypes x all 13 PartyStates x all 6 MoodTiers + 3Hz flash + flaming eyes + colorblind badges', () => {
     const renderer = new CanvasRenderer();
     const partyStates: PartyState[] = [
       'ARRIVING',
@@ -1055,7 +1055,7 @@ describe('CanvasRenderer &  Art Modules — Exhaustive Mock-Canvas2D Verificatio
 
     // Exercise every archetype + mood + special tells across both flash-on & flash-off timestamps
     const allArchetypes = Object.values(CUSTOMER_ARCHETYPES);
-    expect(allArchetypes).toHaveLength(15);
+    expect(allArchetypes).toHaveLength(23);
     for (let i = 0; i < allArchetypes.length; i++) {
       const arch = allArchetypes[i];
       const state = createFixtureGameState('moonbase_malt');

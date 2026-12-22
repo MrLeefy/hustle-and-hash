@@ -6,7 +6,7 @@ import { samplePath, SIT_SECONDS } from '../engine/guestWalk';
 import { FIGURE_SCALE, HEAD_SIZE, lineMember, seatAnchor } from './figureLayout';
 import { costume, drawTorso } from './costumes';
 import { chefArm, chefChop, chefGrip, drawNeck, guestFigure, guestShadow, dizzyFigure } from './figures';
-import { artwork, drawDizzyHead, sprite, glint, portraits } from './art';
+import { artwork, drawDizzyHead, sprite, glint, guestPortrait } from './art';
 import {
   FLAMING_EYES_HEART_THRESHOLD,
   FLASH_HEART_THRESHOLD,
@@ -1578,6 +1578,14 @@ const ARCHETYPE_STYLES: Readonly<Record<CustomerArchetypeId, ArchetypeStyle>> = 
   gus: { skin: '#F2C3A3', hair: '#8F6A52', hairAccent: '#D1D5DB', broadness: 1.02, heightScale: 1.02 },
   otto: { skin: '#F6CCA9', hair: '#A6784E', broadness: 1.15, heightScale: 1.02 },
   nook: { skin: '#a75335', hair: '#6E473B', broadness: 0.88, heightScale: 0.92 },
+  frankie: { skin: '#ffb178', hair: '#211635', broadness: 1, heightScale: 1.03 },
+  leilani: { skin: '#ed9358', hair: '#522026', broadness: .98, heightScale: 1 },
+  kai: { skin: '#e18b4b', hair: '#321827', broadness: 1.16, heightScale: 1.02 },
+  nova: { skin: '#a75331', hair: '#54285b', broadness: 1, heightScale: 1 },
+  wyatt: { skin: '#f5ac73', hair: '#86371e', broadness: 1.06, heightScale: 1.01 },
+  freya: { skin: '#ffba87', hair: '#ba481e', broadness: .96, heightScale: 1 },
+  roxie: { skin: '#a45532', hair: '#281625', broadness: .97, heightScale: 1.03 },
+  hugo: { skin: '#ffbe8b', hair: '#2b1a29', broadness: 1, heightScale: .99 },
   vip_marguerite: { skin: '#F4C0A2', hair: '#8B6D5C', broadness: 1.18, heightScale: 1.04 },
   vip_lola: { skin: '#FAD6BE', hair: '#F5D27B', broadness: 0.96, heightScale: 1.05 },
   vip_baron_crumb: { skin: '#EBC2A8', hair: '#1E1B24', hairAccent: '#E63946', broadness: 1.05, heightScale: 1.08 },
@@ -1839,7 +1847,8 @@ function drawCustomerMember(
     const beat = timeSec * (impatient ? 12 : 5) + memberX * .3;
     const bite = (1 + Math.sin(beat)) / 2;
     const nod = reading ? 3 : eating ? 4 * bite : Math.sin(beat) * 1.1;
-    if (sprite(ctx, impatient ? 'frowns' : 'heads', portraits[party.archetype],
+    const face = guestPortrait(party.archetype, impatient);
+    if (sprite(ctx, face.sheet, face.cell,
       reading ? 2 : 0, headY + nod - 1, 37 * style.broadness, 36)) {
       if (impatient) {
         drawSteamWisps(ctx, -15, headY - 12, timeSec * 1000, 2, 1.3);
@@ -2476,7 +2485,7 @@ export function walkingMembers(party: CustomerParty, table?: TableState): Walkin
     const end = track.at(-1)!.at;
     if (!walk.boarding && t >= end) continue;
     const pos = samplePath(track, t);
-    const seat = table && seatAnchor(table, table.seatOffsets[index]);
+    const seat = table && seatAnchor(table, table.seatOffsets[index], party);
     const transition = walk.boarding ? t - end : track[0].at - t;
     const f = seat ? clamp(transition / SIT_SECONDS, 0, 1) : 0;
     const sit = f * f * (3 - 2 * f);
@@ -2505,6 +2514,40 @@ function guestAt(party: CustomerParty, index: number): CustomerParty {
     moodTier, blueHearts: blue, isFlashing: moodTier === 'critical',
     hasFlamingEyes: moodTier === 'flaming', tableSizePenaltyActive: guest.dislikesBooth,
   };
+}
+
+// Kai's board rides behind his outside shoulder and occupies the cushion
+// opposite him. Its fixed turquoise stripe is distinct from the outfit badge.
+function drawSurfboard(ctx: CanvasRenderingContext2D, x: number, y: number, tilt: number) {
+  ctx.save();
+  try {
+    ctx.translate(x, y);
+    ctx.rotate(tilt);
+    ctx.beginPath();
+    ctx.moveTo(0, -84);
+    ctx.bezierCurveTo(14, -76, 15, -24, 7, 0);
+    ctx.quadraticCurveTo(0, -3, -7, 0);
+    ctx.bezierCurveTo(-15, -24, -14, -76, 0, -84);
+    ctx.closePath();
+    ctx.fillStyle = '#fffbce';
+    ctx.fill();
+    ctx.lineWidth = 3.6;
+    ctx.strokeStyle = INK_PRIMARY;
+    ctx.stroke();
+    ctx.clip();
+    ctx.fillStyle = '#079a9c';
+    ctx.fillRect(-6, -83, 12, 84);
+    ctx.fillStyle = '#71e5d6';
+    ctx.fillRect(-5, -83, 4, 84);
+    ctx.fillStyle = '#ffdd51';
+    ctx.beginPath();
+    ctx.arc(0, -55, 7.5, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.rotate(.36);
+    ctx.fillStyle = '#ed4937';
+    ctx.fillRect(-30, -40, 36, 7);
+    ctx.fillRect(-28, -29, 36, 4);
+  } finally { ctx.restore(); }
 }
 
 export function drawStandingParty(
@@ -2572,6 +2615,9 @@ export function drawStandingParty(
         glint(ctx, -22, -60, 5 + 2 * Math.sin(timeSec * 4));
       }
       ctx.scale(left ? -FIGURE_SCALE : FIGURE_SCALE, FIGURE_SCALE);
+      if (guest.archetype === 'kai' && sit < .66) {
+        drawSurfboard(ctx, -21, -5, -.16 + .04 * Math.sin(timeSec * (inLine ? 3 : 10)));
+      }
       guestFigure(ctx, guest, index, color, timeSec + index * (party.members ? .23 : .045), sit >= .66,
         ARCHETYPE_STYLES[guest.archetype].skin, angry);
       if (angry) drawSteamWisps(ctx, -13, -99, timeSec * 1000, 2, 1.1);
@@ -2613,13 +2659,20 @@ export function drawSeatedPartyMembers(
   for (const { index, offset } of indexed) {
     const track = party.walk?.tracks[index];
     if (track && party.stateTimer < track.at(-1)!.at + SIT_SECONDS) continue;
+    if (party.archetype === 'kai' && index === 0) {
+      const board = seatAnchor(table, { x: -offset.x, y: offset.y }, party);
+      const bx = table.pos.x + board.x;
+      const by = table.pos.y + board.y + 8;
+      drawShadowEllipse(ctx, bx, by, 13, 4, .26);
+      drawSurfboard(ctx, bx, by, .14);
+    }
     const color = party.seatColors[index] ?? party.seatColors[0] ?? 'red';
     const facing: FacingDir = safeNum(offset.x) < 0 ? 'right' : 'left';
     if (typeof ctx.drawImage === 'function' && artwork('heads') && artwork('outfits')) {
       const guest = guestAt(party, index);
       const { isFlashing, hasFlamingEyes } = resolvePartyMoodFlags(guest);
       const angry = isFlashing || hasFlamingEyes || guest.moodTier === 'annoyed';
-      const { x, y } = seatAnchor(table, offset);
+      const { x, y } = seatAnchor(table, offset, party);
       const dir = x < 0 ? 1 : -1;
       const shoulderX = table.pos.x + x;
       const seatY = table.pos.y + y;

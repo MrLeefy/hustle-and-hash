@@ -909,6 +909,8 @@ export function activateJukebox(
 
   const calmedPartyIds: string[] = [];
   const annoyedPartyIds: string[] = [];
+  const singalong = lineParties.some(p => p.archetype === 'frankie');
+  const musicRelief = JUKEBOX_SOOTHE_HEART_RELIEF + (singalong ? 1 : 0);
 
   for (const party of lineParties) {
     const listeners = party.members ?? [party];
@@ -923,6 +925,7 @@ export function activateJukebox(
 
   state.pendingEvents.push({
     type: 'JUKEBOX_PLAYED',
+    ...(singalong ? { singalong } : {}),
     pos: { x: jukebox.pos.x, y: jukebox.pos.y },
     calmedPartyIds,
     annoyedPartyIds,
@@ -937,13 +940,13 @@ export function activateJukebox(
       if (annoyedPartyIds.includes(party.id)) party.jukeboxAnnoyedTimer = MARLOWE_ANNOYED_SEC;
       if (calmedPartyIds.includes(party.id)) party.sootheSparkleTimer = SOOTHE_SPARKLE_SEC;
       applyPartyHeartDelta(state, party, 0, m => CUSTOMER_ARCHETYPES[m.archetype].dislikesJukebox
-        ? -MARLOWE_JUKEBOX_HEART_PENALTY : JUKEBOX_SOOTHE_HEART_RELIEF);
+        ? -MARLOWE_JUKEBOX_HEART_PENALTY : musicRelief);
     } else if (arch.dislikesJukebox) {
       party.jukeboxAnnoyedTimer = MARLOWE_ANNOYED_SEC;
       applyPartyHeartDelta(state, party, -MARLOWE_JUKEBOX_HEART_PENALTY);
     } else {
       party.sootheSparkleTimer = SOOTHE_SPARKLE_SEC;
-      applyPartyHeartDelta(state, party, JUKEBOX_SOOTHE_HEART_RELIEF);
+      applyPartyHeartDelta(state, party, musicRelief);
     }
   }
 

@@ -5,7 +5,32 @@ export const portraits: Record<CustomerArchetypeId, number> = {
   poppy: 0, tilly: 1, bruno: 2, fizz: 3, jinx: 4, odo: 5,
   marlowe: 6, mopsy: 7, dahlia: 8, gus: 9, otto: 10, nook: 11,
   vip_marguerite: 12, vip_lola: 13, vip_baron_crumb: 14,
+  // Cell 15 belongs to Bram. The next eight faces use paired expression rows.
+  frankie: 16, leilani: 17, kai: 18, nova: 19,
+  wyatt: 20, freya: 21, roxie: 22, hugo: 23,
 };
+
+export function guestPortrait(id: CustomerArchetypeId, angry = false) {
+  const index = portraits[id];
+  if (index < 16) return { sheet: angry ? 'frowns' as const : 'heads' as const, cell: index };
+  const row = index < 20 ? 0 : 2;
+  return { sheet: 'regulars' as const, cell: (row + Number(angry)) * 4 + index % 4 };
+}
+
+// The source rows have uneven transparent gutters. The chin of one
+// expression must never get sampled as part of the next guest's hair.
+const regularRows = [8, 320, 632, 943];
+const regularColumns = [0, 313, 627, 941];
+export function guestPortraitStyle(id: CustomerArchetypeId) {
+  const { sheet, cell } = guestPortrait(id);
+  const col = cell % 4, row = Math.floor(cell / 4);
+  if (sheet === 'regulars') return {
+    backgroundImage: 'url(/art/regulars.webp)',
+    backgroundSize: `${125400 / 313}% ${125400 / 311}%`,
+    backgroundPosition: `${regularColumns[col] * 100 / 941}% ${regularRows[row] * 100 / 943}%`,
+  };
+  return { backgroundPosition: `${col * 100 / 3}% ${row * 100 / 3}%` };
+}
 
 export const roomPainting = {
   hustle_hash: 'diner',
@@ -19,7 +44,7 @@ export const roomPainting = {
 // Both loading paths use the same lossless RGBA sheets.
 export const characterSheets = ['dizzy', 'heads', 'friends', 'outfits', 'crew', 'details', 'frowns', 'impatient', 'gestures'] as const;
 const pngSheets = new Set<string>(characterSheets);
-type Sheet = typeof characterSheets[number] | 'specialties' | 'plates' | 'service' | 'props';
+type Sheet = typeof characterSheets[number] | 'regulars' | 'specialties' | 'plates' | 'service' | 'props';
 type Art = (typeof roomPainting)[VenueId] | 'splash' | 'wardrobe' | Sheet;
 const bitmaps = new Map<Art, HTMLImageElement>();
 
@@ -28,7 +53,7 @@ const bitmaps = new Map<Art, HTMLImageElement>();
 export function prepareShiftArtwork(venueId: VenueId, hat: HatId = 'none'): void {
   if (hat !== 'none') artwork('wardrobe');
   if (venueId === 'rusty_spur' || venueId === 'frostbite' || venueId === 'hollywood') artwork('specialties');
-  const keys: Art[] = [roomPainting[venueId], ...characterSheets, 'props', 'service', 'plates'];
+  const keys: Art[] = [roomPainting[venueId], ...characterSheets, 'regulars', 'props', 'service', 'plates'];
   for (const key of keys) artwork(key);
 }
 
@@ -68,6 +93,11 @@ export function sprite(
   if (!image || !ctx.drawImage) return false;
   const count = sheet === 'dizzy' || sheet === 'crew' || sheet === 'gestures' ? 2 : 4;
   if (!Number.isInteger(cell) || cell < 0 || cell >= count * count) return false;
+  if (sheet === 'regulars') {
+    ctx.drawImage(image, regularColumns[cell % 4], regularRows[Math.floor(cell / 4)], 313, 311,
+      x - width / 2, y - height / 2, width, height);
+    return true;
+  }
   const crop = (sheet === 'crew' ? crew : sheet === 'details' ? details : sheet === 'gestures' ? gestures : undefined)?.[cell];
   if (crop) {
     ctx.drawImage(image, crop[0], crop[1], crop[2], crop[3], x - width / 2, y - height / 2, width, height);

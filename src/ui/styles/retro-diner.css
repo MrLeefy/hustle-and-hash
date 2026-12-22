@@ -984,6 +984,13 @@ canvas {
   font-size: 15px;
   color: var(--hh-cherry-dark);
 }
+.shift-advice {
+  margin: 4px 0 0;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #5c4134;
+}
 
 .comic-speech p {
   margin: 0;

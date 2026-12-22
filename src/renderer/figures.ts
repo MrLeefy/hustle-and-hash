@@ -9,7 +9,7 @@ import { dizzyRestArm, fitArm, mopStroke } from './armPose';
 import { costume, drawTorso, rollSleeve, type Costume } from './costumes';
 import { dizzyJaw, HEAD_SIZE, slipLeg, stridePhase } from './figureLayout';
 import type { CustomerParty, SeatColor, WaitressState } from '../types';
-import { artwork, drawDizzyHead, glint, portraits, sprite } from './art';
+import { artwork, drawDizzyHead, glint, guestPortrait, portraits, sprite } from './art';
 import { drawCoffeeMug, drawFoodArt, drawInkedRoundedRect, drawShadowEllipse, traceEllipsePath } from './palette';
 
 type Context = CanvasRenderingContext2D;
@@ -855,6 +855,21 @@ function body(ctx: Context, pose: Pose, head: (behind: boolean) => void) {
 const friendSkin = ['#ffcfad','#af5637','#ffb788','#eb9454','#b35832','#ffb783','#f9ba86','#d9874a',
   '#ffd0a6','#b85d30','#fdb884','#ffbd8e','#9c4929','#fac292','#ffc196','#f7ba8e'];
 const friendClothes = [0,0,0,0,3,2,4,9,1,8,11,7,9,5,6,10];
+const touringClothes = [3, 8, 10, 11, 9, 6, 13, 14];
+// Alternate styles, ages and silhouettes, including the four different
+// hairbows. No member of a six-top has to borrow another guest's face.
+const companions = [4, 0, 13, 8, 5, 1, 12, 10, 6, 2, 15, 9, 7, 3, 14, 11];
+export function companionCell(party: CustomerParty, member: number): number {
+  if (member === 0) return -1;
+  if (party.isVip) {
+    const lead = party.members?.[0].archetype ?? party.archetype;
+    const cast = lead === 'vip_marguerite' ? 6 : lead === 'vip_lola' ? 9 : 12;
+    return 4 + (cast - 4 + member - 1) % 12;
+  }
+  if (party.members) return -1;
+  const offset = party.companionOffset ?? (Number(party.id.split('_').at(-1)) || 0);
+  return companions[(offset + member - 1) % companions.length];
+}
 
 // Translation from the cell centre to the throat, plus the lower hairline
 // behind the ear. Both expressions use exactly the same neck pivot.
@@ -863,6 +878,9 @@ const guests: NeckFit[] = [
   [-2.6,-77.7,-5], [-1.65,-77], [-1.65,-77.8], [-2.6,-77], [-2.75,-77],
   [-1.3,-77.6], [-2,-77.7], [-1.65,-76.3,-8], [-1.7,-75,-6], [-1.7,-77.3],
   [.65,-78], [-1.8,-74,-8], [0,-78], [-1.4,-77,-6], [-1.4,-77.6],
+  [0,0], // Bram has his own rig
+  [-2,-77.5], [-1.8,-76,-7], [-1,-77.8,-8], [-2,-76],
+  [-2.8,-78,-8], [-2,-77,-8], [-1.7,-77,-6], [-2.7,-77.5],
 ];
 // The neck extends up under the jaw. Account for the part hidden by
 // the face and collar separately from the visible skin at the throat.
@@ -909,22 +927,19 @@ export function guestFigure(
 ) {
   const index = portraits[party.archetype];
   const id = Number(party.id.split('_').at(-1)) || 1;
-  // Story guests share a recognizable uniform, stance and gestures. Keep the
-  // everyday Poppy crowd varied. A boss always has the same supporting cast.
+  // The leader matches the briefing. Companions keep the group color,
+  // shared personality, reactions and meter, with distinct faces and outfits.
   const escort = party.isVip && member > 0;
-  const leader = party.members?.[0].archetype ?? party.archetype;
-  const cast = leader === 'vip_marguerite' ? 6 : leader === 'vip_lola' ? 9 : 12;
-  const friend = escort ? 4 + (cast - 4 + member - 1) % 12
-    : party.archetype === 'poppy' && !party.members ? (id - 1 + member) % 5 - 1 : -1;
-  const cell = friend < 0 ? index : friendClothes[friend];
+  const friend = companionCell(party, member);
+  const cell = friend >= 0 ? friendClothes[friend] : index >= 16 ? touringClothes[index - 16] : index;
   const tone = friend < 0 ? skin : friendSkin[friend];
   const walking = !seated && party.state !== 'WAITING_IN_LINE' && party.state !== 'WAITING_BLUE_HEARTS';
   const slip = walking && party.slippingMember === member ? party.slipRemaining ?? 0 : 0;
   const fall = slip ? fallPose(slip) : 0;
   if (fall) angry = true;
   const phase = (walking ? party.stateTimer * (party.state === 'JINX_ESCAPING' ? 22 : 14) : 0) + id * 1.84 + member;
-  const lively = index === 1 || index === 3 || index === 4 || index === 8;
-  const calm = index === 2 || index === 5 || index === 6;
+  const lively = index === 1 || index === 3 || index === 4 || index === 8 || index === 16 || index === 22;
+  const calm = index === 2 || index === 5 || index === 6 || index === 18 || index === 19;
   const beat = time * (lively ? 5.7 : calm ? 2.3 : 3.7) + id + member * (party.members ? 2.65 : .18);
   const fidget = !walking && !seated && lively ? Math.max(0, Math.sin(beat)) ** 4 : 0;
   const relieved = seated && party.state === 'EATING'
@@ -968,7 +983,11 @@ export function guestFigure(
       if (friend >= 0 && artwork('friends')) {
         sprite(ctx, angry && artwork('impatient') ? 'impatient' : 'friends', friend, 0, 0, HEAD_SIZE);
       }
-      else sprite(ctx, angry && artwork('frowns') ? 'frowns' : 'heads', index, 0, 0, HEAD_SIZE);
+      else {
+        const face = guestPortrait(party.archetype, angry);
+        if (!sprite(ctx, face.sheet, face.cell, 0, 0, HEAD_SIZE))
+          sprite(ctx, 'heads', cell, 0, 0, HEAD_SIZE);
+      }
       if (!behind && escort) {
         ctx.fillStyle = '#fabe2d';
         ctx.strokeStyle = '#531932';

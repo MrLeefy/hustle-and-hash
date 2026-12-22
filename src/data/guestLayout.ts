@@ -1,4 +1,4 @@
-import type { TableState, Vec2 } from '../types';
+import type { CustomerParty, TableState, Vec2 } from '../types';
 
 export function lineOffset(slot: number | null | undefined): number {
   return slot == null ? 0 : (slot - 2) * 12 + 3;
@@ -24,8 +24,21 @@ export function lineMember(count: number, slot: number | null, index: number): V
 
 // Fan the middle pair outward on a six-top. The heads stay clear of each
 // other and the bill, even with a full table and every menu open.
-export function seatAnchor(table: TableState, offset: Vec2): Vec2 {
+// Runtime seats are sorted in facing pairs, starting at the centre on
+// six-tops. Locate the next cushion on the first guest's side geometrically.
+export function adjacentCushion(table: TableState): number {
+  return table.seatOffsets.findIndex((p, i) => i > 0 && p.x * table.seatOffsets[0].x > 0);
+}
+
+export function seatAnchor(table: TableState, offset: Vec2, party?: CustomerParty): Vec2 {
   const side = Math.sign(offset.x);
+  // Kai sits midway along the first two cushions on one bench. The board
+  // leans on the facing bench, never occupying a guest or order slot.
+  if (party?.archetype === 'kai' && table.capacity >= 4) {
+    const a = seatAnchor(table, table.seatOffsets[0]);
+    const b = seatAnchor(table, table.seatOffsets[adjacentCushion(table)]);
+    return { x: side * Math.abs(a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  }
   switch (table.capacity) {
     case 6:
       return { x: side * (offset.y === 0 ? 72 : 52), y: 10 + Math.sign(offset.y) * 40 };

@@ -19,6 +19,7 @@ const SHELL_FILES = [
   'art/props.webp',
   'art/service.webp',
   'art/heads.png',
+  'art/regulars.webp',
   'art/outfits.png',
   'art/crew.png',
   'art/details.png',

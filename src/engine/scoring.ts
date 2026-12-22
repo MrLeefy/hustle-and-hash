@@ -251,25 +251,36 @@ export function computeHeartTip(
   return Math.round((rawHeartTip + fullHeartBonus) * plushTipMult * hatTipMult);
 }
 
-/**
- * Awards Check Pickup: chainable PICK_UP_CHECK base + Heart Tip.
- */
+// Shared by check preview and settlement. Specials pay once, regardless of
+// how many people ordered coffee or how many seats matched the booth.
+export function checkSpecial(party: CustomerParty, checkStreak: number): number {
+  switch (party.archetype) {
+    case 'leilani': return party.colorMatchedOnSeat ? 150 : 0;
+    case 'freya': return party.servedHotCoffee ? 150 : 0;
+    case 'roxie': return party.stateTimer <= 8 ? 150 : 0;
+    case 'hugo': return checkStreak >= 2 ? 200 : 0;
+    default: return 0;
+  }
+}
+
 export function awardCheckCollected(
   state: GameState,
   party: CustomerParty,
-): { totalPoints: number; heartTip: number; tipCoins: number; chainStreak: number } {
+): { totalPoints: number; heartTip: number; tipCoins: number; chainStreak: number; extraTip: number } {
   const chainAward = awardChainableAction(state, 'PICK_UP_CHECK');
+  const extraTip = checkSpecial(party, chainAward.streak);
   const heartTip = computeHeartTip(party, state.upgrades, state.equippedHat, state.pairedHat, state.waitress.outfit);
-  state.breakdown.checkAndTipPoints += heartTip;
+  state.breakdown.checkAndTipPoints += heartTip + extraTip;
 
   recomputeTotalScore(state);
   syncStarsAndEmitCrossings(state);
 
-  const totalPoints = chainAward.totalPoints + heartTip;
+  const totalPoints = chainAward.totalPoints + heartTip + extraTip;
   const tipCoins = Math.max(1, Math.floor(totalPoints / SCORE_PER_COIN));
   return {
     totalPoints,
     heartTip,
+    extraTip,
     tipCoins,
     chainStreak: chainAward.streak,
   };

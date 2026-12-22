@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CUSTOMER_ARCHETYPES, HATS } from '../../src/data';
-import { characterSheets, hatRows, dizzyPortraitStyle, portraits, sprite } from '../../src/renderer/art';
+import { characterSheets, hatRows, dizzyPortraitStyle, guestPortrait, portraits, sprite } from '../../src/renderer/art';
 
 describe('Offline illustration sheets', () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -37,7 +37,12 @@ describe('Offline illustration sheets', () => {
 
   it('assigns each guest a unique portrait and reserves the last cell for Bram', () => {
     expect(Object.keys(portraits).sort()).toEqual(Object.keys(CUSTOMER_ARCHETYPES).sort());
-    expect(Object.values(portraits).sort((a,b) => a-b)).toEqual(Array.from({length:15}, (_, i) => i));
+    expect(Object.values(portraits).sort((a,b) => a-b)).toEqual(
+      [...Array.from({length:15}, (_, i) => i), 16,17,18,19,20,21,22,23]);
+    const faces = Object.values(CUSTOMER_ARCHETYPES).flatMap(c => [guestPortrait(c.id), guestPortrait(c.id, true)]);
+    expect(new Set(faces.map(f => f.sheet + f.cell)).size).toBe(46);
+    expect(faces.filter(f => f.sheet === 'regulars').map(f => f.cell).sort((a,b)=>a-b))
+      .toEqual(Array.from({length:16}, (_, i) => i));
   });
 
   it('falls back during decoding and crops the 2x2 and 4x4 sheets independently', () => {

@@ -115,7 +115,7 @@ function injectWaitingParty(
   return party;
 }
 
-describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 12 Customers & 3 VIPs', () => {
+describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 20 Customers & 3 VIPs', () => {
   it('walks a guest through the full standard table-side PartyState lifecycle', () => {
     let s = makeState('hustle_hash_1');
     // Spawn wave 1 at delaySec = 2
@@ -167,7 +167,7 @@ describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 12 
     expect(s.parties.find((p) => p.id === pId)).toBeUndefined();
   });
 
-  it('doubles natural patience in line and at a booth for all 15 guests, including VIPs', () => {
+  it('doubles natural patience in line and at a booth for all 23 guests, including VIPs', () => {
     const state = makeState('hustle_hash_1');
     const base = injectWaitingParty(state, 'poppy', ['red', 'red']);
     for (const guest of Object.values(CUSTOMER_ARCHETYPES)) {
@@ -176,7 +176,9 @@ describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 12 
       party.state = 'READY_TO_ORDER';
       expect(computeSeatedDecayRate(state, party)).toBe(guest.seatedDecayPerSec / 2);
       party.state = 'WAITING_FOR_FOOD';
-      expect(computeSeatedDecayRate(state, party)).toBe(guest.seatedDecayPerSec * .5 * COOKING_PATIENCE_DECAY_MULT);
+      expect(computeSeatedDecayRate(state, party)).toBe(
+        guest.id === 'nova' ? 0 : guest.seatedDecayPerSec * .5 * COOKING_PATIENCE_DECAY_MULT,
+      );
     }
     const after = stepSimulation(state, 10);
     expect(after.elapsedSec).toBeCloseTo(10, 6);

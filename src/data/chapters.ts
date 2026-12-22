@@ -76,7 +76,13 @@ export function extraShifts(venue: VenueConfig, vip: CustomerArchetypeId): Level
   return plan.map(([title, goal, target, lineup], offset) => {
     const n = offset + (itinerary ? 1 : 6);
     const tableCount = tableCountForShift(n);
-    const colors = challengeColors[n] ?? floorColors[tableCount];
+    // A surfboard occupies a large booth for three courses. Bring back
+    // the colors of the smaller booths first during these opening rushes.
+    const colors = venue.id === 'lagoon_luau' && n === 6
+      ? [0, 1, 2, 3, 4, 1, 3, 2, 4]
+      : (venue.id === 'lagoon_luau' || venue.id === 'frostbite') && n === 16
+      ? [0, 1, 2, 3, 4, 3, 1, 2, 3, 0, 1, 2, 4]
+      : challengeColors[n] ?? floorColors[tableCount];
     const boss = goal === 'vip';
     const blackout = v === 2 && (n === 14 || n === 29);
     const count = lineup.length;

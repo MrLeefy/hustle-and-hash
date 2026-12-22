@@ -1,7 +1,7 @@
 import {
   BOOST_EFFECTS, COOKING_PATIENCE_DECAY_MULT, CUSTOMER_ARCHETYPES,
   getUpgradeTierEffect, hatBonus, PATIENCE_DURATION_MULT, PATIENT_PEOPLE_DECAY_MULT,
-  SPILL_STINK_DRAIN_PER_SEC, TABLE_SIZE_MISMATCH_DECAY_MULT,
+  SPILL_STINK_DRAIN_PER_SEC, TABLE_SIZE_MISMATCH_DECAY_MULT, seatsRequired,
 } from '../data';
 import type { CustomerParty, GameState, PartyMember } from '../types';
 
@@ -38,7 +38,7 @@ export function computeLineDecayRate(state: GameState, party: CustomerParty, mem
     // A dirty booth still needs Dizzy. Only ease the wait when every suitable
     // booth is in use or temporarily closed for repairs.
     const available = state.tables.some(t =>
-      t.capacity >= party.size && t.occupiedByPartyId === null && t.wreckedTimer <= 0);
+      t.capacity >= seatsRequired(party) && t.occupiedByPartyId === null && t.wreckedTimer <= 0);
     if (!available) rate *= FULL_ROOM_MULT;
   }
   return rate;
@@ -51,7 +51,7 @@ export function computeSeatedDecayRate(state: GameState, party: CustomerParty, m
   if (party.state === 'WAITING_FOR_FOOD') {
     // Coffee and the first tray are already served. Other diners still have
     // their own deadline. A held ticket or a plate left on the pass gets no grace.
-    if (member?.meal === 'served') return 0;
+    if (member?.meal === 'served' || arch.id === 'nova') return 0;
     const posted = party.members && (
       state.kitchen.orderWheel.some(ticket => ticket.partyId === party.id) ||
       state.kitchen.stoveSlots.some(slot => slot.partyId === party.id && slot.status === 'cooking')

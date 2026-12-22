@@ -2,7 +2,7 @@ import { dialogFocus } from '../helpers/dialogFocus';
 import { patienceLossMultiplier } from '../../engine/patience';
 import { partyRoles } from '../../engine/extreme';
 import { DizzyPortrait } from '../components/WardrobePreview';
-import { portraits, prepareShiftArtwork } from '../../renderer/art';
+import { guestPortraitStyle, prepareShiftArtwork } from '../../renderer/art';
 import { useEffect, useMemo, useState } from 'react';
 import {
   BOOST_LIST,
@@ -14,6 +14,7 @@ import {
   VENUES,
   getEndlessById,
   getLevelById,
+  locals,
 } from '../../data';
 import type { BoostId, CustomerArchetypeId, SaveData, VenueId } from '../../types';
 import { hasShortcutModifierKey } from '../helpers/inputMapping';
@@ -72,8 +73,8 @@ export function PreShiftModal({
 
   const featuredArchetypes: CustomerArchetypeId[] = useMemo(() => {
     if (careerLevel?.id.startsWith('extreme_')) {
-      return [...new Set(careerLevel.waves.flatMap((w, i) =>
-        partyRoles({ archetype: w.archetype, size: w.partySize }, i)))];
+        return [...new Set([...careerLevel.featuredArchetypes, ...careerLevel.waves.flatMap((w, i) =>
+          partyRoles({ archetype: w.archetype, size: w.partySize }, i))])];
     }
     if (careerLevel) return careerLevel.featuredArchetypes;
     if (endlessCfg) {
@@ -131,6 +132,8 @@ export function PreShiftModal({
   const equippedHat = HATS[save.equippedHat];
   const outfit = shiftOutfit(save);
   const inspectedInfo = CUSTOMER_ARCHETYPES[inspectedArchetype] ?? CUSTOMER_ARCHETYPES.poppy;
+  const featured = careerLevel?.featuredArchetypes.find(id => Object.hasOwn(locals, id));
+  const spotlight = featured && CUSTOMER_ARCHETYPES[featured];
   const shopAffordable = canAffordAnyVenueUpgrade(save, venueId);
 
   const handleToggleBoost = (boostId: BoostId) => {
@@ -168,14 +171,17 @@ export function PreShiftModal({
             <strong>Starting a new shift replaces your saved shift and its boosts.</strong>
           )}
           <div className="comic-intro-card">
-            {comicIntro.speaker === 'waitress'
+            {spotlight
+              ? <div className="comic-avatar" style={guestPortraitStyle(spotlight.id)} aria-hidden="true" />
+              : comicIntro.speaker === 'waitress'
               ? <DizzyPortrait className="comic-avatar" hat={save.equippedHat} />
               : <div className="comic-avatar" data-speaker={comicIntro.speaker} aria-hidden="true" />}
             <div className="comic-speech">
               <h3>
-                {comicIntro.speaker === 'chef' ? 'Chef Bram' : 'Dizzy'}: {comicIntro.headline}
+                {spotlight ? `${spotlight.name} · ${spotlight.subtitle}` :
+                  `${comicIntro.speaker === 'chef' ? 'Chef Bram' : 'Dizzy'} · ${comicIntro.headline}`}
               </h3>
-              <p>{comicIntro.line}</p>
+              <p>{spotlight?.description ?? comicIntro.line}</p>
             </div>
           </div>
 
@@ -183,6 +189,7 @@ export function PreShiftModal({
             <div className="preshift-box" data-testid="pre-shift-goal">
               <div className="preshift-box-label">{venue.name} · Goal &amp; Hazards</div>
               <div className="preshift-goal-text">{goalText}</div>
+              {spotlight && <p className="shift-advice">{comicIntro.line}</p>}
               <div style={{ marginTop: 4, fontSize: 11, fontWeight: 700, color: '#5c4134' }}>
                 Tables: {careerLevel?.tableCount ?? endlessCfg?.tableCount ?? 4} · Fail at 5 Walkouts
                 {careerLevel?.isPowerOutageShift ? ' · ⚡ Blackout Monochrome' : ''}
@@ -218,10 +225,7 @@ export function PreShiftModal({
                     className={`customer-chip ${isInspected ? 'customer-chip-active' : ''} ${cfg.isVip ? 'customer-chip-vip' : ''}`}
                     onClick={() => setInspectedArchetype(archId)}
                   >
-                    <span className="guest-face" aria-hidden="true" style={{
-                      backgroundPosition: (portraits[archId] % 4) * 100 / 3 + '% ' +
-                        Math.floor(portraits[archId] / 4) * 100 / 3 + '%',
-                    }} />
+                    <span className="guest-face" aria-hidden="true" style={guestPortraitStyle(archId)} />
                     {cfg.name}
                   </button>
                 );

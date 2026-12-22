@@ -1,9 +1,14 @@
 import { DISHES } from '../data';
-import type { CustomerParty, TableState } from '../types';
+import type { CustomerParty, TableState, Vec2 } from '../types';
 import { seatAnchor } from './figureLayout';
+import { adjacentCushion } from '../data/guestLayout';
 
-export function placeAt(table: TableState, index: number) {
+export function placeAt(table: TableState, index: number, party?: CustomerParty | null): Vec2 {
   const offset = table.seatOffsets[index];
+  if (party?.archetype === 'kai' && table.capacity >= 4 && index === 0) {
+    const a = placeAt(table, 0), b = placeAt(table, adjacentCushion(table));
+    return { x: a.x, y: (a.y + b.y) / 2 };
+  }
   return {
     x: Math.sign(offset.x) * (table.capacity === 2 ? 11.5 : table.capacity === 4 ? 13.5 : 16),
     y: Math.sign(offset.y) * (table.capacity === 6 ? 21 : 13) - 2,
@@ -61,8 +66,8 @@ export function diningPose(table: TableState, party: CustomerParty, index: numbe
   const before = Math.floor(cycle * 3 / cycles);
   const after = Math.floor((cycle + 1) * 3 / cycles);
   const portion = 1 - .22 * (before + (after - before) * ease(phase, .43, .53));
-  const seat = seatAnchor(table, table.seatOffsets[index]);
-  const plate = snack ? snackAt(table) : placeAt(table, index);
+  const seat = seatAnchor(table, table.seatOffsets[index], party);
+  const plate = snack ? snackAt(table) : placeAt(table, index, party);
   return {
     food, style, fries, lift, take, chew, stage, gather, reach, portion, snack,
     size: servingSize(table),

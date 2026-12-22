@@ -209,6 +209,7 @@ export type GameEvent =
     }
   | {
       type: 'CHECK_COLLECTED';
+      extraTip?: number;
       partyId: string;
       tableId: string;
       pos: Vec2;
@@ -228,6 +229,7 @@ export type GameEvent =
     }
   | {
       type: 'JUKEBOX_PLAYED';
+      singalong?: boolean;
       pos: Vec2;
       calmedPartyIds: string[];
       annoyedPartyIds: string[];

@@ -483,13 +483,13 @@ describe('1. Constants & Colorblind Accessibility', () => {
 // ============================================================================
 
 describe('2. Customer Roster & Anti-Counter-Service Guardrail', () => {
-  it('defines exactly 12 Tier-1 table-service customers and 3 Venue Boss VIPs', () => {
-    expect(CUSTOMER_LIST).toHaveLength(15);
-    expect(REGULAR_CUSTOMER_IDS).toHaveLength(12);
+  it('defines 20 distinct regular table-service customers and 3 Venue Boss VIPs', () => {
+    expect(CUSTOMER_LIST).toHaveLength(23);
+    expect(REGULAR_CUSTOMER_IDS).toHaveLength(20);
     expect(VIP_CUSTOMER_IDS).toEqual(['vip_marguerite', 'vip_lola', 'vip_baron_crumb']);
 
     const ids = new Set(CUSTOMER_LIST.map((c) => c.id));
-    expect(ids.size).toBe(15);
+    expect(ids.size).toBe(23);
     for (const customer of CUSTOMER_LIST) {
       expect(getCustomerArchetype(customer.id)).toBe(customer);
     }
@@ -1264,8 +1264,8 @@ describe('6. 180 Campaign Shifts & 6 Endless Configs', () => {
       }
     }
 
-    // 100% Roster Coverage across the 15 campaign shifts
-    expect(seenArchetypes.size).toBe(15);
+    // 100% Roster Coverage across all six venues
+    expect(seenArchetypes.size).toBe(23);
     for (const customer of CUSTOMER_LIST) {
       expect(seenArchetypes.has(customer.id), `Missing ${customer.id} from campaign`).toBe(true);
     }

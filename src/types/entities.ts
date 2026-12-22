@@ -43,6 +43,14 @@ export type CustomerArchetypeId =
   | 'gus'
   | 'otto'
   | 'nook'
+  | 'frankie'
+  | 'leilani'
+  | 'kai'
+  | 'nova'
+  | 'wyatt'
+  | 'freya'
+  | 'roxie'
+  | 'hugo'
   | 'vip_marguerite'
   | 'vip_lola'
   | 'vip_baron_crumb';
@@ -96,6 +104,8 @@ export interface PartyMember {
 
 export interface CustomerParty {
   members?: PartyMember[];
+  /** Stable, visual-only place in the companion rotation for Story and Endless. */
+  companionOffset?: number;
   slipRemaining?: number;
   slippingMember?: number;
   /** One fall per puddle for the group on this walk. */
@@ -127,6 +137,9 @@ export interface CustomerParty {
   facing: FacingDir;
   /** Courses left to order/receive (1 normal, 2 VIP Marguerite, 2–3 coffee rounds for Fizz). */
   coursesRemaining: number;
+  /** Optional service rewards and course memory survive a mid-shift reload. */
+  servedHotCoffee?: boolean;
+  previousCourses?: string[];
   /** Chef Bram dish ID currently ordered (null for Fizz coffee-only or before ordering). */
   orderedDishId: string | null;
   /** Venue 2+ side snack/dessert request state. */

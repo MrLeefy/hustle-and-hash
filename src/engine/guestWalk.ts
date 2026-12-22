@@ -55,8 +55,8 @@ function lineStart(party: CustomerParty, index: number) {
 
 // Stop on the aisle directly in front of the assigned cushion. Sliding into
 // the seat is a separate animation, never a walk towards the tabletop.
-function benchEntry(table: TableState, i: number) {
-  const anchor = seatAnchor(table, table.seatOffsets[i]);
+function benchEntry(table: TableState, i: number, party: CustomerParty) {
+  const anchor = seatAnchor(table, table.seatOffsets[i], party);
   return { x: table.pos.x + anchor.x, y: table.servicePos.y };
 }
 
@@ -78,7 +78,7 @@ export function startSeating(state: GameState, party: CustomerParty, table: Tabl
   const tracks = party.seatColors.map((_, i) => {
     const rank = party.size - 1 - i;
     const start = rank === 0 ? first : route(lineStart(party, i), meet);
-    const end = route(meet, benchEntry(table, i));
+    const end = route(meet, benchEntry(table, i, party));
     const join = meetAt + .13 + rank * .121;
     const arrival = join + end.at(-1)!.at / speed;
     return [...timed(start, 0, join), ...timed(end, join, arrival).slice(1)];
@@ -101,7 +101,7 @@ export function startSeating(state: GameState, party: CustomerParty, table: Tabl
   party.trippedOn = undefined;
   party.walk = { tracks, duration, guide: guidePath, boarding: true };
   party.stateDuration = duration;
-  party.targetPos = benchEntry(table, 0);
+  party.targetPos = benchEntry(table, 0, party);
   updateWalk(party);
 }
 
@@ -113,7 +113,7 @@ export function startDeparture(state: GameState, party: CustomerParty, speed: nu
   const tracks = party.seatColors.map((_, i) => {
     const prev = party.walk?.tracks[i];
     const from = prev ? samplePath(prev, party.stateTimer)
-      : table ? benchEntry(table, i) : lineStart(party, i);
+      : table ? benchEntry(table, i, party) : lineStart(party, i);
     const out = route(from, door);
     const delay = (departingFrom ? SIT_SECONDS : 0) + i * .09;
     return timed(out, delay, duration ?? delay + out.at(-1)!.at / speed);

@@ -10,6 +10,7 @@ import type {
 } from '../types';
 import { VENUE_BASE_COOK_TIME_SEC, VENUE_UNLOCK_MIN_STARS } from './constants';
 import { MAIN_DISHES_BY_VENUE } from './recipes';
+import { CUSTOMER_ARCHETYPES, locals, REGULAR_CUSTOMER_IDS } from './customers';
 
 function wave(
   delaySec: number,
@@ -940,15 +941,89 @@ function openingShift(level: LevelConfig, venue: VenueConfig): LevelConfig {
   };
 }
 
-export const LEVELS: readonly LevelConfig[] = VENUE_LIST.flatMap(venue => [
-  ...OPENING_SHIFTS.filter(s => s.venueId === venue.id).map(level => openingShift(level, venue)),
-  ...extraShifts(venue, VENUE_VIP_ARCHETYPE[venue.id]),
-]);
+type Local = keyof typeof locals;
+const touringCast = Object.keys(locals) as Local[];
+const returningGuests: CustomerArchetypeId[] = ['odo', 'nook', 'marlowe', 'otto', 'dahlia', 'gus', 'mopsy'];
+
+// Replace ordinary pairs in place, without changing the shift clock, special
+// orders, color sequence, large groups or any of the critic's arrivals.
+function welcomeRegulars(level: LevelConfig, lastVisit: Map<CustomerArchetypeId, number>): LevelConfig {
+  const n = level.shiftNumber;
+  if ((level.isVipBossShift && n <= 5) || (level.venueId === 'hustle_hash' && n < 3)) return level;
+  const home = touringCast.filter(id => locals[id].debutVenue === level.venueId);
+  const away = touringCast.filter(id => locals[id].debutVenue !== level.venueId);
+  const byAbsence = (a: CustomerArchetypeId, b: CustomerArchetypeId) =>
+    (lastVisit.get(a) ?? 0) - (lastVisit.get(b) ?? 0);
+  const waves = [...level.waves];
+  const featured: Local[] = [];
+  const match = level.objective.type === 'color_matches';
+  const canHostKai = !match && !['action_chain', 'no_walkouts'].includes(level.objective.type);
+  const invite = (id: Local, start: number) => {
+    const index = waves.findIndex((w, i) => i >= start && w.partySize === 2 &&
+      (w.archetype === 'poppy' || w.archetype === 'tilly') &&
+      (id !== 'kai' || (!w.requestsSnack && i < waves.length / 2)));
+    if (index < 0) return false;
+    const slot = waves[index];
+    waves[index] = id === 'kai'
+      ? { ...slot, archetype: id, partySize: 1, colors: slot.colors?.slice(0, 1) }
+      : { ...slot, archetype: id };
+    featured.push(id);
+    return true;
+  };
+  const first = n <= 5 && OPENING_SHIFTS.some(s => s.id === level.id) ? 2 : (n - 1) % 4;
+  const local = home[(n - 1) % home.length];
+  if (!level.isVipBossShift && local && (n <= 7 || n % 3 !== 0 || home.length === 2)) {
+    if (local === 'kai') {
+      if (!canHostKai || !invite('kai', n <= 5 ? first : 0)) invite('leilani', first);
+    } else invite(local, first);
+  }
+  // Start the tour at different stops. Prefer the guest who has waited
+  // longest for a return visit, even if a previous shift had no suitable pair.
+  if (!level.isVipBossShift && !match && n >= 7 && (n % 3 !== 2 || n === 11)) {
+    const start = (VENUES[level.venueId].orderIndex + 2) % away.length;
+    const visitors = [...away.slice(start), ...away.slice(0, start)].sort(byAbsence);
+    for (const visitor of visitors) {
+      if (visitor === 'kai' && (!canHostKai || level.objective.type === 'serve_coffees')) continue;
+      if (invite(visitor, visitor === 'kai' ? 0 : 3)) break;
+    }
+  }
+  // Keep scripted first appearances. In later shifts trade up to two
+  // repeated parties for guests missing from this restaurant's recent services.
+  if (n >= 6 && !match && level.objective.type !== 'no_walkouts' && !featured.includes('kai')) {
+    const candidates = returningGuests.filter(id =>
+      !waves.some(w => w.archetype === id) && n - (lastVisit.get(id) ?? 0) >= 3).sort(byAbsence);
+    let swapped = 0;
+    // At a critic dinner wait until the last half of service, well after the VIP.
+    const start = level.isVipBossShift ? Math.ceil(waves.length / 2) : 2;
+    for (let i = start; i < waves.length && swapped < 2 && candidates.length; i++) {
+      const w = waves[i];
+      if (!['poppy', 'tilly', 'bruno'].includes(w.archetype) ||
+          !waves.slice(0, i).some(other => other.archetype === w.archetype)) continue;
+      const pick = candidates.findIndex(id => CUSTOMER_ARCHETYPES[id].allowedPartySizes.includes(w.partySize));
+      if (pick < 0) continue;
+      waves[i] = { ...w, archetype: candidates.splice(pick, 1)[0] };
+      swapped++;
+    }
+  }
+  return { ...level, waves, featuredArchetypes: [...new Set([...featured, ...waves.map(w => w.archetype)])] };
+}
+
+export const LEVELS: readonly LevelConfig[] = VENUE_LIST.flatMap(venue => {
+  const lastVisit = new Map<CustomerArchetypeId, number>();
+  return [
+    ...OPENING_SHIFTS.filter(s => s.venueId === venue.id).map(level => openingShift(level, venue)),
+    ...extraShifts(venue, VENUE_VIP_ARCHETYPE[venue.id]),
+  ].map(level => {
+    const shift = welcomeRegulars(level, lastVisit);
+    for (const id of shift.featuredArchetypes) lastVisit.set(id, shift.shiftNumber);
+    return shift;
+  });
+});
 
 // Endless Shift Configs (1 Per Venue — Objective: 'survive_waves')
 // ============================================================================
 
-export const ENDLESS_LEVELS: Readonly<Record<VenueId, EndlessVenueConfig>> = {
+const endlessSchedules: Record<VenueId, EndlessVenueConfig> = {
   hustle_hash: {
     id: 'endless_hustle_hash',
     venueId: 'hustle_hash',
@@ -1091,6 +1166,20 @@ export const ENDLESS_LEVELS: Readonly<Record<VenueId, EndlessVenueConfig>> = {
 } as const;
 
 // ============================================================================
+// Introduce the home cast first. From wave three each shift also has
+// visitors. Keep the initial Endless arrivals and seeded tutorial intact.
+export const ENDLESS_LEVELS = Object.fromEntries(VENUE_LIST.map(({ id }) => {
+  const schedule = endlessSchedules[id];
+  return [id, {
+    ...schedule,
+    archetypePoolByWave: schedule.archetypePoolByWave.map(tier => ({
+      ...tier,
+      archetypes: tier.minWave >= 3 ? [...REGULAR_CUSTOMER_IDS] :
+        [...tier.archetypes, ...touringCast.filter(name => tier.minWave === 2 && locals[name].debutVenue === id)],
+    })),
+  }];
+})) as Readonly<Record<VenueId, EndlessVenueConfig>>;
+
 // Lookup Maps & Helper Functions
 // ============================================================================
 

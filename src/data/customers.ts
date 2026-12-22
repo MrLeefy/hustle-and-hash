@@ -8,11 +8,7 @@ import {
   MENU_SOOTHE_HEART_RELIEF,
 } from './constants';
 
-/**
- * original Dizzys Diner table-service roster:
- * 12 Tier-1 table-side customers + 3 Venue Boss VIPs (15 total).
- */
-export const CUSTOMER_ARCHETYPES: Readonly<Record<CustomerArchetypeId, CustomerArchetypeConfig>> = {
+const original = {
   poppy: {
     id: 'poppy',
     name: 'Poppy',
@@ -467,7 +463,61 @@ export const CUSTOMER_ARCHETYPES: Readonly<Record<CustomerArchetypeId, CustomerA
     description: 'Wild rock legend who unleashes tappable Boss Attacks and wrecks his booth if kept waiting.',
     allowedPartySizes: [2],
   },
-} as const;
+} satisfies Record<string, CustomerArchetypeConfig>;
+
+// A touring regular keeps the same behaviour at home and on the road.
+// Parties share a specialty. Hard mode companions keep their own preferences.
+export const locals = {
+  frankie: {
+    ...original.poppy, id: 'frankie', name: 'Frankie', subtitle: 'Rockabilly singer',
+    debutVenue: 'hustle_hash', allowedPartySizes: [2],
+    description: 'Play the jukebox while Frankie is in line. Everyone who likes the music gets an extra heart.',
+  },
+  leilani: {
+    ...original.poppy, id: 'leilani', name: 'Leilani', subtitle: 'Hula dancer',
+    debutVenue: 'lagoon_luau', allowedPartySizes: [2], tipMultiplier: 1.25,
+    description: 'Match her outfit to a booth color for an extra $150 on the check.',
+  },
+  kai: {
+    ...original.poppy, id: 'kai', name: 'Kai', subtitle: 'Surf champion',
+    debutVenue: 'lagoon_luau', allowedPartySizes: [1], defaultCourses: 3,
+    readDurationSec: 1.5, eatDurationSec: 3.5, seatedDecayPerSec: .022, tipMultiplier: 4,
+    description: 'Pick a 4- or 6-seat booth. Kai needs two seats side by side, his board goes opposite, and he orders three meals.',
+  },
+  nova: {
+    ...original.poppy, id: 'nova', name: 'Nova', subtitle: 'Orbital pilot',
+    debutVenue: 'moonbase_malt', allowedPartySizes: [2], lineDecayPerSec: .075,
+    description: 'Take her order to pause her patience until her food arrives. Spills still bother her.',
+  },
+  wyatt: {
+    ...original.poppy, id: 'wyatt', name: 'Wyatt', subtitle: 'Ranch foreman',
+    debutVenue: 'rusty_spur', allowedPartySizes: [2], readDurationSec: 0,
+    eatDurationSec: 4, seatedDecayPerSec: .06, tipMultiplier: 1.45,
+    description: 'Wyatt skips the menu and orders the instant he sits. Have a free hand ready.',
+  },
+  freya: {
+    ...original.poppy, id: 'freya', name: 'Freya', subtitle: 'Ski instructor',
+    debutVenue: 'frostbite', allowedPartySizes: [2], coffeeSootheBonus: 2,
+    description: 'Bring coffee before the check to restore two hearts and earn an extra $150 once.',
+  },
+  roxie: {
+    ...original.poppy, id: 'roxie', name: 'Roxie', subtitle: 'Screen star',
+    debutVenue: 'hollywood', allowedPartySizes: [2], eatDurationSec: 5,
+    description: 'She has a premiere to catch! Collect her check within 8 seconds for an extra $150.',
+  },
+  hugo: {
+    ...original.poppy, id: 'hugo', name: 'Hugo', subtitle: 'Film director',
+    debutVenue: 'hollywood', allowedPartySizes: [2], seatedDecayPerSec: .035,
+    description: 'Collect another check right before his. A check combo of 2 or more earns an extra $200.',
+  },
+} satisfies Record<string, CustomerArchetypeConfig>;
+
+export const CUSTOMER_ARCHETYPES: Readonly<Record<CustomerArchetypeId, CustomerArchetypeConfig>> =
+  { ...original, ...locals };
+
+export function seatsRequired(party: { archetype: CustomerArchetypeId; size: number }) {
+  return party.archetype === 'kai' ? 4 : party.size;
+}
 
 export const CUSTOMER_LIST: readonly CustomerArchetypeConfig[] = Object.values(CUSTOMER_ARCHETYPES);
 

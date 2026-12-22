@@ -2414,8 +2414,8 @@ export function drawBoothComposite(
 
   // Keep place settings and meals aligned with the actual seat order, even
   // for a smaller party in a larger booth. Leave the number plaque clear.
-  const settingX = (i: number) => placeAt(table, i).x;
-  const settingY = (i: number) => ty + placeAt(table, i).y;
+  const settingX = (i: number) => placeAt(table, i, seatedParty).x;
+  const settingY = (i: number) => ty + placeAt(table, i, seatedParty).y;
   if (!seatedParty && !isWrecked && table.dirtyDishCount === 0) {
     sprite(ctx, 'props', 15, tx, ty - tableH / 2 + 3, table.capacity === 2 ? 20 : 17);
     for (let i = 0; i < seatCount; i++) {
