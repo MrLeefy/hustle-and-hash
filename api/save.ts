@@ -1,18 +1,26 @@
 // Vercel Function: Authenticated cloud save storage backed by Neon Postgres + Clerk JWT verification.
 // Self-contained (npm package imports only) so Node 22 native ESM never fails on extensionless relative imports.
 
+import { createHash } from 'node:crypto';
 import { createClerkClient, verifyToken } from '@clerk/backend';
 import { neon } from '@neondatabase/serverless';
 
 const MAX_BODY_BYTES = 64 * 1024;
 const SAVE_SCHEMA_VERSION = 1;
+// Mirror the starter profile without importing the browser bundle into Vercel.
+const STARTING_COINS = 0;
+const STARTER_DECOR = new Set(['floor_classic_mint', 'sign_classic_neon', 'counter_chrome']);
 // Public PKCE client ID. Only this app may use an OAuth access token for saves.
-const ANDROID_CLIENT_ID = 'CBICmj9ex1qAQ88K';
+const TEST_ANDROID_CLIENT_ID = 'CBICmj9ex1qAQ88K';
+
+function productionClerk() {
+  return process.env.CLERK_SECRET_KEY?.startsWith('sk_live_') === true;
+}
 
 function clerkBackend() {
   return createClerkClient({
     secretKey: process.env.CLERK_SECRET_KEY,
-    publishableKey: process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ?? process.env.VITE_CLERK_PUBLISHABLE_KEY,
+    publishableKey: process.env.VITE_CLERK_PUBLISHABLE_KEY ?? process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY,
   });
 }
 const JSON_HEADERS: Record<string, string> = {
@@ -122,7 +130,8 @@ function validateSaveEnvelope(raw: unknown): SaveDataLike | null {
 function hasProgress(save: SaveDataLike): boolean {
   if (Object.keys(save.wardrobe?.ranks ?? {}).length) return true;
   if (save.totalStars > 0) return true;
-  if (save.coins !== 100) return true;
+  if (save.coins !== STARTING_COINS) return true;
+  if (save.ownedDecor.some(id => !STARTER_DECOR.has(id))) return true;
   if (save.unlockedVenues.length > 1) return true;
   if (save.unlockedHats.some((h) => h !== 'none')) return true;
   if (save.equippedHat !== 'none') return true;
@@ -268,7 +277,8 @@ async function authenticateRequest(request: Request): Promise<string | null> {
   try {
     if (request.headers.get('X-Diner-Android') === '1') {
       const auth = (await clerkBackend().authenticateRequest(request, { acceptsToken: 'oauth_token' })).toAuth();
-      if (!auth?.isAuthenticated || auth.clientId !== ANDROID_CLIENT_ID || !auth.userId ||
+      const clientId = productionClerk() ? process.env.CLERK_ANDROID_CLIENT_ID : TEST_ANDROID_CLIENT_ID;
+      if (!clientId || !auth?.isAuthenticated || auth.clientId !== clientId || !auth.userId ||
           !auth.scopes.includes('profile')) return null;
       return auth.userId;
     }
@@ -279,20 +289,50 @@ async function authenticateRequest(request: Request): Promise<string | null> {
   }
 }
 
+// The original save key stays fixed across Clerk instances. Never accept an
+// owner from the client, or infer account ownership from an email address.
+async function saveOwner(subject: string): Promise<string> {
+  if (!productionClerk()) return subject;
+  const sql = getSql();
+  const existing = await sql`
+    SELECT user_id FROM diner_recovery.google_owners_v1 WHERE production_id = ${subject}
+  `;
+  if (existing.length === 1) return existing[0].user_id;
+
+  const user = await clerkBackend().users.getUser(subject);
+  const google = user.externalAccounts.filter(account =>
+    account.provider === 'oauth_google' && account.verification?.status === 'verified' && account.providerUserId);
+  if (google.length !== 1) throw new Error('One verified Google identity is required for save migration.');
+  const hash = createHash('sha256').update('oauth_google:' + google[0].providerUserId).digest('hex');
+
+  // Existing players claim their reserved key once. New players start with
+  // their production ID. Concurrent first logins cannot reassign a career.
+  const linked = await sql`
+    INSERT INTO diner_recovery.google_owners_v1 AS owner (google_hash, user_id, production_id)
+    VALUES (${hash}, ${subject}, ${subject})
+    ON CONFLICT (google_hash) DO UPDATE SET production_id = EXCLUDED.production_id
+    WHERE owner.production_id IS NULL OR owner.production_id = EXCLUDED.production_id
+    RETURNING user_id
+  `;
+  if (linked.length !== 1) throw new Error('Cloud save ownership conflict.');
+  return linked[0].user_id;
+}
+
 export async function GET(request: Request): Promise<Response> {
   try {
     if (!process.env.DATABASE_URL || !process.env.CLERK_SECRET_KEY) {
       return jsonResponse({ error: 'Cloud saves are not configured on this deployment.' }, 503);
     }
 
-    const userId = await authenticateRequest(request);
-    if (!userId) {
+    const subject = await authenticateRequest(request);
+    if (!subject) {
       return jsonResponse({ error: 'Unauthorized' }, 401);
     }
+    const userId = await saveOwner(subject);
 
     if (request.headers.get('X-Diner-Android') === '1' &&
         new URL(request.url).searchParams.get('profile') === '1') {
-      const user = await clerkBackend().users.getUser(userId);
+      const user = await clerkBackend().users.getUser(subject);
       const email = user.primaryEmailAddress?.emailAddress;
       return jsonResponse({ id: userId, name: user.firstName || user.username || email?.split('@')[0] || 'Player',
         email: email ?? null });
@@ -307,11 +347,13 @@ export async function GET(request: Request): Promise<Response> {
     `) as Array<{ save_json: unknown; updated_at: string | Date }>;
 
     if (rows.length === 0) {
+      if (subject !== userId) throw new Error('Existing career missing. Restore from backup before allowing sync.');
       return jsonResponse({ save: null, updatedAt: null }, 200);
     }
 
     const row = rows[0];
     const validated = validateSaveEnvelope(row.save_json);
+    if (subject !== userId && !validated) throw new Error('Existing career needs recovery.');
     const updatedAt =
       row.updated_at instanceof Date ? row.updated_at.toISOString() : String(row.updated_at);
 
@@ -328,8 +370,8 @@ export async function PUT(request: Request): Promise<Response> {
       return jsonResponse({ error: 'Cloud saves are not configured on this deployment.' }, 503);
     }
 
-    const userId = await authenticateRequest(request);
-    if (!userId) {
+    const subject = await authenticateRequest(request);
+    if (!subject) {
       return jsonResponse({ error: 'Unauthorized' }, 401);
     }
 
@@ -355,24 +397,22 @@ export async function PUT(request: Request): Promise<Response> {
     }
 
     const forceOverwrite = parsed.forceOverwrite === true;
+    const userId = await saveOwner(subject);
 
     await ensureSchema();
     const sql = getSql();
 
     let toStore: SaveDataLike = incoming;
-    if (!forceOverwrite) {
+    if (!forceOverwrite || subject !== userId) {
       const existingRows = (await sql`
         SELECT save_json
         FROM player_saves
         WHERE user_id = ${userId}
         LIMIT 1
       `) as Array<{ save_json: unknown }>;
-      if (existingRows.length > 0) {
-        const existing = validateSaveEnvelope(existingRows[0].save_json);
-        if (existing) {
-          toStore = mergeSavesServer(incoming, existing);
-        }
-      }
+      const existing = validateSaveEnvelope(existingRows[0]?.save_json);
+      if (subject !== userId && !existing) throw new Error('Existing career needs recovery.');
+      if (existing && !forceOverwrite) toStore = mergeSavesServer(incoming, existing);
     }
 
     const savedRows = (await sql`

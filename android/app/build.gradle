@@ -1,10 +1,22 @@
 apply plugin: 'com.android.application'
 
+// Both values are public. Credentials for the token exchange stay off the APK.
+def issuer = providers.gradleProperty('clerkIssuer').orNull
+def clientId = providers.gradleProperty('clerkAndroidClientId').orNull
+if (issuer != null || clientId != null) {
+    if (!(issuer ==~ /https:\/\/[a-zA-Z0-9.-]+/) || !(clientId ==~ /[a-zA-Z0-9_-]+/)) {
+        throw new GradleException('Supply the HTTPS Clerk issuer and public Android client ID together.')
+    }
+}
+
 android {
     namespace = "com.mrleefy.dizzysdiner"
+    buildFeatures { buildConfig = true }
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "com.mrleefy.dizzysdiner"
+        buildConfigField 'String', 'CLERK_ISSUER', '"' + (issuer ?: 'https://united-beagle-6789.clerk.accounts.dev') + '"'
+        buildConfigField 'String', 'CLERK_CLIENT_ID', '"' + (clientId ?: 'CBICmj9ex1qAQ88K') + '"'
         manifestPlaceholders = [appAuthRedirectScheme: "com.mrleefy.dizzysdiner"]
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion

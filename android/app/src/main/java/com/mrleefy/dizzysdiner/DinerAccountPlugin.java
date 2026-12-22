@@ -32,9 +32,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * access nor refresh tokens are exposed to the game or the WebView. */
 @CapacitorPlugin(name = "DinerAccount")
 public final class DinerAccountPlugin extends Plugin {
-    private static final String ISSUER = "https://united-beagle-6789.clerk.accounts.dev";
+    private static final String ISSUER = BuildConfig.CLERK_ISSUER;
     private static final String API = "https://dizzys-diner.vercel.app/api/save";
-    private static final String CLIENT = "CBICmj9ex1qAQ88K";
+    private static final String CLIENT = BuildConfig.CLERK_CLIENT_ID;
     private static final Uri CALLBACK = Uri.parse("com.mrleefy.dizzysdiner://auth/callback");
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final AtomicBoolean signingIn = new AtomicBoolean();
@@ -73,6 +73,14 @@ public final class DinerAccountPlugin extends Plugin {
                     if (saved != null) {
                         JSONObject session = new JSONObject(saved);
                         AuthState restored = AuthState.jsonDeserialize(session.getJSONObject("auth"));
+                        // An update can change Clerk instances. Keep the local career
+                        // and require a fresh login before any new sync or refresh.
+                        AuthorizationResponse last = restored.getLastAuthorizationResponse();
+                        if (last == null || !CLIENT.equals(last.request.clientId) ||
+                                !Uri.parse(ISSUER + "/oauth/token").equals(last.request.configuration.tokenEndpoint)) {
+                            call.reject("Sign in again to reconnect your save.", "REAUTH");
+                            return;
+                        }
                         identity = JSObject.fromJSONObject(session.getJSONObject("user"));
                         state = restored;
                     }
