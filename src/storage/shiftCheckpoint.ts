@@ -24,7 +24,6 @@ export function takeUpdateResume(session: Store | null, store = localStore()) {
 
 export interface RoomViews {
   landscape: RoomCamera;
-  portrait: RoomCamera;
 }
 
 export interface ShiftCheckpoint {
@@ -135,7 +134,8 @@ export function loadShift(store = localStore(), unlockedVenues?: readonly VenueI
     buildDebugSnapshot(stepSimulation(ready, 1 / 60));
     return {
       state: ready,
-      views: validView(views?.portrait) && validView(views?.landscape) ? views : undefined,
+      // Older checkpoints also hold a view for an upright phone.
+      views: views && validView(views.landscape) ? { landscape: views.landscape } : undefined,
     };
   } catch {
     return null;

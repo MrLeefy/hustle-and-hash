@@ -30,8 +30,10 @@ describe('Unfinished shifts', () => {
       const next = consumeEvents(stepSimulation(state, 21)).state;
       const walking = dispatchAction(next, { type: 'TAP_FLOOR', pos: { x: 658, y: 462 } });
       const paused = dispatchAction(walking, { type: 'SET_PAUSED', paused: true });
-      const views = { portrait: { x: 632, y: 358, zoom: 2.25 }, landscape: { x: 633, y: 412, zoom: 1.6 } };
-      run.write(paused, views);
+      const views = { landscape: { x: 633, y: 412, zoom: 1.6 } };
+      // Saves from before the game was landscape only also hold an upright view.
+      const older = { portrait: { x: 632, y: 358, zoom: 2.25 }, ...views };
+      run.write(paused, older);
       const saved = loadShift(store)!;
       expect(saved.views).toEqual(views);
       expect(saved.state).toEqual(walking);
@@ -43,7 +45,7 @@ describe('Unfinished shifts', () => {
     const store = testStore();
     const session = testStore();
     const state = game('hustle_hash_21');
-    const views = { portrait: { x: 627, y: 354, zoom: 2.25 }, landscape: { x: 500, y: 310, zoom: 1.6 } };
+    const views = { landscape: { x: 500, y: 310, zoom: 1.6 } };
     const run = beginShift({ state }, store);
     expect(run.prepareUpdate(state, views, session)).toBe(true);
     expect(takeUpdateResume(testStore(), store)).toBe(false);
@@ -62,7 +64,7 @@ describe('Unfinished shifts', () => {
     const run = beginShift({ state }, store);
     store.setItem = () => { throw Error('full'); };
     const view = { x: 0, y: 360, zoom: 2.25 };
-    expect(run.prepareUpdate(stepSimulation(state, 8), { portrait: view, landscape: view }, session)).toBe(false);
+    expect(run.prepareUpdate(stepSimulation(state, 8), { landscape: view }, session)).toBe(false);
     expect(takeUpdateResume(session, store)).toBe(false);
     expect(loadShift(store)?.state.elapsedSec).toBe(0);
   });

@@ -21,7 +21,6 @@ export function createReadOnlyDebugHandle(
   getCanvasRect: () => CanvasRectLike | null,
   getDpr: () => number,
   project: (vp: ViewportTransform) => ViewportTransform = vp => vp,
-  shown: (state: GameState) => GameState = state => state,
 ): Readonly<GameDebugHandle> {
   const handle: GameDebugHandle = {
     getSnapshot() {
@@ -34,8 +33,7 @@ export function createReadOnlyDebugHandle(
       }
       const dpr = getDpr();
       const vp = computeViewport(rect.width, rect.height, Number.isFinite(dpr) && dpr > 0 ? dpr : 1);
-      const view = project(vp);
-      const rawBounds = getInteractiveBounds(shown(getState()), rect, view);
+      const rawBounds = getInteractiveBounds(getState(), rect, project(vp));
       return Object.freeze(
         rawBounds.map((bound) =>
           Object.freeze({

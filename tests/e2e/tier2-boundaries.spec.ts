@@ -1022,18 +1022,18 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     assertZeroExternalAudioRequests(telemetry);
   });
 
-  test('T2-16 Narrow mobile portrait (375x667) shows every booth & tap-to-seat', async ({ page }) => {
+  test('T2-16 Small phone (667x375) shows every booth & tap-to-seat', async ({ page }) => {
     const telemetry = attachTelemetry(page);
     await openGame(page, { seed: 2016, clearStorage: true });
     await launchLevel(page, 'hustle_hash_1');
 
-    // Switch to narrow portrait viewport inside gameplay to check the switch during a live shift
-    await page.setViewportSize({ width: 375, height: 667 });
+    // Shrink inside gameplay to check the switch during a live shift
+    await page.setViewportSize({ width: 667, height: 375 });
 
     await expect.poll(async () => (await getBounds(page)).filter((b) => b.kind === 'table' &&
-      b.cx > 0 && b.cx < 375 && b.cy > 0 && b.cy < 667).length).toBe((await getSnapshot(page)).tables.length);
+      b.cx > 0 && b.cx < 667 && b.cy > 0 && b.cy < 375).length).toBe((await getSnapshot(page)).tables.length);
 
-    // Zero horizontal overflow in portrait
+    // Zero horizontal overflow
     const overflow = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
       innerWidth: window.innerWidth,

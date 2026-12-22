@@ -39,15 +39,15 @@ test('signed-in title keeps the controls clear of Dizzy @title', async ({ page }
     await expect(page.getByTestId('btn-google-signout-topbar')).toBeVisible();
     await page.getByRole('button', { name: 'Close account' }).click();
 
-    for (const [width, height] of [[360, 780], [375, 667], [844, 390], [320, 568]]) {
+    for (const [width, height] of [[780, 360], [667, 375], [844, 390], [568, 320]]) {
       await page.setViewportSize({ width, height });
-      if (width === 320) {
+      if (width === 568) {
         await page.evaluate(() => window.dispatchEvent(new Event('beforeinstallprompt')));
         await expect(page.getByTestId('btn-install-title')).toBeVisible();
       }
       const art = await page.locator('.title-backdrop-canvas').boundingBox();
       const controls = await page.locator('.title-topbar button:visible').all();
-      expect(controls.length).toBe(width === 320 ? 5 : 4);
+      expect(controls.length).toBe(width === 568 ? 5 : 4);
       for (const control of controls) {
         const rect = (await control.boundingBox())!;
         expect(rect.y + rect.height).toBeLessThanOrEqual(art!.y);

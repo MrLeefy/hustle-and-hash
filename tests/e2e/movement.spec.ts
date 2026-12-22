@@ -34,9 +34,9 @@ test('Tap to walk, queue another stop while zoomed, then pan without walking @mo
   assertZeroRuntimeErrors(telemetry);
 });
 
-test('A companion outside the old selection box selects the group in portrait @movement', async ({ page }, info) => {
+test('A companion outside the old selection box selects the group on a small phone @movement', async ({ page }, info) => {
   const telemetry = attachTelemetry(page);
-  await page.setViewportSize({width: 375, height: 667});
+  await page.setViewportSize({width: 667, height: 375});
   await openGame(page);
   await launchLevel(page, 'hustle_hash_1');
   const s = await waitForSnapshot(page, s => s.waitingParties.some(isSeatReadyInLine));

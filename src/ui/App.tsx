@@ -48,6 +48,7 @@ import {
 import { HatWardrobeModal } from './screens/HatWardrobeModal';
 import { PreShiftModal } from './screens/PreShiftModal';
 import { TitleScreen } from './screens/TitleScreen';
+import { TurnPhone, useUpright } from './components/TurnPhone';
 import { InstallGate } from './components/InstallGate';
 import {
   isStandaloneDisplay,
@@ -246,6 +247,7 @@ interface AppShellProps {
 function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellProps) {
   const audio = getAudioController();
   const cloudSync = useCloudSync();
+  const upright = useUpright();
 
   const [screen, setScreen] = useState<AppScreen>('title');
   const [campaign, setCampaign] = useState<Campaign>('Story');
@@ -707,6 +709,7 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
           save={save}
           audio={audio}
           externalModalOpen={shopVenueId !== null || showHats || showHowToPlay}
+          upright={upright}
           onShiftEnded={handleShiftEnded}
           onToggleSfx={handleToggleSfx}
           onToggleBgm={handleToggleBgm}
@@ -787,6 +790,8 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
           }}
         />
       )}
+
+      {upright && <TurnPhone save={save} playing={screen === 'gameplay' && !activeShift?.run.finished} />}
     </>
   );
 }

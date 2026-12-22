@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { RoomViews } from '../../storage/shiftCheckpoint';
 import { computeViewport } from '../../renderer';
 import { MAX_ZOOM, OVERVIEW, cameraViewport, diningViewport, moveCamera } from '../../renderer/camera';
@@ -22,27 +22,18 @@ function pair(a: Vec2, b: Vec2) {
 export function useRoomCamera(
   canvas: RefObject<HTMLCanvasElement | null>,
   enabled: boolean,
-  portrait: boolean,
   dragging: RefObject<unknown>,
   hover: RefObject<HitTarget | null>,
   deepBooths: boolean,
   initial?: RoomViews,
 ) {
-  const view = useRef(OVERVIEW);
-  const orientation = useRef(portrait);
-  const saved = useRef<RoomViews>(initial ? { ...initial } : {
-    landscape: OVERVIEW,
-    portrait: OVERVIEW,
-  });
-  // An upright phone always shows the whole room, whatever an older save remembers.
-  saved.current.portrait = OVERVIEW;
-  const [zoom, setZoom] = useState(1);
+  const view = useRef(initial?.landscape ?? OVERVIEW);
+  const [zoom, setZoom] = useState(view.current.zoom);
 
   // Keep pan updates off React's render path. Only zoom changes affect the controls.
   const controls = useMemo(() => {
     const contacts = new Map<number, Contact>();
     function move(request: number, from?: Vec2, to?: Vec2) {
-      if (orientation.current) return;
       const rect = canvas.current?.getBoundingClientRect();
       if (!rect?.width || !rect.height) return;
       const base = diningViewport(computeViewport(rect.width, rect.height, window.devicePixelRatio), deepBooths);
@@ -53,7 +44,7 @@ export function useRoomCamera(
       hover.current = null;
     }
     function focus(x: number, y: number, zoom = 1.9) {
-      if (dragging.current || orientation.current) return;
+      if (dragging.current) return;
       view.current = { x, y, zoom };
       hover.current = null;
       setZoom(zoom);
@@ -125,24 +116,10 @@ export function useRoomCamera(
     return {
       step, move, pan, down, drag, release, clear, scrollEdge, focus,
       hasContact: () => contacts.size > 0,
-      snapshot: (): RoomViews => ({
-        ...saved.current,
-        [orientation.current ? 'portrait' : 'landscape']: view.current,
-      }),
+      snapshot: (): RoomViews => ({ landscape: view.current }),
       project: (base: ViewportTransform) => cameraViewport(diningViewport(base, deepBooths), view.current),
     };
   }, [canvas, dragging, hover, deepBooths]);
-
-  // Each orientation keeps its own framing when the device turns.
-  useLayoutEffect(() => {
-    orientation.current = portrait;
-    const key = portrait ? 'portrait' : 'landscape';
-    const views = saved.current;
-    controls.clear();
-    view.current = views[key];
-    setZoom(view.current.zoom);
-    return () => { views[key] = view.current; };
-  }, [controls, portrait]);
 
   useEffect(() => {
     const el = canvas.current;

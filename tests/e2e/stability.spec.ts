@@ -125,7 +125,7 @@ test('A second open game cannot undo an upgrade by changing a setting @stability
   for (const err of errors) assertZeroRuntimeErrors(err);
 });
 
-test('Rotate during a guest drag and ignore a stale release over a booth @stability', async ({ page }) => {
+test('Resize during a guest drag and ignore a stale release over a booth @stability', async ({ page }) => {
   const errors = attachTelemetry(page);
   await openGame(page);
   await launchLevel(page, 'hustle_hash_1');
@@ -136,8 +136,8 @@ test('Rotate during a guest drag and ignore a stale release over a booth @stabil
   const touch = { pointerId: 91, pointerType: 'touch', button: 0 };
   await canvas.dispatchEvent('pointerdown', { ...touch, clientX: guest.cx, clientY: guest.cy });
   await canvas.dispatchEvent('pointermove', { ...touch, clientX: guest.cx + 60, clientY: guest.cy });
-  await page.setViewportSize({ width: 375, height: 667 });
-  await expect(page.locator('[data-testid^="btn-zoom-"]')).toHaveCount(0);
+  await page.setViewportSize({ width: 667, height: 375 });
+  await expect.poll(async () => (await canvas.boundingBox())!.width).toBe(667);
   const table = await waitForEntityBound(page, 'table', 'table_1');
   await canvas.dispatchEvent('pointerup', { ...touch, clientX: table.cx, clientY: table.cy });
   const next = await getSnapshot(page);
@@ -227,7 +227,7 @@ test('Clipboard denial offers manual copy without replacing the update actions p
   const notice = await openWithUpdate(page);
   await launchLevel(page, 'hustle_hash_1');
   await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
-  await page.setViewportSize({ width: 320, height: 568 });
+  await page.setViewportSize({ width: 568, height: 320 });
   await expect(notice.getByTestId('copy-install-link')).toBeInViewport({ ratio: 1 });
   await notice.getByTestId('copy-install-link').click();
   const field = notice.getByRole('textbox', { name: 'Game install link' });
@@ -262,7 +262,7 @@ test('A replacement worker can reload a paid shift offline without covering the 
   await page.getByTestId('btn-close-how-to-play').click();
   await launchLevel(page, 'hustle_hash_1', { boosts: ['carry_four'] });
   await waitForSnapshot(page, s => s.elapsedSec > .25);
-  for (const [width, height] of [[568, 320], [375, 667]]) {
+  for (const [width, height] of [[568, 320], [667, 375]]) {
     await page.setViewportSize({ width, height });
     await expect(notice).toBeInViewport();
     await expect.poll(() => notice.evaluate(el =>

@@ -3,8 +3,8 @@ import { evaluateSeatingPreview } from '../engine/customers';
 import { checkSpecial } from '../engine/scoring';
 import { boothFooterY, boothPrompts, matchBadgeY, lineMember, lineOffset, lineWidth, seatAnchor } from './figureLayout';
 import { artwork, sprite } from './art';
-import { WORLD_BOUNDS, type RoomBounds } from './viewport';
 import {
+  HUD_SAFE_TOP_Y,
   INK_DEEP,
   INK_PRIMARY,
   SEAT_COLOR_TOKENS,
@@ -139,8 +139,6 @@ export interface EffectsPool {
   banners: PooledBanner[];
   tableShakes: Map<string, TableShakeEntry>;
   bellPulseTimer: number;
-  /** Captions stay inside the part of the room on screen. */
-  bounds: RoomBounds;
   /** Deterministic visual-only PRNG cursor so VFX never touch Math.random or GameState.rngState. */
   visualSeq: number;
 }
@@ -240,7 +238,6 @@ export function createEffectsPool(): EffectsPool {
     banners,
     tableShakes: new Map<string, TableShakeEntry>(),
     bellPulseTimer: 0,
-    bounds: WORLD_BOUNDS,
     visualSeq: 0x51a7c3d9,
   };
 }
@@ -359,19 +356,14 @@ function spawnPopup(
   }
   victim.active = true;
   victim.text = text;
-  const { left, right, top, bottom } = pool.bounds;
-  victim.x = clamp(safeNum(x, (left + right) / 2), left + 68, right - 68);
-  victim.y = clamp(safeNum(y, bottom / 2), top + 24, bottom - 24);
+  victim.x = clamp(safeNum(x, WORLD_WIDTH / 2), 68, WORLD_WIDTH - 68);
+  victim.y = clamp(safeNum(y, WORLD_HEIGHT / 2), HUD_SAFE_TOP_Y + 24, WORLD_HEIGHT - 24);
   victim.vy = -44;
   victim.color = color;
   victim.bgColor = opts?.bgColor ?? null;
   victim.scale = opts?.scale ?? 1;
   victim.maxLife = opts?.life ?? 1.05;
   victim.life = victim.maxLife;
-}
-
-function coinTarget(bounds: RoomBounds): Vec2 {
-  return bounds === WORLD_BOUNDS ? HUD_COIN_TARGET : { x: bounds.left + 120, y: bounds.top - 12 };
 }
 
 function spawnFlyingCoins(
@@ -382,7 +374,6 @@ function spawnFlyingCoins(
 ): void {
   const sx = safeNum(fromX, WORLD_WIDTH / 2);
   const sy = safeNum(fromY, WORLD_HEIGHT / 2);
-  const purse = coinTarget(pool.bounds);
   const clampedCount = clamp(Math.round(count), 1, 8);
   for (let i = 0; i < clampedCount; i++) {
     let victim = pool.flyingCoins[0];
@@ -400,10 +391,10 @@ function spawnFlyingCoins(
     victim.active = true;
     victim.startX = sx + (i - (clampedCount - 1) / 2) * 8;
     victim.startY = sy;
-    victim.ctrlX = (sx + purse.x) * 0.5 + (nextVisualUnit(pool) - 0.5) * 140;
-    victim.ctrlY = Math.min(sy, purse.y) - 80 - nextVisualUnit(pool) * 60;
-    victim.endX = purse.x;
-    victim.endY = purse.y;
+    victim.ctrlX = (sx + HUD_COIN_TARGET.x) * 0.5 + (nextVisualUnit(pool) - 0.5) * 140;
+    victim.ctrlY = Math.min(sy, HUD_COIN_TARGET.y) - 80 - nextVisualUnit(pool) * 60;
+    victim.endX = HUD_COIN_TARGET.x;
+    victim.endY = HUD_COIN_TARGET.y;
     victim.elapsed = 0;
     victim.duration = 0.62 + nextVisualUnit(pool) * 0.14;
     victim.delay = i * 0.055;
@@ -1060,7 +1051,7 @@ export function ingestGameEvents(
           3,
           1.8,
         );
-        spawnParticleBurst(pool, (pool.bounds.left + pool.bounds.right) / 2, 118, 8, 'star', [
+        spawnParticleBurst(pool, 640, 118, 8, 'star', [
           '#FFE066',
           '#FFB703',
         ], { speedMax: 120, gravity: 70, size: 6, life: 0.75 });
@@ -1079,7 +1070,7 @@ export function ingestGameEvents(
             4,
             2.2,
           );
-          spawnParticleBurst(pool, (pool.bounds.left + pool.bounds.right) / 2, 220, 18, 'star', [
+          spawnParticleBurst(pool, 640, 220, 18, 'star', [
             '#E63946',
             '#2577E8',
             '#2EB85C',
@@ -1537,7 +1528,6 @@ export function drawHeartMeters(
   state: GameState,
   timeSec: number,
   heartChanges = new Map<string, { units: number; start: number }>(),
-  bounds = WORLD_BOUNDS,
 ): void {
   const tableById = new Map<string, TableState>();
   for (const t of state.tables) tableById.set(t.id, t);
@@ -1606,14 +1596,13 @@ export function drawHeartMeters(
       const sideTicket = inLine && !!artwork('outfits') && !!artwork('heads');
       const vertical = sideTicket && party.size > 2;
       let anchorX = safeNum(party.pos.x) + (vertical ? lineWidth(party.size, party.queueSlot) - 106 : sideTicket ? 36 : 0);
-      let anchorY = Math.max(bounds.top + 14, safeNum(party.pos.y) + (sideTicket ? lineOffset(party.queueSlot) - (vertical ? 0 : 22) : -45));
-      if (inLine && party.queueSlot === 0) anchorY -= bounds.headLift ?? 0;
+      let anchorY = Math.max(HUD_SAFE_TOP_Y + 14, safeNum(party.pos.y) + (sideTicket ? lineOffset(party.queueSlot) - (vertical ? 0 : 22) : -45));
       if (seated && party.assignedTableId) {
         const table = tableById.get(party.assignedTableId);
         if (table) {
           anchorX = safeNum(table.pos.x);
           // Keep the shared hearts below the shoes in the front row.
-          anchorY = Math.min(bounds.bottom - 14, safeNum(boothFooterY(table)));
+          anchorY = Math.min(WORLD_HEIGHT - 14, safeNum(boothFooterY(table)));
         }
       }
 
@@ -1762,9 +1751,7 @@ export function drawSpeechBubbles(
   ctx: CanvasRenderingContext2D,
   state: GameState,
   timeSec: number,
-  bounds = WORLD_BOUNDS,
 ): void {
-  const { left, right, top, headLift = 0 } = bounds;
   const timeMs = timeSec * 1000;
   const tableById = new Map<string, TableState>();
   for (const t of state.tables) tableById.set(t.id, t);
@@ -1772,11 +1759,11 @@ export function drawSpeechBubbles(
   const placedAnchors: Array<{ x: number; y: number }> = [];
 
   const deconflictAnchor = (x: number, y: number): Vec2 => {
-    let bx = clamp(safeNum(x), left + 42, right - 42);
-    let by = Math.max(top + 22, safeNum(y));
+    let bx = clamp(safeNum(x), 42, WORLD_WIDTH - 42);
+    let by = Math.max(HUD_SAFE_TOP_Y + 22, safeNum(y));
     for (const prev of placedAnchors) {
       if (Math.abs(prev.x - bx) < 48 && Math.abs(prev.y - by) < 30) {
-        by = Math.max(top + 22, prev.y - 24);
+        by = Math.max(HUD_SAFE_TOP_Y + 22, prev.y - 24);
       }
     }
     placedAnchors.push({ x: bx, y: by });
@@ -1800,7 +1787,7 @@ export function drawSpeechBubbles(
       const bob = Math.sin(timeSec * 4.5 + baseAnchorX * 0.03) * 2.5;
       const pop = springPop(party.stateTimer, 0.18);
       // A large group's hearts run down its side, so its request goes under them.
-      const lineY = py + lineOffset(party.queueSlot) - (party.queueSlot === 0 ? headLift : 0) + (party.size > 2 && !party.members ? 28 : 0);
+      const lineY = py + lineOffset(party.queueSlot) + (party.size > 2 && !party.members ? 28 : 0);
       const promptX = px + (party.size > 2 ? lineWidth(party.size, party.queueSlot) - 109 : 43);
 
       switch (party.state) {
@@ -1846,8 +1833,8 @@ export function drawSpeechBubbles(
             ctx.stroke();
           } else if (party.archetype === 'otto' || party.archetype === 'nook') {
             const tag = party.archetype === 'otto' ? '4/6' : '2/4';
-            const tagCx = clamp(promptX, left + 42, right - 42);
-            const tagCy = Math.max(top + 12, lineY + 10);
+            const tagCx = clamp(promptX, 42, WORLD_WIDTH - 42);
+            const tagCy = Math.max(HUD_SAFE_TOP_Y + 12, lineY + 10);
             drawInkedRoundedRect(ctx, tagCx - 13, tagCy - 7.5, 26, 15, 5, {
               fill: '#FFFDF7',
               lineWidth: 1.5,
@@ -2077,8 +2064,8 @@ export function drawSpeechBubbles(
       }
 
       if (prompts?.snackX != null && party.snackRequestedDishId) {
-        const sx = clamp(prompts.snackX, left + 42, right - 42);
-        const sy = Math.max(top + 22, prompts.y + bob * 0.8);
+        const sx = clamp(prompts.snackX, 42, WORLD_WIDTH - 42);
+        const sy = Math.max(HUD_SAFE_TOP_Y + 22, prompts.y + bob * 0.8);
         drawBubbleShell(ctx, sx, sy, 34, 28, {
           fill: '#FFF3D1',
           stroke: '#FFB703',
@@ -2295,19 +2282,18 @@ export function drawEffectsPool(
       if (!banner.active) continue;
       const alpha = clampAlpha(banner.life / 0.35);
       const by = 114 + bannerSlot * 42;
-      const middle = (pool.bounds.left + pool.bounds.right) / 2;
       bannerSlot++;
 
       ctx.save();
       try {
         ctx.globalAlpha = alpha;
         const bw = Math.max(210, banner.text.length * 11.5 + 42);
-        drawInkedRoundedRect(ctx, middle - bw / 2, by - 18, bw, 36, 12, {
+        drawInkedRoundedRect(ctx, 640 - bw / 2, by - 18, bw, 36, 12, {
           fill: banner.bgColor,
           stroke: banner.borderColor,
           lineWidth: 3,
         });
-        traceRoundedRectPath(ctx, middle - bw / 2, by - 18, bw, 36, 12);
+        traceRoundedRectPath(ctx, 640 - bw / 2, by - 18, bw, 36, 12);
         ctx.strokeStyle = INK_PRIMARY;
         ctx.lineWidth = 2;
         ctx.stroke();
@@ -2316,10 +2302,10 @@ export function drawEffectsPool(
         ctx.font = 'bold 14px sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(banner.text, middle, banner.subtext ? by - 5 : by);
+        ctx.fillText(banner.text, 640, banner.subtext ? by - 5 : by);
         if (banner.subtext) {
           ctx.font = 'bold 10px sans-serif';
-          ctx.fillText(banner.subtext, middle, by + 9);
+          ctx.fillText(banner.subtext, 640, by + 9);
         }
       } finally {
         ctx.restore();
@@ -2346,25 +2332,7 @@ onLayerReset(() => { lampMasks = new WeakMap(); });
 export function drawPowerOutageVignette(
   ctx: CanvasRenderingContext2D,
   waitressPos: Vec2,
-  stage?: RoomBounds,
 ): void {
-  if (stage) {
-    // The light is drawn for the landscape room. Lay it over the upright one.
-    const w = stage.right - stage.left, h = stage.bottom - stage.top;
-    ctx.save();
-    try {
-      ctx.translate(stage.left, stage.top);
-      const scale = Math.max(w / WORLD_WIDTH, h / WORLD_HEIGHT);
-      ctx.beginPath();
-      ctx.rect(0, 0, w, h);
-      ctx.clip();
-      ctx.scale(scale, scale);
-      drawPowerOutageVignette(ctx, {
-        x: (waitressPos.x - stage.left) / scale, y: (waitressPos.y - stage.top) / scale,
-      });
-    } finally { ctx.restore(); }
-    return;
-  }
   const fx = clamp(safeNum(waitressPos.x, WORLD_WIDTH / 2), 0, WORLD_WIDTH);
   const fy = clamp(safeNum(waitressPos.y, WORLD_HEIGHT / 2), 0, WORLD_HEIGHT);
 

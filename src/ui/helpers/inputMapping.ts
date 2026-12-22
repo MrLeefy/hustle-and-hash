@@ -3,11 +3,13 @@
 import {
   DOUBLE_TAP_WINDOW_MS,
   DRAG_THRESHOLD_PX,
+  HUD_SAFE_TOP_Y,
+  WORLD_HEIGHT,
+  WORLD_WIDTH,
 } from '../../data';
 import { evaluateSeatingPreview } from '../../engine';
 import { matchBadgeAt } from '../../renderer/hitTest';
 import { getWorldInteractiveEntries } from '../../renderer';
-import { WORLD_BOUNDS, type RoomBounds } from '../../renderer/viewport';
 import type {
   DragPreviewState,
   GameAction,
@@ -65,16 +67,14 @@ export function hasExceededDragThreshold(
  * Intentionally bypasses `hitTestWorld` so higher-priority hazards (`spill`,
  * `rocket_warning`) never shadow a booth underneath a dragged party!
  */
-export function findTableAtWorldPos(
-  state: GameState, worldPos: Vec2, partyId = state.selectedPartyId, bounds = WORLD_BOUNDS,
-): string | null {
+export function findTableAtWorldPos(state: GameState, worldPos: Vec2, partyId = state.selectedPartyId): string | null {
   if (
     !Number.isFinite(worldPos.x) ||
     !Number.isFinite(worldPos.y) ||
-    worldPos.x < bounds.left ||
-    worldPos.x > bounds.right ||
-    worldPos.y < bounds.top ||
-    worldPos.y > bounds.bottom
+    worldPos.x < 0 ||
+    worldPos.x > WORLD_WIDTH ||
+    worldPos.y < HUD_SAFE_TOP_Y ||
+    worldPos.y > WORLD_HEIGHT
   ) {
     return null;
   }
@@ -83,7 +83,7 @@ export function findTableAtWorldPos(
     const booth = matchBadgeAt(state, partyId, worldPos.x, worldPos.y);
     if (booth) return booth.id;
   }
-  const entries = getWorldInteractiveEntries(state, bounds);
+  const entries = getWorldInteractiveEntries(state);
   for (let i = 0; i < entries.length; i += 1) {
     const entry = entries[i];
     if (entry.kind !== 'table') continue;
@@ -108,9 +108,8 @@ export function buildDragPreview(
   state: GameState,
   partyId: string,
   pointerWorldPos: Vec2,
-  bounds?: RoomBounds,
 ): DragPreviewState {
-  const hoveredTableId = findTableAtWorldPos(state, pointerWorldPos, partyId, bounds);
+  const hoveredTableId = findTableAtWorldPos(state, pointerWorldPos, partyId);
   const preview = hoveredTableId ? evaluateSeatingPreview(state, partyId, hoveredTableId) : null;
 
   return {
@@ -132,12 +131,11 @@ export function resolvePartyDropAction(
   state: GameState,
   partyId: string,
   dropWorldPos: Vec2,
-  bounds?: RoomBounds,
 ): GameAction | null {
   if (!isPartyDraggable(state, partyId)) {
     return null;
   }
-  const tableId = findTableAtWorldPos(state, dropWorldPos, partyId, bounds);
+  const tableId = findTableAtWorldPos(state, dropWorldPos, partyId);
   if (!tableId) {
     return null;
   }

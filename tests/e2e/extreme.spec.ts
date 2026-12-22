@@ -4,7 +4,7 @@ import {
   isSeatReadyInLine, seedProfile, startShift, waitForSnapshot,
 } from './helpers/dinerDriver';
 
-test('Upright phone seats and takes an individual order, then resumes Extreme on the map @extreme', async ({page}) => {
+test('A small phone seats and takes an individual order, then resumes Extreme on the map @extreme', async ({page}) => {
   const telemetry = attachTelemetry(page);
   await seedProfile(page, ALL_VENUES_PATCH, {seed:1005});
   await goToVenueMap(page);
@@ -16,7 +16,7 @@ test('Upright phone seats and takes an individual order, then resumes Extreme on
   await expect(page.locator('#preshift-heading')).toContainText('Hard Mode');
   await startShift(page);
   await expect(page.getByTestId('hud-shift-label')).toHaveAttribute('data-mode','Hard');
-  await page.setViewportSize({width:394,height:854});
+  await page.setViewportSize({width:667,height:375});
   const s = await waitForSnapshot(page,s => s.waitingParties.some(isSeatReadyInLine),10000);
   const party = s.waitingParties.find(isSeatReadyInLine)!;
   expect(party.members?.map(m=>m.archetype)).toEqual(['poppy','marlowe']);

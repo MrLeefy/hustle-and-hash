@@ -21,7 +21,7 @@ test('Extreme shows combined protection before committing coins @patience', asyn
   await page.getByTestId('boost-toggle-patient_people').click();
   await expect(preview).toContainText('Line −35%');
   await expect(preview).toContainText('Booths −54.5%');
-  await page.setViewportSize({ width: 375, height: 667 });
+  await page.setViewportSize({ width: 667, height: 375 });
   await preview.scrollIntoViewIfNeeded();
   expect(await preview.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await page.getByTestId('boost-toggle-patient_people').click();
@@ -30,7 +30,7 @@ test('Extreme shows combined protection before committing coins @patience', asyn
   assertZeroRuntimeErrors(telemetry);
 });
 
-test('Booths tapped on an upright phone are served in order @movement', async ({page}) => {
+test('Booths tapped on a small phone are served in order @movement', async ({page}) => {
   const telemetry = attachTelemetry(page);
   const state = createInitialState({
     levelId: 'hustle_hash_1', seed: 1005, upgrades: { ...DEFAULT_VENUE_UPGRADES },
@@ -42,7 +42,7 @@ test('Booths tapped on an upright phone are served in order @movement', async ({
   await page.evaluate(([key, raw]) => localStorage.setItem(key, raw), [SHIFT_KEY, JSON.stringify({state})]);
   await page.reload();
   await page.getByTestId('btn-continue-shift').click();
-  await page.setViewportSize({width:375, height:667});
+  await page.setViewportSize({width:667, height:375});
   await clickTable(page, 'table_1');
   await clickTable(page, 'table_4');
   const planned = await getSnapshot(page);

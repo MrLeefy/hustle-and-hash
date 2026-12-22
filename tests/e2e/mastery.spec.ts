@@ -12,7 +12,7 @@ const story = Object.fromEntries(Array.from({length:30}, (_, i) =>
 
 test('The map separates shifts and stars and locks Mastery until this restaurant is complete @mastery', async ({page}) => {
   const telemetry = attachTelemetry(page);
-  await page.setViewportSize({width:375,height:667});
+  await page.setViewportSize({width:667,height:375});
   await seedProfile(page, {completeLevels:{hustle_hash_1:{stars:3}}});
   await goToVenueMap(page);
   const progress = page.getByTestId('venue-progress');

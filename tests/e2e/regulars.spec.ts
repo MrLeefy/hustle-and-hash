@@ -46,7 +46,7 @@ test('Kai arrives alone and can be seated for three courses @regulars', async ({
 
 test('Players can inspect the local and visiting guest before a shift @regulars', async ({ page }) => {
   const telemetry = attachTelemetry(page);
-  await page.setViewportSize({ width: 375, height: 667 });
+  await page.setViewportSize({ width: 667, height: 375 });
   const completeLevels = Object.fromEntries(Array.from({ length: 6 }, (_, i) =>
     ['hollywood_' + (i + 1), { stars: 1 as const }]));
   await seedProfile(page, { unlockedVenues: ['hollywood'], completeLevels });

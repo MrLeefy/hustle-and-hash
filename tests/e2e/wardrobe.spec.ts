@@ -4,7 +4,7 @@ import {
   goToVenueMap, launchLevel, readPersistedSave, seedProfile,
 } from './helpers/dinerDriver';
 
-test('Try on, upgrade and reload a complete outfit across orientations @gear', async ({ page }) => {
+test('Try on, upgrade and reload a complete outfit on two phone sizes @gear', async ({ page }) => {
   const telemetry = attachTelemetry(page);
   const byId = (id: string) => page.getByTestId(id);
   const click = (id: string) => byId(id).click();
@@ -17,7 +17,7 @@ test('Try on, upgrade and reload a complete outfit across orientations @gear', a
   await click('upgrade-diner_visor');
   await click('confirm-gear-upgrade');
   await expect(byId('wardrobe-bonus')).toContainText('+5% tips');
-  await page.setViewportSize({ width: 375, height: 667 });
+  await page.setViewportSize({ width: 667, height: 375 });
   await click('wardrobe-tab-uniform');
   await expect(byId('btn-gear-action-midnight')).toBeDisabled();
   await click('preview-midnight');
@@ -35,7 +35,7 @@ test('Try on, upgrade and reload a complete outfit across orientations @gear', a
   await click('wardrobe-tab-cape');
   await click('btn-gear-action-picnic');
   await click('turn-pip');
-  for (const [width, height] of [[375, 667], [844, 390]]) {
+  for (const [width, height] of [[667, 375], [844, 390]]) {
     await page.setViewportSize({ width, height });
     expect(await page.locator('.dressing-room, .dress-list, .dress-card').evaluateAll(nodes =>
       nodes.every(n => n.scrollWidth <= n.clientWidth + 1))).toBe(true);

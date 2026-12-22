@@ -22,9 +22,9 @@ for (const venue of route) {
   });
 }
 
-test('Six venues fit portrait and the final Hard shift starts @road-trip', async ({ page }) => {
+test('Six venues fit a small phone and the final Hard shift starts @road-trip', async ({ page }) => {
   const telemetry = attachTelemetry(page);
-  await page.setViewportSize({ width: 375, height: 667 });
+  await page.setViewportSize({ width: 667, height: 375 });
   const completeLevels = Object.fromEntries(Array.from({ length: 30 }, (_, i) =>
     ['hollywood_' + (i + 1), { stars: 3 as const }]));
   for (let i = 1; i < 30; i++) completeLevels['extreme_hollywood_' + i] = { stars: 3 };

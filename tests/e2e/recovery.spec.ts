@@ -4,9 +4,8 @@ import {
   readPersistedSave, RICH_SHOP_PATCH, seedProfile, tapSeatParty, waitForSnapshot,
 } from './helpers/dinerDriver';
 
-test('Paused diner repaints discarded room and seat layers without advancing the shift @tier6 @canvas-recovery', async ({ page }, info) => {
+test('Paused diner repaints discarded room and seat layers without advancing the shift @tier6 @canvas-recovery', async ({ page }) => {
   const telemetry = attachTelemetry(page);
-  if (info.project.name === 'mobile-landscape') await page.setViewportSize({ width: 375, height: 667 });
   await seedProfile(page, RICH_SHOP_PATCH, { seed: 527 });
   await launchLevel(page, 'hustle_hash_2');
   await waitForSnapshot(page, s => s.waitingParties.some(isSeatReadyInLine), 8000);
@@ -34,9 +33,7 @@ test('Paused diner repaints discarded room and seat layers without advancing the
       try { await frame(); await frame(); } finally { ctx.drawImage = draw; }
       const pixels = () => ctx.getImageData(0, 0, canvas.width, canvas.height).data;
       const original = pixels();
-      // The room is the largest layer: 1280 wide on its side, narrower and taller upright.
-      const [largest] = [...layers].sort((a, b) => b.width * b.height - a.width * a.height);
-      const room = largest?.width >= 500 && largest.height >= 600 ? largest : undefined;
+      const room = [...layers].find(layer => layer.width >= 1280);
       const seats = [...layers].filter(layer => layer.height > layer.width && layer !== room);
       if (reason === 'visibility') {
         Object.defineProperty(document, 'hidden', { configurable: true, value: true });

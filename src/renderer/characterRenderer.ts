@@ -1395,10 +1395,8 @@ export function drawChef(
   kitchen: KitchenState,
   venueId: VenueId,
   timeSec: number,
-  left = 392,
-  right = 888,
 ): void {
-  const cx = clamp(safeNum(kitchen.chefPos.x, 640), left + 23, right - 23);
+  const cx = clamp(safeNum(kitchen.chefPos.x, 640), 415, 865);
   const cy = safeNum(kitchen.chefPos.y, 122);
   const neckerchiefColor =
     venueId === 'lagoon_luau'
@@ -1411,14 +1409,14 @@ export function drawChef(
   try {
     // Clip strictly inside open Kitchen Pass window (y: 101..158) so Chef Bram NEVER overlaps marquee sign (y: 68..98)!
     ctx.beginPath();
-    ctx.rect(left, 101, right - left, 57);
+    ctx.rect(392, 101, 496, 57);
     ctx.clip();
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
 
     // Mounted Order Slingshot Y-bracket visible beside Chef Bram whenever slingshotActive
     if (kitchen.slingshotActive) {
-      const bx = clamp(cx + 38, left + 38, right - 28);
+      const bx = clamp(cx + 38, 430, 860);
       const by = cy + 16;
       ctx.strokeStyle = INK_PRIMARY;
       ctx.lineWidth = 5.4;

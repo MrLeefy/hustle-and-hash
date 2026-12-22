@@ -100,7 +100,9 @@ describe('PWA manifest & service worker build', () => {
     expect(manifest.scope).toBe('/');
     expect(manifest.display).toBe('standalone');
     expect(manifest.display_override).toEqual(['fullscreen', 'standalone']);
-    expect(manifest.orientation).toBe('any');
+    // The game is played sideways, installed from the web or from the store.
+    expect(manifest.orientation).toBe('landscape');
+    expect(readFileSync('android/app/src/main/AndroidManifest.xml', 'utf8')).toContain('android:screenOrientation="userLandscape"');
     expect(manifest.background_color).toMatch(/^#[0-9a-fA-F]{6}$/);
     expect(manifest.theme_color).toMatch(/^#[0-9a-fA-F]{6}$/);
   });
