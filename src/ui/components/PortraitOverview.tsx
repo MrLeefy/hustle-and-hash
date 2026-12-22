@@ -40,7 +40,7 @@ export function PortraitOverview({state, tap}: {state: GameState; tap: (hit: Hit
         <button key={p.id} type="button" aria-pressed={state.selectedPartyId === p.id}
           onClick={() => tap({kind: 'waiting_party', id: p.id, worldPos: p.pos})}>
           <b>{CUSTOMER_ARCHETYPES[p.archetype].name.replace('VIP ', '').split(' ')[0]}</b>
-          {numberFor(p.id) ? <span className="fit-stop">✓ {numberFor(p.id)}</span> :
+          {numberFor(p.id) ? <span className="fit-stop">{numberFor(p.id)}</span> :
             p.blueHearts ? 'Menu' : p.size + ' guests'}
         </button>
       ))}</div>
@@ -54,7 +54,7 @@ export function PortraitOverview({state, tap}: {state: GameState; tap: (hit: Hit
         return <button key={t.id} type="button" data-match={!!bonus} data-ready={['Bus','Serve','Check','Order','Coffee'].includes(label)}
           aria-label={stop ? 'Table ' + t.tableNumber + ', ' + label + ', stop ' + stop : undefined}
           onClick={() => tap({kind: 'table', id: t.id, worldPos: t.pos})}>
-          <b>{bonus && !stop ? '✓ ' : ''}#{t.tableNumber}{!!stop && <span className="fit-stop">✓{stop}</span>}</b>{label}
+          <b>{bonus && !stop ? '✓ ' : ''}#{t.tableNumber}{!!stop && <span className="fit-stop">{stop}</span>}</b>{label}
         </button>;
       })}</div>
     </div>

@@ -2,7 +2,9 @@ import { WORLD_HEIGHT, WORLD_WIDTH } from '../data';
 import type { GameState, QueuedAction, Vec2, ViewportTransform } from '../types';
 import { glint } from './art';
 import { boothFooterY, lineOffset } from './figureLayout';
-import { drawInkedRoundedRect, traceRoundedRectPath } from './palette';
+import { traceRoundedRectPath } from './palette';
+
+const RADIUS = 12;
 
 // Escorting and scrubbing occupy Dizzy without a currentTask. Keep their
 // place at the front until she's actually free to take the next job.
@@ -25,7 +27,7 @@ function target(state: GameState, stop: Stop, scale: number) {
   if (table) {
     const party = state.parties.find(p => p.id === table.occupiedByPartyId);
     const hearts = party && !party.members ? Math.min(5, Math.ceil(party.maxHearts)) : 0;
-    const offset = hearts ? hearts * 8.25 + 11 + 19 * scale : 0;
+    const offset = hearts ? hearts * 8.25 + 11 + RADIUS * scale : 0;
     return {pos: table.pos, x: table.pos.x + offset, y: boothFooterY(table), table};
   }
   const below = (pos: Vec2 | undefined, gap = 39) => pos && ({pos, x: pos.x, y: pos.y + gap});
@@ -49,33 +51,29 @@ function target(state: GameState, stop: Stop, scale: number) {
   }
 }
 
-function drawTab(ctx: CanvasRenderingContext2D, number: number, walking: boolean) {
-  drawInkedRoundedRect(ctx, -19, -11, 38, 22, 6, {
-    fill: walking ? '#593044' : '#064451', stroke: '#30162a', lineWidth: 2.5,
-  });
-  traceRoundedRectPath(ctx, -18, -10, 36, 20, 5);
-  ctx.strokeStyle = number === 1 ? '#ffce62' : '#b1fff0';
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-  ctx.strokeStyle = walking ? '#ffde89' : '#70ffcb';
-  ctx.lineCap = ctx.lineJoin = 'round';
-  ctx.lineWidth = 3;
+function drawStop(ctx: CanvasRenderingContext2D, number: number) {
   ctx.beginPath();
-  ctx.moveTo(-13, 0);
-  ctx.lineTo(-9, 4);
-  ctx.lineTo(-3, -4);
+  ctx.arc(0, 0, RADIUS, 0, 2 * Math.PI);
+  ctx.fillStyle = number === 1 ? '#ffb733' : '#ffda85';
+  ctx.fill();
+  ctx.strokeStyle = '#381c29';
+  ctx.lineWidth = 1.9;
   ctx.stroke();
-  ctx.fillStyle = '#fffce5';
-  ctx.font = '900 17px system-ui, sans-serif';
+  ctx.beginPath();
+  ctx.arc(0, 0, RADIUS - 2.8, 0, 2 * Math.PI);
+  ctx.fillStyle = '#fffaf0';
+  ctx.fill();
+  ctx.fillStyle = '#381c29';
+  ctx.font = '800 16px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(String(number), 7, 0);
+  ctx.fillText(String(number), 0, 0);
 }
 
 const FLASH_SEC = .34;
 
 export class TaskFeedback {
-  // Only the brief light is transient. The checks always read the live
+  // Only the brief light is transient. The numbers always read the live
   // route, even after a restore, a new pickup before the bin or a walkout.
   private readonly flashes = new Map<string, {pos: Vec2; remaining: number}>();
 
@@ -115,12 +113,14 @@ export class TaskFeedback {
         flash.remaining -= dt;
         if (flash.remaining <= 0) this.flashes.delete(id);
       }
-      const scale = Math.max(.77, Math.min(1.93, .79 / vp.scale));
+      // Keep the digits legible in Fit and the circles small when zoomed in.
+      const scale = Math.min(2, .68 / vp.scale);
       const left = Math.max(0, -vp.offsetX / vp.scale);
       const right = Math.min(WORLD_WIDTH, (vp.cssWidth - vp.offsetX) / vp.scale);
       const top = Math.max(0, -vp.offsetY / vp.scale);
       const bottom = Math.min(WORLD_HEIGHT, (vp.cssHeight - vp.offsetY) / vp.scale);
-      const halfW = 21 * scale, halfH = 13 * scale;
+      const margin = (RADIUS + 2.5) * scale;
+      const spacing = 2 * margin;
       const placed: {x: number; y: number; pos: Vec2}[] = [];
       for (let i = 0; i < stops.length; i++) {
         const stop = stops[i];
@@ -129,28 +129,28 @@ export class TaskFeedback {
         const {pos} = spot;
         if (pos.x < left || pos.x > right || pos.y < top || pos.y > bottom) continue;
         // Show the earliest visit at a repeated destination. A later
-        // visit inherits its tab as soon as the first one finishes.
+        // visit inherits its circle as soon as the first one finishes.
         if (placed.some(p => p.pos.x === pos.x && p.pos.y === pos.y)) continue;
         let {x, y} = spot;
         if ('table' in spot) {
-          // Flip the check to the free side of the hearts when panning.
-          if (x + halfW > right) x = 2 * pos.x - x;
-          if (y + halfH > bottom) {
+          // Flip the circle to the free side of the hearts when panning.
+          if (x + margin > right) x = 2 * pos.x - x;
+          if (y + margin > bottom) {
             // Short landscape screens can cut through the front bench.
-            const side = (spot.table.capacity === 6 ? 103 : 82) + halfW;
-            x = pos.x + side + halfW <= right ? pos.x + side : pos.x - side;
+            const side = (spot.table.capacity === 6 ? 103 : 82) + margin;
+            x = pos.x + side + margin <= right ? pos.x + side : pos.x - side;
             y = Math.min(y, pos.y + 40);
           }
         }
-        x = Math.max(left + halfW, Math.min(right - halfW, x));
-        y = Math.max(top + halfH, Math.min(bottom - halfH, y));
+        x = Math.max(left + margin, Math.min(right - margin, x));
+        y = Math.max(top + margin, Math.min(bottom - margin, y));
         // A spill or floor tap can be very close to another stop.
         const free = (a: number, b: number) => !placed.some(p =>
-          Math.abs(p.x-a) < 41*scale && Math.abs(p.y-b) < 25*scale);
+          Math.hypot(p.x-a, p.y-b) < spacing - .01);
         if (!free(x, y)) {
-          const other = [[x, y+2*halfH], [x, y-2*halfH], [x+2*halfW, y], [x-2*halfW, y]]
-            .find(([a,b]) => a-halfW >= left && a+halfW <= right &&
-              b-halfH >= top && b+halfH <= bottom && free(a, b));
+          const other = [[x, y+spacing], [x, y-spacing], [x+spacing, y], [x-spacing, y]]
+            .find(([a,b]) => a-margin >= left && a+margin <= right &&
+              b-margin >= top && b+margin <= bottom && free(a, b));
           if (!other) continue;
           [x, y] = other;
         }
@@ -159,7 +159,7 @@ export class TaskFeedback {
         try {
           ctx.translate(x, y);
           ctx.scale(scale, scale);
-          drawTab(ctx, i + 1, stop.actionType === 'WALK_TO');
+          drawStop(ctx, i + 1);
         } finally {
           ctx.restore();
         }

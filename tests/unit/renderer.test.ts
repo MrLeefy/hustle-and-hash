@@ -733,7 +733,8 @@ describe('Tap confirmation', () => {
     const mock = createMockCanvasContext();
     feedback.draw(mock.ctx, extra, vp, .016);
     expect(mock.fillTexts).toEqual(['1','2','3']);
-    expect(Math.abs(mock.textPositions[2].x - extra.stations.dishBin.pos.x)).toBeLessThan(8);
+    expect(mock.textPositions[2].x).toBeCloseTo(extra.stations.dishBin.pos.x);
+    expect(mock.arcWorldYs).toHaveLength(6); // Rim and cream center for each stop.
     assertCleanFrame(mock, 0);
 
     // Once the first pickup finishes, its marker must disappear and all
@@ -747,7 +748,7 @@ describe('Tap confirmation', () => {
     assertCleanFrame(next, 0);
   });
 
-  it('leaves no light or check on a rejected or ignored tap', () => {
+  it('leaves no light or circle on a rejected or ignored tap', () => {
     const initial = createFixtureGameState();
     initial.tables[1].wreckedTimer = 8;
     for (const tableId of ['table_1', 'table_2']) {
@@ -760,7 +761,7 @@ describe('Tap confirmation', () => {
     }
   });
 
-  it('keeps checks on screen near a cropped bench and separates neighboring walks', () => {
+  it('keeps circles on screen near a cropped bench and separates neighboring walks', () => {
     const state = createFixtureGameState();
     const table = state.tables[2];
     const bottom = table.pos.y + 30;
@@ -778,7 +779,7 @@ describe('Tap confirmation', () => {
     assertCleanFrame(mock, 0);
   });
 
-  it('holds first place during an escort or mopping and shows one check per repeat destination', () => {
+  it('holds first place during an escort or mopping and shows one circle per repeat destination', () => {
     const state = createFixtureGameState();
     const party = createPartyFixture({state:'WALKING_TO_TABLE', assignedTableId:'table_1'});
     state.parties.push(party);

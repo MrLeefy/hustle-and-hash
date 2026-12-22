@@ -49,8 +49,9 @@ test('Portrait Fit shows the live stop number on each tapped booth until service
   await first.click();
   await last.click();
   await expect(first).toHaveAccessibleName('Table 1, Bus, stop 1');
-  await expect(last.locator('.fit-stop')).toHaveText('✓2');
-  await expect(last.locator('.fit-stop')).toHaveText('✓1', {timeout:8000});
+  await expect(last.locator('.fit-stop')).toHaveText('2');
+  await expect(last.locator('.fit-stop')).toHaveCSS('border-radius', '50%');
+  await expect(last.locator('.fit-stop')).toHaveText('1', {timeout:8000});
   await expect(first.locator('.fit-stop')).toHaveCount(0);
   await expect(last.locator('.fit-stop')).toHaveCount(0, {timeout:8000});
   assertZeroRuntimeErrors(telemetry);
