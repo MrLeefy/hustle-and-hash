@@ -7,6 +7,8 @@
     "node": ">=22.12.0"
   },
   "scripts": {
+    "android:sync": "npm run build && cap sync android",
+    "android:open": "cap open android",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
@@ -16,6 +18,9 @@
     "verify": "npm run typecheck && npm run test:unit && npm run build"
   },
   "dependencies": {
+    "@capacitor/android": "8.7.1",
+    "@capacitor/core": "8.7.1",
+    "@capawesome/capacitor-app-update": "8.1.1",
     "@clerk/backend": "^3.41.0",
     "@clerk/react": "^6.22.4",
     "@neondatabase/serverless": "^1.2.2",
@@ -23,6 +28,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "8.7.1",
     "@playwright/test": "1.65.2",
     "@types/node": "^22.12.0",
     "@types/react": "^19.3.4",

@@ -1,5 +1,7 @@
 # Dizzys Diner
 
+[Android builds, flexible Google Play updates and device testing](docs/android.md)
+
 **Dizzys Diner** is an original table-service diner management game. Play as Dizzy, a speedy waitress with twin buns: seat guests, take orders, hand tickets to Chef Bram, carry hot plates straight to the tables, bus and reset booths, build action chains and color-match combos, upgrade your diner, and survive three themed venues (Dizzys Diner, Lagoon Luau Lounge, Moonbase Malt Shop) plus an endless mode. Watch out for Baron Von Crumb, the grand finale boss.
 
 Everything (art, audio, characters) is procedural and original. It is drawn with Canvas2D, and the sound is synthesized with Web Audio.

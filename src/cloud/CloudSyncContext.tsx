@@ -17,6 +17,7 @@ import {
 import { sanitizeSaveData } from '../storage';
 import type { SaveData } from '../types';
 import { getClerkPublishableKey, shouldEnableCloudAuth } from './authConfig';
+import { isAndroidApp } from '../native/platform';
 import { createSyncSession } from './syncSession';
 
 export type CloudSyncStatus = 'disabled' | 'signed_out' | 'syncing' | 'synced' | 'offline' | 'error';
@@ -316,7 +317,9 @@ export function CloudSyncProvider({
   onApplyCloudSave,
   children,
 }: CloudSyncProviderProps) {
-  const publishableKey = getClerkPublishableKey();
+  // The bundled origin has no /api/save and Google does not support WebView OAuth.
+  // Keep the Android build local until native sign-in and API routing are configured.
+  const publishableKey = isAndroidApp ? '' : getClerkPublishableKey();
   const [online, setOnline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? navigator.onLine !== false : true,
   );

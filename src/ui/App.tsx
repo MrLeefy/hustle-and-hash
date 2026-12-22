@@ -1,4 +1,6 @@
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useRef,
@@ -9,6 +11,7 @@ import {
   type SetStateAction,
 } from 'react';
 import { getAudioController } from '../audio';
+import { isAndroidApp } from '../native/platform';
 import { invalidateCanvasLayers } from '../renderer/canvasLayers';
 import { DECORS, ENDLESS_LEVELS, getEndlessById, getLevelById } from '../data';
 import { createDefaultSaveData, persistence, sanitizeSaveData, SAVE_STORAGE_KEY } from '../storage';
@@ -60,6 +63,8 @@ interface ActiveShiftSession {
   readonly levelId: string;
   readonly run: ShiftRun;
 }
+
+const PlayUpdateNotice = lazy(() => import('./components/PlayUpdateNotice'));
 
 function getVenueIdForLevelId(levelId: string): VenueId {
   const career = getLevelById(levelId);
@@ -277,7 +282,7 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
   const installState = useSyncExternalStore(subscribeInstall, getInstallSnapshot, getInstallSnapshot);
   const [showInstallGate, setShowInstallGate] = useState<boolean>(() =>
     shouldShowInstallGate({
-      standalone: isStandaloneDisplay(window),
+      standalone: isAndroidApp || isStandaloneDisplay(window),
       webdriver: navigator.webdriver === true,
       search: window.location.search,
       dismissed: readInstallGateDismissed(safeSessionStorage()),
@@ -624,6 +629,10 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
   return (
     <>
       {screen !== 'gameplay' && !showInstallGate && <UpdateNotice retrySave={retrySave} />}
+      {isAndroidApp && screen !== 'gameplay' && !retrySave && !preShiftLevelId &&
+        !shopVenueId && !showHats && !showHowToPlay && !showInstallGate && (
+          <Suspense fallback={null}><PlayUpdateNotice /></Suspense>
+        )}
       {showInstallGate && <InstallGate onContinue={handleInstallGateContinue} />}
 
       {screen === 'title' && (
@@ -649,7 +658,7 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
           onToggleSfx={handleToggleSfx}
           onToggleBgm={handleToggleBgm}
           onInstallApp={
-            installState.canPrompt && !installState.installed
+            !isAndroidApp && installState.canPrompt && !installState.installed
               ? () => {
                   void promptInstall();
                 }

@@ -5,9 +5,10 @@ import { App } from './ui/App';
 import { watchForUpdates, checkForUpdates } from './pwa/updates';
 import { initInstallCapture } from './pwa/installManager';
 import { shouldRegisterServiceWorker } from './pwa/installGate';
+import { isAndroidApp } from './native/platform';
 
 // Capture `beforeinstallprompt` before React mounts so it is never missed.
-initInstallCapture();
+if (!isAndroidApp) initInstallCapture();
 
 const rootEl = document.getElementById('root');
 if (!rootEl) {
@@ -23,6 +24,7 @@ createRoot(rootEl).render(
 // Offline-capable service worker (production builds only).
 if (
   import.meta.env.PROD &&
+  !isAndroidApp &&
   'serviceWorker' in navigator &&
   shouldRegisterServiceWorker(window.location.search, navigator.webdriver === true)
 ) {
