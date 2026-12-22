@@ -1,8 +1,8 @@
-import { getEndlessById, getLevelById, BOOST_LIST, CUSTOMER_ARCHETYPES, SEAT_COLORS } from '../data';
+import { getEndlessById, getLevelById, guestVenueIndex, BOOST_LIST, CUSTOMER_ARCHETYPES, SEAT_COLORS, VENUES } from '../data';
 import { buildDebugSnapshot, cloneGameState, dispatchAction, stepSimulation } from '../engine';
 import { profileSuffix } from '../native/profiles';
 import type { RoomCamera } from '../renderer/camera';
-import type { GameState, PartyState, Vec2 } from '../types';
+import type { GameState, PartyState, Vec2, VenueId } from '../types';
 
 // A live shift belongs to this installation. It should never replace the
 // player's career save or enter the cloud merge as a new purchase.
@@ -98,7 +98,7 @@ function validFloor(state: GameState) {
     state.waitress.queue.every(task => validPoint(task.targetPos));
 }
 
-export function loadShift(store = localStore()): ShiftCheckpoint | null {
+export function loadShift(store = localStore(), unlockedVenues?: readonly VenueId[]): ShiftCheckpoint | null {
   try {
     const raw = store?.getItem(SHIFT_KEY);
     if (!raw) return null;
@@ -112,6 +112,12 @@ export function loadShift(store = localStore()): ShiftCheckpoint | null {
         state.tables.length < 4 || state.tables.length > 7 || !validFloor(state) || !validKitchen(state.kitchen) ||
         state.activeBoosts.some(id => !BOOST_LIST.some(boost => boost.id === id)) ||
         state.waitress.maxHands !== (state.activeBoosts.includes('carry_four') ? 4 : 2)) return null;
+
+    // Older checkpoints predate guest unlocks. Preserve guests already in
+    // the room and use the player's earned restaurants for future arrivals.
+    const through = guestVenueIndex(state.venueId, unlockedVenues);
+    if (!Number.isInteger(state.guestVenueIndex) || state.guestVenueIndex < VENUES[state.venueId].orderIndex ||
+        (unlockedVenues && state.guestVenueIndex > through)) state.guestVenueIndex = through;
 
     // Exercise the engine's nested state readers on a disposable copy. A bad
     // or incompatible checkpoint must never prevent booting the main menu.

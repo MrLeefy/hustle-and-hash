@@ -3,6 +3,7 @@ import { tailorUniform } from './wardrobeArt';
 import type { SeatColor, OutfitSlots } from '../types';
 import { artwork, sprite } from './art';
 import { dyeOutfit } from './outfitDye';
+import { drawLuauOutfit } from './luauOutfit';
 
 type Point = [number, number];
 type Context = CanvasRenderingContext2D;
@@ -45,6 +46,7 @@ interface Sleeve {
 }
 export interface Costume {
   image: HTMLCanvasElement;
+  seated?: HTMLCanvasElement;
   width: number;
   height: number;
   top: number;
@@ -116,10 +118,11 @@ function cutSleeve(body: Context, size: Costume, cut: Cut, side: number): Sleeve
 
 // Each dyed costume and its two sleeves are separated just once. No pixel
 // reads, clipping or masking are needed to articulate them during playback.
-export function costume(cell: number, color: SeatColor, skirt: boolean, crew = -1, uniform?: OutfitSlots['uniform']): Costume | undefined {
+export function costume(cell: number, color: SeatColor, skirt: boolean, crew = -1,
+  uniform?: OutfitSlots['uniform'], luauSkin?: string): Costume | undefined {
   const sheet = crew < 0 ? 'outfits' : 'crew';
   const index = crew < 0 ? cell : 16 + crew;
-  const key = index + (crew >= 0 ? 'crew' : color) + (uniform ?? '');
+  const key = index + (crew >= 0 ? 'crew' : color) + (uniform ?? '') + (luauSkin ?? '');
   const cached = cache.get(key);
   if (cached) return cached;
   if (typeof document === 'undefined' || !artwork(sheet)) return;
@@ -128,9 +131,11 @@ export function costume(cell: number, color: SeatColor, skirt: boolean, crew = -
   const paint = image.getContext('2d', { willReadFrequently: true });
   if (!paint) return;
   if ('imageSmoothingQuality' in paint) paint.imageSmoothingQuality = 'high';
-  sprite(paint, sheet, crew < 0 ? cell : crew, resolution / 2, resolution / 2, resolution);
+  const hula = luauSkin && typeof Path2D !== 'undefined';
+  if (hula) drawLuauOutfit(paint, color, luauSkin);
+  else sprite(paint, sheet, crew < 0 ? cell : crew, resolution / 2, resolution / 2, resolution);
   if (uniform && cell === 15) tailorUniform(paint, uniform);
-  if (crew < 0 && color !== 'red' && cell !== 15) {
+  if (!hula && crew < 0 && color !== 'red' && cell !== 15) {
     const pixels = paint.getImageData(0, 0, resolution, resolution);
     dyeOutfit(pixels.data, color, cell);
     paint.putImageData(pixels, 0, 0);
@@ -148,8 +153,45 @@ export function costume(cell: number, color: SeatColor, skirt: boolean, crew = -
   return size;
 }
 
-export function drawTorso(ctx: Context, suit: Costume) {
-  ctx.drawImage(suit.image, -suit.width / 2, suit.top, suit.width, suit.height);
+// Keep the bodice and belt fixed. Below them the cloth goes forward over
+// the thighs, then falls back over the knees. Bake the projection once so
+// both benches use the same mirrored hem, print and ink at every frame.
+function seatedSkirt(source: HTMLCanvasElement) {
+  const lap = createLayerCanvas();
+  lap.width = resolution * 1.5;
+  lap.height = resolution;
+  const paint = lap.getContext('2d');
+  if (!paint) return source;
+  const waist = Math.round(resolution * .54);
+  const depth = Math.round((resolution - waist) * .8);
+  const step = (resolution - waist) / depth;
+  paint.drawImage(source, 0, 0, resolution, waist, 0, 0, resolution, waist);
+  for (let y = 0; y < depth; y++) {
+    const t = (y + .5) / depth;
+    const spread = Math.sin(Math.PI * t);
+    const reach = 1 - (1 - Math.min(1, t * 1.8)) ** 3;
+    const right = reach * .12 + spread * .17;
+    const left = t * .19 - spread * .095;
+    paint.drawImage(source, 0, waist + y * step, resolution, step,
+      resolution * left, waist + y, resolution * (1 + right - left), 1);
+  }
+  // A glint across the lap and a shadow under the fold give the knee
+  // a rounded edge even on a phone.
+  const fold = paint.createLinearGradient(0, waist, 0, waist + depth);
+  fold.addColorStop(0, '#fff0bc00');
+  fold.addColorStop(.38, '#fff0bc30');
+  fold.addColorStop(.57, '#49112a00');
+  fold.addColorStop(.68, '#49112a3a');
+  fold.addColorStop(1, '#49112a14');
+  paint.globalCompositeOperation = 'source-atop';
+  paint.fillStyle = fold;
+  paint.fillRect(0, waist, lap.width, depth);
+  return lap;
+}
+
+export function drawTorso(ctx: Context, suit: Costume, sittingInSkirt = false) {
+  const image = sittingInSkirt ? suit.seated ??= seatedSkirt(suit.image) : suit.image;
+  ctx.drawImage(image, -suit.width / 2, suit.top, suit.width * image.width / resolution, suit.height);
 }
 
 export function shoulderJoint(pivot: Point, cuff: Point, elbow: Point, lift: number) {

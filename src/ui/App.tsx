@@ -83,6 +83,7 @@ function newShift(instanceId: number, levelId: string, save: SaveData, boosts: B
   const venue = getVenueIdForLevelId(levelId);
   const { state } = consumeEvents(createInitialState({
     levelId,
+    unlockedVenues: save.unlockedVenues,
     seed: resolveShiftSeed(window.location.search, instanceId),
     upgrades: save.upgradesByVenue[venue],
     decor: save.decorByVenue[venue],
@@ -494,7 +495,7 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
   }, [commitSave, playUiSfx, preShiftLevelId, saveRef, selectedBoosts]);
 
   const handleContinue = useCallback((afterUpdate = false) => {
-    const checkpoint = loadShift();
+    const checkpoint = loadShift(undefined, saveRef.current.unlockedVenues);
     setCanContinue(false);
     if (!checkpoint) return;
     // A permanent hire bought after leaving this shift also joins on resume.

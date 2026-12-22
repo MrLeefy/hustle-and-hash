@@ -1,4 +1,19 @@
-import type { CustomerParty, TableState, Vec2 } from '../types';
+import type { CustomerArchetypeId, CustomerParty, TableState, Vec2 } from '../types';
+
+// Repeat time-sensitive guests and guests with special service or seating
+// needs. Keep ordinary and bonus-only parties visually varied.
+const matchingGuests = new Set<CustomerArchetypeId>([
+  'jinx', 'dahlia', 'mopsy', 'fizz', 'marlowe', 'tilly', 'gus', 'otto', 'nook',
+  'wyatt', 'roxie',
+]);
+
+// In shared-personality parties the first and last positions are visible
+// at opposite ends of the line and on opposite sides of the booth.
+export function companionCount(party: CustomerParty): number {
+  if (party.members) return 0;
+  const repeat = party.size > 1 && !party.isVip && matchingGuests.has(party.archetype);
+  return party.size - (repeat ? 2 : 1);
+}
 
 export function lineOffset(slot: number | null | undefined): number {
   return slot == null ? 0 : (slot - 2) * 12 + 3;
@@ -39,12 +54,14 @@ export function seatAnchor(table: TableState, offset: Vec2, party?: CustomerPart
     const b = seatAnchor(table, table.seatOffsets[adjacentCushion(table)]);
     return { x: side * Math.abs(a.x + b.x) / 2, y: (a.y + b.y) / 2 };
   }
+  // The origin follows the torso. Allow room below it for the seated
+  // shins and shoes inside the front edge of each bench.
   switch (table.capacity) {
     case 6:
-      return { x: side * (offset.y === 0 ? 72 : 52), y: 10 + Math.sign(offset.y) * 40 };
+      return { x: side * (offset.y === 0 ? 72 : 52), y: -8 + Math.sign(offset.y) * 40 };
     case 4:
-      return { x: side * (offset.y < 0 ? 48 : 55), y: 9 + Math.sign(offset.y) * 25 };
+      return { x: side * (offset.y < 0 ? 48 : 55), y: -3 + Math.sign(offset.y) * 24 };
     default:
-      return { x: side * 45, y: 7 };
+      return { x: side * 45, y: -5 };
   }
 }

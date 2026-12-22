@@ -4,6 +4,22 @@ import {
   openLevelBriefing, seedProfile, startShift, tapSeatParty, waitForSnapshot,
 } from './helpers/dinerDriver';
 
+for (const earned of [false, true]) {
+  test('Diner replay ' + (earned ? 'includes' : 'hides') + ' Wyatt based on Saloon access @regulars', async ({ page }) => {
+    const telemetry = attachTelemetry(page);
+    const completeLevels = Object.fromEntries(Array.from({ length: 8 }, (_, i) =>
+      ['hustle_hash_' + (i + 1), { stars: 1 as const }]));
+    await seedProfile(page, { completeLevels, unlockedVenues: earned
+      ? ['hustle_hash', 'lagoon_luau', 'moonbase_malt', 'rusty_spur'] : ['hustle_hash', 'lagoon_luau'] });
+    await openLevelBriefing(page, 'hustle_hash_9');
+    await expect(page.locator('.customer-chip').filter({ hasText: 'Wyatt' })).toHaveCount(earned ? 1 : 0);
+    await expect(page.locator('.customer-chip').filter({ hasText: 'Dahlia' })).toHaveCount(1);
+    await expect(page.locator('.customer-chip').filter({ hasText: 'Otto' })).toHaveCount(earned ? 1 : 0);
+    await expect(page.locator('.customer-tip-line')).toContainText(earned ? 'Wyatt' : 'Tilly');
+    assertZeroRuntimeErrors(telemetry);
+  });
+}
+
 test('Kai arrives alone and can be seated for three courses @regulars', async ({ page }) => {
   const telemetry = attachTelemetry(page);
   await seedProfile(page, RICH_SHOP_PATCH);

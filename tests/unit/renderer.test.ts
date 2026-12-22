@@ -491,6 +491,7 @@ function createFixtureGameState(venueId: VenueId = 'hustle_hash'): GameState {
   return {
     levelId: `${venueId}_1`,
     venueId,
+    guestVenueIndex: 0,
     mode: 'career',
     status: 'active',
     seed: 99,

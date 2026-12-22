@@ -1,4 +1,5 @@
 import { createLayerCanvas, onLayerReset } from './canvasLayers';
+import { companionCount } from '../data/guestLayout';
 import type { DiningPose } from './dining';
 import type { DizzyMotion } from './dizzyMotion';
 import type { OutfitSlots } from '../types';
@@ -52,12 +53,25 @@ function metalRod(ctx: Context, a: Point, b: Point, c: Point, width: number, fil
   ctx.stroke();
 }
 
-function shoe(ctx: Context, x: number, y: number, tilt: number, tier: number, dress: boolean, turn: boolean, view: 'front' | 'back' | 'profile' | 'turned' = 'profile', style?: OutfitSlots['shoes']) {
+function shoe(ctx: Context, x: number, y: number, tilt: number, tier: number, dress: boolean, turn: boolean,
+  view: 'front' | 'back' | 'profile' | 'turned' = 'profile', style?: OutfitSlots['shoes'], seatedShin?: number) {
   ctx.save();
   try {
     ctx.translate(x, y);
     if (turn) ctx.scale(-1, 1);
+    // A seated sock follows the shin right down to the ankle. Rotate
+    // the shoe separately around that joint, above the heel of the sprite.
+    if (dress && seatedShin !== undefined) {
+      ctx.save();
+      try {
+        ctx.rotate(-seatedShin);
+        drawInkedRoundedRect(ctx, -3.5, -5.8, 7, 7, 1.6, {
+          fill: '#fff5da', shadow: '#c6938e', lineWidth: 1.1,
+        });
+      } finally { ctx.restore(); }
+    }
     ctx.rotate(tilt);
+    if (seatedShin !== undefined) ctx.translate(0, 3);
     const skate = tier === 3;
     const sneaker = tier >= 0;
     const profile = view === 'profile';
@@ -68,12 +82,15 @@ function shoe(ctx: Context, x: number, y: number, tilt: number, tier: number, dr
     const height = skate ? 12.4 : profile && !sneaker ? 8 : 9.5;
     const toe = profile || skate ? 2.4 : turned ? 2 : 0;
     if (sneaker || dress) {
-      drawInkedRoundedRect(ctx, -3.5, -8.8, 7, 5, 1.8, {
+      if (seatedShin === undefined) drawInkedRoundedRect(ctx, -3.5, -8.8, 7, 5, 1.8, {
         fill: '#fff5da', shadow: '#c6938e', lineWidth: 1.1,
       });
       // The strap is cut out on the Mary Janes. Keep the stocking behind
       // the opening even when the foot rocks onto the toe.
-      if (dress && !sneaker) oval(ctx, toe, -1.65, profile ? 4.3 : 3.1, 2.7, '#fff3da');
+      if (dress && !sneaker) {
+        if (seatedShin !== undefined) oval(ctx, 1.6, -1.1, 3.6, 2, '#fff3da');
+        else oval(ctx, toe, -1.65, profile ? 4.3 : 3.1, 2.7, '#fff3da');
+      }
     }
     const shoes = inkedParts(undefined, style);
     if (shoes) {
@@ -104,6 +121,7 @@ interface Pose {
   time: number;
   dizzy?: WaitressState;
   party?: CustomerParty;
+  hula?: boolean;
   seated?: boolean;
   back?: boolean;
   stance?: number;
@@ -766,7 +784,7 @@ function body(ctx: Context, pose: Pose, head: (behind: boolean) => void) {
   const { dizzy, moving, seated, cell, phase, time } = pose;
   const skirt = dresses.has(cell);
   const crew = dizzy && artwork('crew') ? pose.back ? 1 : pose.side ? 2 : 0 : -1;
-  const suit = costume(cell, pose.color, skirt, crew, dizzy?.outfit?.uniform);
+  const suit = costume(cell, pose.color, skirt, crew, dizzy?.outfit?.uniform, pose.hula ? pose.skin : undefined);
   if (!suit) return;
   const cape = dizzy?.outfit?.cape;
   if (cape && !pose.back) {
@@ -780,23 +798,40 @@ function body(ctx: Context, pose: Pose, head: (behind: boolean) => void) {
     stride(ctx, pose, -1);
     stride(ctx, pose, 1);
   } else {
-    // A fixed-length shin rotates about each knee. The ankle follows a
-    // moment later. A diner waiting too long taps one toe instead.
+    // Under a skirt, tuck both knees inside the hem. Only the lower legs
+    // emerge below it, even when the guest leans forward to take a bite.
     const impatient = pose.party?.moodTier === 'annoyed' || pose.party?.moodTier === 'critical' ||
       pose.party?.moodTier === 'flaming';
     const eating = pose.party?.state === 'EATING';
     const quick = pose.party?.archetype === 'tilly' || pose.party?.archetype === 'fizz';
     const beat = time * (eating ? 2.8 : quick ? 6.4 : 4.1) + phase * .036;
     for (const far of [true, false]) {
-      const kx = far ? 24 : 17;
-      const ky = far ? -32 : -29;
+      // Tilly's pencil skirt is narrower than the flared dresses.
+      const kx = cell === 1 ? (far ? 14 : 6) : skirt ? (far ? 20 : 12) : (far ? 25 : 18);
+      const ky = skirt ? (far ? -33 : -31) : (far ? -32 : -29);
       const wave = beat + (far ? Math.PI * .86 : 0);
       const tap = !far && impatient ? Math.pow(Math.max(0, Math.sin(time * 17)), 2) : 0;
-      const swing = .16 + Math.sin(wave) * (impatient ? .1 : eating ? .22 : .42);
+      const arc = impatient ? .1 : skirt ? (eating ? .14 : .2) : eating ? .22 : .42;
+      const swing = (far ? .48 : .36) + Math.sin(wave) * arc;
       const ankleX = kx + 14 * Math.sin(swing);
       const ankleY = ky + 14 * Math.cos(swing) - 2 * tap;
-      leg(ctx, pose, [far ? 5 : 0, -34], [kx, ky], [ankleX, ankleY], far);
-      shoe(ctx, ankleX, ankleY + 3, -.09 - .18 * Math.sin(wave - .38) - .38 * tap, -1, skirt, false);
+      oval(ctx, ankleX + 2.4, ky + 21, 8.2, 1.85, '#260e2459');
+      if (skirt) {
+        // The upper thigh is inside the fabric, including the back knee
+        // when the torso bobs down or the guest leans toward the table.
+        ctx.save();
+        try {
+          ctx.beginPath();
+          ctx.rect(-35, -31, 76, 40);
+          ctx.clip();
+          leg(ctx, pose, [far ? 5 : 0, -34], [kx, ky], [ankleX, ankleY], far);
+        } finally { ctx.restore(); }
+      } else {
+        leg(ctx, pose, [far ? 5 : 0, -34], [kx, ky], [ankleX, ankleY], far);
+      }
+      const shin = Math.atan2(ankleX - kx, ankleY - ky);
+      const toe = .1 - shin * .6 - .26 * tap;
+      shoe(ctx, ankleX, ankleY, toe, -1, skirt, false, 'profile', undefined, shin);
     }
   }
   ctx.save();
@@ -809,7 +844,7 @@ function body(ctx: Context, pose: Pose, head: (behind: boolean) => void) {
     if (seated && pose.party?.state === 'READING_MENU') pose.menuGrips = [];
     const overApron = farHidden ? arm(ctx, pose, suit, 1, true) : undefined;
     if (!dizzy) head(true);
-    drawTorso(ctx, suit);
+    drawTorso(ctx, suit, !!seated && skirt);
     if (cape && pose.back) drawCape(ctx, cape, time, phase, moving, false);
     if (pose.back) {
       ctx.save();
@@ -856,8 +891,7 @@ const friendSkin = ['#ffcfad','#af5637','#ffb788','#eb9454','#b35832','#ffb783',
   '#ffd0a6','#b85d30','#fdb884','#ffbd8e','#9c4929','#fac292','#ffc196','#f7ba8e'];
 const friendClothes = [0,0,0,0,3,2,4,9,1,8,11,7,9,5,6,10];
 const touringClothes = [3, 8, 10, 11, 9, 6, 13, 14];
-// Alternate styles, ages and silhouettes, including the four different
-// hairbows. No member of a six-top has to borrow another guest's face.
+// Alternate styles, ages and silhouettes for the remaining companions.
 const companions = [4, 0, 13, 8, 5, 1, 12, 10, 6, 2, 15, 9, 7, 3, 14, 11];
 export function companionCell(party: CustomerParty, member: number): number {
   if (member === 0) return -1;
@@ -866,7 +900,8 @@ export function companionCell(party: CustomerParty, member: number): number {
     const cast = lead === 'vip_marguerite' ? 6 : lead === 'vip_lola' ? 9 : 12;
     return 4 + (cast - 4 + member - 1) % 12;
   }
-  if (party.members) return -1;
+  // -1 draws the actual guest's face, skin and clothes in every pose.
+  if (member > companionCount(party)) return -1;
   const offset = party.companionOffset ?? (Number(party.id.split('_').at(-1)) || 0);
   return companions[(offset + member - 1) % companions.length];
 }
@@ -927,8 +962,7 @@ export function guestFigure(
 ) {
   const index = portraits[party.archetype];
   const id = Number(party.id.split('_').at(-1)) || 1;
-  // The leader matches the briefing. Companions keep the group color,
-  // shared personality, reactions and meter, with distinct faces and outfits.
+  // The matching guests share the briefing portrait, including mood changes.
   const escort = party.isVip && member > 0;
   const friend = companionCell(party, member);
   const cell = friend >= 0 ? friendClothes[friend] : index >= 16 ? touringClothes[index - 16] : index;
@@ -946,6 +980,7 @@ export function guestFigure(
     ? Math.max(0, 1 - party.stateTimer / .72) * Math.sin(party.stateTimer * 13) : 0;
   const pose: Pose = {
     cell, color, party, meal, stance: lively ? 2 : index % 4, moving: walking && !party.slipRemaining, fall, phase, time, seated, skin: tone,
+    hula: friend < 0 && party.archetype === 'leilani',
     shadow: '#8c452d', side: party.facing === 'left' || party.facing === 'right',
     bob: fall ? 23 * fall : walking ? Math.cos(phase * 2) * 1.9 : Math.sin(beat) * (calm ? .8 : 1.3) - 5 * relieved - 2.2 * fidget,
     lean: walking ? .067 - .4 * fall : meal ? .035 + (1 - meal.lift) * .14 : Math.sin(beat * .57) * .023 + (member % 2 ? -.008 : .006),

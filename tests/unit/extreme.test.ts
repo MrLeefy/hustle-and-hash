@@ -10,7 +10,8 @@ import { loadShift } from '../../src/storage/shiftCheckpoint';
 
 function game(prefix = 'extreme_') {
   return createInitialState({
-    levelId: prefix + 'hustle_hash_1', seed: 310, upgrades: { ...DEFAULT_VENUE_UPGRADES },
+    levelId: prefix + 'hustle_hash_1', unlockedVenues: ['hustle_hash', 'lagoon_luau'], seed: 310,
+    upgrades: { ...DEFAULT_VENUE_UPGRADES },
     decor: { ...DEFAULT_VENUE_DECOR.hustle_hash }, activeBoosts: [], equippedHat: 'none',
   });
 }

@@ -14,6 +14,9 @@ import {
   VENUES,
   getEndlessById,
   getLevelById,
+  guestSchedule,
+  guestUnlocked,
+  guestVenueIndex,
   locals,
 } from '../../data';
 import type { BoostId, CustomerArchetypeId, SaveData, VenueId } from '../../types';
@@ -68,24 +71,26 @@ export function PreShiftModal({
   const endlessCfg = getEndlessById(levelId);
   const venueId: VenueId = careerLevel?.venueId ?? endlessCfg?.venueId ?? 'hustle_hash';
   const venue = VENUES[venueId];
+  const through = guestVenueIndex(venueId, save.unlockedVenues);
 
   useEffect(() => prepareShiftArtwork(venueId, save.equippedHat), [venueId, save.equippedHat]);
 
   const featuredArchetypes: CustomerArchetypeId[] = useMemo(() => {
-    if (careerLevel?.id.startsWith('extreme_')) {
-        return [...new Set([...careerLevel.featuredArchetypes, ...careerLevel.waves.flatMap((w, i) =>
-          partyRoles({ archetype: w.archetype, size: w.partySize }, i))])];
+    if (careerLevel) {
+      const schedule = guestSchedule(careerLevel, through);
+      if (!careerLevel.id.startsWith('extreme_')) return schedule.featuredArchetypes;
+      return [...new Set([...schedule.featuredArchetypes, ...schedule.waves.flatMap((w, i) =>
+        partyRoles({ archetype: w.archetype, size: w.partySize }, i, through))])];
     }
-    if (careerLevel) return careerLevel.featuredArchetypes;
     if (endlessCfg) {
       const unique = new Set<CustomerArchetypeId>();
       for (const tier of endlessCfg.archetypePoolByWave) {
         for (const id of tier.archetypes) unique.add(id);
       }
-      return Array.from(unique);
+      return Array.from(unique).filter(id => guestUnlocked(id, through));
     }
     return ['poppy', 'tilly', 'bruno'];
-  }, [careerLevel, endlessCfg]);
+  }, [careerLevel, endlessCfg, through]);
 
   const [inspectedArchetype, setInspectedArchetype] = useState<CustomerArchetypeId>(
     featuredArchetypes[0] ?? 'poppy',
@@ -132,7 +137,7 @@ export function PreShiftModal({
   const equippedHat = HATS[save.equippedHat];
   const outfit = shiftOutfit(save);
   const inspectedInfo = CUSTOMER_ARCHETYPES[inspectedArchetype] ?? CUSTOMER_ARCHETYPES.poppy;
-  const featured = careerLevel?.featuredArchetypes.find(id => Object.hasOwn(locals, id));
+  const featured = careerLevel && featuredArchetypes.find(id => Object.hasOwn(locals, id));
   const spotlight = featured && CUSTOMER_ARCHETYPES[featured];
   const shopAffordable = canAffordAnyVenueUpgrade(save, venueId);
 

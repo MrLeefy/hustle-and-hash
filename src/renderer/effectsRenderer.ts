@@ -1556,7 +1556,7 @@ export function drawHeartMeters(
           const x = seat && table ? table.pos.x + Math.sign(seat.x) *
             (table.capacity === 6 ? 106 : table.capacity === 4 ? 91 : 60)
             : Math.max(17, party.pos.x + line.x);
-          const y = seat && table ? table.pos.y + seat.y + (seat.y < 0 ? 3 : 18) : party.pos.y + line.y - 63;
+          const y = seat && table && offset ? table.pos.y + seat.y + (offset.y < 0 ? 3 : 18) : party.pos.y + line.y - 63;
           const value = clamp(guest.hearts / guest.maxHearts, 0, 1);
           const w = seat && table ? (table.capacity === 6 ? 24 : 28) : party.size > 4 ? 24 : 32;
           const menu = party.blueHearts && index === 0;
@@ -1600,10 +1600,9 @@ export function drawHeartMeters(
         const table = tableById.get(party.assignedTableId);
         if (table) {
           anchorX = safeNum(table.pos.x);
-          anchorY = Math.min(
-            WORLD_HEIGHT - 14,
-            safeNum(table.pos.y) + safeNum(table.size.height, 84) * 0.48 + 12,
-          );
+          // Keep the shared hearts below the shoes in the front row.
+          const belowBench = table.capacity === 6 ? 80 : table.capacity === 4 ? 69 : 52;
+          anchorY = Math.min(WORLD_HEIGHT - 14, safeNum(table.pos.y) + belowBench);
         }
       }
 

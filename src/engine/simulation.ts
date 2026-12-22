@@ -28,6 +28,7 @@ import {
   VENUE_LAYOUTS,
   getEndlessById,
   getLevelById,
+  guestVenueIndex,
 } from '../data';
 import { TIMER_EPS, allocateId, normalizeSeed } from './rng';
 import {
@@ -133,6 +134,7 @@ export function cloneGameState(state: GameState): GameState {
   return {
     levelId: state.levelId,
     venueId: state.venueId,
+    guestVenueIndex: state.guestVenueIndex,
     mode: state.mode,
     status: state.status,
     seed: state.seed,
@@ -327,6 +329,7 @@ export function createInitialState(params: CreateInitialStateParams): GameState 
   return {
     levelId: cfg.id,
     venueId,
+    guestVenueIndex: guestVenueIndex(venueId, params.unlockedVenues),
     mode,
     status: 'active',
     seed,

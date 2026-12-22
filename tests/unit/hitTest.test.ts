@@ -71,6 +71,7 @@ function createFixtureState(venueId: VenueId = 'moonbase_malt'): GameState {
   return {
     levelId: `${venueId}_1`,
     venueId,
+    guestVenueIndex: 0,
     mode: 'career',
     status: 'active',
     seed: 12345,

@@ -228,6 +228,19 @@ export function drawBenches(c: Context, table: TableState, venue: VenueId, tier:
   const long = table.capacity === 6;
   const w = single ? 33 : long ? 45 : 38;
   const pitch = single ? 37 : long ? 32 : 38;
+  // Recess the footwell between the seats. The shoes are rendered above
+  // the floor and behind the table edge, with a contact shadow at the toe.
+  const end = single ? 34 : long ? 70 : 60;
+  const half = single ? 32 : long ? 41 : 38;
+  const top = single ? 16 : long ? 35 : 30;
+  const { dark, mid, rim } = finishes[venue];
+  box(c, -half, top, half * 2, end - top, 4,
+    bevel(c, 0, top, 0, end - top, '#291327', '#432638', dark), 2);
+  if (!single) {
+    box(c, -9, top, 18, end - top - 6, 3, bevel(c, -9, 0, 18, 0, dark, mid, rim, mid, dark), 1.5);
+    box(c, -17, end - 9, 34, 6, 3, dark, 1.5);
+    seam(c, -13, end - 7, 13, end - 7, 1.4, mid);
+  }
   for (const side of [-1, 1]) {
     // Sort spatially instead of assuming a specific historical save order.
     const panels: Panel[] = [];

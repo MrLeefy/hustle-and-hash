@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
-  DEFAULT_VENUE_DECOR, DEFAULT_VENUE_UPGRADES, ENDLESS_LEVELS, LEVELS, locals, seatsRequired, REGULAR_CUSTOMER_IDS,
+  CUSTOMER_ARCHETYPES, DEFAULT_VENUE_DECOR, DEFAULT_VENUE_UPGRADES, ENDLESS_LEVELS, LEVELS, locals,
+  seatsRequired, REGULAR_CUSTOMER_IDS, VENUES, VENUE_LIST, guestSchedule,
 } from '../../src/data';
 import {
   activateJukebox, applyPartyHeartDelta, awardCheckCollected, computeSeatedDecayRate,
   createInitialState, dropTicketsOnOrderWheel, interactWithTable, pickUpCookedDish,
-  evaluateSeatingPreview, seatParty, stepSimulation,
+  evaluateSeatingPreview, seatParty, stepSimulation, stepWaveSpawner,
 } from '../../src/engine';
 import { loadShift } from '../../src/storage/shiftCheckpoint';
 import { seatAnchor } from '../../src/data/guestLayout';
 import { companionCell } from '../../src/renderer/figures';
+import { partyRoles } from '../../src/engine/extreme';
 
 // Start at a real scheduled arrival, then keep the room quiet for service.
 function arrival(id: keyof typeof locals, hard = false, minShift = 1) {
@@ -108,8 +110,8 @@ describe('Touring regulars', () => {
     expect(guest.walk?.tracks).toHaveLength(1);
   });
 
-  it('gives Story groups distinct, stable faces with one personality', () => {
-    const party = arrival('wyatt').parties[0];
+  it('keeps ordinary companions distinct, Hard members individual and VIP entourages recognizable', () => {
+    const party = { ...arrival('frankie').parties[0], archetype: 'poppy' as const, size: 6 };
     expect(party.members).toBeUndefined();
     expect(companionCell(party, 0)).toBe(-1);
     const cells = Array.from({ length: 5 }, (_, i) => companionCell(party, i + 1));
@@ -117,6 +119,90 @@ describe('Touring regulars', () => {
     expect(companionCell({ ...party, state: 'EATING' }, 1)).toBe(cells[0]);
     const hard = arrival('wyatt', true).parties[0];
     expect(companionCell(hard, 1)).toBe(-1);
+    expect(hard.members![1].archetype).not.toBe(hard.archetype);
+    expect(companionCell({ ...party, isVip: true, archetype: 'vip_marguerite' }, 1)).toBe(6);
+  });
+
+  it('shows matching faces at both ends of demanding parties from line to booth', () => {
+    const guest = arrival('wyatt').parties[0];
+    for (const archetype of ['jinx', 'dahlia', 'mopsy', 'fizz', 'marlowe', 'tilly',
+      'gus', 'otto', 'nook', 'wyatt', 'roxie'] as const) {
+      for (const size of CUSTOMER_ARCHETYPES[archetype].allowedPartySizes) {
+        const party = { ...guest, archetype, size };
+        const faces = Array.from({ length: size }, (_, i) => companionCell(party, i));
+        expect(faces[0]).toBe(-1);
+        expect(faces.at(-1)).toBe(-1);
+        expect(faces.filter(id => id === -1)).toHaveLength(Math.min(size, 2));
+        expect(new Set(faces.slice(1, -1)).size).toBe(Math.max(0, size - 2));
+        for (const state of ['WAITING_IN_LINE', 'WALKING_TO_TABLE', 'EATING'] as const) {
+          expect(faces.map((_, i) => companionCell({ ...party, state }, i))).toEqual(faces);
+        }
+      }
+    }
+  });
+
+  it('only invites earned regulars, including Hard companions, on every restaurant replay', () => {
+    for (const { orderIndex: through } of VENUE_LIST) {
+      const seen = new Set<string>();
+      for (const level of LEVELS.filter(l => VENUES[l.venueId].orderIndex <= through)) {
+        const { waves, featuredArchetypes } = guestSchedule(level, through);
+        expect(new Set(featuredArchetypes)).toEqual(new Set(waves.map(w => w.archetype)));
+        expect(waves.map(w => w.delaySec)).toEqual(level.waves.map(w => w.delaySec));
+        for (const [i, w] of waves.entries()) {
+          const roles = partyRoles({ archetype: w.archetype, size: w.partySize }, i, through);
+          expect(new Set(roles).size, level.id).toBe(w.partySize);
+          for (const id of roles) {
+            expect(VENUES[CUSTOMER_ARCHETYPES[id].debutVenue].orderIndex, level.id + ' ' + id).toBeLessThanOrEqual(through);
+          }
+          if (level.venueId === 'hustle_hash' && !CUSTOMER_ARCHETYPES[w.archetype].isVip) seen.add(w.archetype);
+        }
+      }
+      expect(seen).toEqual(new Set(REGULAR_CUSTOMER_IDS.filter(id =>
+        VENUES[CUSTOMER_ARCHETYPES[id].debutVenue].orderIndex <= through)));
+    }
+  });
+
+  it('respects restaurant unlocks when resuming a shift, including older checkpoints', () => {
+    const level = LEVELS.find(l => l.id === 'hustle_hash_9')!;
+    const i = level.waves.findIndex(w => w.archetype === 'wyatt');
+    expect(i).toBeGreaterThanOrEqual(0);
+    const state = createInitialState({
+      levelId: level.id, seed: 13, unlockedVenues: ['hustle_hash', 'lagoon_luau'],
+      upgrades: { ...DEFAULT_VENUE_UPGRADES }, decor: { ...DEFAULT_VENUE_DECOR.hustle_hash },
+      activeBoosts: [], equippedHat: 'none',
+    });
+    state.nextWaveIndex = i;
+    state.elapsedSec = level.waves[i].delaySec;
+    const resume = (legacy: boolean) => {
+      const snapshot = JSON.stringify({ state: legacy ? { ...state, guestVenueIndex: undefined } : state });
+      const loaded = loadShift({ getItem: () => snapshot, setItem() {}, removeItem() {} },
+        ['hustle_hash', 'lagoon_luau', 'moonbase_malt', 'rusty_spur'])!.state;
+      stepWaveSpawner(loaded);
+      return loaded.parties[0].archetype;
+    };
+    expect(resume(false)).toBe('poppy');
+    expect(resume(true)).toBe('wyatt');
+  });
+
+  it('keeps later Endless waves within the earned cast', () => {
+    for (const { orderIndex: through } of VENUE_LIST) {
+      const state = createInitialState({
+        levelId: 'endless_hustle_hash', seed: 87, unlockedVenues: VENUE_LIST.slice(0, through + 1).map(v => v.id),
+        upgrades: { ...DEFAULT_VENUE_UPGRADES }, decor: { ...DEFAULT_VENUE_DECOR.hustle_hash },
+        activeBoosts: [], equippedHat: 'none',
+      });
+      const seen = new Set<string>();
+      for (let i = 0; i < 300; i++) {
+        state.elapsedSec = state.endlessNextSpawnSec;
+        stepWaveSpawner(state);
+        const guest = state.parties[0];
+        if (!guest.isVip) seen.add(guest.archetype);
+        state.parties = [];
+        state.waitingQueueIds = [];
+      }
+      expect(seen).toEqual(new Set(REGULAR_CUSTOMER_IDS.filter(id =>
+        VENUES[CUSTOMER_ARCHETYPES[id].debutVenue].orderIndex <= through)));
+    }
   });
 
   it('pauses only Nova’s kitchen wait in a mixed party', () => {

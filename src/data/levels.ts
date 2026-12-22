@@ -945,6 +945,16 @@ type Local = keyof typeof locals;
 const touringCast = Object.keys(locals) as Local[];
 const returningGuests: CustomerArchetypeId[] = ['odo', 'nook', 'marlowe', 'otto', 'dahlia', 'gus', 'mopsy'];
 
+// Restaurants unlock in order. Freeze that progress for the duration of
+// a shift so a profile sync cannot change an arrival halfway through service.
+export function guestVenueIndex(venue: VenueId, unlocked: readonly VenueId[] = []): number {
+  return unlocked.reduce((last, id) => Math.max(last, VENUES[id].orderIndex), VENUES[venue].orderIndex);
+}
+
+export function guestUnlocked(id: CustomerArchetypeId, through: number): boolean {
+  return VENUES[CUSTOMER_ARCHETYPES[id].debutVenue].orderIndex <= through;
+}
+
 // Replace ordinary pairs in place, without changing the shift clock, special
 // orders, color sequence, large groups or any of the critic's arrivals.
 function welcomeRegulars(level: LevelConfig, lastVisit: Map<CustomerArchetypeId, number>): LevelConfig {
@@ -1008,17 +1018,29 @@ function welcomeRegulars(level: LevelConfig, lastVisit: Map<CustomerArchetypeId,
   return { ...level, waves, featuredArchetypes: [...new Set([...featured, ...waves.map(w => w.archetype)])] };
 }
 
+const authoredWaves = new Map<string, WaveSpawnEntry[]>();
 export const LEVELS: readonly LevelConfig[] = VENUE_LIST.flatMap(venue => {
   const lastVisit = new Map<CustomerArchetypeId, number>();
   return [
     ...OPENING_SHIFTS.filter(s => s.venueId === venue.id).map(level => openingShift(level, venue)),
     ...extraShifts(venue, VENUE_VIP_ARCHETYPE[venue.id]),
   ].map(level => {
+    authoredWaves.set(level.id, level.waves);
     const shift = welcomeRegulars(level, lastVisit);
     for (const id of shift.featuredArchetypes) lastVisit.set(id, shift.shiftNumber);
     return shift;
   });
 });
+
+// Keep each visitor's planned slot. Until their venue opens, serve the
+// original party, including both seat colors in place of a solo surfer.
+export function guestSchedule(level: LevelConfig, through: number): Pick<LevelConfig, 'waves' | 'featuredArchetypes'> {
+  if (level.featuredArchetypes.every(id => guestUnlocked(id, through))) return level;
+  const original = authoredWaves.get(level.id.replace(/^extreme_/, ''))!;
+  const waves = level.waves.map((wave, i) => guestUnlocked(wave.archetype, through) ? wave : original[i]);
+  const featured = level.featuredArchetypes.filter(id => guestUnlocked(id, through));
+  return { waves, featuredArchetypes: [...new Set([...featured, ...waves.map(w => w.archetype)])] };
+}
 
 // Endless Shift Configs (1 Per Venue — Objective: 'survive_waves')
 // ============================================================================

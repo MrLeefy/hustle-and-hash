@@ -305,6 +305,7 @@ export type GameEvent =
 
 export interface CreateInitialStateParams {
   levelId: string;
+  unlockedVenues?: readonly VenueId[];
   seed: number;
   upgrades: VenueUpgrades;
   decor: VenueDecorSelection;
@@ -323,6 +324,8 @@ export interface ConsumeEventsResult {
 export interface GameState {
   levelId: string;
   venueId: VenueId;
+  /** Last restaurant whose guests were available at the briefing. */
+  guestVenueIndex: number;
   mode: GameMode;
   status: GameStatus;
   seed: number;

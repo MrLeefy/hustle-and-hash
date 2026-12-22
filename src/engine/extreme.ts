@@ -1,4 +1,4 @@
-import { CUSTOMER_ARCHETYPES } from '../data';
+import { CUSTOMER_ARCHETYPES, guestUnlocked } from '../data';
 import type { CustomerArchetypeId, CustomerParty, PartyMember } from '../types';
 
 // Give each boss a consistent retinue. The other pairings rotate with the
@@ -10,18 +10,22 @@ const entourage: Partial<Record<CustomerArchetypeId, number>> = {
   vip_marguerite: 0, vip_lola: 3, vip_baron_crumb: 4,
 };
 
-export function partyRoles(party: Pick<CustomerParty, 'archetype' | 'size'>, wave: number) {
-  const offset = entourage[party.archetype] ?? wave % companions.length;
+export function partyRoles(party: Pick<CustomerParty, 'archetype' | 'size'>, wave: number, through = Infinity) {
+  // Rotate over the eligible cast so consecutive locked slots don't all
+  // turn into the same guest. Frankie fills out diner-only four-tops.
+  const pool = companions.filter(id => guestUnlocked(id, through));
+  if (pool.length < 4) pool.push('frankie');
+  const offset = entourage[party.archetype] ?? wave % pool.length;
   const roles = [party.archetype];
-  for (let i = 0; roles.length < party.size && i < companions.length; i++) {
-    const role = companions[(offset + i) % companions.length];
+  for (let i = 0; roles.length < party.size && i < pool.length; i++) {
+    const role = pool[(offset + i) % pool.length];
     if (role !== party.archetype) roles.push(role);
   }
   return roles;
 }
 
-export function assembleParty(party: CustomerParty, wave: number): PartyMember[] {
-  return partyRoles(party, wave).map(archetype => {
+export function assembleParty(party: CustomerParty, wave: number, through = Infinity): PartyMember[] {
+  return partyRoles(party, wave, through).map(archetype => {
     const config = CUSTOMER_ARCHETYPES[archetype];
     return {
       archetype, hearts: config.initialHearts, maxHearts: config.baseHearts,

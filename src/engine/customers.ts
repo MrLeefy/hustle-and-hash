@@ -1,5 +1,5 @@
 // Customer lifecycle, career and Endless arrivals, seating and table service.
-import { adjacentCushion } from '../data/guestLayout';
+import { adjacentCushion, companionCount } from '../data/guestLayout';
 
 import type {
   ActionRejectReason,
@@ -38,6 +38,8 @@ import {
   tablesForShift,
   VENUE_VIP_ARCHETYPE,
   getLevelById,
+  guestSchedule,
+  guestUnlocked,
   getMaxTableCapacity,
 } from '../data';
 import { TIMER_EPS, allocateId, nextFloat, pickOne, weightedPick } from './rng';
@@ -506,7 +508,7 @@ function spawnPartyEntity(
   };
 
   if (state.levelId.startsWith('extreme_')) {
-    party.members = assembleParty(party, state.nextWaveIndex);
+    party.members = assembleParty(party, state.nextWaveIndex, state.guestVenueIndex);
     party.hearts = Math.min(...party.members.map(m => m.hearts));
     party.moodTier = computeMoodTier(party.hearts, party.blueHearts, 0);
   } else {
@@ -514,7 +516,7 @@ function spawnPartyEntity(
     // when parties reorder in line. Never consume a gameplay random roll.
     const prior = state.parties.at(-1);
     party.companionOffset = prior?.companionOffset !== undefined
-      ? prior.companionOffset + prior.size - 1
+      ? prior.companionOffset + companionCount(prior)
       : (getLevelById(state.levelId)?.globalShiftIndex ?? 1) * 5 + state.partiesSpawned;
   }
   state.parties.push(party);
@@ -541,14 +543,14 @@ export function stepWaveSpawner(state: GameState): void {
     if (!level) return;
 
     while (state.nextWaveIndex < level.waves.length) {
-      const entry = level.waves[state.nextWaveIndex];
-      if (state.elapsedSec + TIMER_EPS < entry.delaySec) {
+      if (state.elapsedSec + TIMER_EPS < level.waves[state.nextWaveIndex].delaySec) {
         break;
       }
       if (state.waitingQueueIds.length >= MAX_QUEUE_SLOTS) {
         break;
       }
 
+      const entry = guestSchedule(level, state.guestVenueIndex).waves[state.nextWaveIndex];
       let colors: SeatColor[];
       if (entry.colors && entry.colors.length === entry.partySize) {
         colors = [...entry.colors];
@@ -594,6 +596,7 @@ export function stepWaveSpawner(state: GameState): void {
       }
       // Use the same single RNG draw. Rotate away from recent arrivals and
       // don't stack two three-course diners in a busy room.
+      selectedPool = selectedPool.filter(id => guestUnlocked(id, state.guestVenueIndex));
       const recent = state.parties.slice(-2);
       const fresh = selectedPool.filter(id => !recent.some(p => p.archetype === id) &&
         (id !== 'kai' || !state.parties.some(p => p.archetype === 'kai')));
