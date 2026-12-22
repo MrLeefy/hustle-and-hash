@@ -1,4 +1,4 @@
-import type { CustomerArchetypeId, LevelConfig, SeatColor, VenueConfig, WaveSpawnEntry } from '../types';
+import type { CustomerArchetypeId, LevelConfig, SeatColor, VenueConfig, VenueId, WaveSpawnEntry } from '../types';
 import { CUSTOMER_ARCHETYPES } from './customers';
 import { tableCountForShift } from './layout';
 import { roadTrip, type Goal, type ShiftPlan } from './roadTrip';
@@ -62,6 +62,17 @@ const challengeColors: Partial<Record<number, readonly number[]>> = {
   24: [0, 1, 2, 3, 2, 3, 1, 0, 4, 3, 1, 2, 1, 3, 2],
   29: [0, 1, 2, 3, 1, 3, 2, 4, 0, 2, 3, 1, 4, 1, 0, 3],
 };
+
+// With service at the open ends, the first matching booth can still be
+// occupied when its color returns. Trade two arrivals' colors on these
+// floors, keeping the same palette, party order, arrival times and goals.
+const returnSwaps: Partial<Record<VenueId, Record<number, [number, number]>>> = {
+  hustle_hash: { 27: [11, 12] },
+  lagoon_luau: { 27: [11, 12] },
+  moonbase_malt: { 10: [5, 6], 12: [7, 8] },
+  rusty_spur: { 10: [5, 6], 12: [7, 8], 28: [11, 12] },
+  hollywood: { 7: [8, 9], 18: [7, 8], 27: [7, 8], 28: [11, 12] },
+};
 const regulars: CustomerArchetypeId[][] = [
   ['tilly', 'poppy', 'bruno'],
   ['odo', 'marlowe', 'mopsy'],
@@ -79,12 +90,16 @@ export function extraShifts(venue: VenueConfig, vip: CustomerArchetypeId): Level
     // Keep return colors in reach with the smaller cast before Moonbase
     // opens, including when Kai occupies a booth for three courses.
     const colors = venue.id === 'lagoon_luau' && n === 6
-      ? [0, 1, 2, 3, 4, 1, 2, 3, 4]
+      ? [4, 1, 2, 3, 0, 1, 2, 3, 4]
+      : venue.id === 'hustle_hash' && n === 29
+      ? [0, 1, 2, 3, 1, 0, 2, 3, 4, 2, 3, 1, 4, 1, 0, 3]
       : (venue.id === 'lagoon_luau' || venue.id === 'frostbite') && n === 16
       ? [0, 1, 2, 3, 4, 3, 1, 2, 3, 0, 1, 2, 4]
       : [...(challengeColors[n] ?? floorColors[tableCount])];
-    if (venue.id === 'hustle_hash' && n === 29) {
-      [colors[7], colors[8]] = [colors[8], colors[7]];
+    const swap = returnSwaps[venue.id]?.[n];
+    if (swap) {
+      const [a, b] = swap;
+      [colors[a], colors[b]] = [colors[b], colors[a]];
     }
     const boss = goal === 'vip';
     const blackout = v === 2 && (n === 14 || n === 29);

@@ -43,11 +43,7 @@ function makeState(
     seed?: number;
   },
 ): GameState {
-  const venueId: VenueId = levelId.includes('lagoon_luau')
-    ? 'lagoon_luau'
-    : levelId.includes('moonbase_malt')
-      ? 'moonbase_malt'
-      : 'hustle_hash';
+  const venueId = (Object.keys(VENUE_LAYOUTS) as VenueId[]).find(id => levelId.includes(id)) ?? 'hustle_hash';
   return createInitialState({
     levelId,
     seed: overrides?.seed ?? 101,
@@ -1255,25 +1251,54 @@ describe('Flexible booth service and collection trips', () => {
   const tap = (state: GameState, n: number) =>
     dispatchAction(state, {type:'TAP_TABLE',tableId:state.tables[n].id});
 
-  it('uses the closest point on all four sides and corners without looping around', () => {
+  it('walks past seats and corners to serve from the center of the nearer open end', () => {
     const s = dirty(makeState('hustle_hash_1'), 0);
     const [{x1, x2, y1, y2}] = buildVenueObstacles(s);
     const {x,y} = s.tables[0].pos;
-    for (const [a,b,u,v] of [
-      [x+14,245,x+14,y1], [x-9,460,x-9,y2], [320,y+10,x1,y+10],
-      [610,y-17,x2,y-17], [324,242,x1,y1], [625,455,x2,y2],
+    for (const [a,b,v] of [
+      [x+14,245,y1], [x-9,460,y2], [320,y+10,y2], [610,y-17,y1],
+      [324,242,y1], [625,455,y2], [x1,y1,y1], [x2,y1,y1], [x1,y2,y2], [x2,y2,y2],
     ]) {
       s.waitress.pos = {x:a,y:b};
       const planned = tap(s, 0);
-      expect(planned.waitress.waypoints).toEqual([{x:u,y:v}]);
+      expect(planned.waitress.waypoints.at(-1)).toEqual({x,y:v});
+      expect(stepSimulation(planned, 1/60).tables[0].cleanState).toBe('dirty');
       const finished = stepSimulation(planned, 2);
+      expect(finished.waitress.pos).toEqual({x,y:v});
+      expect(finished.waitress.facing).toBe(v === y1 ? 'down' : 'up');
       expect(finished.tables[0].cleanState).toBe('clean');
       expect(finished.waitress.hands[0]).toMatchObject({kind:'DIRTY_DISHES',tableId:'table_1'});
     }
   });
 
-  it('finds a reachable edge behind obstacles on every floor plan', () => {
-    for (const venue of ['hustle_hash','lagoon_luau','moonbase_malt']) {
+  it('replans a saved corner stop before serving and keeps the next command', () => {
+    const s = dirty(makeState('hustle_hash_7'), 1);
+    const {x2,y1} = buildVenueObstacles(s)[1];
+    const saved = dispatchAction(tap(s, 1), {type: 'TAP_DISH_BIN'});
+    saved.waitress.pos = {x:x2,y:y1};
+    saved.waitress.currentTask!.targetPos = {x:x2,y:y1};
+    saved.waitress.waypoints = [{x:x2,y:y1}];
+    const next = stepSimulation(saved, 1/60);
+    expect(next.tables[1].cleanState).toBe('dirty');
+    expect(next.waitress.currentTask?.targetPos).toEqual({x:s.tables[1].pos.x,y:y1});
+    expect(next.waitress.queue[0].targetId).toBe('dish_bin');
+    expect(stepSimulation(next, 5).pendingEvents.some(e => e.type === 'DISHES_BINNED')).toBe(true);
+  });
+
+  it('chooses the end from the previous stop, even when tapped from the other end', () => {
+    const s = dirty(makeState('hustle_hash_7'), 1);
+    const {x} = s.tables[1].pos;
+    const {y1,y2} = buildVenueObstacles(s)[1];
+    s.waitress.pos = {x,y:y1};
+    const queued = tap(dispatchAction(s, {type:'TAP_FLOOR',pos:{x,y:y2+15}}), 1);
+    const done = stepSimulation(queued, 4);
+    expect(done.waitress.pos).toEqual({x,y:y2+15});
+    expect(done.waitress.facing).toBe('up');
+    expect(done.tables[1].cleanState).toBe('clean');
+  });
+
+  it('finds the shortest clear route to either open end on every floor plan', () => {
+    for (const venue of Object.keys(VENUE_LAYOUTS)) {
       for (const level of [1,6,11,21]) {
         const s = makeState(venue + '_' + level);
         const obstacles = buildVenueObstacles(s);
@@ -1289,9 +1314,16 @@ describe('Flexible booth service and collection trips', () => {
               expect(hasLineOfSight(a,b,obstacles)).toBe(true);
               a = b;
             }
-            expect([rect.x1,rect.x2].includes(a.x) || [rect.y1,rect.y2].includes(a.y)).toBe(true);
-            expect(Math.abs(a.x - table.pos.x)).toBeLessThanOrEqual(rect.x2-table.pos.x);
-            expect(Math.abs(a.y - table.pos.y)).toBeLessThanOrEqual(rect.y2-table.pos.y);
+            expect(a.x).toBe(table.pos.x);
+            expect([rect.y1,rect.y2]).toContain(a.y);
+            const length = (points: Vec2[]) => points.length ? points.reduce((d,p,k) => {
+              const prev = points[k-1] ?? start;
+              return d + Math.hypot(p.x-prev.x,p.y-prev.y);
+            }, 0) : Infinity;
+            const distances = [rect.y1,rect.y2].map(y => length(computePath(
+              start, {x:table.pos.x,y}, WALKABLE_FLOOR_BOUNDS, obstacles,
+            )));
+            expect(length(plan.waypoints)).toBeCloseTo(Math.min(...distances), 6);
           }
         }
       }
@@ -1303,7 +1335,8 @@ describe('Flexible booth service and collection trips', () => {
     s.waitress.pos = {x:285,y:551};
     let route = dispatchAction(tap(s,2),{type:'TAP_DISH_BIN'});
     if (moving) {
-      route = stepSimulation(route,1.1);
+      // The first trip now includes the walk around the bench to its open end.
+      route = stepSimulation(route,1.3);
       expect(route.waitress.currentTask?.actionType).toBe('DROP_DISH_BIN');
     }
     route = dispatchAction(route,{type:'TAP_PODIUM'});

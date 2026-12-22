@@ -389,20 +389,28 @@ export function hasPendingTicketAtTail(state: GameState): boolean {
   return evaluateCausalInventoryAtTail(state).hasTicket;
 }
 
+function taskTableId(state: GameState, task: QueuedAction) {
+  return task.actionType === 'SHIELD_ROCKET'
+    ? state.hazards.rocketWarnings.find(w => w.id === task.targetId)?.tableId
+    : task.targetId;
+}
+
 export function assignCurrentTaskWithPath(state: GameState, task: QueuedAction): void {
   const layout = VENUE_LAYOUTS[state.venueId];
   const obstacles = buildVenueObstacles(state);
   const dizzy = state.waitress;
   dizzy.escortId = undefined;
-  // Resolve the side when the job starts, after all earlier stops. Queued
-  // badge coordinates remain stable even if the player cancels a stop.
-  const tableId = task.actionType === 'SHIELD_ROCKET'
-    ? state.hazards.rocketWarnings.find(w => w.id === task.targetId)?.tableId
-    : task.targetId;
+  // Choose an open end from Dizzy's position after all earlier stops.
+  const tableId = taskTableId(state, task);
   const booth = obstacles.find(o => o.kind === 'table' && o.id === tableId);
   dizzy.waypoints = computePath(dizzy.pos, task.targetPos, layout.walkableBounds, obstacles, booth);
+  // Already lined up in the open aisle? Keep the existing vertical reach
+  // without making Dizzy take a tiny step between consecutive table actions.
+  const direct = dizzy.waypoints.length === 1 && dizzy.waypoints[0];
+  if (booth && direct && dizzy.pos.x === direct.x && Math.abs(dizzy.pos.y - direct.y) <= 15) {
+    dizzy.waypoints = [{ ...dizzy.pos }];
+  }
   const end = dizzy.waypoints.at(-1);
-  // A tap on solid scenery stops on the nearest accessible edge.
   dizzy.currentTask = end ? { ...task, targetPos: { ...end } } : null;
 }
 
@@ -620,7 +628,10 @@ function executeArrivedTask(state: GameState, task: QueuedAction): void {
     case 'DELIVER_SOOTHING_COFFEE': {
       const table = state.tables.find(t => t.id === task.targetId);
       const dizzy = state.waitress;
-      if (table) dizzy.facing = computeFacingDir(table.pos.x - dizzy.pos.x, table.pos.y - dizzy.pos.y, dizzy.facing);
+      if (table) {
+        dizzy.pos = { ...task.targetPos };
+        dizzy.facing = dizzy.pos.y < table.pos.y ? 'down' : 'up';
+      }
       interactWithTable(state, task.targetId, Boolean(task.doubleTapBus));
       break;
     }
@@ -790,10 +801,16 @@ export function stepWaitress(state: GameState, dt: number): void {
     }
   }
 
-  // 5. Check immediate arrival before stepping
-  const arrivalRadius = waitress.currentTask.actionType === 'WALK_TO' ? .15
-    : waitress.currentTask.actionType === 'CLEAN_SPILL' ? 6
-    : state.tables.some(t => t.id === waitress.currentTask?.targetId) ? 15 : WAITRESS_INTERACT_RADIUS;
+  // 5. A shift saved by an older build may still point at a seat or corner.
+  // Re-route before checking arrival, even if Dizzy is already standing there.
+  const targetId = taskTableId(state, waitress.currentTask);
+  const table = state.tables.find(t => t.id === targetId);
+  if (table && waitress.currentTask.targetPos.x !== table.pos.x) {
+    assignCurrentTaskWithPath(state, waitress.currentTask);
+    if (!waitress.currentTask) return;
+  }
+  const arrivalRadius = table || waitress.currentTask.actionType === 'WALK_TO' ? .15
+    : waitress.currentTask.actionType === 'CLEAN_SPILL' ? 6 : WAITRESS_INTERACT_RADIUS;
   const distToGoal = Math.hypot(
     waitress.currentTask.targetPos.x - waitress.pos.x,
     waitress.currentTask.targetPos.y - waitress.pos.y,

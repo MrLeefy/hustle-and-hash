@@ -156,9 +156,9 @@ export function buildVenueObstacles(state: GameState): ObstacleRect[] {
 }
 
 /**
- * A* on the aisle visibility graph. For table service the goal is the whole
- * inflated booth perimeter. The distance to its nearest point is a lower
- * bound on the remaining walk, including when another booth blocks the way.
+ * A* on the aisle visibility graph. The seats block both long sides.
+ * Only the centers of the two open ends count as service destinations.
+ * Distance to the nearer end is a lower bound even behind another booth.
  */
 export function computePath(
   from: Vec2,
@@ -171,9 +171,11 @@ export function computePath(
   const start = clampToRect(from, walkableBounds);
   const safeStart = escapeFromObstacles(start, walkableBounds, obstacles);
   const fixed = booth ? to : escapeFromObstacles(to, walkableBounds, obstacles);
+  // From beside a booth neither end is directly visible. Reevaluate at
+  // every turn so the shortest clear route wins, even in a crowded aisle.
   const nearest = (p: Vec2): Vec2 => booth ? {
-    x: clamp(p.x, booth.x1, booth.x2),
-    y: clamp(p.y, booth.y1, booth.y2),
+    x: (booth.x1 + booth.x2) / 2,
+    y: p.y <= (booth.y1 + booth.y2) / 2 ? booth.y1 : booth.y2,
   } : fixed;
   const safeGoal = nearest(safeStart);
 
@@ -181,7 +183,7 @@ export function computePath(
     Math.hypot(safeStart.x - start.x, safeStart.y - start.y) > 0.5 ? [safeStart] : [];
 
   if (Math.hypot(safeGoal.x - safeStart.x, safeGoal.y - safeStart.y) < 0.5) {
-    return prefix.length > 0 ? prefix : [{ x: safeGoal.x, y: safeGoal.y }];
+    return [...prefix, { ...safeGoal }];
   }
 
   if (hasLineOfSight(safeStart, safeGoal, obstacles)) {
