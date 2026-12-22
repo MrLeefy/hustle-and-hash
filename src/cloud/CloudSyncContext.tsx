@@ -18,7 +18,8 @@ import { sanitizeSaveData } from '../storage';
 import type { SaveData } from '../types';
 import { getClerkPublishableKey, shouldEnableCloudAuth } from './authConfig';
 import { isAndroidApp } from '../native/platform';
-import { createSyncSession } from './syncSession';
+import { hasNativeAccount, useAndroidAccount } from '../native/useAndroidAccount';
+import { createSyncSession, type PendingSave } from './syncSession';
 
 export type CloudSyncStatus = 'disabled' | 'signed_out' | 'syncing' | 'synced' | 'offline' | 'error';
 
@@ -79,11 +80,69 @@ interface SaveApiResponse {
   error?: string;
 }
 
-function ClerkSyncBridge({ getLocalSave, onApplyCloudSave, publish }: CloudSyncBridgeProps) {
+type Account = {
+  isLoaded: boolean;
+  userId: string | null | undefined;
+  userDisplayName: string | null;
+  userEmail: string | null;
+  userAvatarUrl: string | null;
+  loginError?: string | null;
+  signInWithGoogle: () => void;
+  endAccount: () => Promise<void>;
+  request: (signal: AbortSignal, write?: PendingSave) => Promise<SaveApiResponse>;
+};
+
+function AndroidSyncBridge(props: CloudSyncBridgeProps) {
+  const account = useAndroidAccount();
+  return <SyncBridge {...props} account={account} />;
+}
+
+function ClerkSyncBridge(props: CloudSyncBridgeProps) {
   const { isLoaded, isSignedIn, getToken, userId } = useAuth();
   const { user } = useUser();
   const clerk = useClerk();
+  const signInWithGoogle = useCallback(() => {
+    clerk.openSignIn({
+      appearance: {
+        variables: {
+          colorPrimary: '#e63946',
+          colorBackground: '#fff8e7',
+          colorForeground: '#2b1d17',
+          borderRadius: '14px',
+        },
+      },
+    });
+  }, [clerk]);
 
+  const userDisplayName =
+    user?.firstName?.trim() ||
+    user?.fullName?.trim() ||
+    user?.username?.trim() ||
+    user?.primaryEmailAddress?.emailAddress?.split('@')[0] ||
+    null;
+
+  const endAccount = useCallback(() => clerk.signOut({ redirectUrl: '/' }), [clerk]);
+  const request = async (signal: AbortSignal, write?: PendingSave) => {
+    const token = await getToken();
+    if (!token) throw new Error('Sign in again to sync your local save.');
+    const response = await fetch('/api/save', {
+      signal, method: write ? 'PUT' : 'GET',
+      headers: { Authorization: 'Bearer ' + token, ...(write && { 'Content-Type': 'application/json' }) },
+      body: write ? JSON.stringify(write) : undefined,
+    });
+    if (!response.ok) throw new Error('Saved locally. Cloud sync failed (' + response.status + ').');
+    return response.json() as Promise<SaveApiResponse>;
+  };
+  return <SyncBridge {...props} account={{
+    isLoaded, userId: isSignedIn ? userId : null, userDisplayName,
+    userEmail: user?.primaryEmailAddress?.emailAddress ?? null, userAvatarUrl: user?.imageUrl ?? null,
+    signInWithGoogle, endAccount, request,
+  }} />;
+}
+
+function SyncBridge({ getLocalSave, onApplyCloudSave, publish, account }: CloudSyncBridgeProps & { account: Account }) {
+  const { isLoaded, userId, userDisplayName, userEmail, userAvatarUrl, signInWithGoogle, endAccount, loginError } = account;
+  const isSignedIn = Boolean(userId);
   const [status, setStatus] = useState<CloudSyncStatus>('signed_out');
   const [lastSyncedIso, setLastSyncedIso] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -94,8 +153,8 @@ function ClerkSyncBridge({ getLocalSave, onApplyCloudSave, publish }: CloudSyncB
   onApplyCloudSaveRef.current = onApplyCloudSave;
 
   const sessionRef = useRef<ReturnType<typeof createSyncSession> | null>(null);
-  const getTokenRef = useRef(getToken);
-  getTokenRef.current = getToken;
+  const requestRef = useRef(account.request);
+  requestRef.current = account.request;
   const debounceTimerRef = useRef<number | null>(null);
 
   const syncWithCloud = useCallback(async () => {
@@ -127,15 +186,7 @@ function ClerkSyncBridge({ getLocalSave, onApplyCloudSave, publish }: CloudSyncB
       local: () => getLocalSaveRef.current(),
       apply: save => onApplyCloudSaveRef.current(save),
       request: async (signal, write) => {
-        const token = await getTokenRef.current();
-        if (!token) throw new Error('Sign in again to sync your local save.');
-        const response = await fetch('/api/save', {
-          signal, method: write ? 'PUT' : 'GET',
-          headers: { Authorization: 'Bearer ' + token, ...(write && { 'Content-Type': 'application/json' }) },
-          body: write ? JSON.stringify(write) : undefined,
-        });
-        if (!response.ok) throw new Error('Saved locally. Cloud sync failed (' + response.status + ').');
-        const payload = await response.json() as SaveApiResponse;
+        const payload = await requestRef.current(signal, write);
         return { ...payload, save: payload.save ? sanitizeSaveData(payload.save) : null };
       },
       synced: updatedAt => {
@@ -193,24 +244,16 @@ function ClerkSyncBridge({ getLocalSave, onApplyCloudSave, publish }: CloudSyncB
     }
   }, [syncWithCloud]);
 
-  const signInWithGoogle = useCallback(() => {
-    clerk.openSignIn({
-      appearance: {
-        variables: {
-          colorPrimary: '#e63946',
-          colorBackground: '#fff8e7',
-          colorForeground: '#2b1d17',
-          borderRadius: '14px',
-        },
-      },
-    });
-  }, [clerk]);
-
   const signOut = useCallback(async () => {
     const session = sessionRef.current;
     if (!session) return;
     try {
-      await session.signOut(() => clerk.signOut({ redirectUrl: '/' }));
+      await session.signOut(async () => {
+        // A last purchase may still be waiting for the debounce timer.
+        // A failed upload remains in this account's own local profile.
+        if (hasNativeAccount) await session.flush().catch(NOOP);
+        await endAccount();
+      });
     } catch {
       if (sessionRef.current === session) {
         setStatus('error');
@@ -224,14 +267,7 @@ function ClerkSyncBridge({ getLocalSave, onApplyCloudSave, publish }: CloudSyncB
       debounceTimerRef.current = null;
     }
     sessionRef.current = null;
-  }, [clerk]);
-
-  const userDisplayName =
-    user?.firstName?.trim() ||
-    user?.fullName?.trim() ||
-    user?.username?.trim() ||
-    user?.primaryEmailAddress?.emailAddress?.split('@')[0] ||
-    null;
+  }, [endAccount]);
 
   const value = useMemo<CloudSyncContextValue>(
     () => ({
@@ -240,11 +276,11 @@ function ClerkSyncBridge({ getLocalSave, onApplyCloudSave, publish }: CloudSyncB
       authLoaded: isLoaded,
       isSignedIn: Boolean(isSignedIn),
       userDisplayName,
-      userEmail: user?.primaryEmailAddress?.emailAddress ?? null,
-      userAvatarUrl: user?.imageUrl ?? null,
+      userEmail,
+      userAvatarUrl,
       status,
       lastSyncedIso,
-      errorMessage,
+      errorMessage: loginError ?? errorMessage,
       signInWithGoogle,
       signOut,
       pushSave,
@@ -254,8 +290,9 @@ function ClerkSyncBridge({ getLocalSave, onApplyCloudSave, publish }: CloudSyncB
       isLoaded,
       isSignedIn,
       userDisplayName,
-      user?.primaryEmailAddress?.emailAddress,
-      user?.imageUrl,
+      userEmail,
+      userAvatarUrl,
+      loginError,
       status,
       lastSyncedIso,
       errorMessage,
@@ -317,8 +354,7 @@ export function CloudSyncProvider({
   onApplyCloudSave,
   children,
 }: CloudSyncProviderProps) {
-  // The bundled origin has no /api/save and Google does not support WebView OAuth.
-  // Keep the Android build local until native sign-in and API routing are configured.
+  // Android uses the system browser and a native HTTPS client for cloud saves.
   const publishableKey = isAndroidApp ? '' : getClerkPublishableKey();
   const [online, setOnline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? navigator.onLine !== false : true,
@@ -335,25 +371,29 @@ export function CloudSyncProvider({
     };
   }, []);
 
-  const enabled = shouldEnableCloudAuth({ publishableKey, online });
+  const enabled = hasNativeAccount ? online : shouldEnableCloudAuth({ publishableKey, online });
 
   const offlineFallbackValue = useMemo<CloudSyncContextValue>(
     () => ({
       ...DEFAULT_CONTEXT,
-      configured: publishableKey.length > 0,
-      status: publishableKey.length > 0 && !online ? 'offline' : 'disabled',
+      configured: hasNativeAccount || publishableKey.length > 0,
+      status: (hasNativeAccount || publishableKey.length > 0) && !online ? 'offline' : 'disabled',
     }),
     [publishableKey, online],
   );
 
-  // Only the optional account bridge mounts/unmounts when connectivity
-  // changes. Keep the same game tree across offline, sign-in and auth errors.
+  // Keep Android's browser callback alive through network changes. The web
+  // provider only mounts online. Neither one remounts the game on reconnect.
   const [bridge, publish] = useState<CloudSyncContextValue | null>(null);
-  const account = useMemo(() => enabled ? (
+  const account = useMemo(() => (enabled || hasNativeAccount) ? (
     <ClerkErrorBoundary fallback={null}>
-      <ClerkProvider publishableKey={publishableKey} afterSignOutUrl="/">
-        <ClerkSyncBridge getLocalSave={getLocalSave} onApplyCloudSave={onApplyCloudSave} publish={publish} />
-      </ClerkProvider>
+      {hasNativeAccount ? (
+        <AndroidSyncBridge getLocalSave={getLocalSave} onApplyCloudSave={onApplyCloudSave} publish={publish} />
+      ) : (
+        <ClerkProvider publishableKey={publishableKey} afterSignOutUrl="/">
+          <ClerkSyncBridge getLocalSave={getLocalSave} onApplyCloudSave={onApplyCloudSave} publish={publish} />
+        </ClerkProvider>
+      )}
     </ClerkErrorBoundary>
   ) : null, [enabled, publishableKey, getLocalSave, onApplyCloudSave]);
 

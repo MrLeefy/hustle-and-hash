@@ -79,5 +79,6 @@ export function createSyncSession({ local, apply, request, synced }: SyncOptions
       .finally(() => { signingOut = undefined; });
     return signingOut;
   }
-  return { queue, sync, signOut, close: () => controller.abort() };
+  const flush = () => pending || running ? sync() : Promise.resolve();
+  return { queue, sync, flush, signOut, close: () => controller.abort() };
 }

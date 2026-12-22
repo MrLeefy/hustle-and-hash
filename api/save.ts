@@ -1,11 +1,20 @@
 // Vercel Function: Authenticated cloud save storage backed by Neon Postgres + Clerk JWT verification.
 // Self-contained (npm package imports only) so Node 22 native ESM never fails on extensionless relative imports.
 
-import { verifyToken } from '@clerk/backend';
+import { createClerkClient, verifyToken } from '@clerk/backend';
 import { neon } from '@neondatabase/serverless';
 
 const MAX_BODY_BYTES = 64 * 1024;
 const SAVE_SCHEMA_VERSION = 1;
+// Public PKCE client ID. Only this app may use an OAuth access token for saves.
+const ANDROID_CLIENT_ID = 'CBICmj9ex1qAQ88K';
+
+function clerkBackend() {
+  return createClerkClient({
+    secretKey: process.env.CLERK_SECRET_KEY,
+    publishableKey: process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ?? process.env.VITE_CLERK_PUBLISHABLE_KEY,
+  });
+}
 const JSON_HEADERS: Record<string, string> = {
   'Content-Type': 'application/json; charset=utf-8',
   'Cache-Control': 'no-store, max-age=0',
@@ -257,6 +266,12 @@ async function authenticateRequest(request: Request): Promise<string | null> {
   if (!token) return null;
 
   try {
+    if (request.headers.get('X-Diner-Android') === '1') {
+      const auth = (await clerkBackend().authenticateRequest(request, { acceptsToken: 'oauth_token' })).toAuth();
+      if (!auth?.isAuthenticated || auth.clientId !== ANDROID_CLIENT_ID || !auth.userId ||
+          !auth.scopes.includes('profile')) return null;
+      return auth.userId;
+    }
     const payload = await verifyToken(token, { secretKey });
     return typeof payload.sub === 'string' && payload.sub.length > 0 ? payload.sub : null;
   } catch {
@@ -275,6 +290,13 @@ export async function GET(request: Request): Promise<Response> {
       return jsonResponse({ error: 'Unauthorized' }, 401);
     }
 
+    if (request.headers.get('X-Diner-Android') === '1' &&
+        new URL(request.url).searchParams.get('profile') === '1') {
+      const user = await clerkBackend().users.getUser(userId);
+      const email = user.primaryEmailAddress?.emailAddress;
+      return jsonResponse({ id: userId, name: user.firstName || user.username || email?.split('@')[0] || 'Player',
+        email: email ?? null });
+    }
     await ensureSchema();
     const sql = getSql();
     const rows = (await sql`

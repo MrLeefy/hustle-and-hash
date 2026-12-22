@@ -1,5 +1,6 @@
 // Versioned localStorage persistence and pure immutable progression transitions for Dizzys Diner.
 
+import { profileSuffix } from '../native/profiles';
 import type { BoostId, HatId, VenueId } from '../types/entities';
 import type { ShiftResult } from '../types/game';
 import type {
@@ -39,7 +40,7 @@ import {
   VENUE_LIST,
 } from '../data';
 
-export const SAVE_STORAGE_KEY = 'hustle_hash_save_v1';
+export const SAVE_STORAGE_KEY = 'hustle_hash_save_v1' + profileSuffix;
 export const SAVE_SCHEMA_VERSION = 1;
 export const DEFAULT_SFX_VOLUME = 0.85;
 export const DEFAULT_BGM_VOLUME = 0.55;

@@ -1,11 +1,12 @@
 import { getEndlessById, getLevelById, BOOST_LIST, CUSTOMER_ARCHETYPES, SEAT_COLORS } from '../data';
 import { buildDebugSnapshot, cloneGameState, dispatchAction, stepSimulation } from '../engine';
+import { profileSuffix } from '../native/profiles';
 import type { RoomCamera } from '../renderer/camera';
 import type { GameState, PartyState, Vec2 } from '../types';
 
 // A live shift belongs to this installation. It should never replace the
 // player's career save or enter the cloud merge as a new purchase.
-export const SHIFT_KEY = 'hustle_hash_shift_v1';
+export const SHIFT_KEY = 'hustle_hash_shift_v1' + profileSuffix;
 
 const UPDATE_KEY = 'hustle_hash_update_resume';
 

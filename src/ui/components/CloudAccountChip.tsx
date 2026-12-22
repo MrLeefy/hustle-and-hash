@@ -63,12 +63,13 @@ export function CloudAccountChip({ variant }: CloudAccountChipProps) {
         type="button"
         className="btn-enamel btn-sm btn-pill btn-google-signin"
         data-testid={`btn-google-signin-${variant}`}
-        aria-label={variant === 'topbar' ? 'Sign in with Google' : 'Google Cloud Save'}
+        aria-label={cloud.errorMessage ? cloud.errorMessage + ' Retry Google sign-in' :
+          variant === 'topbar' ? 'Sign in with Google' : 'Google Cloud Save'}
         onClick={cloud.signInWithGoogle}
-        title="Sign in with Google to back up your saves across phones and browsers"
+        title={cloud.errorMessage ?? 'Sign in with Google to back up your saves across phones and browsers'}
       >
         <GoogleMark />
-        {variant === 'topbar' ? (
+        {cloud.errorMessage ? 'Retry sign-in' : variant === 'topbar' ? (
           <span>
             Sign in<span> with Google</span>
           </span>
