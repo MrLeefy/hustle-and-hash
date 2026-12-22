@@ -43,7 +43,7 @@ export const roomPainting = {
 
 // Lossless WebP: a third smaller than PNG, with identical pixels.
 export const characterSheets = ['dizzy', 'heads', 'friends', 'outfits', 'crew', 'details', 'frowns', 'impatient', 'gestures'] as const;
-type Sheet = typeof characterSheets[number] | 'regulars' | 'specialties' | 'plates' | 'service' | 'props';
+type Sheet = typeof characterSheets[number] | 'kin' | 'regulars' | 'specialties' | 'plates' | 'service' | 'props' | 'sets';
 type Art = (typeof roomPainting)[VenueId] | 'splash' | 'wardrobe' | Sheet;
 const bitmaps = new Map<Art, HTMLImageElement>();
 
@@ -52,7 +52,8 @@ const bitmaps = new Map<Art, HTMLImageElement>();
 export function prepareShiftArtwork(venueId: VenueId, hat: HatId = 'none'): void {
   if (hat !== 'none') artwork('wardrobe');
   if (venueId === 'rusty_spur' || venueId === 'frostbite' || venueId === 'hollywood') artwork('specialties');
-  const keys: Art[] = [roomPainting[venueId], ...characterSheets, 'regulars', 'props', 'service', 'plates'];
+  if (venueId !== 'hustle_hash') artwork('sets');
+  const keys: Art[] = [roomPainting[venueId], ...characterSheets, 'kin', 'regulars', 'props', 'service', 'plates'];
   for (const key of keys) artwork(key);
 }
 
@@ -92,8 +93,9 @@ export function sprite(
 ): boolean {
   const image = artwork(sheet);
   if (!image || !ctx.drawImage) return false;
-  const count = sheet === 'dizzy' || sheet === 'crew' || sheet === 'gestures' ? 2 : 4;
-  if (!Number.isInteger(cell) || cell < 0 || cell >= count * count) return false;
+  const count = sheet === 'dizzy' || sheet === 'crew' || sheet === 'gestures' ? 2 : sheet === 'sets' ? 5 : 4;
+  const rows = sheet === 'kin' ? 6 : count;
+  if (!Number.isInteger(cell) || cell < 0 || cell >= count * rows) return false;
   if (sheet === 'regulars') {
     ctx.drawImage(image, regularColumns[cell % 4], regularRows[Math.floor(cell / 4)], 313, 311,
       x - width / 2, y - height / 2, width, height);
@@ -105,11 +107,31 @@ export function sprite(
     return true;
   }
   const w = image.naturalWidth / count;
-  const h = image.naturalHeight / count;
+  const h = image.naturalHeight / rows;
   // Matching expression sheets share the whole cell and its pivot.
   ctx.drawImage(image, (cell % count) * w, Math.floor(cell / count) * h, w, h,
     x - width / 2, y - height / 2, width, height);
   return true;
+}
+
+// Every restaurant after the first diner has a row of its own furniture.
+const setRows: Partial<Record<VenueId, number>> = {
+  lagoon_luau: 0, moonbase_malt: 1, rusty_spur: 2, frostbite: 3, hollywood: 4,
+};
+const setPieces = {
+  door: ['service', 7, 0], jukebox: ['props', 5, 1], podium: ['props', 4, 2],
+  centerpiece: ['props', 15, 3], lamp: ['props', 2, 4],
+} as const;
+/** The set cells have a margin around the original outline for thatch, fins and hats. */
+const SET_MARGIN = 1.125;
+export function venuePiece(
+  ctx: CanvasRenderingContext2D, venue: VenueId, piece: keyof typeof setPieces,
+  x: number, y: number, width: number, height = width,
+): boolean {
+  const [sheet, cell, column] = setPieces[piece];
+  const row = setRows[venue];
+  if (row !== undefined && sprite(ctx, 'sets', row * 5 + column, x, y, width * SET_MARGIN, height * SET_MARGIN)) return true;
+  return sprite(ctx, sheet, cell, x, y, width, height);
 }
 
 // Each row is a complete hairstyle, with the same four directions and

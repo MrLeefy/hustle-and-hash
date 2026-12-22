@@ -15,7 +15,9 @@ for (const earned of [false, true]) {
     await expect(page.locator('.customer-chip').filter({ hasText: 'Wyatt' })).toHaveCount(earned ? 1 : 0);
     await expect(page.locator('.customer-chip').filter({ hasText: 'Dahlia' })).toHaveCount(1);
     await expect(page.locator('.customer-chip').filter({ hasText: 'Otto' })).toHaveCount(earned ? 1 : 0);
-    await expect(page.locator('.customer-tip-line')).toContainText(earned ? 'Wyatt' : 'Tilly');
+    // A visiting regular has the card at the top. The tip line opens on somebody else.
+    if (earned) await expect(page.locator('.comic-speech')).toContainText('Wyatt');
+    await expect(page.locator('.customer-tip-line')).toContainText('Tilly');
     assertZeroRuntimeErrors(telemetry);
   });
 }
@@ -24,6 +26,9 @@ test('Kai arrives alone and can be seated for three courses @regulars', async ({
   const telemetry = attachTelemetry(page);
   await seedProfile(page, RICH_SHOP_PATCH);
   await openLevelBriefing(page, 'lagoon_luau_6');
+  await expect(page.locator('.comic-speech')).toContainText('two seats side by side');
+  await expect(page.locator('.customer-tip-line')).not.toContainText('Kai');
+  await page.locator('.customer-chip').filter({ hasText: 'Kai' }).click();
   await expect(page.locator('.customer-tip-line')).toContainText('two seats side by side');
   await expect(page.locator('.customer-chip-active .guest-face')).toHaveCSS('background-image', /regulars\.webp/);
   await startShift(page);
@@ -46,9 +51,10 @@ test('Players can inspect the local and visiting guest before a shift @regulars'
     ['hollywood_' + (i + 1), { stars: 1 as const }]));
   await seedProfile(page, { unlockedVenues: ['hollywood'], completeLevels });
   await openLevelBriefing(page, 'hollywood_7');
-  await expect(page.locator('.customer-tip-line')).toContainText('Roxie');
-  await page.locator('.customer-chip').filter({hasText:'Leilani'}).click();
+  await expect(page.locator('.comic-speech')).toContainText('Roxie');
   await expect(page.locator('.customer-tip-line')).toContainText('booth color');
+  await page.locator('.customer-chip').filter({hasText:'Roxie'}).click();
+  await expect(page.locator('.customer-tip-line')).toContainText('Roxie');
   await assertZeroOverflow(page);
   assertZeroRuntimeErrors(telemetry);
 });

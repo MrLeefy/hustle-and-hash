@@ -104,13 +104,14 @@ describe('src/engine/pathfinding — Navigation, Fast Dizzy, Inventory, Queue & 
           x2: t.pos.x + t.size.width / 2,
           y2: t.pos.y + t.size.height / 2,
         })),
-        {
-          id: 'podium',
-          x1: layout.stations.podiumPos.x - STATION_HITBOX_SIZES.podium.width / 2,
-          y1: layout.stations.podiumPos.y - STATION_HITBOX_SIZES.podium.height / 2,
-          x2: layout.stations.podiumPos.x + STATION_HITBOX_SIZES.podium.width / 2,
-          y2: layout.stations.podiumPos.y + STATION_HITBOX_SIZES.podium.height / 2,
-        },
+        // Tall fixtures: she can pass close behind or in front, but never through the foot.
+        ...([['podium', layout.stations.podiumPos], ['jukebox', layout.stations.jukeboxPos]] as const).map(([id, pos]) => ({
+          id,
+          x1: pos.x - STATION_HITBOX_SIZES[id].width / 2,
+          y1: pos.y - 20,
+          x2: pos.x + STATION_HITBOX_SIZES[id].width / 2,
+          y2: pos.y + 20,
+        })),
       ];
 
       const targets: Vec2[] = [

@@ -61,6 +61,34 @@ describe('the upright phone room', () => {
     }
   });
 
+  it('keeps the counter in the same order as the wide room, with desserts at the right end', () => {
+    for (const venue of venues) for (const lamp of [0, 1, 2] as const) for (const [width, height] of screens) {
+      const live = createInitialState({
+        levelId: `${venue}_30`, seed: 7, unlockedVenues: venues,
+        upgrades: { ...DEFAULT_VENUE_UPGRADES, pass_heat_lamp: lamp },
+        decor: { ...DEFAULT_VENUE_DECOR[venue] }, activeBoosts: [], equippedHat: 'none',
+      });
+      const { viewport, project } = portraitRoom(live, computeViewport(width, height, 2));
+      const stage = viewport.stage!, state = project(live);
+      const { coffee, snack } = state.stations;
+      const where = `${venue} lamp ${lamp} at ${width}x${height}`;
+      const line = [state.kitchen.orderWheelPos, ...state.kitchen.passSlots.map(s => s.pos), coffee.pos,
+        ...(snack.unlocked ? [snack.pos] : [])];
+      expect(state.kitchen.passSlots, where).toHaveLength(4 + lamp);
+      for (let i = 1; i < line.length; i++) expect(line[i].x - line[i - 1].x, where).toBeGreaterThan(50);
+      for (const slot of state.kitchen.passSlots) {
+        for (const dx of [-24, 0, 24]) {
+          expect(hitTestWorld(state, slot.pos.x + dx, slot.pos.y, viewport.scale, stage)?.id, where).toBe('pass_slot_' + slot.slotIndex);
+        }
+      }
+      expect(hitTestWorld(state, coffee.pos.x, coffee.pos.y, viewport.scale, stage)?.kind, where).toBe('coffee_station');
+      if (!snack.unlocked) continue;
+      expect(snack.pos.y, where).toBe(live.stations.snack.pos.y);
+      expect(snack.pos.x + 33, where).toBeLessThan(stage.right);
+      expect(hitTestWorld(state, snack.pos.x, snack.pos.y, viewport.scale, stage)?.kind, where).toBe('snack_station');
+    }
+  });
+
   it('never changes the shift itself', () => {
     const live = start('rusty_spur_21');
     const before = JSON.stringify(live);
@@ -128,8 +156,9 @@ describe('the upright phone room', () => {
       let live = start(level);
       live.status = 'active';
       const room = portraitRoom(live, computeViewport(width, height, 2), {});
-      const { jukebox, podium, coffee, dishBin } = live.stations;
-      const spots = [jukebox, dishBin, podium, live.tables[4], coffee, jukebox, podium, dishBin, coffee, podium, jukebox];
+      const { jukebox, podium, coffee, dishBin, snack } = live.stations;
+      const desserts = snack.unlocked ? [snack] : [];
+      const spots = [jukebox, dishBin, podium, live.tables[4], coffee, ...desserts, jukebox, podium, ...desserts, dishBin, coffee, podium, jukebox];
       for (const { servicePos } of spots) {
         live = dispatchAction(live, { type: 'TAP_FLOOR', pos: { ...servicePos } });
         for (let i = 0; i < 400 && live.waitress.currentTask; i++) {

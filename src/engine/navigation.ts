@@ -1,9 +1,8 @@
 import type { GameState, Rect, Vec2 } from '../types';
-import { STATION_HITBOX_SIZES } from '../data';
 
 export interface ObstacleRect {
   readonly id: string;
-  readonly kind: 'table' | 'podium';
+  readonly kind: 'table' | 'podium' | 'jukebox';
   readonly x1: number;
   readonly y1: number;
   readonly x2: number;
@@ -123,7 +122,7 @@ export function escapeFromObstacles(
 }
 
 /**
- * Builds inflated AABB interior obstacles (all active tables + Host Podium) for Dizzy pathfinding.
+ * Builds inflated AABB interior obstacles (all active tables, Host Podium and Jukebox) for Dizzy pathfinding.
  */
 export function buildVenueObstacles(state: GameState): ObstacleRect[] {
   const obstacles: ObstacleRect[] = [];
@@ -140,17 +139,12 @@ export function buildVenueObstacles(state: GameState): ObstacleRect[] {
     });
   }
 
-  const podiumPos = state.stations.podium.pos;
-  const podiumHalfW = STATION_HITBOX_SIZES.podium.width / 2 + 20;
-  const podiumHalfH = STATION_HITBOX_SIZES.podium.height / 2 + OBSTACLE_MARGIN_PX;
-  obstacles.push({
-    id: 'podium',
-    kind: 'podium',
-    x1: podiumPos.x - podiumHalfW,
-    y1: podiumPos.y - podiumHalfH,
-    x2: podiumPos.x + podiumHalfW,
-    y2: podiumPos.y + podiumHalfH,
-  });
+  // Only the foot of each is solid. Both stand in the gaps of the waiting line, so
+  // the groups step out, and Dizzy reaches them, just above and just below.
+  for (const kind of ['podium', 'jukebox'] as const) {
+    const { x, y } = state.stations[kind].pos;
+    obstacles.push({ id: kind, kind, x1: x - 46, y1: y - 22, x2: x + 46, y2: y + 22 });
+  }
 
   return obstacles;
 }

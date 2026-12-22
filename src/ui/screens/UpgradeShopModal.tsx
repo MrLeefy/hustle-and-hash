@@ -1,3 +1,4 @@
+import { Coin } from '../components/Coin';
 import { dialogFocus } from '../helpers/dialogFocus';
 import { useEffect, useState } from 'react';
 import {
@@ -91,7 +92,7 @@ export function UpgradeShopModal({
             data-testid="shop-coin-bank"
             data-coins={save.coins}
           >
-            <span>🪙</span>
+            <Coin />
             <span>{save.coins.toLocaleString()}</span>
           </div>
         </div>
@@ -183,7 +184,7 @@ export function UpgradeShopModal({
                   >
                     {isMaxed
                       ? (isHelper ? 'Hired' : 'MAXED!')
-                      : `${isHelper ? 'Hire' : 'Upgrade'} (${nextEffect?.costCoins ?? 0} 🪙)`}
+                      : <span>{isHelper ? 'Hire' : 'Upgrade'} ({nextEffect?.costCoins ?? 0}&nbsp;<Coin />)</span>}
                   </button>
                 </article>
               );
@@ -207,7 +208,7 @@ export function UpgradeShopModal({
                 ? '✓ Equipped'
                 : isOwned
                   ? 'Equip (Free)'
-                  : `Buy & Equip (${decor.costCoins} 🪙)`;
+                  : <span>Buy &amp; Equip ({decor.costCoins}&nbsp;<Coin />)</span>;
 
               return (
                 <button

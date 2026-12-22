@@ -209,11 +209,15 @@ export function getWorldInteractiveEntries(state: GameState, bounds = WORLD_BOUN
       seenPassSlotIndices.add(slot.slotIndex);
       return true;
     });
+  // Six plates sit closer together in the portrait room. Neighbors never overlap.
+  const plateWidth = activePassSlots.length > 1
+    ? Math.min(STATION_HITBOX_SIZES.passSlot.width, Math.abs(activePassSlots[1].pos.x - activePassSlots[0].pos.x) || Infinity)
+    : STATION_HITBOX_SIZES.passSlot.width;
   for (const slot of activePassSlots) {
     const rect = centered(
       slot.pos.x,
       slot.pos.y,
-      STATION_HITBOX_SIZES.passSlot.width,
+      plateWidth,
       STATION_HITBOX_SIZES.passSlot.height,
     );
     entries.push({

@@ -1,3 +1,4 @@
+import { Coin } from '../components/Coin';
 import { useEffect, useState } from 'react';
 import {
   CUSTOMER_ARCHETYPES,
@@ -121,7 +122,7 @@ export function VenueMapScreen({
             data-testid="map-coin-bank"
             data-coins={save.coins}
           >
-            <span><i className="coin-art" aria-hidden="true" /></span>
+            <Coin />
             <span>{save.coins.toLocaleString()}</span>
           </div>
           <button

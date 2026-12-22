@@ -42,9 +42,9 @@ export function tailorUniform(paint: Context, id: Uniform) {
   const [cloth, trim] = fabric[id];
   for (let i = 0; i < d.length; i += 4) {
     const r = d[i], g = d[i+1], b = d[i+2];
-    if (d[i+3] < 25 || r < 78 || r - g < 50) continue;
+    if (d[i+3] < 25 || r < 66 || r - g < 44) continue;
     if (b < r * .44 && g < r * .53) {
-      dye(d, i, trim, r / 218);
+      dye(d, i, trim, r / 247);
     } else if (b > g * 1.8 && b > r * .45) {
       const x = i / 4 % n;
       const y = Math.floor(i / 4 / n);
@@ -65,8 +65,8 @@ export function tailorUniform(paint: Context, id: Uniform) {
         id === 'snowdrop' ? (Math.min(dx, dy) < .05 || Math.abs(dx-dy) < .045) && dx + dy < .32 :
         id === 'marquee' ? Math.abs(dx + dy - .23) < .065 :
         dx + dy < .18;
-      const light = .19 + (r - 64) / 118;
-      dye(d, i, motif && r > 115 ? (id === 'midnight' || id === 'marquee' || id === 'stardust' ? trim : [255,241,189]) : cloth, light);
+      const light = .19 + (r * .96 - 36) / 118;
+      dye(d, i, motif && r > 92 ? (id === 'midnight' || id === 'marquee' || id === 'stardust' ? trim : [255,241,189]) : cloth, light);
     }
   }
   paint.putImageData(image, 0, 0);

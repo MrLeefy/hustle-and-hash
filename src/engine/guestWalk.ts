@@ -5,6 +5,8 @@ import { buildVenueObstacles, computePath } from './navigation';
 
 export const SIT_SECONDS = .20;
 export const PARTY_SEAT_WALK_SPEED_PX = 360;
+/** Between the menu stand and the first booth, where Dizzy meets a group. */
+export const MEETING_X = 283;
 const FOOT_Y = 16;
 type Point = Vec2 & { at: number };
 
@@ -12,8 +14,8 @@ function distance(a: Vec2, b: Vec2) {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
-// Only the guests can use the carpet between the front door and the podium.
-// The kitchen, jukebox, dish bin and helper dock lie outside the floor limits.
+// Only the guests can use the carpet beside the front door.
+// The kitchen, dish bin and helper dock lie outside the floor limits.
 function paths(state: GameState) {
   const { walkableBounds: floor } = VENUE_LAYOUTS[state.venueId];
   const carpet = { ...floor, x: 16, width: floor.width + floor.x - 16 };
@@ -69,7 +71,7 @@ export function startSeating(state: GameState, party: CustomerParty, table: Tabl
     !dizzy.currentTask;
   // Meet at the mouth of the main aisle. Walk together to the booth,
   // the guests stepping off in order from the near end of the line.
-  const meet = { x: state.stations.podium.pos.x + 68, y: table.servicePos.y };
+  const meet = { x: MEETING_X, y: table.servicePos.y };
   const approach = guide ? route(dizzy.pos, meet, true) : undefined;
   const speed = PARTY_SEAT_WALK_SPEED_PX;
   const first = route(lineStart(party, party.size - 1), meet);

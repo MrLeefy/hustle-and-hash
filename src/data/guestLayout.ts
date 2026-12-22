@@ -19,16 +19,16 @@ export function lineOffset(slot: number | null | undefined): number {
   return slot == null ? 0 : (slot - 2) * 12 + 3;
 }
 
-// The host stand sits immediately to the right of the front two rows.
-// Alternate shoulder depth for large groups there, keeping every face
-// visible at full scale. Rows farther down the carpet have a wider aisle.
+// The jukebox and the menu stand sit immediately to the right of the first
+// four rows. Alternate shoulder depth for large groups there, keeping every
+// face visible at full scale. The last row has the wider end of the carpet.
 export function lineWidth(count: number, slot?: number | null) {
-  if (count === 6 && (slot ?? 0) >= 2) return 263;
+  if (count === 6 && (slot ?? 0) >= 4) return 263;
   return count > 2 ? 181 : 157;
 }
 
 export function lineMember(count: number, slot: number | null, index: number): Vec2 {
-  const tight = count === 6 ? Math.max(0, Math.min(1, 2 - (slot ?? 0))) : 0;
+  const tight = count === 6 ? Math.max(0, Math.min(1, 4 - (slot ?? 0))) : 0;
   const pitch = count <= 2 ? 45 : 39 - tight * 12;
   const left = count === 1 ? 65 : count === 2 ? 42 : 22 - tight * 5;
   return {

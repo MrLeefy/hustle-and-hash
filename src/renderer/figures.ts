@@ -906,6 +906,29 @@ export function companionCell(party: CustomerParty, member: number): number {
   return companions[(offset + member - 1) % companions.length];
 }
 
+// The matching guest at the far end of a party is a relative of the first: the
+// same face with other hair, skin, clothes and accessories. Never a twin.
+type Kin = { cell: number; skin: string; clothes: number };
+const kin: Partial<Record<CustomerArchetypeId, Kin>> = {
+  jinx: { cell: 0, skin: '#c37845', clothes: 6 },
+  dahlia: { cell: 1, skin: '#d08a55', clothes: 0 },
+  mopsy: { cell: 2, skin: '#eeb48e', clothes: 11 },
+  fizz: { cell: 3, skin: '#b8693c', clothes: 2 },
+  marlowe: { cell: 4, skin: '#e59a62', clothes: 4 },
+  tilly: { cell: 5, skin: '#b9703f', clothes: 8 },
+  gus: { cell: 6, skin: '#d58f5c', clothes: 2 },
+  otto: { cell: 7, skin: '#c07747', clothes: 10 },
+  nook: { cell: 8, skin: '#f0aa78', clothes: 7 },
+  wyatt: { cell: 9, skin: '#ba7040', clothes: 4 },
+  roxie: { cell: 10, skin: '#ffbb8b', clothes: 8 },
+};
+/** Angry faces are twelve cells below the happy ones. */
+const KIN_ANGRY = 12;
+export function relative(party: CustomerParty, member: number): Kin | undefined {
+  if (member === 0 || party.members || party.isVip || companionCell(party, member) >= 0) return;
+  return kin[party.archetype];
+}
+
 // Translation from the cell centre to the throat, plus the lower hairline
 // behind the ear. Both expressions use exactly the same neck pivot.
 type NeckFit = readonly [x: number, y: number, hairEdge?: number];
@@ -977,8 +1000,10 @@ export function guestFigure(
   // The matching guests share the briefing portrait, including mood changes.
   const escort = party.isVip && member > 0;
   const friend = companionCell(party, member);
-  const cell = friend >= 0 ? friendClothes[friend] : index >= 16 ? touringClothes[index - 16] : index;
-  const tone = friend < 0 ? skin : friendSkin[friend];
+  const related = artwork('kin') ? relative(party, member) : undefined;
+  const cell = friend >= 0 ? friendClothes[friend] : related ? related.clothes
+    : index >= 16 ? touringClothes[index - 16] : index;
+  const tone = friend >= 0 ? friendSkin[friend] : related?.skin ?? skin;
   const walking = !seated && party.state !== 'WAITING_IN_LINE' && party.state !== 'WAITING_BLUE_HEARTS';
   const slip = walking && party.slippingMember === member ? party.slipRemaining ?? 0 : 0;
   const fall = slip ? fallPose(slip) : 0;
@@ -1048,7 +1073,9 @@ export function guestFigure(
         sprite(ctx, angry && artwork('impatient') ? 'impatient' : 'friends', friend, 0, 0, HEAD_SIZE);
       }
       else {
-        const face = guestPortrait(party.archetype, angry);
+        const face = related
+          ? { sheet: 'kin' as const, cell: related.cell + (angry ? KIN_ANGRY : 0) }
+          : guestPortrait(party.archetype, angry);
         if (!sprite(ctx, face.sheet, face.cell, 0, 0, HEAD_SIZE))
           sprite(ctx, 'heads', cell, 0, 0, HEAD_SIZE);
       }

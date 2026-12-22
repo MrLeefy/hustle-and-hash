@@ -43,7 +43,7 @@ export function getShiftStartTutorial(
   }
   return {
     key,
-    title: level.isPowerOutageShift ? 'Power Outage Tip' : `${level.title} Tip`,
+    title: 'Tip:',
     body: level.tutorialTips[0],
   };
 }
@@ -70,7 +70,7 @@ export function extractTutorialToastsFromEvents(
     pushIfNew({
       key: 'mech_blackout',
       title: 'Blackout Shift!',
-      body: 'Match geometric shapes (◆ ● ▲ ★ ■) on outfits & booths to keep Color Chains alive!',
+      body: 'Match the shapes (◆ ● ▲ ★ ■) on outfits and booths to keep your color chain!',
     });
   }
 
@@ -81,7 +81,7 @@ export function extractTutorialToastsFromEvents(
           const arch = CUSTOMER_ARCHETYPES[ev.archetype];
           pushIfNew({
             key: `arch_${ev.archetype}`,
-            title: arch.isVip ? `VIP Alert: ${arch.name}` : `New Guest: ${arch.name}`,
+            title: arch.isVip ? `VIP! ${arch.name}:` : `New! ${arch.name}:`,
             body: arch.description,
             highlightTargetId: ev.partyId,
           });
@@ -92,14 +92,14 @@ export function extractTutorialToastsFromEvents(
         pushIfNew({
           key: 'mech_spill',
           title: ev.kind === 'trash' ? 'Dropped napkin!' : ev.kind === 'food' ? 'Food on the floor!' : 'Coffee spill!',
-          body: 'Tap any mess to clean it before guests lose patience. Wet floors cause a 3-second fall!',
+          body: 'Tap any mess to clean it. A wet floor makes Dizzy fall for 3 seconds!',
         });
         break;
       case 'ROCKET_WARNING':
         pushIfNew({
           key: 'mech_rocket',
           title: 'Rocket Exhaust Blast!',
-          body: 'Tap the flashing warning above booths to send Dizzy to shield their plates!',
+          body: 'Tap the flashing warning over a booth so Dizzy shields the plates!',
           highlightTargetId: ev.tableId,
         });
         break;
@@ -107,15 +107,15 @@ export function extractTutorialToastsFromEvents(
         pushIfNew({
           key: 'mech_paparazzi',
           title: 'Paparazzi Swarm!',
-          body: "Tap Paparazzi twice right away — instant taps won't break Dizzy's queue or chain!",
+          body: 'Tap each photographer twice, right away. It never breaks your chain!',
           highlightTargetId: ev.tableId,
         });
         break;
       case 'BOSS_ATTACK_SPAWNED':
         pushIfNew({
           key: 'mech_boss_attack',
-          title: 'Baron Von Crumb Boss Attack!',
-          body: 'Tap flying boss orbs out of the air immediately before they wreck stations or hearts!',
+          title: 'Boss Attack!',
+          body: 'Tap the flying orbs before they wreck a station or break hearts!',
         });
         break;
       default:

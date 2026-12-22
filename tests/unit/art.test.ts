@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CUSTOMER_ARCHETYPES, HATS } from '../../src/data';
-import { characterSheets, hatRows, dizzyPortraitStyle, guestPortrait, portraits, sprite } from '../../src/renderer/art';
+import { characterSheets, hatRows, dizzyPortraitStyle, guestPortrait, portraits, sprite, venuePiece } from '../../src/renderer/art';
 
 describe('Offline illustration sheets', () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -44,6 +44,24 @@ describe('Offline illustration sheets', () => {
     expect(new Set(faces.map(f => f.sheet + f.cell)).size).toBe(46);
     expect(faces.filter(f => f.sheet === 'regulars').map(f => f.cell).sort((a,b)=>a-b))
       .toEqual(Array.from({length:16}, (_, i) => i));
+  });
+
+  it('furnishes each restaurant from its own row, and the first diner from the original props', () => {
+    vi.stubGlobal('Image', class {
+      complete = true;
+      naturalWidth = 1080;
+      naturalHeight = 1080;
+      src = '';
+    });
+    const drawImage = vi.fn();
+    const ctx = { drawImage } as unknown as CanvasRenderingContext2D;
+    const crops = (['hustle_hash', 'lagoon_luau', 'moonbase_malt', 'rusty_spur', 'frostbite', 'hollywood'] as const).map(venue => {
+      expect(venuePiece(ctx, venue, 'jukebox', 0, 0, 80)).toBe(true);
+      const [image, x, y] = drawImage.mock.calls.at(-1)!;
+      return [(image as { src: string }).src, x, y];
+    });
+    expect(crops[0][0]).toBe('/art/props.webp');
+    expect(crops.slice(1)).toEqual([0, 1, 2, 3, 4].map(row => ['/art/sets.webp', 216, row * 216]));
   });
 
   it('falls back during decoding and crops the 2x2 and 4x4 sheets independently', () => {

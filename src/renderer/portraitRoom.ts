@@ -1,5 +1,5 @@
 import { VENUE_LAYOUTS } from '../data';
-import { samplePath } from '../engine/guestWalk';
+import { MEETING_X, samplePath } from '../engine/guestWalk';
 import type {
   CustomerParty, FacingDir, Footpath, GameEvent, GameState, GuestWalk, RoomStage, SpillHazard, TableState, Vec2,
   ViewportTransform,
@@ -28,12 +28,26 @@ const COUNTER: readonly (readonly [number, number])[] = [
   [295, 291], [340, 325], [430, 395], [850, 695], [920, 760], [1071, 911],
 ];
 
-export function counterX(x: number): number {
+export function counterX(x: number, line = COUNTER): number {
   let i = 1;
-  while (i < COUNTER.length - 1 && x > COUNTER[i][0]) i++;
-  const [a, from] = COUNTER[i - 1];
-  const [b, to] = COUNTER[i];
+  while (i < line.length - 1 && x > line[i][0]) i++;
+  const [a, from] = line[i - 1];
+  const [b, to] = line[i];
   return from + (x - a) * (to - from) / (b - a);
+}
+
+/** The pass keeps the same order as the wide room: wheel, plates, coffee, desserts.
+ * The dessert case sits against the right edge with the coffee machine beside it.
+ * Plates only move closer together once the heat lamp holds all six. */
+export function counterLine(state: Pick<GameState, 'stations' | 'kitchen'>, right: number) {
+  if (!state.stations.snack.unlocked) return (x: number) => counterX(x);
+  const desserts = Math.min(right, 850) - 36;
+  const coffee = desserts - 62;
+  const first = 392;
+  const pitch = Math.min(60, (coffee - 55 - first) / Math.max(1, state.kitchen.passSlots.length - 1));
+  const line = [[295, 291], [340, 325], [430, first], [850, Math.min(coffee - 8, first + 5 * pitch)],
+    [920, coffee], [1020, desserts], [1071, 911]] as const;
+  return (x: number) => counterX(x, line);
 }
 
 /** Everything inside the box moves together, so seats, bubbles and trays stay attached. */
@@ -116,20 +130,20 @@ export function portraitRoom(state: GameState, base: ViewportTransform, trail: T
   // The dish bin is used most, so it sits under a right thumb.
   const walkway = carpet + 48;
   const door = { x: walkway, y: bottom - 56 };
-  const strip = [...(state.stations.snack.unlocked ? ['snack'] : []), 'dock', 'dishBin'] as const;
-  const firstItem = right - 48 - 118 * (strip.length - 1);
-  const spot = (name: typeof strip[number]) => ({ x: firstItem + 118 * strip.indexOf(name), y: bottom - 46 });
-  const dock = spot('dock'), dishBin = spot('dishBin');
-  // Both stand half on the carpet, clear of guests coming in. There is room to
-  // walk between the counter and the host stand.
-  const podium = { x: aisle - 12, y: FLOOR + 114 };
-  const jukebox = { x: aisle - 6, y: stripTop - 38 };
-  const porch = stripTop - 110;
-  const snack = state.stations.snack.unlocked ? spot('snack') : plan.snackPos;
-  const hostStand = { x: podium.x, y: podium.y - 54 };
+  const dishBin = { x: right - 48, y: bottom - 46 };
+  const dock = { x: dishBin.x - 118, y: dishBin.y };
+  // Both stand half on the carpet, clear of guests coming in, in the same order as
+  // in the wide room. There is room to walk between the counter and the jukebox.
+  // The menu stand fills the gap between two rows, with the aisle open behind it.
+  const jukebox = { x: aisle - 14, y: FLOOR + 114 };
+  const podium = { x: aisle - 12, y: FLOOR + pitch * Math.ceil(rows / 2) + 33 };
+  // Below and beside the jukebox. It is taller than she is, so it would hide her.
+  const jukeboxSpot = { x: aisle + 36, y: FLOOR + pitch - 12 };
+  const hostStand = { x: aisle + 50, y: podium.y - 14 };
   const inFront = (p: Vec2) => ({ x: p.x, y: stripTop - 12 });
 
   const serviceY = FLOOR + 24;
+  const along = counterLine(state, right);
   const anchors: Anchor[] = [
     {
       x1: 0, x2: 176, y1: 260, y2: 588, dx: carpet + 4, dy: 48,
@@ -141,19 +155,19 @@ export function portraitRoom(state: GameState, base: ViewportTransform, trail: T
       return anchor(table.pos, tables.get(table.id)!, table.size.width / 2 + 20,
         Math.max(table.size.height / 2 + 24, -reach), Math.max(table.size.height / 2 + 24, reach));
     }),
-    anchor(plan.orderWheelServicePos, { x: counterX(plan.orderWheelServicePos.x), y: serviceY }),
+    anchor(plan.orderWheelServicePos, { x: along(plan.orderWheelServicePos.x), y: serviceY }),
     ...plan.passSlotPositions.map(slot =>
-      anchor({ x: slot.x, y: plan.passServiceY }, { x: counterX(slot.x), y: serviceY })),
-    anchor(plan.coffeeServicePos, { x: counterX(plan.coffeeServicePos.x), y: serviceY }),
-    ...(state.stations.snack.unlocked ? [anchor(plan.snackServicePos, inFront(snack))] : []),
-    anchor(plan.jukeboxServicePos, inFront(jukebox)),
+      anchor({ x: slot.x, y: plan.passServiceY }, { x: along(slot.x), y: serviceY })),
+    anchor(plan.coffeeServicePos, { x: along(plan.coffeeServicePos.x), y: serviceY }),
+    ...(state.stations.snack.unlocked ? [anchor(plan.snackServicePos, { x: along(plan.snackServicePos.x), y: serviceY })] : []),
+    anchor(plan.jukeboxServicePos, jukeboxSpot),
     anchor(plan.podiumServicePos, hostStand),
     anchor(plan.dishBinServicePos, inFront(dishBin)),
     anchor(plan.dishBinPos, dishBin, 34, 34),
     anchor(plan.helperDockPos, dock, 32, 32),
   ];
 
-  const place = (p: Vec2): Vec2 => p.y < FLOOR ? { x: counterX(p.x), y: p.y } : shift(anchors, p);
+  const place = (p: Vec2): Vec2 => p.y < FLOOR ? { x: along(p.x), y: p.y } : shift(anchors, p);
 
   // Messes land beside a booth. Here the clear floor is in front of it, on
   // either side of the patience hearts.
@@ -192,7 +206,7 @@ export function portraitRoom(state: GameState, base: ViewportTransform, trail: T
   // a booth that has a row to itself, and in front of every row.
   const aisles = {
     x: [walkway, aisle - 2, aisle + 66, middle, right - 44],
-    y: [serviceY, ...Array.from({ length: rows }, (_, i) => FLOOR + pitch * (i + 1) - 12), porch, stripTop - 12],
+    y: [serviceY, ...Array.from({ length: rows }, (_, i) => FLOOR + pitch * (i + 1) - 12), stripTop - 12],
   };
   const solid = [
     ...state.tables.map(table => ({ ...tables.get(table.id)!, w: table.size.width / 2, h: 34 })),
@@ -281,13 +295,12 @@ export function portraitRoom(state: GameState, base: ViewportTransform, trail: T
     return best ? [best] : [];
   });
 
-  const meeting = plan.podiumPos.x + 68;
   const route = (path: Footpath, spills: readonly SpillHazard[]): Footpath => {
     const first = path[0], last = path[path.length - 1];
     const end = place(last);
     const stops = puddles(path, spills);
     // A group meets Dizzy at the head of its own row before crossing to the booth.
-    const met = path.find((p, i) => i > 0 && i < path.length - 1 && Math.abs(p.x - meeting) < 1);
+    const met = path.find((p, i) => i > 0 && i < path.length - 1 && Math.abs(p.x - MEETING_X) < 1);
     if (met) {
       const spot = { x: aisle - 2, y: end.y };
       const taken = solid.find(box => holds(box, spot));
@@ -363,7 +376,6 @@ export function portraitRoom(state: GameState, base: ViewportTransform, trail: T
   // A burst of stars or a tip has to appear over the station that earned it.
   const stationSpots: readonly (readonly [Vec2, Vec2])[] = [
     [plan.jukeboxPos, jukebox], [plan.podiumPos, podium], [plan.dishBinPos, dishBin],
-    ...(state.stations.snack.unlocked ? [[plan.snackPos, snack] as const] : []),
     ...state.tables.flatMap(table => [-1, 1].map(dir => [
       { x: table.pos.x + dir * (table.size.width / 2 + 43), y: table.pos.y + 23 }, messAt(table, dir),
     ] as const)),
@@ -413,7 +425,7 @@ export function portraitRoom(state: GameState, base: ViewportTransform, trail: T
         orderWheelPos: place(live.kitchen.orderWheelPos),
         passSlots: live.kitchen.passSlots.map(slot => ({ ...slot, pos: place(slot.pos) })),
         chefPos: place(live.kitchen.chefPos),
-        chefTargetX: counterX(live.kitchen.chefTargetX),
+        chefTargetX: along(live.kitchen.chefTargetX),
         slingshotProjectiles: live.kitchen.slingshotProjectiles.map(plate => ({
           ...plate, fromPos: place(plate.fromPos), toPos: place(plate.toPos),
         })),
@@ -421,8 +433,8 @@ export function portraitRoom(state: GameState, base: ViewportTransform, trail: T
       stations: {
         coffee: { ...coffee, pos: place(coffee.pos), servicePos: place(coffee.servicePos) },
         podium: { ...menus, pos: podium, servicePos: hostStand },
-        jukebox: { ...music, pos: jukebox, servicePos: inFront(jukebox) },
-        snack: { ...desserts, pos: snack, servicePos: inFront(snack) },
+        jukebox: { ...music, pos: jukebox, servicePos: jukeboxSpot },
+        snack: { ...desserts, pos: place(desserts.pos), servicePos: place(desserts.servicePos) },
         dishBin: { ...bin, pos: dishBin, servicePos: inFront(dishBin) },
         helper: helper && { ...helper, dockPos: dock, pos: place(helper.pos) },
       },
@@ -445,7 +457,7 @@ export function portraitRoom(state: GameState, base: ViewportTransform, trail: T
     left, right, top: TOP, bottom, door, dock,
     carpet: { x: carpet, bottom: stripTop - 4 },
     queue: plan.queueSlots.map(place),
-    headLift: 14, // The first group's hearts go over the host stand.
+    headLift: 14, // The first group's hearts go over the jukebox.
   };
   const room: PortraitRoom = {
     viewport: { ...base, scale, offsetX: -left * scale, offsetY: -TOP * scale, stage },

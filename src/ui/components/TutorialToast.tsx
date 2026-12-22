@@ -26,7 +26,8 @@ export function TutorialToast({ toast, onDismiss }: TutorialToastProps) {
           aria-label="Dismiss tip"
           onClick={onDismiss}
         >
-          Hide
+          <span className="dismiss-word">Hide</span>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" /></svg>
         </button>
       </div>
     </div>

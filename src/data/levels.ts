@@ -193,8 +193,8 @@ const OPENING_SHIFTS: readonly LevelConfig[] = [
     },
     tutorialTips: [
       'Drag waiting guests onto a booth (or tap a party, then tap a booth) to seat them.',
-      'Tap tables with raised hands to take orders, then drop tickets on Chef Bram’s Order Wheel.',
-      'Grab sizzling plates off the Kitchen Pass and carry them directly to the matching table number!',
+      'Tap booths with raised hands to take orders, then tap Chef Bram’s Order Wheel.',
+      'Grab hot plates off the pass and carry them to the booth with the same number!',
     ],
   },
   {
@@ -334,7 +334,7 @@ const OPENING_SHIFTS: readonly LevelConfig[] = [
       highlightArchetype: 'jinx',
     },
     tutorialTips: [
-      'When Jinx finishes eating, tap him directly as he sprints to the door to catch him — it won’t break your chain!',
+      'When Jinx finishes eating, tap him as he runs for the door. Your chain is safe!',
     ],
   },
   {
@@ -475,7 +475,7 @@ const OPENING_SHIFTS: readonly LevelConfig[] = [
       highlightArchetype: 'mopsy',
     },
     tutorialTips: [
-      'Tap the Host Podium to pick up a Menu, then tap Mopsy in line to cure his blue hearts so he can be seated.',
+      'Tap the podium for a menu, then tap Mopsy in line to cure his blue hearts.',
     ],
   },
   {
@@ -687,7 +687,7 @@ const OPENING_SHIFTS: readonly LevelConfig[] = [
       highlightArchetype: 'gus',
     },
     tutorialTips: [
-      'Tap flashing Rocket Blast warnings above booths so Dizzy protects plates before exhaust hits!',
+      'Tap Rocket Blast warnings above booths so Dizzy shields the plates in time!',
       'Gus Gobble lets others cut ahead in line and chats with Dizzy for 1.5s per table visit.',
     ],
   },
@@ -847,7 +847,7 @@ const OPENING_SHIFTS: readonly LevelConfig[] = [
       highlightArchetype: 'poppy',
     },
     tutorialTips: [
-      'In Monochrome Power Outage, use the ◆ ● ★ badges on outfits and booths to score Color Matches!',
+      'In the blackout, match the ◆ ● ★ shapes on outfits and booths!',
     ],
   },
   {

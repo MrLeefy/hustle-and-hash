@@ -1,3 +1,4 @@
+import { Coin } from './Coin';
 import { dialogFocus } from '../helpers/dialogFocus';
 import { useEffect, useRef } from 'react';
 import { MASTERY_PRIZES, VENUES } from '../../data';
@@ -163,7 +164,7 @@ export function ShiftResultModal({
                 data-testid="receipt-coins-earned"
                 data-coins={result.totalCoinsEarned}
               >
-                +{result.totalCoinsEarned} 🪙
+                +{result.totalCoinsEarned} <Coin />
               </span>
             </div>
           </div>

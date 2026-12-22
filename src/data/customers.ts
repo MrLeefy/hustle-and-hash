@@ -66,7 +66,7 @@ const original = {
     spawnsPaparazzi: false,
     triggersBossAttacks: false,
     wrecksTableOnCritical: false,
-    description: 'On a tight schedule — reads and eats fast, loses patience quickly, and tips generously.',
+    description: 'On a tight schedule. Reads and eats fast, loses patience quickly and tips well.',
     allowedPartySizes: [1, 2, 4, 6],
   },
   bruno: {
@@ -126,7 +126,7 @@ const original = {
     spawnsPaparazzi: false,
     triggersBossAttacks: false,
     wrecksTableOnCritical: false,
-    description: 'Jittery coffee fan who refuses menus and immediately demands two straight rounds of hot coffee.',
+    description: 'Skips the menu and asks for two coffees, one after the other.',
     allowedPartySizes: [1, 2, 4],
   },
   jinx: {
@@ -156,7 +156,7 @@ const original = {
     spawnsPaparazzi: false,
     triggersBossAttacks: false,
     wrecksTableOnCritical: false,
-    description: 'Bolts toward the door after eating — tap him directly to catch him without breaking your chain.',
+    description: 'Bolts for the door after eating. Tap him to catch him; your chain is safe.',
     allowedPartySizes: [1, 2, 4],
   },
   odo: {
@@ -216,7 +216,7 @@ const original = {
     spawnsPaparazzi: false,
     triggersBossAttacks: false,
     wrecksTableOnCritical: false,
-    description: 'Headphone-wearing student who loses half a heart if the Jukebox blasts while he is in line.',
+    description: 'Hates loud music. Playing the Jukebox while he is in line costs half a heart.',
     allowedPartySizes: [1, 2, 4, 6],
   },
   mopsy: {
@@ -246,7 +246,7 @@ const original = {
     spawnsPaparazzi: false,
     triggersBossAttacks: false,
     wrecksTableOnCritical: false,
-    description: 'Arrives gloomy with blue hearts — bring a Menu from the Podium in line before seating.',
+    description: 'Arrives with blue hearts. Bring him a menu from the podium before seating him.',
     allowedPartySizes: [1, 2, 4, 6],
   },
   dahlia: {
@@ -276,7 +276,7 @@ const original = {
     spawnsPaparazzi: false,
     triggersBossAttacks: false,
     wrecksTableOnCritical: false,
-    description: 'Starts fuming at 1.5 hearts, but menus and coffee pamper her fast for a huge full-heart tip.',
+    description: 'Fumes at 1.5 hearts, but a menu or coffee calms her fast. Tips big at full hearts.',
     allowedPartySizes: [1, 2, 4],
   },
   gus: {
@@ -306,7 +306,7 @@ const original = {
     spawnsPaparazzi: false,
     triggersBossAttacks: false,
     wrecksTableOnCritical: false,
-    description: 'Insists everyone else go ahead in line and delays Dizzy with polite small talk at his booth.',
+    description: 'Lets others go ahead in line, then chats with Dizzy each time she visits.',
     allowedPartySizes: [1, 2, 4, 6],
   },
   otto: {
@@ -338,7 +338,7 @@ const original = {
     spawnsPaparazzi: false,
     triggersBossAttacks: false,
     wrecksTableOnCritical: false,
-    description: 'Needs elbow room — seat him at a 4-top or 6-top booth to avoid a cramped 2-top penalty.',
+    description: 'Needs elbow room. Seat him at a booth for 4 or 6, never a cramped one for 2.',
     allowedPartySizes: [2, 4, 6],
   },
   nook: {
@@ -370,7 +370,7 @@ const original = {
     spawnsPaparazzi: false,
     triggersBossAttacks: false,
     wrecksTableOnCritical: false,
-    description: 'Overwhelmed by huge tables — seat her at a cozy 2-top or 4-top instead of a 6-top booth.',
+    description: 'Nervous at huge tables. Seat her at a cozy booth for 2 or 4, not 6.',
     allowedPartySizes: [1, 2, 4],
   },
   vip_marguerite: {
@@ -400,7 +400,7 @@ const original = {
     spawnsPaparazzi: false,
     triggersBossAttacks: false,
     wrecksTableOnCritical: false,
-    description: 'Renowned food critic who orders two cooked courses back-to-back and pays huge VIP tips.',
+    description: 'Food critic. Orders two cooked meals back to back and pays huge VIP tips.',
     allowedPartySizes: [2],
   },
   vip_lola: {
@@ -430,7 +430,7 @@ const original = {
     spawnsPaparazzi: true,
     triggersBossAttacks: false,
     wrecksTableOnCritical: false,
-    description: 'Glamorous celebrity dining incognito — tap swarming Paparazzi away before they ruin her meal.',
+    description: 'Celebrity in disguise. Tap the paparazzi away before they ruin her meal.',
     allowedPartySizes: [2],
   },
   vip_baron_crumb: {
@@ -460,7 +460,7 @@ const original = {
     spawnsPaparazzi: false,
     triggersBossAttacks: true,
     wrecksTableOnCritical: true,
-    description: 'Wild rock legend who unleashes tappable Boss Attacks and wrecks his booth if kept waiting.',
+    description: "Rock legend. Tap his Boss Attacks, and don't keep him waiting or he wrecks the booth.",
     allowedPartySizes: [2],
   },
 } satisfies Record<string, CustomerArchetypeConfig>;

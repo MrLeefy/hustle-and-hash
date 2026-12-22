@@ -207,7 +207,7 @@ describe('Walking between tables', () => {
 });
 
 describe('Full groups and touch guidance', () => {
-  it('selects all six illustrated members in each line position, preserving the podium', () => {
+  it('selects all six illustrated members in each line position, preserving the podium and jukebox', () => {
     const s = stepSimulation(shift(), 5);
     const p = s.parties[0];
     p.size = 6;
@@ -219,7 +219,9 @@ describe('Full groups and touch guidance', () => {
         const hit = hitTestWorld(s, pos.x + m.x, pos.y + m.y - 25, .54);
         expect(hit?.id).toBe(p.id);
       }
-      expect(hitTestWorld(s, 215, 330, .54)?.kind).toBe('podium');
+      const { podium, jukebox } = s.stations;
+      expect(hitTestWorld(s, podium.pos.x, podium.pos.y, .54)?.kind).toBe('podium');
+      expect(hitTestWorld(s, jukebox.pos.x, jukebox.pos.y, .54)?.kind).toBe('jukebox');
     }
   });
 

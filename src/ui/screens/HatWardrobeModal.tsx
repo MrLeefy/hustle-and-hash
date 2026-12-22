@@ -1,3 +1,4 @@
+import { Coin } from '../components/Coin';
 import { dialogFocus } from '../helpers/dialogFocus';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -73,7 +74,7 @@ export function HatWardrobeModal({
         <header className="dress-header" inert={!!confirm}>
           <h2 id="hats-heading">Dizzy’s Wardrobe</h2>
           <span className="bank-pill bank-pill-stars" title="Story stars">★ {stars}/{LEVELS.length * 3}</span>
-          <span className="bank-pill" data-testid="wardrobe-coins">🪙 {save.coins.toLocaleString()}</span>
+          <span className="bank-pill" data-testid="wardrobe-coins"><Coin /> {save.coins.toLocaleString()}</span>
           <button type="button" className="btn-enamel btn-cherry" aria-label="Close Wardrobe"
             data-testid="btn-close-hats" onClick={onClose}>×</button>
         </header>

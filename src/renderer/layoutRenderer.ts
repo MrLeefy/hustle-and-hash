@@ -2,8 +2,8 @@ import { createLayerCanvas, onLayerReset } from './canvasLayers';
 import { diningPose, placeAt, servingSize, snackAt } from './dining';
 import { drawBenches, drawDiningSurface, drawSeatBack, placeSetting } from './boothArt';
 import { platePose } from './platePose';
-import { counterX } from './portraitRoom';
-import { artwork, glint, roomPainting, sprite, streetScene } from './art';
+import { counterLine, counterX } from './portraitRoom';
+import { artwork, glint, roomPainting, sprite, streetScene, venuePiece } from './art';
 import {
   INK_PRIMARY,
   SPILL_FLIGHT_SEC,
@@ -251,7 +251,7 @@ function drawEntranceRunnerAndDoor(
       p.pos.y - doorY > 555,
   );
 
-  if (sprite(ctx, 'service', 7, 35, 640, 72, 103)) {
+  if (venuePiece(ctx, state.venueId, 'door', 35, 640, 72, 103)) {
     if (doorActive) glint(ctx, 46, 613, 12);
     return;
   }
@@ -749,7 +749,7 @@ function drawKitchenInteriorAndGrills(
         ctx.restore();
       }
 
-      if (sprite(ctx,'props',2,lx,102,32 + state.upgrades.pass_heat_lamp * 3)) continue;
+      if (venuePiece(ctx, state.venueId, 'lamp', lx, 102, 32 + state.upgrades.pass_heat_lamp * 3)) continue;
       // Hanging chrome/brass lamp dome
       ctx.beginPath();
       ctx.arc(lx, 112, 8.5, Math.PI, 0);
@@ -873,6 +873,144 @@ function drawKitchenInteriorAndGrills(
   }
 }
 
+// The front of the pass, between the ledge and the floor, in each restaurant's
+// own material. Everything repeats from the left end, so it fits both layouts.
+function paintCounterFront(ctx: CanvasRenderingContext2D, venue: GameState['venueId'], left: number, right: number) {
+  const top = 177, bottom = 200, width = right - left;
+  const row = (pitch: number, paint: (x: number, index: number) => void) => {
+    const count = Math.max(1, Math.round(width / pitch));
+    for (let i = 0; i < count; i++) paint(left + (i + .5) * width / count, i);
+  };
+  const line = (x: number, y: number, x1: number, y1: number, pen: number, color: string) => {
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x1, y1);
+    ctx.lineWidth = pen;
+    ctx.strokeStyle = color;
+    ctx.stroke();
+  };
+  ctx.save();
+  try {
+    ctx.beginPath();
+    ctx.rect(left, top, width, bottom - top);
+    ctx.clip();
+    switch (venue) {
+      case 'lagoon_luau':
+        row(13, (x, i) => {
+          line(x, top, x, bottom, 12.4, '#5e3216');
+          line(x, top, x, bottom, 10, i % 2 ? '#d99c48' : '#c98436');
+          line(x - 2.6, top, x - 2.6, bottom, 2.4, '#ffdc92b0');
+          line(x - 5, 184 + i * 5 % 11, x + 5, 184 + i * 5 % 11, 1.5, '#7a451c');
+        });
+        line(left, 180, right, 180, 3.4, '#5e3216');
+        line(left, 179.6, right, 179.6, 1.8, '#ffe3a0');
+        break;
+      case 'moonbase_malt':
+        row(84, x => line(x + 42, top, x + 42, bottom, 1.6, '#211b57'));
+        line(left, 180, right, 180, 5, '#3ee6f966');
+        line(left, 180, right, 180, 2.2, '#bdfcff');
+        row(28, (x, i) => {
+          traceEllipsePath(ctx, x, 190, 5.6, 5.6);
+          ctx.fillStyle = i % 2 ? '#ff6fd533' : '#5ff3ff33';
+          ctx.fill();
+          traceEllipsePath(ctx, x, 190, 3, 3);
+          ctx.fillStyle = i % 2 ? '#ff8fe0' : '#8ff8ff';
+          ctx.fill();
+        });
+        break;
+      case 'rusty_spur':
+        row(78, x => {
+          traceRoundedRectPath(ctx, x - 33, 181, 66, 14, 3);
+          ctx.fillStyle = '#935027';
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#3c180e';
+          ctx.stroke();
+          line(x - 30, 182.6, x + 30, 182.6, 1.4, '#e6a066a0');
+          traceStarPath(ctx, x, 188, 5.4, 2.4, 5);
+          ctx.fillStyle = '#ffce5c';
+          ctx.fill();
+        });
+        break;
+      case 'frostbite':
+        for (const y of [184, 194.5]) {
+          line(left, y, right, y, 11, '#472512');
+          line(left, y, right, y, 8.6, '#a56b3d');
+          line(left, y - 2.4, right, y - 2.4, 2, '#e3b27c');
+        }
+        row(97, (x, i) => line(x, 180 + i % 2 * 11, x, 188 + i % 2 * 11, 1.6, '#4f2b16'));
+        // Snow has blown in under the ledge.
+        ctx.beginPath();
+        ctx.moveTo(left, top);
+        ctx.lineTo(right, top);
+        ctx.lineTo(right, 180);
+        row(23, (_, i) => {
+          const count = Math.max(1, Math.round(width / 23));
+          const x = right - i * width / count, step = width / count;
+          ctx.quadraticCurveTo(x - step / 2, 183 + i * 7 % 5, x - step, 179);
+        });
+        ctx.closePath();
+        ctx.fillStyle = '#f7fdff';
+        ctx.fill();
+        break;
+      case 'hollywood':
+        row(38, x => {
+          for (const [radius, color] of [[17, '#ffcf5e'], [12, '#17786a'], [7, '#ffcf5e']] as const) {
+            ctx.beginPath();
+            ctx.arc(x, bottom, radius, Math.PI, 0);
+            ctx.fillStyle = color;
+            ctx.fill();
+          }
+          for (const a of [-1.1, -.55, 0, .55, 1.1]) line(x + Math.sin(a) * 7, bottom - Math.cos(a) * 7,
+            x + Math.sin(a) * 17, bottom - Math.cos(a) * 17, 1.5, '#ffcf5e');
+        });
+        line(left, 179, right, 179, 2.4, '#ffd976');
+        break;
+      default:
+        // Black and white checks over red enamel, with ribbed chrome posts.
+        row(5, (x, i) => {
+          ctx.fillStyle = i % 2 ? '#fff9ea' : '#2c1a26';
+          ctx.fillRect(x - 3, 178, 6, 4);
+          ctx.fillStyle = i % 2 ? '#2c1a26' : '#fff9ea';
+          ctx.fillRect(x - 3, 182, 6, 4);
+        });
+        row(128, x => {
+          for (const dx of [-8, -4, 0, 4, 8]) {
+            line(x + dx, 178, x + dx, bottom, 3.6, '#6f7f8b');
+            line(x + dx - .6, 178, x + dx - .6, bottom, 1.7, '#f6fcff');
+          }
+        });
+    }
+  } finally { ctx.restore(); }
+}
+
+// The front has hundreds of small strokes and never moves. Paint it once.
+let counterFront: { key: string; surface: HTMLCanvasElement } | undefined;
+onLayerReset(() => { counterFront = undefined; });
+function dressCounter(ctx: CanvasRenderingContext2D, venue: GameState['venueId'], left: number, right: number) {
+  const width = right - left, density = 3;
+  if (typeof document !== 'undefined' && typeof ctx.drawImage === 'function') {
+    const key = [venue, left, right].join('/');
+    if (counterFront?.key !== key) {
+      const surface = counterFront?.surface ?? createLayerCanvas();
+      surface.width = Math.ceil(width * density);
+      surface.height = 23 * density;
+      const brush = surface.getContext('2d');
+      if (brush) {
+        brush.lineJoin = brush.lineCap = 'round';
+        brush.setTransform(surface.width / width, 0, 0, density, -left * surface.width / width, -177 * density);
+        paintCounterFront(brush, venue, left, right);
+        counterFront = { key, surface };
+      }
+    }
+    if (counterFront?.key === key) {
+      ctx.drawImage(counterFront.surface, left, 177, width, 23);
+      return;
+    }
+  }
+  paintCounterFront(ctx, venue, left, right);
+}
+
 function drawPassCounterAndBackStations(
   ctx: CanvasRenderingContext2D,
   state: GameState,
@@ -903,16 +1041,7 @@ function drawPassCounterAndBackStations(
 
   // Counter style details (chrome ribs / woodgrain brass rails / cosmic cyan strip + rivets)
   if (palette.counter.style === 'chrome') {
-    ctx.strokeStyle = palette.counter.frontShadow;
-    ctx.lineWidth = 1.6;
-    for (const ry of [183, 190, 196]) {
-      ctx.beginPath();
-      ctx.moveTo(at(304), ry);
-      ctx.lineTo(end - 10, ry);
-      ctx.stroke();
-    }
-    ctx.fillStyle = palette.counter.trimStripe;
-    ctx.fillRect(at(298), 176, end - 3 - at(298), 4);
+    dressCounter(ctx, state.venueId, at(297), end - 3);
   } else if (palette.counter.style === 'woodgrain') {
     ctx.strokeStyle = '#6B3E1C';
     ctx.lineWidth = 1.5;
@@ -938,8 +1067,10 @@ function drawPassCounterAndBackStations(
 
   // Reflected light along the counter lip.
   const chrome = ctx.createLinearGradient(0, 152, 0, 202);
-  chrome.addColorStop(0, '#ffedca99');
-  chrome.addColorStop(.4, '#fdfff0aa');
+  // A timber top keeps its own color. Chrome and marble shine.
+  const timber = state.venueId === 'lagoon_luau' || state.venueId === 'rusty_spur' || state.venueId === 'frostbite';
+  chrome.addColorStop(0, timber ? '#ffedca24' : '#ffedca99');
+  chrome.addColorStop(.4, timber ? '#fff3d03c' : '#fdfff0aa');
   chrome.addColorStop(.53, '#31123270');
   chrome.addColorStop(.67, '#5d233840');
   chrome.addColorStop(.77, '#fff8c966');
@@ -1277,7 +1408,7 @@ function drawPassCounterAndBackStations(
     const sx = safeNum(snack.pos.x, 1020);
     const sy = safeNum(snack.pos.y, 172);
 
-    if (!snack.unlocked && sprite(ctx,'props',15,sx,sy-9,42)) {
+    if (!snack.unlocked && venuePiece(ctx, state.venueId, 'centerpiece', sx, sy - 9, 42)) {
       glint(ctx,sx-8,sy-17,4*Math.sin(timeMs*.003));
     } else if (!snack.unlocked) {
       // Venue 1 Dizzys Diner: non-interactive retro diner condiments (napkin dispenser + ketchup/mustard)
@@ -1408,10 +1539,13 @@ function drawPassCounterAndBackStations(
 
 /** Continue the painted walls and floor past the playable rectangle on
  * ultrawide phones and portrait Fit. Actors and hit testing keep one scale. */
-// Horizontal edge between the wall and playable floor in each source painting.
+// Horizontal edge between the wall and playable floor in each source painting,
+// measured in rows of the original 941-row canvas.
 const sillHeight: Record<GameState['venueId'], number> = {
   hustle_hash: 310, lagoon_luau: 310, moonbase_malt: 306, rusty_spur: 338, frostbite: 344, hollywood: 314,
 };
+/** Convert rows of the original painting to the size it is exported at. */
+const plateRows = (plate: HTMLImageElement, rows: number) => Math.round(rows * plate.height / 941);
 
 // Order rails above and below a portrait room, in each restaurant's own colors.
 const railTints: Record<GameState['venueId'], string> = {
@@ -1436,7 +1570,7 @@ export function extendRoom(ctx: CanvasRenderingContext2D, venue: GameState['venu
   x: number, y: number, w: number, h: number, width: number, height: number, boughtFloor?: ResolvedVenuePalette) {
   const plate = artwork(roomPainting[venue]);
   if (!plate || !ctx.drawImage) return;
-  const sill = sillHeight[venue];
+  const sill = plateRows(plate, sillHeight[venue]);
   const floorY = y + h * 207 / WORLD_HEIGHT;
   // Mirror only the decorative edges of the background, never the playfield.
   for (const left of [true, false]) {
@@ -1494,9 +1628,9 @@ export function extendRoom(ctx: CanvasRenderingContext2D, venue: GameState['venu
     } finally { ctx.restore(); }
     return;
   }
-  if (y > 0) ctx.drawImage(plate, 0, 0, plate.width, 115, 0, 0, width, y + 1);
+  if (y > 0) ctx.drawImage(plate, 0, 0, plate.width, plateRows(plate, 115), 0, 0, width, y + 1);
   if (y + h < height) {
-    ctx.drawImage(plate, 0, plate.height - 198, plate.width, 198, 0, y + h - 1, width, height - y - h + 1);
+    ctx.drawImage(plate, 0, plate.height - plateRows(plate, 198), plate.width, plateRows(plate, 198), 0, y + h - 1, width, height - y - h + 1);
   }
 }
 
@@ -1522,9 +1656,9 @@ function drawRoom(
   let room = rooms.get(ctx);
   if (room?.key !== key) {
     const surface = room?.surface ?? createLayerCanvas();
-    // Match the initial backing scale to avoid downsampling a full HD room on
-    // every frame. Retain at least world resolution if the phone is rotated.
-    const density = roomDensities.get(ctx) ?? Math.min(1.5, Math.max(1, ctx.getTransform?.().a ?? 1));
+    // Match the initial backing scale, so a phone copies the room pixel for
+    // pixel. Retain at least world resolution if the phone is rotated.
+    const density = roomDensities.get(ctx) ?? Math.min(2, Math.max(1, ctx.getTransform?.().a ?? 1));
     roomDensities.set(ctx, density);
     surface.width = Math.round(WORLD_WIDTH * density);
     surface.height = Math.round(WORLD_HEIGHT * density);
@@ -1535,7 +1669,7 @@ function drawRoom(
     }
     base.scale(surface.width / WORLD_WIDTH, surface.height / WORLD_HEIGHT);
     // Align painted sills and floor with the fixed 202px edge of the pass.
-    const sill = sillHeight[venue];
+    const sill = plateRows(plate, sillHeight[venue]);
     base.drawImage(plate, 0, 0, plate.width, sill, 0, 0, WORLD_WIDTH, 207);
     base.drawImage(plate, 0, sill, plate.width, plate.height - sill, 0, 207, WORLD_WIDTH, 513);
     if (hasPatternFloor(state)) {
@@ -1639,7 +1773,7 @@ function drawUprightRoom(
     const base = surface.getContext('2d', { alpha: false });
     if (!base) return;
     base.setTransform(size[0] / width, 0, 0, size[1] / height, -left * size[0] / width, -top * size[1] / height);
-    const sill = sillHeight[state.venueId];
+    const sill = plateRows(plate, sillHeight[state.venueId]);
     const pixel = plate.width / WORLD_WIDTH;
     // The painted wall is squeezed with the counter, so its hatch stays over the pass.
     const stops = [0, 295, 340, 430, 850, 920, 1071, WORLD_WIDTH];
@@ -1698,7 +1832,7 @@ export function drawDinerBackLayer(
   showSign = true,
   stage?: RoomStage,
 ): void {
-  const at: AlongCounter = stage ? counterX : x => x;
+  const at: AlongCounter = stage ? counterLine(state, stage.right) : x => x;
   if (stage) drawUprightRoom(ctx, state, palette, stage, timeMs);
   else drawRoom(ctx, state, palette, timeMs);
   drawEntranceRunnerAndDoor(ctx, state, palette, stage);
@@ -1963,7 +2097,7 @@ export function drawFloorSpills(
 export function drawJukeboxStation(
   ctx: CanvasRenderingContext2D,
   jukebox: JukeboxStationState,
-  _palette: ResolvedVenuePalette,
+  palette: ResolvedVenuePalette,
   timeMs: number,
 ): void {
   const jx = safeNum(jukebox.pos.x, 185);
@@ -2030,7 +2164,7 @@ export function drawJukeboxStation(
       }
     }
   }
-  if (sprite(ctx, 'props', 5, jx, jy - 12, 85 + tier * 5)) {
+  if (venuePiece(ctx, palette.venueId, 'jukebox', jx, jy - 12, 85 + tier * 5)) {
     if (tier >= 2) {
       ctx.beginPath();
       ctx.arc(jx, jy - 24, 28, Math.PI, 0);
@@ -2154,7 +2288,7 @@ export function drawJukeboxStation(
 export function drawPodiumStation(
   ctx: CanvasRenderingContext2D,
   podium: PodiumStationState,
-  _palette: ResolvedVenuePalette,
+  palette: ResolvedVenuePalette,
   _timeMs: number,
 ): void {
   const px = safeNum(podium.pos.x, 215);
@@ -2167,7 +2301,7 @@ export function drawPodiumStation(
     drawShadowEllipse(ctx, px, py + 26, 24, 8, 0.24);
 
     // Menu upgrades affect stock and refill time. Keep the original wooden stand.
-    if (!sprite(ctx, 'props', 4, px, py - 10, 76)) {
+    if (!venuePiece(ctx, palette.venueId, 'podium', px, py - 10, 76)) {
       drawInkedRoundedRect(ctx, px - 18, py - 10, 36, 36, 4, {
         fill: '#A66838',
         highlight: '#C88D55',
@@ -2557,7 +2691,8 @@ export function drawBoothComposite(
   const settingX = (i: number) => placeAt(table, i, seatedParty).x;
   const settingY = (i: number) => ty + placeAt(table, i, seatedParty).y;
   if (!seatedParty && !isWrecked && table.dirtyDishCount === 0) {
-    sprite(ctx, 'props', 15, tx, ty - tableH / 2 + 3, table.capacity === 2 ? 20 : 17);
+    venuePiece(ctx, palette.venueId, 'centerpiece', tx, ty - tableH / 2 + (palette.venueId === 'hustle_hash' ? 3 : 1),
+      (table.capacity === 2 ? 20 : 17) + (palette.venueId === 'hustle_hash' ? 0 : 5));
     for (let i = 0; i < seatCount; i++) {
       placeSetting(ctx, tx + settingX(i), settingY(i), palette.venueId);
     }

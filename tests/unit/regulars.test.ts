@@ -10,7 +10,7 @@ import {
 } from '../../src/engine';
 import { loadShift } from '../../src/storage/shiftCheckpoint';
 import { seatAnchor } from '../../src/data/guestLayout';
-import { companionCell } from '../../src/renderer/figures';
+import { companionCell, relative } from '../../src/renderer/figures';
 import { partyRoles } from '../../src/engine/extreme';
 
 // Start at a real scheduled arrival, then keep the room quiet for service.
@@ -139,6 +139,25 @@ describe('Touring regulars', () => {
         }
       }
     }
+  });
+
+  it('draws the matching guest as a relative, never as a twin', () => {
+    const guest = arrival('wyatt').parties[0];
+    const cells = new Set<number>();
+    for (const archetype of ['jinx', 'dahlia', 'mopsy', 'fizz', 'marlowe', 'tilly',
+      'gus', 'otto', 'nook', 'wyatt', 'roxie'] as const) {
+      const party = { ...guest, archetype, size: 4 };
+      expect(relative(party, 0)).toBeUndefined();
+      expect(relative(party, 1)).toBeUndefined();
+      const last = relative(party, 3)!;
+      expect(last.skin).toMatch(/^#[0-9a-f]{6}$/);
+      cells.add(last.cell);
+      expect(relative({ ...party, state: 'EATING' }, 3)).toEqual(last);
+      expect(relative({ ...party, isVip: true }, 3)).toBeUndefined();
+    }
+    expect([...cells].sort((a, b) => a - b)).toEqual(Array.from({ length: 11 }, (_, i) => i));
+    const hard = arrival('wyatt', true).parties[0];
+    expect(relative(hard, 1)).toBeUndefined();
   });
 
   it('only invites earned regulars, including Hard companions, on every restaurant replay', () => {

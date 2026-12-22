@@ -804,11 +804,11 @@ describe('Tap confirmation', () => {
 describe('CanvasRenderer &  Art Modules — Exhaustive Mock-Canvas2D Verification', () => {
   const vp = computeViewport(1280, 720, 2);
 
-  it('keeps the wooden podium unchanged at every tier while menus are available', () => {
+  it('keeps the menu stand unchanged at every tier while menus are available', () => {
     const state = createFixtureGameState();
     const colors = resolveVenuePalette(state.venueId, state.decor);
     const stand = state.stations.podium;
-    const draw = vi.spyOn(art, 'sprite').mockReturnValue(true);
+    const draw = vi.spyOn(art, 'venuePiece').mockReturnValue(true);
     try {
       for (const tier of [0, 1, 2]) {
         for (let readyMenus = 1; readyMenus <= tier + 1; ++readyMenus) {
@@ -816,7 +816,7 @@ describe('CanvasRenderer &  Art Modules — Exhaustive Mock-Canvas2D Verificatio
           draw.mockClear();
           drawPodiumStation(mock.ctx, { ...stand, tier, readyMenus, maxMenus: tier + 1 }, colors, 0);
           expect(draw).toHaveBeenCalledTimes(1);
-          expect(draw).toHaveBeenCalledWith(mock.ctx, 'props', 4, stand.pos.x, stand.pos.y - 10, 76);
+          expect(draw).toHaveBeenCalledWith(mock.ctx, state.venueId, 'podium', stand.pos.x, stand.pos.y - 10, 76);
           expect(mock.fillTexts).toEqual([]);
           expect(mock.saveDepth).toBe(0);
         }

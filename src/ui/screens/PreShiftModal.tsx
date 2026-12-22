@@ -1,3 +1,4 @@
+import { Coin } from '../components/Coin';
 import { dialogFocus } from '../helpers/dialogFocus';
 import { patienceLossMultiplier } from '../../engine/patience';
 import { partyRoles } from '../../engine/extreme';
@@ -92,13 +93,12 @@ export function PreShiftModal({
     return ['poppy', 'tilly', 'bruno'];
   }, [careerLevel, endlessCfg, through]);
 
-  const [inspectedArchetype, setInspectedArchetype] = useState<CustomerArchetypeId>(
-    featuredArchetypes[0] ?? 'poppy',
-  );
+  const featured = careerLevel && featuredArchetypes.find(id => Object.hasOwn(locals, id));
+  // The card at the top already describes the featured guest, so open on another.
+  const firstTip = featuredArchetypes.find(id => id !== featured) ?? featuredArchetypes[0] ?? 'poppy';
+  const [inspectedArchetype, setInspectedArchetype] = useState<CustomerArchetypeId>(firstTip);
 
-  useEffect(() => {
-    setInspectedArchetype(featuredArchetypes[0] ?? 'poppy');
-  }, [featuredArchetypes]);
+  useEffect(() => setInspectedArchetype(firstTip), [featuredArchetypes, firstTip]);
 
   // If the player opened Upgrade Shop and spent coins, prune unaffordable boosts cleanly (silently)
   useEffect(() => {
@@ -137,7 +137,6 @@ export function PreShiftModal({
   const equippedHat = HATS[save.equippedHat];
   const outfit = shiftOutfit(save);
   const inspectedInfo = CUSTOMER_ARCHETYPES[inspectedArchetype] ?? CUSTOMER_ARCHETYPES.poppy;
-  const featured = careerLevel && featuredArchetypes.find(id => Object.hasOwn(locals, id));
   const spotlight = featured && CUSTOMER_ARCHETYPES[featured];
   const shopAffordable = canAffordAnyVenueUpgrade(save, venueId);
 
@@ -166,7 +165,7 @@ export function PreShiftModal({
             </h2>
           </div>
           <div className="bank-pill">
-            <span>🪙</span>
+            <Coin />
             <span>{save.coins.toLocaleString()}</span>
           </div>
         </div>
@@ -252,7 +251,7 @@ export function PreShiftModal({
               </span>
               <span>
                 {projectedBoostCost > 0
-                  ? `Will spend ${projectedBoostCost} 🪙 on Start`
+                  ? <>Will spend {projectedBoostCost} <Coin /> on Start</>
                   : 'Charged only when shift starts'}
               </span>
             </div>
@@ -283,7 +282,7 @@ export function PreShiftModal({
                       </span>
                       <span className="boost-desc">{boost.description}</span>
                     </div>
-                    <span className="boost-price">{boost.costCoins} 🪙</span>
+                    <span className="boost-price">{boost.costCoins} <Coin /></span>
                   </button>
                 );
               })}
@@ -322,7 +321,7 @@ export function PreShiftModal({
             onClick={onStartShift}
           >
             {projectedBoostCost > 0
-              ? `Open Diner! (-${projectedBoostCost} 🪙)`
+              ? <span>Open Diner! (-{projectedBoostCost}&nbsp;<Coin />)</span>
               : 'Open Diner! →'}
           </button>
         </div>

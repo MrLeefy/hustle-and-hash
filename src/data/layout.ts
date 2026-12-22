@@ -92,10 +92,13 @@ function createSharedStations(): StationLayoutConfig {
     coffeeServicePos: { x: 920, y: 234 },
     snackPos: { x: 1020, y: 172 },
     snackServicePos: { x: 1020, y: 234 },
-    jukeboxPos: { x: 185, y: 195 },
-    jukeboxServicePos: { x: 252, y: 232 },
-    podiumPos: { x: 215, y: 330 },
-    podiumServicePos: { x: 278, y: 330 },
+    // Both stand on the edge of the carpet. The jukebox is between the first two places in
+    // line. The menu stand is below it, between the third and fourth places, at the
+    // mouth of the aisle that runs between the two rows of booths.
+    jukeboxPos: { x: 186, y: 307 },
+    jukeboxServicePos: { x: 250, y: 307 },
+    podiumPos: { x: 186, y: 482 },
+    podiumServicePos: { x: 250, y: 464 },
     dishBinPos: { x: 1145, y: 450 },
     dishBinServicePos: { x: 1076, y: 450 },
     // Off-floor perimeter dock strictly right of WALKABLE_FLOOR_BOUNDS (x2=1105); helpers emerge onto the floor from here.
@@ -108,8 +111,8 @@ function createSharedStations(): StationLayoutConfig {
       { x: 95, y: 506 },
       { x: 95, y: 588 },
     ],
-    // Centered in the 56px gap between queueSlots (x2=129) and podium (x1=185), strictly inside WALKABLE_FLOOR_BOUNDS.
-    queueServiceX: 157,
+    // Beside the line (x2=129), level with each group and so between the jukebox and the menu stand.
+    queueServiceX: 150,
     waitressStartPos: { x: 640, y: 464 },
   };
 }

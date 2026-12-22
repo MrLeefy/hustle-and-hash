@@ -1,4 +1,4 @@
-import { getEndlessById, getLevelById, guestVenueIndex, BOOST_LIST, CUSTOMER_ARCHETYPES, SEAT_COLORS, VENUES } from '../data';
+import { getEndlessById, getLevelById, guestVenueIndex, BOOST_LIST, CUSTOMER_ARCHETYPES, SEAT_COLORS, VENUE_LAYOUTS, VENUES } from '../data';
 import { buildDebugSnapshot, cloneGameState, dispatchAction, stepSimulation } from '../engine';
 import { profileSuffix } from '../native/profiles';
 import type { RoomCamera } from '../renderer/camera';
@@ -118,6 +118,11 @@ export function loadShift(store = localStore(), unlockedVenues?: readonly VenueI
     const through = guestVenueIndex(state.venueId, unlockedVenues);
     if (!Number.isInteger(state.guestVenueIndex) || state.guestVenueIndex < VENUES[state.venueId].orderIndex ||
         (unlockedVenues && state.guestVenueIndex > through)) state.guestVenueIndex = through;
+
+    // The menu stand and the jukebox have moved since some checkpoints were saved.
+    const { podiumPos, podiumServicePos, jukeboxPos, jukeboxServicePos } = VENUE_LAYOUTS[state.venueId].stations;
+    Object.assign(state.stations.podium, { pos: { ...podiumPos }, servicePos: { ...podiumServicePos } });
+    Object.assign(state.stations.jukebox, { pos: { ...jukeboxPos }, servicePos: { ...jukeboxServicePos } });
 
     // Exercise the engine's nested state readers on a disposable copy. A bad
     // or incompatible checkpoint must never prevent booting the main menu.

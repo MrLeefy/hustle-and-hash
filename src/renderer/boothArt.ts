@@ -14,9 +14,26 @@ const finishes = {
   hustle_hash: { rim: '#fffbea', mid: '#b4d8d8', dark: '#485366', accent: '#d54043', welt: '#fff4cc' },
   lagoon_luau: { rim: '#fff0a1', mid: '#df9035', dark: '#833624', accent: '#087c71', welt: '#ffdda0' },
   rusty_spur: { rim: '#ffe6a1', mid: '#be6930', dark: '#612422', accent: '#10544e', welt: '#ffd781' },
-  frostbite: { rim: '#fff7df', mid: '#80b4c9', dark: '#173854', accent: '#186576', welt: '#e1ffff' },
-  hollywood: { rim: '#ffedb2', mid: '#dd9d47', dark: '#391d40', accent: '#60204e', welt: '#ffe8ac' },
+  frostbite: { rim: '#ffe4b8', mid: '#bd8450', dark: '#4a2817', accent: '#b43446', welt: '#ffffff' },
+  hollywood: { rim: '#fff2b8', mid: '#e2a63c', dark: '#1d1524', accent: '#0f6a5e', welt: '#ffe08a' },
   moonbase_malt: { rim: '#e8ffff', mid: '#859ad1', dark: '#2f345c', accent: '#4366b9', welt: '#66fffc' },
+};
+
+// The plinth and shell under the padding.
+const shells: Record<VenueId, string> = {
+  hustle_hash: '#7d1f33', lagoon_luau: '#964726', moonbase_malt: '#353466',
+  rusty_spur: '#5a2a17', frostbite: '#5c3620', hollywood: '#10423e',
+};
+
+// Empty places wear each restaurant's own cloth. None of them is close to one
+// of the five seat colors, which always replace it.
+const cloths: Record<VenueId, SeatVisualToken | undefined> = {
+  hustle_hash: undefined,
+  lagoon_luau: { fill: '#f1e6c6', highlight: '#fffbea', shadow: '#c2a877' },
+  moonbase_malt: { fill: '#ced4ec', highlight: '#fbfcff', shadow: '#8c94bd' },
+  rusty_spur: { fill: '#b47a50', highlight: '#dba578', shadow: '#744529' },
+  frostbite: { fill: '#f2f0ea', highlight: '#ffffff', shadow: '#b1b9c1' },
+  hollywood: { fill: '#5d5258', highlight: '#8b7d84', shadow: '#352c33' },
 };
 
 function bevel(c: Context, x: number, y: number, dx: number, dy: number, ...stops: string[]) {
@@ -68,12 +85,14 @@ function silhouette(c: Context, fill: Paint, pen: number, stroke: Paint = ink) {
 function upholster(c: Context, venue: VenueId, tier: number, panels: Panel[], w: number, pitch: number) {
   const { rim, mid, dark, welt } = finishes[venue];
   const beach = venue === 'lagoon_luau', space = venue === 'moonbase_malt';
+  const plain = getSeatColorVisual(null).fill;
+  panels = panels.map(p => p.color === null && p.leather.fill === plain ? { ...p, leather: cloths[venue] ?? p.leather } : p);
   const n = panels.length;
   const depth = n * pitch;
   const rise = n === 1 ? 24 : 19;
   const trim = tier >= 3 ? '#ffdb68' : mid;
   const pipe = tier >= 3 ? '#ffe692' : welt;
-  const base = beach ? '#964726' : space ? '#353466' : '#642538';
+  const base = shells[venue];
   const rail = w - 9;
   const face = depth - 2;
   c.lineCap = c.lineJoin = 'round';
@@ -119,14 +138,7 @@ function upholster(c: Context, venue: VenueId, tier: number, panels: Panel[], w:
     if (!color) {
       // The small button depressions and pulled seams remain visible on
       // unused seats, with plain leather behind the match symbol.
-      for (const dy of [.28, .67]) {
-        const sy = top + dy * pitch;
-        seam(c, inset + 5, sy + 1, rail - 1, sy + 1, 1.1, '#fff4dc92');
-        seam(c, inset + 5, sy, rail - 1, sy, 1, '#762b3844');
-        traceEllipsePath(c, rail / 2, sy, 1.55, 1.1);
-        c.fillStyle = '#884a3d';
-        c.fill();
-      }
+      weave(c, venue, inset + 5, top, rail - 1, pitch);
     }
     // The side facing the diner is visible all the way down to the crease.
     const high = top - rise, low = near ? edge - rise : y - rise;
@@ -188,6 +200,151 @@ function upholster(c: Context, venue: VenueId, tier: number, panels: Panel[], w:
   } else {
     seam(c, rail + 3, -rise + 4, rail + 3, -rise + 8, 1.9, '#ffffe4c9');
     seam(c, 6, face + 4, rail - 10, face + 4, 1.1, '#ffead487');
+  }
+  carve(c, venue, w, rail, rise, face, peak);
+}
+
+/** The stitching on an empty cushion. */
+function weave(c: Context, venue: VenueId, left: number, top: number, right: number, pitch: number) {
+  const middle = (left + right) / 2;
+  const button = (x: number, y: number, color: string, r = 1.5) => {
+    traceEllipsePath(c, x, y, r, r * .75);
+    c.fillStyle = color;
+    c.fill();
+  };
+  switch (venue) {
+    case 'lagoon_luau':
+      // A printed palm leaf.
+      for (const [dx, dy] of [[-7, .3], [-3.6, .2], [0, .16], [3.6, .2], [7, .3]]) {
+        c.beginPath();
+        c.moveTo(middle, top + pitch * .78);
+        c.quadraticCurveTo(middle + dx * .3, top + pitch * .4, middle + dx, top + pitch * dy);
+        c.lineWidth = 2;
+        c.strokeStyle = '#4aa07fa8';
+        c.stroke();
+      }
+      break;
+    case 'moonbase_malt':
+      seam(c, left + 1, top + pitch * .5, right, top + pitch * .5, 2.2, '#8c94bd70');
+      seam(c, left + 1, top + pitch * .5 - .6, right, top + pitch * .5 - .6, 1, '#6ff2ff');
+      break;
+    case 'rusty_spur':
+      // Saddle stitching in a crossed diamond.
+      for (const [a, b] of [[.22, .74], [.74, .22]]) {
+        seam(c, left + 1, top + pitch * a, right - 1, top + pitch * b, 1.5, '#6a3b2280');
+        seam(c, left + 1, top + pitch * a - .7, right - 1, top + pitch * b - .7, .8, '#ffe0b4b0');
+      }
+      button(middle, top + pitch * .48, '#ffcf66', 1.9);
+      break;
+    case 'frostbite':
+      // A tartan blanket.
+      for (const t of [.26, .62]) {
+        seam(c, left, top + pitch * t, right, top + pitch * t, 3.4, '#bb3f4d78');
+        seam(c, left, top + pitch * (t + .15), right, top + pitch * (t + .15), 1.1, '#2c6d63b0');
+      }
+      for (const t of [.25, .72]) {
+        const x = left + (right - left) * t;
+        seam(c, x, top + 2, x, top + pitch - 3, 3, '#bb3f4d60');
+      }
+      break;
+    case 'hollywood':
+      for (const y of [.27, .66]) {
+        for (const x of [.25, .75]) {
+          const bx = left + (right - left) * x, by = top + pitch * y;
+          seam(c, middle, top + pitch * .46, bx, by, .9, '#ffffff42');
+          button(bx, by, '#f3bf55');
+        }
+      }
+      button(middle, top + pitch * .46, '#f3bf55');
+      break;
+    default:
+      for (const dy of [.28, .67]) {
+        const sy = top + dy * pitch;
+        seam(c, left, sy + 1, right, sy + 1, 1.1, '#fff4dc92');
+        seam(c, left, sy, right, sy, 1, '#762b3844');
+        button(middle, sy, '#884a3d', 1.55);
+      }
+  }
+}
+
+/** Finishing touches on the frame: the end panel, the crown and the plinth. */
+function carve(c: Context, venue: VenueId, w: number, rail: number, rise: number, face: number, peak: number) {
+  const x = rail + 5, y = peak + rise * .56;
+  const dot = (px: number, py: number, r: number, color: string, pen = 0) => {
+    traceEllipsePath(c, px, py, r, r);
+    c.fillStyle = color;
+    c.fill();
+    if (pen) {
+      c.lineWidth = pen;
+      c.strokeStyle = ink;
+      c.stroke();
+    }
+  };
+  switch (venue) {
+    case 'hustle_hash':
+      // A checkered kick plate and three chrome speed lines.
+      for (let k = 0; k < Math.floor((w - 6) / 3); k++) {
+        c.fillStyle = k % 2 ? '#fff9ea' : '#2c1a26';
+        c.fillRect(4 + k * 3, face + 5, 3, 2.8);
+        c.fillStyle = k % 2 ? '#2c1a26' : '#fff9ea';
+        c.fillRect(4 + k * 3, face + 7.8, 3, 2.8);
+      }
+      for (const k of [-3, 0, 3]) seam(c, x - 3.4, y + k, x + 3.4, y + k, 1.3, '#ffffffd0');
+      break;
+    case 'lagoon_luau':
+      for (const [dx, dy] of [[-4.6, -1.6], [4.4, -2.4], [.4, 5]]) {
+        c.beginPath();
+        c.moveTo(x, y);
+        c.quadraticCurveTo(x + dx * .3 - dy * .4, y + dy * .3 + dx * .4, x + dx, y + dy);
+        c.quadraticCurveTo(x + dx * .7 + dy * .4, y + dy * .7 - dx * .4, x, y);
+        c.fillStyle = '#48b05a';
+        c.fill();
+        c.lineWidth = .8;
+        c.strokeStyle = '#174f33';
+        c.stroke();
+      }
+      for (let k = 0; k < 5; k++) dot(x + Math.sin(k * 1.257) * 2.3, y - Math.cos(k * 1.257) * 2.3, 1.9, '#ff76a8');
+      dot(x, y, 1.3, '#ffe15c');
+      break;
+    case 'moonbase_malt':
+      dot(x, y, 4.3, '#e8efff', 1.2);
+      dot(x, y, 2.8, '#38dcf2');
+      dot(x - .9, y - 1, .9, '#ffffff');
+      for (let k = 8; k < w - 4; k += 7) dot(k, face + 7.4, 1.5, k % 2 ? '#ff8fe0' : '#8ff8ff');
+      break;
+    case 'rusty_spur':
+      for (let k = -rise + 6; k < peak + 2; k += 5.5) dot(w + 2.4, k, 1.35, '#ffd876', .7);
+      c.beginPath();
+      for (let k = 0; k < 10; k++) {
+        const a = k * Math.PI / 5, r = k % 2 ? 2.1 : 4.7;
+        c.lineTo(x + Math.sin(a) * r, y - Math.cos(a) * r);
+      }
+      silhouette(c, '#ffcf5c', .9);
+      break;
+    case 'frostbite': {
+      // Snow along the crown and a drift on the near end.
+      c.beginPath();
+      c.moveTo(w - 2, -rise + 4);
+      c.quadraticCurveTo(w - 4, -rise - 4, w + 2, -rise - 4);
+      c.quadraticCurveTo(w + 8, -rise - 3, w + 7, -rise + 6);
+      c.lineTo(w + 6.5, peak + 5);
+      c.quadraticCurveTo(w + 5, peak + 9, w + 3, peak + 5);
+      c.quadraticCurveTo(w, peak + 9, w - 3, peak + 4);
+      c.quadraticCurveTo(rail + 3, peak + 8, rail + 1, peak + 3);
+      c.quadraticCurveTo(rail + 1, peak - 5, w - 1, peak - 3);
+      silhouette(c, '#f8fdff', 1.3);
+      seam(c, w + 4.6, -rise + 4, w + 4.4, peak, 1.4, '#b9dcf0');
+      dot(x, y + 3, 3.6, '#e2b27c', 1.1);
+      dot(x, y + 3, 1.5, '#b27a48');
+      break;
+    }
+    case 'hollywood':
+      // A gilded fan on the end panel and scallops along the crown.
+      for (const a of [-1.05, -.52, 0, .52, 1.05]) seam(c, x, y + 5, x + Math.sin(a) * 9, y + 5 - Math.cos(a) * 9, 1.5, '#ffd877');
+      dot(x, y + 5, 2.2, '#ffd877', .9);
+      for (let k = -rise + 6; k < peak + 1; k += 7) dot(w + 3, k, 2.2, '#ffcf5e', .9);
+      seam(c, 6, face + 7.6, w - 5, face + 7.6, 1.5, '#ffcf5e');
+      break;
   }
 }
 
@@ -328,7 +485,7 @@ export function drawDiningSurface(c: Context, palette: ResolvedVenuePalette, tie
   const r = space ? 12 : 8;
   const l = -w / 2, t = -h / 2;
   const trim = tier >= 3 ? '#ffcf5c' : mid;
-  const surface = wood ? '#ffdf9a' : palette.tableTop.laminate;
+  const surface = venue === 'rusty_spur' ? '#e2a566' : venue === 'frostbite' ? '#f3dfc0' : wood ? '#ffdf9a' : palette.tableTop.laminate;
   box(c, l + 2, t + 9, w - 4, h, r, dark, 2);
   box(c, l, t + 5, w, h, r, bevel(c, l, 0, w, 0, dark, trim, rim, trim, dark), 2);
   seam(c, l + 5, -t + 3, -l - 5, -t + 3, 1.4, space ? welt : dark);
@@ -351,7 +508,8 @@ export function drawDiningSurface(c: Context, palette: ResolvedVenuePalette, tie
   };
   top(0, bevel(c, l, t, 0, h, rim, trim, rim, dark), 2.2, ink);
   top(2,
-    bevel(c, 0, t, 0, h, wood ? '#fff0bd' : '#fffefd', surface, surface, wood ? '#edb972' : '#e3dde0'),
+    bevel(c, 0, t, 0, h, venue === 'rusty_spur' ? '#f6c98d' : wood ? '#fff0bd' : '#fffefd', surface, surface,
+      venue === 'rusty_spur' ? '#c07c42' : wood ? '#edb972' : '#e3dde0'),
     1, wood ? '#a34c24' : '#827380');
   if (wood) {
     for (const y of [-.25, 0, .25]) {

@@ -2299,6 +2299,7 @@ canvas {
 .map-settings-actions { flex-wrap:wrap; }
 .coin-art,.equipment-preview { display:inline-block; background: url('/art/props.webp') 0 100% / 400% 400%; }
 .coin-art { width:20px; height:20px; }
+.coin-inline { width:1.35em; height:1.35em; vertical-align:-.32em; }
 .equipment-preview { width:50px; height:50px; flex:none; }
 .upgrade-card-head { gap:6px; }
 .upgrade-card-name { margin-right:auto; }
@@ -2567,7 +2568,8 @@ canvas {
 .gameplay-screen[data-zoomed=true] .game-canvas:active { cursor: grabbing; }
 .gameplay-screen[data-outage=true] .room-camera { filter: grayscale(1); }
 @media (orientation: landscape) and (max-height: 480px) {
-  .room-camera { flex-direction: column; right: max(9px, env(safe-area-inset-right)); bottom: 10px; }
+  /* Beside the counter, where only the plants are. The helper's dock is at the bottom. */
+  .room-camera { flex-direction: column; right: max(9px, env(safe-area-inset-right)); top: 50px; bottom: auto; }
 }
 
 @media (orientation: portrait) {
@@ -2597,8 +2599,11 @@ canvas {
     transform: none;
     margin: 3px 6px;
   }
-  .gameplay-screen .tutorial-toast-card { padding-block: 3px; }
-  .gameplay-screen .tutorial-toast-text { font-size: 13px; line-height: 1.2; }
+  .gameplay-screen .tutorial-toast-card { padding: 2px 4px 2px 11px; gap: 4px; }
+  .gameplay-screen .tutorial-toast-text { font-size: 12.5px; line-height: 1.16; }
+  /* Two short lines cover the sign and nothing that can be tapped. */
+  .tutorial-toast-card[data-guide=false] .dismiss-word { display: none; }
+  .tutorial-toast-card[data-guide=false] .tutorial-toast-dismiss svg { display: block; }
 }
 /* ==========================================================================
    Pause Modal
@@ -2668,6 +2673,7 @@ canvas {
   }
 }
 
+.tutorial-toast-dismiss svg { display: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; }
 .tutorial-toast-card[data-guide=true] {
   background: #fff8df;
   border-radius: 24px;
@@ -2926,4 +2932,29 @@ canvas {
 /* The button that starts the shift is never the small one on its own row. */
 @media (max-width: 480px) and (orientation: portrait) {
   .clipboard-panel .modal-footer .btn-green { flex: 1 1 auto; }
+}
+
+/* Held upright, the status bar is two rows: progress, then combo and controls. */
+@media (orientation: portrait) {
+  .game-hud .hud-group { display: contents; }
+  .gameplay-screen .game-hud { padding: max(5px, env(safe-area-inset-top)) 8px 5px; gap: 4px; justify-content: space-between; }
+  .game-hud::before { content: ''; order: 2; flex: 0 0 100%; height: 0; margin-bottom: -4px; }
+  .game-hud :is(.hud-shift-label, .hud-combo, .hud-controls) { order: 3; }
+  .game-hud :is(.hud-pill, .hud-color-wheel) { min-height: 28px; justify-content: center; }
+  .game-hud .hud-btn { height: 36px; }
+  .game-hud .hud-btn::after { inset: -4px 0; }
+  .hud-shift-label .hud-full { display: none; }
+  .hud-shift-label .hud-compact { display: inline; }
+}
+@media (orientation: portrait) and (max-width: 480px) {
+  .hud-star-module { flex-direction: column; gap: 1px; padding: 1px 5px; border-radius: 9px; }
+  .hud-score-val { min-width: 0; font-size: 12px; line-height: 1; }
+  .hud-star-track { height: 10px; width: 63px; }
+  .hud-star-pip { font-size: 10px; }
+}
+@media (orientation: portrait) and (max-width: 349px) {
+  .gameplay-screen .game-hud { padding-inline: 4px; gap: 3px; }
+  .game-hud .hud-controls button { width: 38px; min-width: 0; }
+  .gameplay-screen .tutorial-toast-text { font-size: 11.5px; }
+  .game-hud .hud-pill, .hud-color-wheel { padding-inline: 3px; }
 }
