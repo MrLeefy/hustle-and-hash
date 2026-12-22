@@ -1,4 +1,6 @@
 import { diningPose, placeAt } from '../../src/renderer/dining';
+import { dispatchAction } from '../../src/engine';
+import { TaskFeedback, plannedStops } from '../../src/renderer/taskFeedback';
 import * as art from '../../src/renderer/art';
 import * as palette from '../../src/renderer/palette';
 import { describe, expect, it, vi } from 'vitest';
@@ -711,6 +713,92 @@ function createFixtureGameState(venueId: VenueId = 'hustle_hash'): GameState {
     pendingEvents: [],
   };
 }
+
+describe('Tap confirmation', () => {
+  const vp = computeViewport(1280, 720, 2);
+
+  it('numbers accepted stops in route order, including a new pickup before the dish bin', () => {
+    const initial = createFixtureGameState();
+    initial.waitress.pos = {x:285, y:551};
+    for (const t of initial.tables.slice(2,4)) {
+      t.cleanState = 'dirty';
+      t.dirtyDishCount = 2;
+    }
+    const first = dispatchAction(initial, {type:'TAP_TABLE', tableId:'table_3'});
+    const drop = dispatchAction(first, {type:'TAP_DISH_BIN'});
+    const extra = dispatchAction(drop, {type:'TAP_TABLE', tableId:'table_4'});
+    const feedback = new TaskFeedback();
+    feedback.confirm(drop, extra);
+    expect(plannedStops(extra).map(s => s.targetId)).toEqual(['table_3','table_4','dish_bin']);
+    const mock = createMockCanvasContext();
+    feedback.draw(mock.ctx, extra, vp, .016);
+    expect(mock.fillTexts).toEqual(['1','2','3']);
+    expect(Math.abs(mock.textPositions[2].x - extra.stations.dishBin.pos.x)).toBeLessThan(8);
+    assertCleanFrame(mock, 0);
+
+    // Once the first pickup finishes, its marker must disappear and all
+    // subsequent stops must move up even without another input event.
+    extra.waitress.currentTask = extra.waitress.queue.shift()!;
+    const next = createMockCanvasContext();
+    feedback.draw(next.ctx, extra, vp, .016);
+    expect(next.fillTexts).toEqual(['1','2']);
+    expect(next.textPositions[0].x).toEqual(mock.textPositions[1].x);
+    expect(next.textPositions[1].x).toEqual(mock.textPositions[2].x);
+    assertCleanFrame(next, 0);
+  });
+
+  it('leaves no light or check on a rejected or ignored tap', () => {
+    const initial = createFixtureGameState();
+    initial.tables[1].wreckedTimer = 8;
+    for (const tableId of ['table_1', 'table_2']) {
+      const next = dispatchAction(initial, {type:'TAP_TABLE', tableId});
+      const feedback = new TaskFeedback();
+      feedback.confirm(initial, next);
+      const mock = createMockCanvasContext();
+      feedback.draw(mock.ctx, next, vp, .016);
+      expect(mock.drawCallCount).toBe(0);
+    }
+  });
+
+  it('keeps checks on screen near a cropped bench and separates neighboring walks', () => {
+    const state = createFixtureGameState();
+    const table = state.tables[2];
+    const bottom = table.pos.y + 30;
+    state.waitress.currentTask = {id:'bus', actionType:'INTERACT_TABLE', targetId:table.id, targetPos:table.servicePos};
+    state.waitress.queue = [0, 1].map(i => ({
+      id:'walk'+i, actionType:'WALK_TO', targetId:'floor', targetPos:{x:300+i, y:300},
+    }));
+    const mock = createMockCanvasContext();
+    new TaskFeedback().draw(mock.ctx, state, {...vp, cssHeight:bottom}, .016);
+    expect(mock.fillTexts).toEqual(['1','2','3']);
+    const [bench, walk, nearby] = mock.textPositions;
+    expect(bench.y).toBeLessThan(bottom - 9);
+    expect(Math.abs(bench.x - table.pos.x)).toBeGreaterThan(70);
+    expect(Math.abs(walk.y - nearby.y)).toBeGreaterThan(18);
+    assertCleanFrame(mock, 0);
+  });
+
+  it('holds first place during an escort or mopping and shows one check per repeat destination', () => {
+    const state = createFixtureGameState();
+    const party = createPartyFixture({state:'WALKING_TO_TABLE', assignedTableId:'table_1'});
+    state.parties.push(party);
+    state.waitress.escortId = party.id;
+    state.waitress.queue = ['a','b'].map(id => ({
+      id, actionType:'PICK_UP_MENU', targetId:'podium', targetPos:state.stations.podium.servicePos,
+    }));
+    const feedback = new TaskFeedback();
+    const mock = createMockCanvasContext();
+    feedback.draw(mock.ctx, state, vp, .016);
+    expect(mock.fillTexts).toEqual(['1','2']);
+    state.waitress.escortId = undefined;
+    state.waitress.moppingSpillId = 'spill';
+    expect(plannedStops(state).map(s => s.targetId)).toEqual(['spill','podium','podium']);
+    state.waitress.moppingSpillId = undefined;
+    const after = createMockCanvasContext();
+    feedback.draw(after.ctx, state, vp, .016);
+    expect(after.fillTexts).toEqual(['1']);
+  });
+});
 
 describe('CanvasRenderer &  Art Modules — Exhaustive Mock-Canvas2D Verification', () => {
   const vp = computeViewport(1280, 720, 2);

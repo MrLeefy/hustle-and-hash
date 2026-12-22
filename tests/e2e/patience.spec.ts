@@ -30,6 +30,32 @@ test('Extreme shows combined protection before committing coins @patience', asyn
   assertZeroRuntimeErrors(telemetry);
 });
 
+test('Portrait Fit shows the live stop number on each tapped booth until service @movement', async ({page}) => {
+  const telemetry = attachTelemetry(page);
+  const state = createInitialState({
+    levelId: 'hustle_hash_1', seed: 1005, upgrades: { ...DEFAULT_VENUE_UPGRADES },
+    decor: { ...DEFAULT_VENUE_DECOR.hustle_hash }, activeBoosts: [], equippedHat: 'none',
+  });
+  state.waitress.pos = {x:1040, y:550};
+  for (const i of [0,3]) Object.assign(state.tables[i], {cleanState:'dirty', dirtyDishCount:2});
+  await openGame(page);
+  await page.evaluate(([key, raw]) => localStorage.setItem(key, raw), [SHIFT_KEY, JSON.stringify({state})]);
+  await page.reload();
+  await page.getByTestId('btn-continue-shift').click();
+  await page.setViewportSize({width:375, height:667});
+  await page.getByTestId('btn-zoom-fit').click();
+  const buttons = page.locator('.fit-booths button');
+  const first = buttons.first(), last = buttons.nth(3);
+  await first.click();
+  await last.click();
+  await expect(first).toHaveAccessibleName('Table 1, Bus, stop 1');
+  await expect(last.locator('.fit-stop')).toHaveText('✓2');
+  await expect(last.locator('.fit-stop')).toHaveText('✓1', {timeout:8000});
+  await expect(first.locator('.fit-stop')).toHaveCount(0);
+  await expect(last.locator('.fit-stop')).toHaveCount(0, {timeout:8000});
+  assertZeroRuntimeErrors(telemetry);
+});
+
 test('A booth tap diverts Dizzy on the way to the bin and keeps both stacks @patience', async ({ page }) => {
   const telemetry = attachTelemetry(page);
   const state = createInitialState({

@@ -441,7 +441,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     assertZeroExternalAudioRequests(telemetry);
   });
 
-  test('T1-09 Multi-step Action Queue without markers & Double-Tap Check+Bus shortcut (empty hands)', async ({ page }) => {
+  test('T1-09 Multi-step Action Queue without tappable markers & Double-Tap Check+Bus shortcut (empty hands)', async ({ page }) => {
     test.setTimeout(45_000);
     const telemetry = attachTelemetry(page);
     await openGame(page, { seed: 1009, clearStorage: true });

@@ -5,6 +5,10 @@ import type { CustomerParty, TableState, WaitressState } from '../types';
 export const FIGURE_SCALE = 1;
 export const HEAD_SIZE = 46;
 
+export function boothFooterY(table: TableState) {
+  return table.pos.y + (table.capacity === 6 ? 80 : table.capacity === 4 ? 69 : 52);
+}
+
 // Measured from the centre of each sprite at HEAD_SIZE, in right-facing
 // torso space. The helmet sits lower than the hair. The head pose and
 // jaw pivot depend on direction alone. Blinks are an eyelid overlay.

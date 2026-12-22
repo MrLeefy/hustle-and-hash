@@ -1,4 +1,5 @@
 import { DizzyMotion } from './dizzyMotion';
+import { TaskFeedback } from './taskFeedback';
 import type { DizzyReaction } from './dizzyFace';
 import { MAX_DPR, WORLD_HEIGHT, WORLD_WIDTH } from '../data';
 import type {
@@ -138,6 +139,7 @@ function applyPowerOutageMonochromePass(
  * strictly capped pooled VFX.
  */
 export class CanvasRenderer implements GameCanvasRenderer {
+  readonly taskFeedback = new TaskFeedback();
   private readonly faceMotion = new DizzyMotion();
   private reaction?: { kind: DizzyReaction; remaining: number };
   private readonly heartChanges = new Map<string, {units:number; start:number}>();
@@ -166,6 +168,7 @@ export class CanvasRenderer implements GameCanvasRenderer {
     resetEffectsPool(this.effects);
     this.tableColorFades.clear();
     this.heartChanges.clear();
+    this.taskFeedback.reset();
     this.reaction = undefined;
     this.faceMotion.reset();
     this.lastTimeMs = null;
@@ -184,6 +187,7 @@ export class CanvasRenderer implements GameCanvasRenderer {
     const sessionKey = `${state.levelId}:${state.seed}`;
     if (this.lastSessionKey !== null && this.lastSessionKey !== sessionKey) {
       this.tableColorFades.clear();
+      this.taskFeedback.reset();
       this.faceMotion.reset();
       this.reaction = undefined;
     }
@@ -447,6 +451,7 @@ export class CanvasRenderer implements GameCanvasRenderer {
         );
         drawHeartMeters(ctx, state, timeSec, this.heartChanges);
         drawSpeechBubbles(ctx, state, timeSec);
+        this.taskFeedback.draw(ctx, state, vp, dtSec);
 
         // Pass 7: Pooled Juice VFX (Shockwaves, Particles, Flying Coins, Popups, Banners)
         drawEffectsPool(ctx, this.effects, timeSec);

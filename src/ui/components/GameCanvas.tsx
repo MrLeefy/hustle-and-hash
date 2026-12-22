@@ -317,6 +317,7 @@ export function GameCanvas({
       const current = stateRef.current;
       if (!current) return;
       const next = dispatchAction(current, action);
+      rendererRef.current?.taskFeedback.confirm(current, next);
       const consumed = consumeEvents(next);
       stateRef.current = consumed.state;
       processSimulationEvents(consumed.events, consumed.state);

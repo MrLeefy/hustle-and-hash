@@ -1,7 +1,7 @@
 import { createLayerCanvas, onLayerReset } from './canvasLayers';
 import { evaluateSeatingPreview } from '../engine/customers';
 import { checkSpecial } from '../engine/scoring';
-import { boothPrompts, matchBadgeY, lineMember, lineOffset, lineWidth, seatAnchor } from './figureLayout';
+import { boothFooterY, boothPrompts, matchBadgeY, lineMember, lineOffset, lineWidth, seatAnchor } from './figureLayout';
 import { artwork, sprite } from './art';
 import {
   HUD_SAFE_TOP_Y,
@@ -1601,8 +1601,7 @@ export function drawHeartMeters(
         if (table) {
           anchorX = safeNum(table.pos.x);
           // Keep the shared hearts below the shoes in the front row.
-          const belowBench = table.capacity === 6 ? 80 : table.capacity === 4 ? 69 : 52;
-          anchorY = Math.min(WORLD_HEIGHT - 14, safeNum(table.pos.y) + belowBench);
+          anchorY = Math.min(WORLD_HEIGHT - 14, safeNum(boothFooterY(table)));
         }
       }
 
