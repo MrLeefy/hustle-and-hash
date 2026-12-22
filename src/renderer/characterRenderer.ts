@@ -5,7 +5,8 @@ import { computeMoodTier } from '../engine/customers';
 import { samplePath, SIT_SECONDS } from '../engine/guestWalk';
 import { FIGURE_SCALE, HEAD_SIZE, lineMember, seatAnchor } from './figureLayout';
 import { costume, drawTorso } from './costumes';
-import { chefArm, chefChop, chefGrip, drawNeck, guestFigure, guestShadow, dizzyFigure } from './figures';
+import { benchReach } from './boothArt';
+import { chefArm, chefChop, chefGrip, drawNeck, guestFigure, guestShadow, dizzyFigure, isBroad } from './figures';
 import { artwork, drawDizzyHead, sprite, glint, guestPortrait } from './art';
 import {
   FLAMING_EYES_HEART_THRESHOLD,
@@ -50,6 +51,8 @@ import {
 export interface PartyRenderOptions {
   destination?: TableState;
   mealHands?: Array<{ motion: DiningPose; paint: () => void } | undefined>;
+  /** Paints the bench in front of a seated guest, from the shoulders down. */
+  seatBack?: (side: number, shoulder: number) => void;
   walker?: WalkingMember;
   showColorBadges: boolean;
   monochrome?: boolean;
@@ -1392,8 +1395,10 @@ export function drawChef(
   kitchen: KitchenState,
   venueId: VenueId,
   timeSec: number,
+  left = 392,
+  right = 888,
 ): void {
-  const cx = clamp(safeNum(kitchen.chefPos.x, 640), 415, 865);
+  const cx = clamp(safeNum(kitchen.chefPos.x, 640), left + 23, right - 23);
   const cy = safeNum(kitchen.chefPos.y, 122);
   const neckerchiefColor =
     venueId === 'lagoon_luau'
@@ -1406,14 +1411,14 @@ export function drawChef(
   try {
     // Clip strictly inside open Kitchen Pass window (y: 101..158) so Chef Bram NEVER overlaps marquee sign (y: 68..98)!
     ctx.beginPath();
-    ctx.rect(392, 101, 496, 57);
+    ctx.rect(left, 101, right - left, 57);
     ctx.clip();
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
 
     // Mounted Order Slingshot Y-bracket visible beside Chef Bram whenever slingshotActive
     if (kitchen.slingshotActive) {
-      const bx = clamp(cx + 38, 430, 860);
+      const bx = clamp(cx + 38, left + 38, right - 28);
       const by = cy + 16;
       ctx.strokeStyle = INK_PRIMARY;
       ctx.lineWidth = 5.4;
@@ -2681,6 +2686,14 @@ export function drawSeatedPartyMembers(
       try {
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
+        if (isBroad(guest, index) && guest.state !== 'READY_TO_ORDER') {
+          // Keep a wide sleeve inside the seat back, unless the guest is waving.
+          const back = table.pos.x - dir * benchReach(table);
+          ctx.beginPath();
+          ctx.rect(shoulderX - 90, seatY - 150, 180, 132);
+          ctx.rect(Math.min(back, back + dir * 180), seatY - 18, 180, 90);
+          ctx.clip();
+        }
         ctx.translate(shoulderX, seatY + 47 * FIGURE_SCALE);
         ctx.scale(dir * FIGURE_SCALE, FIGURE_SCALE);
         const motion = diningPose(table, party, index);
@@ -2699,6 +2712,7 @@ export function drawSeatedPartyMembers(
         }
         if (angry) drawSteamWisps(ctx, -17, -90, timeSec * 1000, 2, 1.1);
       } finally { ctx.restore(); }
+      opts.seatBack?.(Math.sign(x), y - 18);
       if (opts.showColorBadges) {
         const backRow = offset.y < 0;
         drawColorblindBadge(ctx, shoulderX - dir * (backRow ? 24 : 17), seatY + (backRow ? -22 : 4), color, 5.7,

@@ -1,14 +1,7 @@
 import { platePose } from './platePose';
 import { evaluateSeatingPreview } from '../engine/customers';
 import { boothPrompts, matchBadgeY, lineOffset, lineWidth } from './figureLayout';
-import {
-  HUD_SAFE_TOP_Y,
-  MIN_HITBOX_SIZE,
-  SPILL_HITBOX_RADIUS,
-  STATION_HITBOX_SIZES,
-  WORLD_HEIGHT,
-  WORLD_WIDTH,
-} from '../data';
+import { MIN_HITBOX_SIZE, SPILL_HITBOX_RADIUS, STATION_HITBOX_SIZES } from '../data';
 import type {
   BombableStationId,
   CanvasRectLike,
@@ -22,7 +15,7 @@ import type {
   Vec2,
   ViewportTransform,
 } from '../types';
-import { worldRectToClient } from './viewport';
+import { WORLD_BOUNDS, worldRectToClient, type RoomBounds } from './viewport';
 
 /**
  * Single-Source-of-Truth (SSOT) world-space hit entry consumed identically by
@@ -56,20 +49,21 @@ function safeAsc(a: number, b: number): number {
 }
 
 function makeSafeCenteredRect(
+  { left, right, top, bottom }: RoomBounds,
   cx: number,
   cy: number,
   width: number,
   height: number,
 ): Rect {
-  const safeCx = Number.isFinite(cx) ? cx : WORLD_WIDTH / 2;
-  const safeCy = Number.isFinite(cy) ? cy : WORLD_HEIGHT / 2;
-  const maxHeight = WORLD_HEIGHT - HUD_SAFE_TOP_Y;
+  const safeCx = Number.isFinite(cx) ? cx : (left + right) / 2;
+  const safeCy = Number.isFinite(cy) ? cy : bottom / 2;
+  const maxHeight = bottom - top;
   const rawW = Number.isFinite(width) ? width : MIN_HITBOX_SIZE;
   const rawH = Number.isFinite(height) ? height : MIN_HITBOX_SIZE;
-  const w = Math.min(WORLD_WIDTH, Math.max(MIN_HITBOX_SIZE, rawW));
+  const w = Math.min(right - left, Math.max(MIN_HITBOX_SIZE, rawW));
   const h = Math.min(maxHeight, Math.max(MIN_HITBOX_SIZE, rawH));
-  const x = Math.max(0, Math.min(WORLD_WIDTH - w, safeCx - w / 2));
-  const y = Math.max(HUD_SAFE_TOP_Y, Math.min(WORLD_HEIGHT - h, safeCy - h / 2));
+  const x = Math.max(left, Math.min(right - w, safeCx - w / 2));
+  const y = Math.max(top, Math.min(bottom - h, safeCy - h / 2));
   return { x, y, width: w, height: h };
 }
 
@@ -93,7 +87,8 @@ function isStationDisabled(
  * Emits all currently active interactive targets in strict priority order (1 -> 14).
  * Every emitted entry is guaranteed width >= 56, height >= 56, and within [0..1280] x [68..720].
  */
-export function getWorldInteractiveEntries(state: GameState): WorldHitEntry[] {
+export function getWorldInteractiveEntries(state: GameState, bounds = WORLD_BOUNDS): WorldHitEntry[] {
+  const centered = makeSafeCenteredRect.bind(null, bounds);
   const entries: WorldHitEntry[] = [];
 
   // 1. VIP Boss Attacks (highest progress = closest to impact first)
@@ -101,7 +96,7 @@ export function getWorldInteractiveEntries(state: GameState): WorldHitEntry[] {
     safeDesc(a.progress, b.progress),
   );
   for (const atk of bossAttacks) {
-    const rect = makeSafeCenteredRect(atk.pos.x, atk.pos.y, 108, 108);
+    const rect = centered(atk.pos.x, atk.pos.y, 108, 108);
     entries.push({
       id: atk.id,
       kind: 'boss_attack',
@@ -120,7 +115,7 @@ export function getWorldInteractiveEntries(state: GameState): WorldHitEntry[] {
     .filter((p) => p.tapsRemaining > 0)
     .sort((a, b) => safeDesc(a.pos.y, b.pos.y));
   for (const pap of paparazzi) {
-    const rect = makeSafeCenteredRect(pap.pos.x, pap.pos.y, 64, 68);
+    const rect = centered(pap.pos.x, pap.pos.y, 64, 68);
     entries.push({
       id: pap.id,
       kind: 'paparazzi',
@@ -139,7 +134,7 @@ export function getWorldInteractiveEntries(state: GameState): WorldHitEntry[] {
     .filter((p) => p.state === 'JINX_ESCAPING')
     .sort((a, b) => safeDesc(a.escapeProgress, b.escapeProgress));
   for (const party of escaping) {
-    const rect = makeSafeCenteredRect(party.pos.x, party.pos.y, 112, 112);
+    const rect = centered(party.pos.x, party.pos.y, 112, 112);
     entries.push({
       id: party.id,
       kind: 'jinx_escaping',
@@ -157,7 +152,7 @@ export function getWorldInteractiveEntries(state: GameState): WorldHitEntry[] {
     .filter((rw) => rw.shieldedBy === 'none')
     .sort((a, b) => safeAsc(a.timeRemaining, b.timeRemaining));
   for (const rw of unshieldedRockets) {
-    const rect = makeSafeCenteredRect(rw.pos.x, rw.pos.y, 64, 64);
+    const rect = centered(rw.pos.x, rw.pos.y, 64, 64);
     entries.push({
       id: rw.id,
       kind: 'rocket_warning',
@@ -184,7 +179,7 @@ export function getWorldInteractiveEntries(state: GameState): WorldHitEntry[] {
         ? spill.radius
         : SPILL_HITBOX_RADIUS) * 2,
     );
-    const rect = makeSafeCenteredRect(spill.pos.x, spill.pos.y, diameter, diameter);
+    const rect = centered(spill.pos.x, spill.pos.y, diameter, diameter);
     entries.push({
       id: spill.id,
       kind: 'spill',
@@ -215,7 +210,7 @@ export function getWorldInteractiveEntries(state: GameState): WorldHitEntry[] {
       return true;
     });
   for (const slot of activePassSlots) {
-    const rect = makeSafeCenteredRect(
+    const rect = centered(
       slot.pos.x,
       slot.pos.y,
       STATION_HITBOX_SIZES.passSlot.width,
@@ -239,7 +234,7 @@ export function getWorldInteractiveEntries(state: GameState): WorldHitEntry[] {
 
   // 7. Chrome Order Wheel
   {
-    const rect = makeSafeCenteredRect(
+    const rect = centered(
       state.kitchen.orderWheelPos.x,
       state.kitchen.orderWheelPos.y,
       STATION_HITBOX_SIZES.orderWheel.width,
@@ -259,7 +254,7 @@ export function getWorldInteractiveEntries(state: GameState): WorldHitEntry[] {
   // 8. Coffee Station (always present; stays hittable when bombed for rejection feedback)
   {
     const coffee = state.stations.coffee;
-    const rect = makeSafeCenteredRect(
+    const rect = centered(
       coffee.pos.x,
       coffee.pos.y,
       STATION_HITBOX_SIZES.coffeeStation.width,
@@ -282,7 +277,7 @@ export function getWorldInteractiveEntries(state: GameState): WorldHitEntry[] {
   // 9. Host Podium (always present at tier 0+)
   {
     const podium = state.stations.podium;
-    const rect = makeSafeCenteredRect(
+    const rect = centered(
       podium.pos.x,
       podium.pos.y,
       STATION_HITBOX_SIZES.podium.width,
@@ -306,7 +301,7 @@ export function getWorldInteractiveEntries(state: GameState): WorldHitEntry[] {
   if (state.stations.jukebox.unlocked) {
     const jukebox = state.stations.jukebox;
     const disabled = isStationDisabled(state, 'jukebox', jukebox.disabledTimer);
-    const rect = makeSafeCenteredRect(
+    const rect = centered(
       jukebox.pos.x,
       jukebox.pos.y,
       STATION_HITBOX_SIZES.jukebox.width,
@@ -330,7 +325,7 @@ export function getWorldInteractiveEntries(state: GameState): WorldHitEntry[] {
   // 11. Snack Counter (Venue 2+ when unlocked)
   if (state.stations.snack.unlocked) {
     const snack = state.stations.snack;
-    const rect = makeSafeCenteredRect(
+    const rect = centered(
       snack.pos.x,
       snack.pos.y,
       STATION_HITBOX_SIZES.snackStation.width,
@@ -354,7 +349,7 @@ export function getWorldInteractiveEntries(state: GameState): WorldHitEntry[] {
   // 12. Dish Bin (always present)
   {
     const dishBin = state.stations.dishBin;
-    const rect = makeSafeCenteredRect(
+    const rect = centered(
       dishBin.pos.x,
       dishBin.pos.y,
       STATION_HITBOX_SIZES.dishBin.width,
@@ -384,7 +379,7 @@ export function getWorldInteractiveEntries(state: GameState): WorldHitEntry[] {
       ),
     );
   for (const party of waitingParties) {
-    const rect = makeSafeCenteredRect(
+    const rect = centered(
       party.pos.x,
       party.pos.y,
       STATION_HITBOX_SIZES.queueSlot.width,
@@ -418,7 +413,7 @@ export function getWorldInteractiveEntries(state: GameState): WorldHitEntry[] {
     safeAsc(a.tableNumber, b.tableNumber),
   );
   for (const table of tables) {
-    const rect = makeSafeCenteredRect(
+    const rect = centered(
       table.pos.x,
       table.pos.y,
       table.size.width,
@@ -495,14 +490,15 @@ export function hitTestWorld(
   worldX: number,
   worldY: number,
   tapScale?: number,
+  bounds = WORLD_BOUNDS,
 ): HitTarget | null {
   if (
     !Number.isFinite(worldX) ||
     !Number.isFinite(worldY) ||
-    worldX < 0 ||
-    worldX > WORLD_WIDTH ||
+    worldX < bounds.left ||
+    worldX > bounds.right ||
     worldY < 0 ||
-    worldY > WORLD_HEIGHT
+    worldY > bounds.bottom
   ) {
     return null;
   }
@@ -522,7 +518,7 @@ export function hitTestWorld(
       }
     }
   }
-  const entries = getWorldInteractiveEntries(state);
+  const entries = getWorldInteractiveEntries(state, bounds);
   for (const entry of entries) {
     const r = entry.rect;
     if (tapScale && entry.kind === 'waiting_party' && Math.abs(worldY - entry.worldPos.y - lineOffset(entry.slotIndex)) > 47) continue;
@@ -608,7 +604,7 @@ export function getInteractiveBounds(
   canvasRect: CanvasRectLike,
   vp: ViewportTransform,
 ): InteractiveBound[] {
-  const entries = getWorldInteractiveEntries(state);
+  const entries = getWorldInteractiveEntries(state, vp.stage);
   return entries.map((entry) => {
     const clientRect = worldRectToClient(entry.rect, canvasRect, vp);
     return {

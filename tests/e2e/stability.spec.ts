@@ -137,14 +137,12 @@ test('Rotate during a guest drag and ignore a stale release over a booth @stabil
   await canvas.dispatchEvent('pointerdown', { ...touch, clientX: guest.cx, clientY: guest.cy });
   await canvas.dispatchEvent('pointermove', { ...touch, clientX: guest.cx + 60, clientY: guest.cy });
   await page.setViewportSize({ width: 375, height: 667 });
-  await expect(page.getByTestId('btn-view-line')).toBeVisible();
+  await expect(page.locator('[data-testid^="btn-zoom-"]')).toHaveCount(0);
   const table = await waitForEntityBound(page, 'table', 'table_1');
   await canvas.dispatchEvent('pointerup', { ...touch, clientX: table.cx, clientY: table.cy });
   const next = await getSnapshot(page);
   expect(next.tables[0].occupiedByPartyId).toBeNull();
   expect(next.selectedPartyId).toBeNull();
-  await page.getByTestId('btn-view-tables').click();
-  await expect(page.getByTestId('btn-zoom-fit')).toBeVisible();
   assertZeroRuntimeErrors(errors);
 });
 

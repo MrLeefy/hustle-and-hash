@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test';
 import {
-  buyAndEquipHat, getSnapshot, readPersistedSave, launchLevel, ALL_VENUES_PATCH, assertZeroRuntimeErrors, attachTelemetry, goToVenueMap,
+  buyAndEquipHat, clickTable, tapSeatParty, getSnapshot, readPersistedSave, launchLevel, ALL_VENUES_PATCH, assertZeroRuntimeErrors, attachTelemetry, goToVenueMap,
   isSeatReadyInLine, seedProfile, startShift, waitForSnapshot,
 } from './helpers/dinerDriver';
 
-test('Portrait Fit seats and takes an individual order, then resumes Extreme on the map @extreme', async ({page}) => {
+test('Upright phone seats and takes an individual order, then resumes Extreme on the map @extreme', async ({page}) => {
   const telemetry = attachTelemetry(page);
   await seedProfile(page, ALL_VENUES_PATCH, {seed:1005});
   await goToVenueMap(page);
@@ -17,15 +17,12 @@ test('Portrait Fit seats and takes an individual order, then resumes Extreme on 
   await startShift(page);
   await expect(page.getByTestId('hud-shift-label')).toHaveAttribute('data-mode','Hard');
   await page.setViewportSize({width:394,height:854});
-  await page.getByTestId('btn-zoom-fit').click();
   const s = await waitForSnapshot(page,s => s.waitingParties.some(isSeatReadyInLine),10000);
   const party = s.waitingParties.find(isSeatReadyInLine)!;
   expect(party.members?.map(m=>m.archetype)).toEqual(['poppy','marlowe']);
-  await page.locator('.fit-line button').first().click();
-  const booth = page.locator('.fit-booths button').first();
-  await booth.click();
-  await expect(booth).toContainText('Order', {timeout:14000});
-  await booth.click();
+  await tapSeatParty(page, party.id, 'table_1');
+  await waitForSnapshot(page,s=>s.tables[0].partyState==='READY_TO_ORDER',14000);
+  await clickTable(page,'table_1');
   const order = await waitForSnapshot(page,s=>s.tables[0].partyState==='WAITING_FOR_FOOD',6000);
   expect(new Set(order.tables[0].members?.map(m => m.dishId)).size).toBe(2);
   await page.getByTestId('btn-pause').click();

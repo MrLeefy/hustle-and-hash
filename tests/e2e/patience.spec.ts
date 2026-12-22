@@ -3,7 +3,7 @@ import { DEFAULT_VENUE_DECOR, DEFAULT_VENUE_UPGRADES } from '../../src/data';
 import { createInitialState } from '../../src/engine';
 import { SHIFT_KEY } from '../../src/storage/shiftCheckpoint';
 import {
-  ALL_VENUES_PATCH, assertZeroRuntimeErrors, attachTelemetry, clickStation, clickTable, goToVenueMap,
+  ALL_VENUES_PATCH, assertZeroRuntimeErrors, attachTelemetry, clickStation, clickTable, getSnapshot, goToVenueMap,
   openGame, readPersistedSave, seedProfile, waitForSnapshot,
 } from './helpers/dinerDriver';
 
@@ -30,7 +30,7 @@ test('Extreme shows combined protection before committing coins @patience', asyn
   assertZeroRuntimeErrors(telemetry);
 });
 
-test('Portrait Fit shows the live stop number on each tapped booth until service @movement', async ({page}) => {
+test('Booths tapped on an upright phone are served in order @movement', async ({page}) => {
   const telemetry = attachTelemetry(page);
   const state = createInitialState({
     levelId: 'hustle_hash_1', seed: 1005, upgrades: { ...DEFAULT_VENUE_UPGRADES },
@@ -43,17 +43,14 @@ test('Portrait Fit shows the live stop number on each tapped booth until service
   await page.reload();
   await page.getByTestId('btn-continue-shift').click();
   await page.setViewportSize({width:375, height:667});
-  await page.getByTestId('btn-zoom-fit').click();
-  const buttons = page.locator('.fit-booths button');
-  const first = buttons.first(), last = buttons.nth(3);
-  await first.click();
-  await last.click();
-  await expect(first).toHaveAccessibleName('Table 1, Bus, stop 1');
-  await expect(last.locator('.fit-stop')).toHaveText('2');
-  await expect(last.locator('.fit-stop')).toHaveCSS('border-radius', '50%');
-  await expect(last.locator('.fit-stop')).toHaveText('1', {timeout:8000});
-  await expect(first.locator('.fit-stop')).toHaveCount(0);
-  await expect(last.locator('.fit-stop')).toHaveCount(0, {timeout:8000});
+  await clickTable(page, 'table_1');
+  await clickTable(page, 'table_4');
+  const planned = await getSnapshot(page);
+  expect(planned.waitress.currentTask?.targetId).toBe('table_1');
+  expect(planned.waitress.queue.map(task => task.targetId)).toEqual(['table_4']);
+  const halfway = await waitForSnapshot(page, s => s.tables[0].dirtyDishCount === 0, 8000);
+  expect(halfway.tables[3].dirtyDishCount).toBe(2);
+  await waitForSnapshot(page, s => s.tables[3].dirtyDishCount === 0, 8000);
   assertZeroRuntimeErrors(telemetry);
 });
 

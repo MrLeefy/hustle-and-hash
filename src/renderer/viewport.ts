@@ -1,5 +1,5 @@
-import { MAX_DPR, WORLD_HEIGHT, WORLD_WIDTH } from '../data';
-import type { CanvasRectLike, Rect, Vec2, ViewportTransform } from '../types';
+import { HUD_SAFE_TOP_Y, MAX_DPR, WORLD_HEIGHT, WORLD_WIDTH } from '../data';
+import type { CanvasRectLike, Rect, RoomStage, Vec2, ViewportTransform } from '../types';
 
 /**
  * Pure, zero-DOM-global viewport projection between the canonical 1280x720
@@ -13,6 +13,10 @@ const MIN_VALID_CSS_DIM = 1e-2;
 const MAX_VALID_CSS_DIM = 1e7;
 const MIN_VALID_SCALE = 1e-6;
 const MAX_BACKING_STORE_DIM = 32768;
+
+/** The part of the room that can hold a touch target or a caption. */
+export type RoomBounds = Pick<RoomStage, 'left' | 'right' | 'top' | 'bottom'> & Partial<Pick<RoomStage, 'headLift'>>;
+export const WORLD_BOUNDS: RoomBounds = { left: 0, right: WORLD_WIDTH, top: HUD_SAFE_TOP_Y, bottom: WORLD_HEIGHT };
 
 function sanitizeScale(scale: number): number {
   return Number.isFinite(scale) && scale >= MIN_VALID_SCALE ? scale : 1;
@@ -193,6 +197,9 @@ export function getBackingStoreSize(vp: ViewportTransform): {
  * is valid only on axes where the zoomed room exceeds the screen.
  */
 export function isValidViewport(vp: ViewportTransform): boolean {
+  const right = vp.stage?.right ?? WORLD_WIDTH;
+  const bottom = vp.stage?.bottom ?? WORLD_HEIGHT;
+  const rounding = vp.stage ? .01 : 0;
   return (
     Number.isFinite(vp.cssWidth) &&
     vp.cssWidth >= MIN_VALID_CSS_DIM &&
@@ -206,8 +213,8 @@ export function isValidViewport(vp: ViewportTransform): boolean {
     Number.isFinite(vp.scale) &&
     vp.scale >= MIN_VALID_SCALE &&
     Number.isFinite(vp.offsetX) &&
-    vp.offsetX >= Math.min(0, vp.cssWidth - WORLD_WIDTH * vp.scale) &&
+    vp.offsetX >= Math.min(0, vp.cssWidth - right * vp.scale) - rounding &&
     Number.isFinite(vp.offsetY) &&
-    vp.offsetY >= Math.min(0, vp.cssHeight - WORLD_HEIGHT * vp.scale)
+    vp.offsetY >= Math.min(0, vp.cssHeight - bottom * vp.scale) - rounding
   );
 }

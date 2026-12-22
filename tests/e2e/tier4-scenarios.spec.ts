@@ -518,8 +518,8 @@ test.describe('Tier 4 — Real-World Application Scenarios (@tier4)', () => {
     await startShift(page);
     await assertZeroOverflow(page);
 
-    // 2. Portrait rotate banner MUST stay hidden in landscape (aspect 2.16 >= 0.85)
-    await expect(page.getByTestId('portrait-rotate-banner')).toBeHidden();
+    // 2. The wide room keeps its zoom control in landscape (aspect 2.16 >= 0.85)
+    await expect(page.getByTestId('btn-zoom-in')).toBeVisible();
 
     // 3. Verify HUD controls fit top strip without sibling pairwise overlap (skipping ancestor/descendant DOM pairs)
     const hudCheck = await page.evaluate(() => {

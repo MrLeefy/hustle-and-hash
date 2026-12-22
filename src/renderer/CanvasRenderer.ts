@@ -55,7 +55,7 @@ import {
   resolveVenuePalette,
   type SeatVisualToken,
 } from './palette';
-import { getBackingStoreSize, isValidViewport } from './viewport';
+import { WORLD_BOUNDS, getBackingStoreSize, isValidViewport } from './viewport';
 
 interface SeatFadeState {
   from: SeatColor | null;
@@ -264,6 +264,12 @@ export class CanvasRenderer implements GameCanvasRenderer {
     this.lastTimeMs = safeTimeMs;
     const timeSec = safeTimeMs / 1000;
 
+    if (Boolean(vp.stage) !== (this.effects.bounds !== WORLD_BOUNDS)) {
+      // The phone was turned. Popups still in the air belong to the other floor plan.
+      resetEffectsPool(this.effects);
+      this.taskFeedback.reset();
+    }
+    this.effects.bounds = vp.stage ?? WORLD_BOUNDS;
     // Step local visual-only caches (never mutating GameState)
     stepEffectsPool(this.effects, dtSec);
     if (this.reaction) {
@@ -294,14 +300,20 @@ export class CanvasRenderer implements GameCanvasRenderer {
         const x = effectiveDpr * vp.offsetX;
         const y = effectiveDpr * vp.offsetY;
         const scale = effectiveDpr * vp.scale;
-        if (x > 0 || y > 0 || x + WORLD_WIDTH * scale < backing.width || y + WORLD_HEIGHT * scale < backing.height) {
-          extendRoom(ctx, state.venueId, x, y, scale * WORLD_WIDTH, scale * WORLD_HEIGHT, backing.width, backing.height,
-            hasPatternFloor(state) ? palette : undefined);
+        const { stage } = vp;
+        if (stage) {
+          ctx.beginPath();
+          ctx.rect(0, 0, backing.width, backing.height);
+        } else {
+          if (x > 0 || y > 0 || x + WORLD_WIDTH * scale < backing.width || y + WORLD_HEIGHT * scale < backing.height) {
+            extendRoom(ctx, state.venueId, x, y, scale * WORLD_WIDTH, scale * WORLD_HEIGHT, backing.width, backing.height,
+              hasPatternFloor(state) ? palette : undefined);
+          }
+          ctx.beginPath();
+          ctx.rect(Math.floor(x), Math.floor(y),
+            Math.ceil(x + scale * WORLD_WIDTH) - Math.floor(x),
+            Math.ceil(y + scale * WORLD_HEIGHT) - Math.floor(y));
         }
-        ctx.beginPath();
-        ctx.rect(Math.floor(x), Math.floor(y),
-          Math.ceil(x + scale * WORLD_WIDTH) - Math.floor(x),
-          Math.ceil(y + scale * WORLD_HEIGHT) - Math.floor(y));
         ctx.clip();
         ctx.setTransform(scale, 0, 0, scale, x, y);
 
@@ -316,6 +328,7 @@ export class CanvasRenderer implements GameCanvasRenderer {
           safeTimeMs,
           this.effects.bellPulseTimer,
           !signCovered,
+          stage,
         );
 
         // Pass 3: Floor Hazards (Spills strictly below feet/booths)
@@ -464,8 +477,8 @@ export class CanvasRenderer implements GameCanvasRenderer {
           timeSec,
           showColorBadges,
         );
-        drawHeartMeters(ctx, state, timeSec, this.heartChanges);
-        drawSpeechBubbles(ctx, state, timeSec);
+        drawHeartMeters(ctx, state, timeSec, this.heartChanges, stage);
+        drawSpeechBubbles(ctx, state, timeSec, stage);
         this.taskFeedback.draw(ctx, state, vp, dtSec);
 
         // Pass 7: Pooled Juice VFX (Shockwaves, Particles, Flying Coins, Popups, Banners)
@@ -473,7 +486,7 @@ export class CanvasRenderer implements GameCanvasRenderer {
 
         // Pass 8a: Atmospheric Shift 14 power-outage lantern vignette (pre-desaturation)
         if (powerOutage) {
-          drawPowerOutageVignette(ctx, state.waitress.pos);
+          drawPowerOutageVignette(ctx, state.waitress.pos, stage);
         }
       } finally {
         ctx.restore();

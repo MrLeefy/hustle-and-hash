@@ -414,6 +414,22 @@ export interface ViewportTransform {
   scale: number;
   offsetX: number;
   offsetY: number;
+  /** Set when an upright phone shows the whole room rearranged on one screen. */
+  stage?: RoomStage;
+}
+
+/** The visible part of a rearranged room, and the fixtures the painting normally places. */
+export interface RoomStage {
+  readonly left: number;
+  readonly right: number;
+  readonly top: number;
+  readonly bottom: number;
+  readonly door: Readonly<Vec2>;
+  readonly dock: Readonly<Vec2>;
+  readonly carpet: { readonly x: number; readonly bottom: number };
+  readonly queue: readonly Readonly<Vec2>[];
+  /** Extra room beside the first group in line, for the host stand. */
+  readonly headLift: number;
 }
 
 /** Structural subset of browser DOMRect so headless Vitest tests need no DOM globals. */

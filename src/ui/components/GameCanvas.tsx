@@ -1,16 +1,13 @@
-import { PortraitBooths, PortraitLine, waitingParties } from './PortraitOverview';
 import { UpdateNotice } from './UpdateNotice';
 import type { ShiftRun } from '../../storage/shiftCheckpoint';
-import { LINE_TOP, useRoomCamera } from '../helpers/useRoomCamera';
+import { useRoomCamera } from '../helpers/useRoomCamera';
 import { stridePhase } from '../../renderer/figureLayout';
 import { MAX_ZOOM } from '../../renderer/camera';
+import { portraitRoom, type PortraitRoom, type Trail } from '../../renderer/portraitRoom';
+import { WORLD_BOUNDS } from '../../renderer/viewport';
 import { invalidateCanvasLayers } from '../../renderer/canvasLayers';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  MAX_FRAME_DT,
-  WORLD_HEIGHT,
-  WORLD_WIDTH,
-} from '../../data';
+import { MAX_FRAME_DT } from '../../data';
 import {
   consumeEvents,
   dispatchAction,
@@ -112,8 +109,6 @@ function checkIsPortraitNarrow(): boolean {
   return window.innerWidth < window.innerHeight;
 }
 
-const CAMERA_TIP_KEY = 'hustle_hash_camera_tip_dismissed';
-
 export function GameCanvas({
   shiftInstanceId,
   levelId,
@@ -148,10 +143,6 @@ export function GameCanvas({
   const guideTarget = useRef<string | undefined>(undefined);
   guideTarget.current = guide?.highlightTargetId;
   const [isPortraitNarrow, setIsPortraitNarrow] = useState<boolean>(checkIsPortraitNarrow);
-  const [rotateBannerDismissed, setRotateBannerDismissed] = useState(() => {
-    try { return localStorage.getItem(CAMERA_TIP_KEY) === '1'; }
-    catch { return false; }
-  });
 
   const colorblindRef = useRef<boolean>(save.settings.colorblindPatterns);
   colorblindRef.current = save.settings.colorblindPatterns;
@@ -171,11 +162,28 @@ export function GameCanvas({
   const dragPreviewRef = useRef<DragPreviewState | null>(null);
   const hoveredTargetRef = useRef<HitTarget | null>(null);
   const playable = hudState.status === 'active' || hudState.status === 'last_call';
-  const waiting = isPortraitNarrow ? waitingParties(hudState).length : 0;
   const deepBooths = run.initial.state.tables.some(t => t.capacity === 6 && t.pos.y > 500);
   const { zoom, controls: camera } = useRoomCamera(
     canvasRef, playable, isPortraitNarrow, dragRef, hoveredTargetRef, deepBooths, run.initial.views,
   );
+  // Held upright, the phone shows the whole room rearranged to fit. The shift
+  // itself never changes: only what is drawn and what is under each tap.
+  const uprightRef = useRef<{ key: string; room: PortraitRoom } | null>(null);
+  const trailRef = useRef<Trail>({});
+  const project = useCallback((vp: ViewportTransform) => {
+    const state = stateRef.current;
+    if (!state || !checkIsPortraitNarrow()) {
+      uprightRef.current = null;
+      trailRef.current = {};
+      return camera.project(vp);
+    }
+    const key = [vp.cssWidth, vp.cssHeight, vp.dpr, state.venueId, state.tables.length, state.stations.snack.unlocked].join();
+    if (uprightRef.current?.key !== key) {
+      uprightRef.current = { key, room: portraitRoom(state, vp, trailRef.current) };
+    }
+    return uprightRef.current.room.viewport;
+  }, [camera]);
+  const shown = useCallback((state: GameState) => uprightRef.current?.room.project(state) ?? state, []);
   const doubleTapRef = useRef<DoubleTapTracker | null>(null);
   const renderTimeMsRef = useRef(run.initial.state.elapsedSec * 1000);
   const nextCheckpointAt = useRef(0);
@@ -299,7 +307,7 @@ export function GameCanvas({
   const processSimulationEvents = useCallback(
     (events: readonly GameEvent[], state: GameState) => {
       if (events.length > 0) {
-        rendererRef.current?.pushEvents(events);
+        rendererRef.current?.pushEvents(uprightRef.current?.room.events(events) ?? events);
         audio.handleGameEvents(events);
       }
       const newToasts = extractTutorialToastsFromEvents(events, state, seenTutorialsRef.current);
@@ -318,7 +326,7 @@ export function GameCanvas({
       const current = stateRef.current;
       if (!current) return;
       const next = dispatchAction(current, action);
-      rendererRef.current?.taskFeedback.confirm(current, next);
+      rendererRef.current?.taskFeedback.confirm(current, shown(next));
       const consumed = consumeEvents(next);
       stateRef.current = consumed.state;
       processSimulationEvents(consumed.events, consumed.state);
@@ -327,12 +335,14 @@ export function GameCanvas({
       syncBgmPhase(consumed.state);
       setHudState(consumed.state);
     },
-    [audio, notifyIfShiftEnded, processSimulationEvents, saveProgress, syncBgmPhase],
+    [audio, notifyIfShiftEnded, processSimulationEvents, saveProgress, shown, syncBgmPhase],
   );
 
   // Click, tap and zoomed tap all resolve through the same world coordinate.
   const tapAt = useCallback((state: GameState, hit: HitTarget | null, point: Vec2) => {
-    if (point.x < 0 || point.y < 0 || point.x > WORLD_WIDTH || point.y > WORLD_HEIGHT) return;
+    const room = uprightRef.current?.room;
+    const { left, right, bottom } = room?.viewport.stage ?? WORLD_BOUNDS;
+    if (point.x < left || point.y < 0 || point.x > right || point.y > bottom) return;
     const booth = hit?.kind === 'table' && !state.selectedPartyId
       ? state.tables.find(t => t.id === hit.id && !t.occupiedByPartyId && t.cleanState === 'clean' && !t.wreckedTimer)
       : undefined;
@@ -346,7 +356,7 @@ export function GameCanvas({
       doubleTapRef.current = null;
       applyAction({
         type: 'TAP_FLOOR', tableId: booth?.id,
-        pos: booth?.servicePos ?? (idleBin ? state.stations.dishBin.servicePos : point),
+        pos: booth?.servicePos ?? (idleBin ? state.stations.dishBin.servicePos : room?.find(point) ?? point),
       });
       return;
     }
@@ -379,7 +389,8 @@ export function GameCanvas({
       () => stateRef.current!,
       () => canvasRef.current?.getBoundingClientRect() ?? null,
       () => window.devicePixelRatio || 1,
-      camera.project,
+      project,
+      shown,
     );
     window.__HUSTLE_DEBUG__ = handle;
     return () => {
@@ -387,7 +398,7 @@ export function GameCanvas({
         delete window.__HUSTLE_DEBUG__;
       }
     };
-  }, [camera]);
+  }, [project, shown]);
 
   // Viewport portrait aspect listener
   useEffect(() => {
@@ -518,11 +529,11 @@ export function GameCanvas({
     const resizeObserver =
       typeof ResizeObserver !== 'undefined'
         ? new ResizeObserver(() => {
-            syncCanvasViewport(canvas, camera.project);
+            syncCanvasViewport(canvas, project);
           })
         : null;
     resizeObserver?.observe(canvas);
-    syncCanvasViewport(canvas, camera.project);
+    syncCanvasViewport(canvas, project);
 
     const tick = (nowMs: number) => {
       const rawDtSec = Math.max(0, (nowMs - lastPerfMs) / 1000);
@@ -563,10 +574,10 @@ export function GameCanvas({
         } else if (dragRef.current?.isDragging && dragPreviewRef.current) {
           const finger = dragRef.current.client;
           camera.scrollEdge(finger, clampedDtSec);
-          const viewport = syncCanvasViewport(canvas, camera.project);
+          const viewport = syncCanvasViewport(canvas, project);
           if (viewport) {
             const point = clientToWorld(finger.x, finger.y, viewport.rect, viewport.vp);
-            dragPreviewRef.current = buildDragPreview(state, dragRef.current.partyId, point);
+            dragPreviewRef.current = buildDragPreview(shown(state), dragRef.current.partyId, point, viewport.vp.stage);
           }
         }
       } else if (state.status !== 'paused') {
@@ -574,7 +585,7 @@ export function GameCanvas({
         renderTimeMsRef.current += clampedDtSec * 1000;
       }
 
-      const synced = syncCanvasViewport(canvas, camera.project);
+      const synced = syncCanvasViewport(canvas, project);
       if (synced && rendererRef.current) {
         const overlay: RendererOverlayState = {
           selectedPartyId: state.selectedPartyId,
@@ -583,7 +594,7 @@ export function GameCanvas({
           colorblindPatterns: colorblindRef.current,
           tutorialHighlightTargetId: guideTarget.current ?? activeToastRef.current?.highlightTargetId ?? null,
         };
-        rendererRef.current.render(ctx, state, synced.vp, overlay, renderTimeMsRef.current);
+        rendererRef.current.render(ctx, shown(state), synced.vp, overlay, renderTimeMsRef.current);
       }
 
       // Sync React HUD immediately on state transitions or ~10Hz for clock ticks
@@ -603,7 +614,7 @@ export function GameCanvas({
       window.cancelAnimationFrame(rafId);
       resizeObserver?.disconnect();
     };
-  }, [audio, camera, clearDragState, notifyIfShiftEnded, processSimulationEvents, saveProgress, syncBgmPhase]);
+  }, [audio, camera, clearDragState, notifyIfShiftEnded, processSimulationEvents, project, saveProgress, shown, syncBgmPhase]);
 
   // Unified Pointer Event Handlers
   const handlePointerDown = useCallback(
@@ -629,11 +640,11 @@ export function GameCanvas({
       if (!cur || !canvas) return;
       if (cur.status !== 'active' && cur.status !== 'last_call') return;
 
-      const synced = syncCanvasViewport(canvas, camera.project);
+      const synced = syncCanvasViewport(canvas, project);
       if (!synced) return;
 
       const worldPos = clientToWorld(event.clientX, event.clientY, synced.rect, synced.vp);
-      const hit = hitTestWorld(cur, worldPos.x, worldPos.y, synced.vp.scale);
+      const hit = hitTestWorld(shown(cur), worldPos.x, worldPos.y, synced.vp.scale, synced.vp.stage);
 
       // A second finger belongs to a pinch. A party being carried by the
       // first finger retains ownership via the early return above.
@@ -669,7 +680,7 @@ export function GameCanvas({
       clearDragState();
       tapAt(cur, hit, worldPos);
     },
-    [tapAt, audio, camera, clearDragState, zoom],
+    [tapAt, audio, camera, clearDragState, project, shown, zoom],
   );
 
   const handlePointerMove = useCallback(
@@ -684,7 +695,7 @@ export function GameCanvas({
       const canvas = canvasRef.current;
       if (!cur || !canvas) return;
 
-      const synced = syncCanvasViewport(canvas, camera.project);
+      const synced = syncCanvasViewport(canvas, project);
       if (!synced) return;
       const worldPos = clientToWorld(event.clientX, event.clientY, synced.rect, synced.vp);
 
@@ -709,18 +720,18 @@ export function GameCanvas({
         }
 
         if (drag.isDragging) {
-          dragPreviewRef.current = buildDragPreview(stateRef.current!, drag.partyId, worldPos);
+          dragPreviewRef.current = buildDragPreview(shown(stateRef.current!), drag.partyId, worldPos, synced.vp.stage);
         }
         return;
       }
 
       if (cur.status === 'active' || cur.status === 'last_call') {
-        hoveredTargetRef.current = hitTestWorld(cur, worldPos.x, worldPos.y, synced.vp.scale);
+        hoveredTargetRef.current = hitTestWorld(shown(cur), worldPos.x, worldPos.y, synced.vp.scale, synced.vp.stage);
       } else {
         hoveredTargetRef.current = null;
       }
     },
-    [applyAction, camera, clearDragState],
+    [applyAction, camera, clearDragState, project, shown],
   );
 
   const handlePointerUp = useCallback(
@@ -733,7 +744,7 @@ export function GameCanvas({
         const state = stateRef.current;
         const element = canvasRef.current;
         if (contact.moved || !element || !state || (state.status !== 'active' && state.status !== 'last_call')) return;
-        const synced = syncCanvasViewport(element, camera.project);
+        const synced = syncCanvasViewport(element, project);
         if (!synced) return;
         const point = clientToWorld(event.clientX, event.clientY, synced.rect, synced.vp);
         tapAt(state, contact.hit, point);
@@ -755,10 +766,10 @@ export function GameCanvas({
       if (cur.status !== 'active' && cur.status !== 'last_call') return;
 
       if (wasDragging) {
-        const synced = syncCanvasViewport(canvas, camera.project);
+        const synced = syncCanvasViewport(canvas, project);
         if (!synced) return;
         const worldPos = clientToWorld(event.clientX, event.clientY, synced.rect, synced.vp);
-        const dropAction = resolvePartyDropAction(cur, draggedPartyId, worldPos);
+        const dropAction = resolvePartyDropAction(shown(cur), draggedPartyId, worldPos, synced.vp.stage);
         if (dropAction) {
           if (cur.selectedPartyId !== null && cur.selectedPartyId !== draggedPartyId) {
             applyAction({ type: 'SELECT_WAITING_PARTY', partyId: null });
@@ -770,7 +781,7 @@ export function GameCanvas({
         applyAction({ type: 'TAP_WAITING_PARTY', partyId: draggedPartyId });
       }
     },
-    [applyAction, camera, clearDragState, tapAt],
+    [applyAction, camera, clearDragState, project, shown, tapAt],
   );
 
   const handlePointerCancel = useCallback(
@@ -818,16 +829,16 @@ export function GameCanvas({
       if (!cur || !canvas) return;
       if (cur.status !== 'active' && cur.status !== 'last_call') return;
 
-      const synced = syncCanvasViewport(canvas, camera.project);
+      const synced = syncCanvasViewport(canvas, project);
       if (!synced) return;
       const worldPos = clientToWorld(event.clientX, event.clientY, synced.rect, synced.vp);
-      const hit = hitTestWorld(cur, worldPos.x, worldPos.y);
+      const hit = hitTestWorld(shown(cur), worldPos.x, worldPos.y, undefined, synced.vp.stage);
       const action = mapRightClickToAction(cur, hit);
       if (action) {
         applyAction(action);
       }
     },
-    [applyAction, camera, clearDragState],
+    [applyAction, camera, clearDragState, project, shown],
   );
 
   const handleToggleSpeed = useCallback(() => {
@@ -875,24 +886,10 @@ export function GameCanvas({
         onContextMenu={handleContextMenu}
       />
 
-      {playable && isPortraitNarrow && zoom === 1 &&
-        <PortraitLine state={hudState} tap={hit => tapAt(stateRef.current!, hit, hit.worldPos)} />}
-      {playable && isPortraitNarrow &&
-        <PortraitBooths state={hudState} tap={hit => tapAt(stateRef.current!, hit, hit.worldPos)} />}
       {!isTerminal && <UpdateNotice prepare={prepareUpdate}
         retrySave={checkpointFailed || retrySave ? () => { retrySave?.(); saveProgress(); } : undefined} />}
-      {playable && (
+      {playable && !isPortraitNarrow && (
         <div className="room-camera" role="group" aria-label="Room view">
-          {isPortraitNarrow && (
-            <div className="camera-zones">
-              <button type="button" data-testid="btn-view-line" data-next={guide?.zone === 'line'} onClick={() => camera.focus(0, 412, 3, LINE_TOP)}>
-                Line{waiting > 0 && <b className="camera-count" aria-label={waiting + ' waiting'}>{waiting}</b>}
-              </button>
-              <button type="button" data-testid="btn-view-tables" data-next={guide?.zone === 'tables'} onClick={() => camera.focus(657, 454, 2.25)}>Booths</button>
-              <button type="button" data-testid="btn-view-pass" data-next={guide?.zone === 'pass'} onClick={() => camera.focus(566, 0, 2.4)}>Pass</button>
-              <button type="button" data-testid="btn-view-bin" data-next={guide?.zone === 'bin'} onClick={() => camera.focus(1280, 422, 3)}>Bin</button>
-            </div>
-          )}
           <button type="button" aria-label="Zoom in" data-testid="btn-zoom-in"
             disabled={zoom >= MAX_ZOOM} title="Zoom in (+) or pinch. Drag the floor to pan."
             onClick={() => camera.step(1)}>
@@ -919,7 +916,6 @@ export function GameCanvas({
         state={hudState}
         sfxMuted={save.settings.sfxMuted}
         bgmMuted={save.settings.bgmMuted}
-        showPortraitBanner={isPortraitNarrow && !rotateBannerDismissed}
         onCleanFloor={id => {
           const mess = stateRef.current?.hazards.spills.find(s => s.id === id && !s.claimedByHelper);
           if (!mess) return;
@@ -930,10 +926,6 @@ export function GameCanvas({
         onPause={handlePause}
         onToggleSfx={onToggleSfx}
         onToggleBgm={onToggleBgm}
-        onDismissPortraitBanner={() => {
-          setRotateBannerDismissed(true);
-          try { localStorage.setItem(CAMERA_TIP_KEY, '1'); } catch { /* session only */ }
-        }}
       />
 
       {!isTerminal && hudState.status !== 'paused' && (

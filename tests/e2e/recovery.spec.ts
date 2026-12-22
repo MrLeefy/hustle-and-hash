@@ -34,7 +34,9 @@ test('Paused diner repaints discarded room and seat layers without advancing the
       try { await frame(); await frame(); } finally { ctx.drawImage = draw; }
       const pixels = () => ctx.getImageData(0, 0, canvas.width, canvas.height).data;
       const original = pixels();
-      const room = [...layers].find(layer => layer.width >= 1280);
+      // The room is the largest layer: 1280 wide on its side, narrower and taller upright.
+      const [largest] = [...layers].sort((a, b) => b.width * b.height - a.width * a.height);
+      const room = largest?.width >= 500 && largest.height >= 600 ? largest : undefined;
       const seats = [...layers].filter(layer => layer.height > layer.width && layer !== room);
       if (reason === 'visibility') {
         Object.defineProperty(document, 'hidden', { configurable: true, value: true });
@@ -60,7 +62,7 @@ test('Paused diner repaints discarded room and seat layers without advancing the
         if (Math.abs(original[i] - restored[i]) > 12 || Math.abs(original[i+1] - restored[i+1]) > 12 ||
             Math.abs(original[i+2] - restored[i+2]) > 12) changed++;
       }
-      return { room: !!room, seats: seats.length, changed: changed / (original.length / 4) };
+      return { room: !!room, sizes: [...layers].map(l => l.width + 'x' + l.height).join(' '), seats: seats.length, changed: changed / (original.length / 4) };
     }, reason);
     expect(result.room).toBe(true);
     expect(result.seats).toBeGreaterThan(0);

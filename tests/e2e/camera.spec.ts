@@ -1,7 +1,8 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import {
   assertZeroRuntimeErrors,
   attachTelemetry,
+  getBounds,
   getSnapshot,
   isSeatReadyInLine,
   launchLevel,
@@ -11,6 +12,22 @@ import {
   waitForEntityBound,
   waitForSnapshot,
 } from './helpers/dinerDriver';
+
+/** Every booth and station is on the canvas at once, at a size a thumb can hit. */
+async function expectWholeRoom(page: Page) {
+  const room = (await page.getByTestId('game-canvas').boundingBox())!;
+  const bounds = await getBounds(page);
+  for (const kind of ['table', 'podium', 'dish_bin', 'coffee_station', 'order_wheel']) {
+    expect(bounds.some(b => b.kind === kind), kind).toBe(true);
+  }
+  for (const { id, kind, cx, cy, width } of bounds) {
+    expect(cx, id).toBeGreaterThan(room.x);
+    expect(cx, id).toBeLessThan(room.x + room.width);
+    expect(cy, id).toBeGreaterThan(room.y);
+    expect(cy, id).toBeLessThan(room.y + room.height);
+    if (kind === 'table') expect(width, id).toBeGreaterThan(60);
+  }
+}
 
 test('Zoom, pan, seat with transformed hit targets and fit the room @camera', async ({ page }, info) => {
   const telemetry = attachTelemetry(page);
@@ -71,36 +88,33 @@ test('Two fingers zoom without activating a station or ordering a task @camera',
   expect(state.waitress.queue).toHaveLength(0);
   expect(state.waitress.currentTask).toBeNull();
   await page.setViewportSize({ width: 375, height: 667 });
-  await page.getByTestId('btn-zoom-fit').click();
-  await expect(page.getByTestId('portrait-rotate-banner')).toBeVisible();
+  await expect(page.getByTestId('btn-zoom-fit')).toHaveCount(0);
+  await expectWholeRoom(page);
   assertZeroRuntimeErrors(telemetry);
 });
 
-test('Portrait framing, station shortcuts and rotation preserve a live shift @camera', async ({ page }) => {
+test('An upright phone shows the whole room and turning it preserves a live shift @camera', async ({ page }) => {
   const telemetry = attachTelemetry(page);
   await page.setViewportSize({ width: 375, height: 667 });
   await openGame(page);
   await launchLevel(page, 'hustle_hash_1');
-  const room = page.getByTestId('game-canvas');
-  const line = page.getByTestId('btn-view-line');
-  const fit = page.getByTestId('btn-zoom-fit');
-  await expect(line).toBeVisible();
-  await expect(fit).toContainText('2.25×');
+  const zoom = page.locator('[data-testid^="btn-zoom-"]');
+  await expect(page.getByTestId('hud-clock')).toBeVisible();
+  await expect(zoom).toHaveCount(0);
+  await expectWholeRoom(page);
   const ready = await waitForSnapshot(page, s => s.waitingParties.some(isSeatReadyInLine), 12000);
   const party = ready.waitingParties.find(isSeatReadyInLine)!;
-  const bounds = await room.boundingBox();
-  expect(bounds!.y + bounds!.height).toBeLessThanOrEqual((await line.boundingBox())!.y);
   await tapSeatParty(page, party.id, 'table_1');
   await waitForSnapshot(page, s => s.tables[0].occupiedByPartyId === party.id, 6000);
-  await page.getByTestId('btn-view-bin').click();
-  await expect.poll(async () => (await waitForEntityBound(page, 'table', 'table_1')).cx).toBeLessThan(0);
-  await page.getByTestId('btn-view-tables').click();
-  expect((await waitForEntityBound(page, 'table', 'table_1')).cx).toBeGreaterThan(0);
-  await page.getByTestId('btn-view-pass').click();
-  await expect(fit).toContainText('2.4×');
+  const upright = await waitForEntityBound(page, 'table', 'table_1');
+  // A swipe across the floor never slides the room.
+  await page.mouse.move(upright.cx, upright.cy + upright.height);
+  await page.mouse.down();
+  await page.mouse.move(upright.cx - 90, upright.cy + upright.height, { steps: 5 });
+  await page.mouse.up();
+  expect((await waitForEntityBound(page, 'table', 'table_1')).cx).toBeCloseTo(upright.cx);
   await page.setViewportSize({ width: 844, height: 390 });
-  await expect(line).toBeHidden();
-  await expect(fit).toBeHidden();
+  await expect(page.getByTestId('btn-zoom-in')).toBeVisible();
   await page.getByTestId('btn-pause').click();
   const paused = await getSnapshot(page);
   await expect(page.getByTestId('modal-pause')).toBeVisible();
@@ -112,12 +126,13 @@ test('Portrait framing, station shortcuts and rotation preserve a live shift @ca
   expect(await getSnapshot(page)).toEqual(paused);
   await page.getByTestId('btn-resume').click();
   await page.setViewportSize({ width: 375, height: 667 });
-  await expect(fit).toContainText('2.4×');
+  await expect(zoom).toHaveCount(0);
+  expect((await waitForEntityBound(page, 'table', 'table_1')).cx).toBeCloseTo(upright.cx);
   expect((await getSnapshot(page)).tables[0].occupiedByPartyId).toBe(party.id);
   assertZeroRuntimeErrors(telemetry);
 });
 
-test('Small landscape HUD fits and the camera hint stays dismissed after reopening @camera', async ({page}) => {
+test('Small landscape HUD fits and an upright shift reopens with the whole room @camera', async ({page}) => {
   const telemetry = attachTelemetry(page);
   await openGame(page);
   await launchLevel(page, 'hustle_hash_1');
@@ -133,13 +148,11 @@ test('Small landscape HUD fits and the camera hint stays dismissed after reopeni
     })).toBe(true);
   }
   await page.setViewportSize({width: 375, height: 667});
-  await page.getByTestId('btn-dismiss-rotate').click();
   await page.getByTestId('btn-pause').click();
   await page.reload();
   await page.getByTestId('btn-continue-shift').click();
   await expect(page.getByTestId('hud-clock')).toBeVisible();
-  await expect(page.getByTestId('btn-view-line')).toBeVisible();
-  await expect(page.getByTestId('portrait-rotate-banner')).toBeHidden();
+  await expectWholeRoom(page);
   assertZeroRuntimeErrors(telemetry);
 });
 

@@ -116,9 +116,9 @@ export class TaskFeedback {
       // Keep the digits legible in Fit and the circles small when zoomed in.
       const scale = Math.min(2, .68 / vp.scale);
       const left = Math.max(0, -vp.offsetX / vp.scale);
-      const right = Math.min(WORLD_WIDTH, (vp.cssWidth - vp.offsetX) / vp.scale);
+      const right = Math.min(vp.stage?.right ?? WORLD_WIDTH, (vp.cssWidth - vp.offsetX) / vp.scale);
       const top = Math.max(0, -vp.offsetY / vp.scale);
-      const bottom = Math.min(WORLD_HEIGHT, (vp.cssHeight - vp.offsetY) / vp.scale);
+      const bottom = Math.min(vp.stage?.bottom ?? WORLD_HEIGHT, (vp.cssHeight - vp.offsetY) / vp.scale);
       const margin = (RADIUS + 2.5) * scale;
       const spacing = 2 * margin;
       const placed: {x: number; y: number; pos: Vec2}[] = [];

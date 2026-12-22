@@ -1022,18 +1022,16 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     assertZeroExternalAudioRequests(telemetry);
   });
 
-  test('T2-16 Narrow mobile portrait (375x667) rotate banner, dismissal & tap-to-seat', async ({ page }) => {
+  test('T2-16 Narrow mobile portrait (375x667) shows every booth & tap-to-seat', async ({ page }) => {
     const telemetry = attachTelemetry(page);
     await openGame(page, { seed: 2016, clearStorage: true });
     await launchLevel(page, 'hustle_hash_1');
 
-    // Switch to narrow portrait viewport inside gameplay so a global portrait banner cannot block launchLevel
+    // Switch to narrow portrait viewport inside gameplay to check the switch during a live shift
     await page.setViewportSize({ width: 375, height: 667 });
 
-    const banner = page.getByTestId('portrait-rotate-banner');
-    await expect(banner).toBeVisible({ timeout: 6_000 });
-    await page.getByTestId('btn-dismiss-rotate').click();
-    await expect(banner).toBeHidden();
+    await expect.poll(async () => (await getBounds(page)).filter((b) => b.kind === 'table' &&
+      b.cx > 0 && b.cx < 375 && b.cy > 0 && b.cy < 667).length).toBe((await getSnapshot(page)).tables.length);
 
     // Zero horizontal overflow in portrait
     const overflow = await page.evaluate(() => ({
@@ -1042,7 +1040,7 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     }));
     expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.innerWidth);
 
-    // Canvas seating still functions after dismissing rotate hint
+    // Guests can be seated straight away, with no hint or camera control in the way
     const arrived = await waitForSnapshot(
       page,
       (s) => s.waitingParties.some((p) => isSeatReadyInLine(p)),

@@ -222,12 +222,76 @@ function paintBench(c: Context, venue: VenueId, tier: number, panels: Panel[], w
   upholster(c, venue, tier, panels, w, pitch);
 }
 
-export function drawBenches(c: Context, table: TableState, venue: VenueId, tier: number,
-  visuals: readonly SeatVisualToken[] | undefined, guests: number, badges: boolean, monochrome: boolean) {
+function benchSize(table: TableState) {
   const single = table.capacity === 2;
   const long = table.capacity === 6;
-  const w = single ? 33 : long ? 45 : 38;
-  const pitch = single ? 37 : long ? 32 : 38;
+  return { single, long, w: single ? 33 : long ? 45 : 38, pitch: single ? 37 : long ? 32 : 38 };
+}
+
+/** The cushions along one side of a booth, from the kitchen toward the viewer. */
+function benchPanels(table: TableState, side: number, visuals?: readonly SeatVisualToken[]): Panel[] {
+  const panels: Panel[] = [];
+  for (const [index, offset] of table.seatOffsets.entries()) {
+    if (Math.sign(offset.x) !== side) continue;
+    const color = table.tableColors[index] ?? null;
+    panels.push({ index, color, leather: visuals?.[index] ?? getSeatColorVisual(color) });
+  }
+  // Sort spatially instead of assuming a specific historical save order.
+  return panels.sort((a, b) => table.seatOffsets[a.index].y - table.seatOffsets[b.index].y);
+}
+
+function benchStart({ capacity }: TableState) {
+  return capacity === 2 ? 28 : capacity === 6 ? 34 : 31;
+}
+
+/** How far the back of a bench stands from the center of the table. */
+export function benchReach(table: TableState) {
+  return benchStart(table) + benchSize(table).w + 2;
+}
+
+/** Move from the center of the table to the inner corner of one bench. */
+function placeBench(c: Context, table: TableState, side: number, rows: number) {
+  const { pitch } = benchSize(table);
+  c.scale(side, 1);
+  c.translate(benchStart(table), benchTop(table));
+  // Aisle ends spread slightly while the rear corners recede.
+  c.transform?.(1, 0, .072, 1, -.03 * rows * pitch, 0);
+}
+
+function benchTop({ capacity }: TableState) {
+  return capacity === 2 ? -15 : capacity === 6 ? -38 : -28;
+}
+
+/** The backrest and end panel in front of a seated guest. They wrap around the
+ * back and hips from the shoulders down, so the guest sits in the booth, not on it. */
+export function drawSeatBack(c: Context, table: TableState, venue: VenueId, tier: number,
+  visuals: readonly SeatVisualToken[] | undefined, side: number, shoulder: number) {
+  const panels = benchPanels(table, side, visuals);
+  if (!panels.length) return;
+  const { w, pitch } = benchSize(table);
+  const rail = w - 9, face = panels.length * pitch - 2;
+  const peak = face - (panels.length === 1 ? 24 : 19);
+  const top = Math.min(peak, shoulder - benchTop(table));
+  c.save();
+  try {
+    placeBench(c, table, side, panels.length);
+    c.beginPath();
+    c.moveTo(rail + .3, top);
+    c.lineTo(w + 8, top);
+    c.lineTo(w + 8, face + 16);
+    c.lineTo(rail - 6, face + 16);
+    c.lineTo(rail - 6, face + 3);
+    c.lineTo(rail - 2, peak + 5);
+    c.lineTo(rail + .3, peak - 1);
+    c.closePath();
+    c.clip();
+    paintBench(c, venue, tier, panels, w, pitch);
+  } finally { c.restore(); }
+}
+
+export function drawBenches(c: Context, table: TableState, venue: VenueId, tier: number,
+  visuals: readonly SeatVisualToken[] | undefined, guests: number, badges: boolean, monochrome: boolean) {
+  const { single, long, w, pitch } = benchSize(table);
   // Recess the footwell between the seats. The shoes are rendered above
   // the floor and behind the table edge, with a contact shadow at the toe.
   const end = single ? 34 : long ? 70 : 60;
@@ -242,21 +306,11 @@ export function drawBenches(c: Context, table: TableState, venue: VenueId, tier:
     seam(c, -13, end - 7, 13, end - 7, 1.4, mid);
   }
   for (const side of [-1, 1]) {
-    // Sort spatially instead of assuming a specific historical save order.
-    const panels: Panel[] = [];
-    for (const [index, offset] of table.seatOffsets.entries()) {
-      if (Math.sign(offset.x) !== side) continue;
-      const color = table.tableColors[index] ?? null;
-      panels.push({ index, color, leather: visuals?.[index] ?? getSeatColorVisual(color) });
-    }
+    const panels = benchPanels(table, side, visuals);
     if (!panels.length) continue;
-    panels.sort((a, b) => table.seatOffsets[a.index].y - table.seatOffsets[b.index].y);
     c.save();
     try {
-      c.scale(side, 1);
-      c.translate(single ? 28 : long ? 34 : 31, single ? -15 : long ? -38 : -28);
-      // Aisle ends spread slightly while the rear corners recede.
-      c.transform?.(1, 0, .072, 1, -.03 * panels.length * pitch, 0);
+      placeBench(c, table, side, panels.length);
       paintBench(c, venue, tier, panels, w, pitch);
       if (badges) panels.forEach(({ color, index }, row) => {
         if (color && index >= guests) drawColorblindBadge(c, (w - 13) / 2 + 1, (row + .5) * pitch, color,

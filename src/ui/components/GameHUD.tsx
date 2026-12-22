@@ -12,13 +12,11 @@ export interface GameHUDProps {
   state: GameState;
   sfxMuted: boolean;
   bgmMuted: boolean;
-  showPortraitBanner: boolean;
   onCleanFloor: (spillId: string) => void;
   onToggleSpeed: () => void;
   onPause: () => void;
   onToggleSfx: () => void;
   onToggleBgm: () => void;
-  onDismissPortraitBanner: () => void;
 }
 
 // Keep the action and progress together even on short landscape screens.
@@ -44,13 +42,11 @@ export function GameHUD({
   state,
   sfxMuted,
   bgmMuted,
-  showPortraitBanner,
   onCleanFloor,
   onToggleSpeed,
   onPause,
   onToggleSfx,
   onToggleBgm,
-  onDismissPortraitBanner,
 }: GameHUDProps) {
   const venue = VENUES[state.venueId];
   const careerLevel = state.mode === 'career' ? getLevelById(state.levelId) : undefined;
@@ -263,19 +259,6 @@ export function GameHUD({
         </div>
       </header>
 
-      {showPortraitBanner && (
-        <div className="portrait-rotate-banner" role="status" data-testid="portrait-rotate-banner">
-          <span>Tap to walk. Swipe to pan. Pinch to zoom.</span>
-          <button
-            type="button"
-            className="btn-enamel btn-gold btn-sm"
-            data-testid="btn-dismiss-rotate"
-            onClick={onDismissPortraitBanner}
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
     </>
   );
 }

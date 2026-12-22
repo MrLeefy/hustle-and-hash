@@ -39,7 +39,6 @@ test('A companion outside the old selection box selects the group in portrait @m
   await page.setViewportSize({width: 375, height: 667});
   await openGame(page);
   await launchLevel(page, 'hustle_hash_1');
-  await page.getByTestId('btn-view-line').click();
   const s = await waitForSnapshot(page, s => s.waitingParties.some(isSeatReadyInLine));
   const party = s.waitingParties.find(isSeatReadyInLine)!;
   const row = await waitForEntityBound(page, 'waiting_party', party.id);
@@ -47,7 +46,6 @@ test('A companion outside the old selection box selects the group in portrait @m
   if (info.project.use.hasTouch) await page.touchscreen.tap(x, y);
   else await page.mouse.click(x, y);
   await waitForSnapshot(page, s => s.selectedPartyId === party.id, 2500);
-  await page.getByTestId('btn-view-tables').click();
   const table = await waitForEntityBound(page, 'table', 'table_1');
   await page.mouse.click(table.cx, table.cy);
   await waitForSnapshot(page, s => s.tables[0].occupiedByPartyId === party.id, 3500);

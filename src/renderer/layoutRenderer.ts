@@ -1,7 +1,8 @@
 import { createLayerCanvas, onLayerReset } from './canvasLayers';
 import { diningPose, placeAt, servingSize, snackAt } from './dining';
-import { drawBenches, drawDiningSurface, placeSetting } from './boothArt';
+import { drawBenches, drawDiningSurface, drawSeatBack, placeSetting } from './boothArt';
 import { platePose } from './platePose';
+import { counterX } from './portraitRoom';
 import { artwork, glint, roomPainting, sprite, streetScene } from './art';
 import {
   INK_PRIMARY,
@@ -28,6 +29,7 @@ import type {
   StoveSlotState,
   TableState,
   Vec2,
+  RoomStage,
 } from '../types';
 import {
   drawChef,
@@ -80,12 +82,13 @@ function drawFloorTiles(
   palette: ResolvedVenuePalette,
   left = 0,
   right = WORLD_WIDTH,
+  bottom = WORLD_HEIGHT,
 ): void {
   const tile = palette.floor.tileSize;
   const startY = 185;
   const firstCol = Math.floor(left / tile);
   const cols = Math.ceil(right / tile);
-  const rows = Math.ceil((WORLD_HEIGHT - startY) / tile);
+  const rows = Math.ceil((bottom - startY) / tile);
 
   ctx.save();
   try {
@@ -117,7 +120,7 @@ function drawFloorTiles(
   for (let c = firstCol; c <= cols; c++) {
     ctx.beginPath();
     ctx.moveTo(c * tile, startY);
-    ctx.lineTo(c * tile, WORLD_HEIGHT);
+    ctx.lineTo(c * tile, bottom);
     ctx.stroke();
   }
   for (let r = 0; r <= rows; r++) {
@@ -158,7 +161,7 @@ function drawFloorTiles(
   wallGrad.addColorStop(0, 'rgba(31, 20, 16, 0.24)');
   wallGrad.addColorStop(1, 'rgba(31, 20, 16, 0)');
   ctx.fillStyle = wallGrad;
-  ctx.fillRect(0, startY, WORLD_WIDTH, 26);
+  ctx.fillRect(Math.min(0, left), startY, Math.max(WORLD_WIDTH, right), 26);
 
   } finally {
     ctx.restore();
@@ -169,8 +172,13 @@ function drawEntranceRunnerAndDoor(
   ctx: CanvasRenderingContext2D,
   state: GameState,
   palette: ResolvedVenuePalette,
+  stage?: RoomStage,
 ): void {
-  const layout = VENUE_LAYOUTS[state.venueId] ?? VENUE_LAYOUTS.hustle_hash;
+  const { queueSlots, doorPos } = (VENUE_LAYOUTS[state.venueId] ?? VENUE_LAYOUTS.hustle_hash).stations;
+  const carpet = stage?.carpet ?? { x: 6, bottom: 668 };
+  const length = carpet.bottom - 211;
+  const doorX = stage ? stage.door.x - doorPos.x : 0;
+  const doorY = stage ? stage.door.y - doorPos.y : 0;
 
   ctx.save();
   try {
@@ -178,21 +186,21 @@ function drawEntranceRunnerAndDoor(
     ctx.lineCap = 'round';
 
   // Carpet runner behind 5 waiting slots
-  drawInkedRoundedRect(ctx, 6, 211, 170, 457, 8, {
+  drawInkedRoundedRect(ctx, carpet.x, 211, 170, length, 8, {
     fill: palette.runner.fill,
     shadow: palette.runner.fillDark,
     lineWidth: 2.2,
   });
 
-  const velvet = ctx.createLinearGradient(6,0,176,0);
+  const velvet = ctx.createLinearGradient(carpet.x,0,carpet.x+170,0);
   velvet.addColorStop(0,'#350a2570');
   velvet.addColorStop(.18,'#ffe1a322');
   velvet.addColorStop(.36,'#ffb56922');
   velvet.addColorStop(1,'#2b092755');
   ctx.fillStyle = velvet;
-  ctx.fillRect(8,215,166,447);
+  ctx.fillRect(carpet.x+2,215,166,length-10);
   // Inner runner decorative border
-  traceRoundedRectPath(ctx, 13, 218, 156, 443, 5);
+  traceRoundedRectPath(ctx, carpet.x + 7, 218, 156, length - 14, 5);
   ctx.strokeStyle = palette.runner.border;
   ctx.lineWidth = 2.4;
   if (palette.runner.style === 'pier_rope') {
@@ -207,7 +215,7 @@ function drawEntranceRunnerAndDoor(
   ctx.strokeStyle = palette.runner.trim;
   ctx.lineWidth = 2;
   ctx.globalAlpha = 0.55;
-  for (const slotPos of layout.stations.queueSlots) {
+  for (const slotPos of stage?.queue ?? queueSlots) {
     ctx.beginPath();
     ctx.moveTo(slotPos.x - 14, slotPos.y + 8);
     ctx.lineTo(slotPos.x, slotPos.y - 2);
@@ -217,17 +225,20 @@ function drawEntranceRunnerAndDoor(
   ctx.globalAlpha = 1;
 
   // Welcome mat near doorway
-  drawInkedRoundedRect(ctx, 59, 650, 74, 40, 6, {
-    fill: '#8B5A2B',
-    highlight: '#B07B46',
-    shadow: '#633D1A',
-    lineWidth: 2,
-  });
-  ctx.fillStyle = '#FFF3D1';
-  ctx.font = 'bold 9px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('WELCOME', 97, 670);
+  ctx.translate(doorX, doorY);
+  if (!stage) {
+    drawInkedRoundedRect(ctx, 59, 650, 74, 40, 6, {
+      fill: '#8B5A2B',
+      highlight: '#B07B46',
+      shadow: '#633D1A',
+      lineWidth: 2,
+    });
+    ctx.fillStyle = '#FFF3D1';
+    ctx.font = 'bold 9px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('WELCOME', 97, 670);
+  }
 
   // Check if any party is passing through the doorway for subtle open-swing highlight
   const doorActive = state.parties.some(
@@ -236,8 +247,8 @@ function drawEntranceRunnerAndDoor(
         p.state === 'PAID_LEAVING' ||
         p.state === 'WALKOUT_ANGRY' ||
         p.state === 'WALKOUT_JINX') &&
-      p.pos.x < 145 &&
-      p.pos.y > 555,
+      p.pos.x - doorX < 145 &&
+      p.pos.y - doorY > 555,
   );
 
   if (sprite(ctx, 'service', 7, 35, 640, 72, 103)) {
@@ -531,6 +542,7 @@ function drawVenueMarqueeSign(
   ctx: CanvasRenderingContext2D,
   palette: ResolvedVenuePalette,
   timeMs: number,
+  stage?: RoomStage,
 ): void {
   const pulse = 0.88 + 0.12 * Math.sin(timeMs * 0.005);
   const mx = 460;
@@ -543,6 +555,7 @@ function drawVenueMarqueeSign(
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
 
+    if (stage) ctx.translate((stage.left + stage.right) / 2 - (mx + mw / 2), 0);
     // Flanking side emblems depending on signage style
     if (palette.signage.style === 'gold_marquee') {
       // Route 66 Golden Wall Sconces flanking the marquee
@@ -665,13 +678,16 @@ function drawCookTicket(ctx: CanvasRenderingContext2D, x: number, y: number, slo
   ctx.fillText('#' + slot.tableNumber, x, y + .5);
 }
 
+/** Where a spot on the full-width counter is drawn. An upright phone squeezes it. */
+type AlongCounter = (x: number) => number;
+
 function drawKitchenInteriorAndGrills(
   ctx: CanvasRenderingContext2D,
   state: GameState,
   palette: ResolvedVenuePalette,
   timeMs: number,
+  at: AlongCounter,
 ): void {
-  const layout = VENUE_LAYOUTS[state.venueId] ?? VENUE_LAYOUTS.hustle_hash;
   const timeSec = timeMs / 1000;
   const stoveTier = clamp(Math.floor(state.upgrades.stove_grill), 0, 3);
 
@@ -683,7 +699,7 @@ function drawKitchenInteriorAndGrills(
     const painted = Boolean(artwork(roomPainting[state.venueId]));
     if (!painted) {
     // Recessed kitchen interior frame (x: 390..890, y: 100..158)
-    drawInkedRoundedRect(ctx, 390, 100, 500, 58, 6, {
+    drawInkedRoundedRect(ctx, at(390), 100, at(890) - at(390), 58, 6, {
       fill: palette.kitchen.backTile,
       stroke: INK_PRIMARY,
       lineWidth: 2.6,
@@ -694,17 +710,17 @@ function drawKitchenInteriorAndGrills(
     ctx.lineWidth = 1;
     for (let y = 114; y < 156; y += 12) {
       ctx.beginPath();
-      ctx.moveTo(392, y);
-      ctx.lineTo(888, y);
+      ctx.moveTo(at(392), y);
+      ctx.lineTo(at(888), y);
       ctx.stroke();
     }
 
     }
     // Chef Bram rendered STRICTLY BEFORE overhead exhaust hood, heat lamps & grill deck!
-    drawChef(ctx, state.kitchen, state.venueId, timeSec);
+    drawChef(ctx, state.kitchen, state.venueId, timeSec, at(392), at(888));
 
     // Stainless overhead exhaust hood (y: 100..113)
-    if (!painted) drawChromeBevel(ctx, 394, 100, 492, 13, 3, {
+    if (!painted) drawChromeBevel(ctx, at(394), 100, at(886) - at(394), 13, 3, {
       base: palette.kitchen.backSteel,
       shadow: palette.kitchen.backSteelDark,
       ribs: 1,
@@ -714,7 +730,7 @@ function drawKitchenInteriorAndGrills(
     // Pass Heat Lamps (4, 5, or 6 matching state.kitchen.maxPassSlots)
     const activeLamps = clamp(state.kitchen.maxPassSlots, 4, 6);
     for (let i = 0; i < activeLamps; i++) {
-      const slotPos = layout.stations.passSlotPositions[i];
+      const slotPos = state.kitchen.passSlots[i]?.pos;
       if (!slotPos) continue;
       const lx = slotPos.x;
       // Soft trapezoidal warm light cone onto pass slot
@@ -754,7 +770,7 @@ function drawKitchenInteriorAndGrills(
         : stoveTier === 2
           ? '#6E7D86'
           : '#8B5A3C'; // Master Chef copper-accented line!
-  drawInkedRoundedRect(ctx, 404, 147, 444, 10, 4, {
+  drawInkedRoundedRect(ctx, at(404), 147, at(848) - at(404), 10, 4, {
     fill: grillColor,
     highlight: stoveTier >= 2 ? '#D9E2E6' : '#585250',
     lineWidth: 2,
@@ -764,7 +780,7 @@ function drawKitchenInteriorAndGrills(
     ctx.fillStyle = '#E63946';
     for (let k = 0; k < 4; k++) {
       ctx.beginPath();
-      ctx.arc(460 + k * 118, 152, 2.5, 0, Math.PI * 2);
+      ctx.arc(at(460 + k * 118), 152, 2.5, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -773,7 +789,7 @@ function drawKitchenInteriorAndGrills(
   const slots = state.kitchen.stoveSlots;
   for (let i = 0; i < slots.length; i++) {
     const slot = slots[i];
-    const burnerX = layout.stations.passSlotPositions[slot.slotIndex].x;
+    const burnerX = state.kitchen.passSlots[slot.slotIndex].pos.x;
     const burnerY = 149;
 
     // Cast-iron burner ring
@@ -863,20 +879,23 @@ function drawPassCounterAndBackStations(
   palette: ResolvedVenuePalette,
   timeMs: number,
   bellPulseTimer: number,
+  at: AlongCounter,
+  dock?: Readonly<Vec2>,
 ): void {
+  const end = at(1068);
   ctx.save();
   try {
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
 
   // Full Kitchen Pass Counter Body (x: 295..1068, y: 152..202)
-  drawInkedRoundedRect(ctx, 295, 174, 773, 28, 6, {
+  drawInkedRoundedRect(ctx, at(295), 174, end - at(295), 28, 6, {
     fill: palette.counter.frontFace,
     shadow: palette.counter.frontShadow,
     lineWidth: 2.5,
   });
   // Countertop ledge
-  drawInkedRoundedRect(ctx, 292, 152, 779, 25, 6, {
+  drawInkedRoundedRect(ctx, at(292), 152, end + 3 - at(292), 25, 6, {
     fill: palette.counter.topFill,
     highlight: palette.counter.topHighlight,
     lineWidth: 2.5,
@@ -888,12 +907,12 @@ function drawPassCounterAndBackStations(
     ctx.lineWidth = 1.6;
     for (const ry of [183, 190, 196]) {
       ctx.beginPath();
-      ctx.moveTo(304, ry);
-      ctx.lineTo(1058, ry);
+      ctx.moveTo(at(304), ry);
+      ctx.lineTo(end - 10, ry);
       ctx.stroke();
     }
     ctx.fillStyle = palette.counter.trimStripe;
-    ctx.fillRect(298, 176, 767, 4);
+    ctx.fillRect(at(298), 176, end - 3 - at(298), 4);
   } else if (palette.counter.style === 'woodgrain') {
     ctx.strokeStyle = '#6B3E1C';
     ctx.lineWidth = 1.5;
@@ -904,11 +923,11 @@ function drawPassCounterAndBackStations(
       ctx.stroke();
     }
     ctx.fillStyle = '#E8B84B';
-    ctx.fillRect(296, 175, 771, 4.5);
+    ctx.fillRect(at(296), 175, end - 1 - at(296), 4.5);
   } else {
     // Cosmic enamel with golden rivets & glowing cyan edge strip
     ctx.fillStyle = '#48CAE4';
-    ctx.fillRect(296, 175, 771, 4);
+    ctx.fillRect(at(296), 175, end - 1 - at(296), 4);
     ctx.fillStyle = palette.counter.rivetColor;
     for (let x = 315; x < 1055; x += 48) {
       ctx.beginPath();
@@ -926,7 +945,7 @@ function drawPassCounterAndBackStations(
   chrome.addColorStop(.77, '#fff8c966');
   chrome.addColorStop(1, '#28092291');
   ctx.fillStyle = chrome;
-  ctx.fillRect(297,154,768,46);
+  ctx.fillRect(at(297),154,end-3-at(297),46);
   for(let x=302; x<1050; x+=76) {
     ctx.fillStyle='#ffffff5c';
     ctx.beginPath();
@@ -934,7 +953,7 @@ function drawPassCounterAndBackStations(
     ctx.fill();
   }
   ctx.fillStyle = palette.counter.trimStripe;
-  ctx.fillRect(299,197,765,3);
+  ctx.fillRect(at(299),197,end-4-at(299),3);
 
   // ---- Chrome Order Wheel at kitchen.orderWheelPos (340, 168) ----
   {
@@ -1015,7 +1034,7 @@ function drawPassCounterAndBackStations(
 
   // ---- Chrome Service Bell at (392, 166) with DING! ripple ----
   {
-    const bx = 392;
+    const bx = at(392);
     const by = 166;
     const bellTilt =
       bellPulseTimer > 0 ? Math.sin(bellPulseTimer * 40) * 0.14 : 0;
@@ -1027,8 +1046,8 @@ function drawPassCounterAndBackStations(
       ctx.lineWidth=5;
       ctx.strokeStyle='#4b1327';
       ctx.fillStyle='#ffe759';
-      ctx.strokeText('ORDER UP!',345,109);
-      ctx.fillText('ORDER UP!',345,109);
+      ctx.strokeText('ORDER UP!',Math.max(bx-47,at(295)+58),109);
+      ctx.fillText('ORDER UP!',Math.max(bx-47,at(295)+58),109);
       const p = 1 - clamp(bellPulseTimer / 0.55, 0, 1);
       ctx.save();
       try {
@@ -1339,9 +1358,7 @@ function drawPassCounterAndBackStations(
 
   // ---- Helper Dock Floor Pad at helperDockPos (1145, 585) ----
   {
-    const layout = VENUE_LAYOUTS[state.venueId] ?? VENUE_LAYOUTS.hustle_hash;
-    const hx = layout.stations.helperDockPos.x;
-    const hy = layout.stations.helperDockPos.y;
+    const { x: hx, y: hy } = dock ?? (VENUE_LAYOUTS[state.venueId] ?? VENUE_LAYOUTS.hustle_hash).stations.helperDockPos;
     const helperOwned = state.stations.helper?.owned === true;
     const helperName = (VENUES[state.venueId]?.helperName ?? 'HELPER').toUpperCase();
 
@@ -1596,6 +1613,81 @@ function drawRoom(
   glint(ctx, 921, 60, 7 * Math.sin(sec * 4));
 }
 
+// The whole room rearranged for an upright phone. The painting supplies the
+// wall and floor; the furniture is placed by portraitRoom.
+let uprightRooms = new WeakMap<CanvasRenderingContext2D, {key: string; surface: HTMLCanvasElement}>();
+onLayerReset(() => { uprightRooms = new WeakMap(); });
+
+function drawUprightRoom(
+  ctx: CanvasRenderingContext2D, state: GameState, palette: ResolvedVenuePalette, stage: RoomStage, timeMs: number,
+) {
+  const { left, right, top, bottom, carpet } = stage;
+  const width = right - left, height = bottom - top;
+  const plate = artwork(roomPainting[state.venueId]);
+  if (!plate || typeof document === 'undefined' || !ctx.drawImage) {
+    drawFloorTiles(ctx, palette, left, right, bottom);
+    drawBackWallAndAmbientArt(ctx, state.venueId, palette, timeMs);
+    return;
+  }
+  const density = Math.min(2, Math.max(1, ctx.getTransform?.().a ?? 1));
+  const size = [Math.ceil(width * density), Math.ceil(height * density)];
+  const key = [state.venueId, ...size, ...Object.values(state.decor)].join('/');
+  let room = uprightRooms.get(ctx);
+  if (room?.key !== key) {
+    const surface = room?.surface ?? createLayerCanvas();
+    [surface.width, surface.height] = size;
+    const base = surface.getContext('2d', { alpha: false });
+    if (!base) return;
+    base.setTransform(size[0] / width, 0, 0, size[1] / height, -left * size[0] / width, -top * size[1] / height);
+    const sill = sillHeight[state.venueId];
+    const pixel = plate.width / WORLD_WIDTH;
+    // The painted wall is squeezed with the counter, so its hatch stays over the pass.
+    const stops = [0, 295, 340, 430, 850, 920, 1071, WORLD_WIDTH];
+    for (let i = 1; i < stops.length; i++) {
+      const from = i === 1 ? Math.min(left, counterX(0)) : counterX(stops[i - 1]);
+      const to = i === stops.length - 1 ? Math.max(right, counterX(WORLD_WIDTH)) : counterX(stops[i]);
+      if (to <= left || from >= right) continue;
+      base.drawImage(plate, stops[i - 1] * pixel, 0, (stops[i] - stops[i - 1]) * pixel, sill,
+        from, 0, to - from + .6, 207);
+    }
+    const slice = Math.min(plate.width, width * pixel * 1.2);
+    base.drawImage(plate, (plate.width - slice) / 2, sill, slice, plate.height - sill, left, 207, width, bottom - 207);
+    if (hasPatternFloor(state)) {
+      base.save();
+      try {
+        base.beginPath();
+        base.rect(left, 208, width, bottom - 208);
+        base.clip();
+        base.globalAlpha = .76;
+        drawFloorTiles(base, palette, left, right, bottom);
+      } finally { base.restore(); }
+    }
+    const middle = (left + right) / 2;
+    const falloff = base.createRadialGradient(middle, 470, 200, middle, 470, height * .8);
+    falloff.addColorStop(0, '#34122a00');
+    falloff.addColorStop(1, '#21082c79');
+    base.fillStyle = falloff;
+    base.fillRect(left, top, width, height);
+    const lamp = base.createRadialGradient(middle, 152, 0, middle, 152, 177);
+    lamp.addColorStop(0, '#ffdd8866');
+    lamp.addColorStop(1, '#ffad4400');
+    base.fillStyle = lamp;
+    base.fillRect(middle - 177, top, 354, 330 - top);
+    drawShadowEllipse(base, middle, 207, width * .54, 18, .29);
+    // A mat under the row of stations, edged like the counter above.
+    const mat = carpet.bottom + 4;
+    const shade = base.createLinearGradient(0, mat, 0, bottom);
+    shade.addColorStop(0, '#1c0a22a8');
+    shade.addColorStop(1, '#1c0a2266');
+    base.fillStyle = shade;
+    base.fillRect(left, mat, width, bottom - mat);
+    base.fillStyle = palette.counter.trimStripe;
+    base.fillRect(left, mat, width, 3);
+    room = { key, surface };
+    uprightRooms.set(ctx, room);
+  }
+  ctx.drawImage(room.surface, left, top, width, height);
+}
 
 export function drawDinerBackLayer(
   ctx: CanvasRenderingContext2D,
@@ -1604,13 +1696,16 @@ export function drawDinerBackLayer(
   timeMs: number,
   bellPulseTimer: number,
   showSign = true,
+  stage?: RoomStage,
 ): void {
-  drawRoom(ctx, state, palette, timeMs);
-  drawEntranceRunnerAndDoor(ctx, state, palette);
+  const at: AlongCounter = stage ? counterX : x => x;
+  if (stage) drawUprightRoom(ctx, state, palette, stage, timeMs);
+  else drawRoom(ctx, state, palette, timeMs);
+  drawEntranceRunnerAndDoor(ctx, state, palette, stage);
 
-  if (showSign) drawVenueMarqueeSign(ctx, palette, timeMs);
-  drawKitchenInteriorAndGrills(ctx, state, palette, timeMs);
-  drawPassCounterAndBackStations(ctx, state, palette, timeMs, bellPulseTimer);
+  if (showSign) drawVenueMarqueeSign(ctx, palette, timeMs, stage);
+  drawKitchenInteriorAndGrills(ctx, state, palette, timeMs, at);
+  drawPassCounterAndBackStations(ctx, state, palette, timeMs, bellPulseTimer, at, stage?.dock);
 }
 
 // ============================================================================
@@ -2428,6 +2523,13 @@ export function drawBoothComposite(
         mealHands,
         showColorBadges,
         monochrome: powerOutage,
+        seatBack: (side, shoulder) => {
+          ctx.save();
+          try {
+            ctx.translate(safeNum(table.pos.x), safeNum(table.pos.y));
+            drawSeatBack(ctx, table, palette.venueId, tier, interpolatedSeatColors, side, shoulder);
+          } finally { ctx.restore(); }
+        },
       });
     } finally {
       ctx.restore();

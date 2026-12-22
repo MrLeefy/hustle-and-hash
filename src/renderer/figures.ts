@@ -9,7 +9,7 @@ import { slipDuration } from '../engine/guestWalk';
 import { dizzyRestArm, fitArm, mopStroke } from './armPose';
 import { costume, drawTorso, rollSleeve, type Costume } from './costumes';
 import { dizzyJaw, HEAD_SIZE, slipLeg, stridePhase } from './figureLayout';
-import type { CustomerParty, SeatColor, WaitressState } from '../types';
+import type { CustomerArchetypeId, CustomerParty, SeatColor, WaitressState } from '../types';
 import { artwork, drawDizzyHead, glint, guestPortrait, portraits, sprite } from './art';
 import { drawCoffeeMug, drawFoodArt, drawInkedRoundedRect, drawShadowEllipse, traceEllipsePath } from './palette';
 
@@ -920,6 +920,12 @@ const guests: NeckFit[] = [
 // The neck extends up under the jaw. Account for the part hidden by
 // the face and collar separately from the visible skin at the throat.
 const neckLift = [6.7, 7.5, 9, 8.4, 8.1, 7.5, 7.4, 7, 6, 7.3, 7.75, 7.5, 7, 6.5, 8.6];
+// Heavier faces carry their jowls low. The heaviest chins cover the collar and
+// rest on the chest, so a round head never balances on a thin neck.
+const jowls: Partial<Record<CustomerArchetypeId, number>> = { otto: -5.5, kai: -4.5, odo: 2, gus: 3, wyatt: 3.4 };
+const friendJowls: Record<number, number> = { 15: -5.5 };
+// Their bodies are bigger all round, which makes up for the lower head.
+const BIG_BODY = 1.18;
 const friends: NeckFit[] = [
   [-2.45,-77.7,-5], [-2.7,-77.7,-5], [-2.4,-77.7,-5], [-2.7,-77.7,-5],
   [-1.75,-77.3], [-2,-77.3], [-2.8,-77.6], [-3,-77.4], [-2.95,-76.3,-6],
@@ -954,6 +960,12 @@ function dazed(ctx: Context, remaining: number, time: number) {
     if ((ctx.getTransform?.()?.a ?? 1) < 0) ctx.scale(-1, 1);
     ctx.fillText(String(Math.ceil(remaining)), 0, 0);
   } finally { ctx.restore(); }
+}
+
+/** Guests whose bodies are wider than a booth cushion. */
+export function isBroad(party: CustomerParty, member: number): boolean {
+  const friend = companionCell(party, member);
+  return ((friend < 0 ? jowls[party.archetype] : friendJowls[friend]) ?? 1) < 0;
 }
 
 export function guestFigure(
@@ -992,6 +1004,22 @@ export function guestFigure(
     pose.meal = { ...meal, reachX: meal.reachX * c + dy * s, reachY: dy * c - meal.reachX * s - 32 };
   }
   const [x, y, hairEdge] = friend < 0 ? guests[index] : friends[friend];
+  const lift = (friend < 0 ? jowls[party.archetype] : friendJowls[friend]) ?? neckLift[cell];
+  const big = lift < 0 ? BIG_BODY : 1;
+  // Grow up from the shoes, or from the seat of a booth.
+  const root = seated ? -20 : 0;
+  const enlarge = () => {
+    if (big === 1) return;
+    ctx.translate(0, root);
+    ctx.scale(big, big);
+    ctx.translate(0, -root);
+  };
+  if (pose.meal && big > 1) {
+    // The plate stays where it is on the table.
+    pose.meal = { ...pose.meal, reachX: pose.meal.reachX / big, reachY: root + (pose.meal.reachY - root) / big };
+  }
+  ctx.save();
+  enlarge();
   body(ctx, pose, behind => {
     if (behind && hairEdge === undefined) return;
     ctx.save();
@@ -1001,7 +1029,8 @@ export function guestFigure(
       const nod = meal ? 1.35 * meal.lift + .85 * meal.chew : Math.cos(beat) * .46;
       ctx.translate(0, -67);
       ctx.rotate(party.state === 'READING_MENU' ? .065 : meal ? .05 + .055 * (1 - meal.lift) : Math.sin(beat) * .03);
-      ctx.translate(x, y + 67 - neckLift[cell] + nod);
+      ctx.scale(1 / big, 1 / big);
+      ctx.translate(x, y + 67 - lift + nod);
       if (!behind && hairEdge !== undefined) {
         ctx.beginPath();
         ctx.moveTo(-24, 10);
@@ -1040,6 +1069,7 @@ export function guestFigure(
       if (!behind && (party.moodTier === 'ecstatic' || relieved > 0)) glint(ctx, -21, -7, 5 + 2 * Math.sin(beat));
     } finally { ctx.restore(); }
   });
+  ctx.restore();
   if (fall > .65) dazed(ctx, slip, time);
   const near = pose.nearGrip;
   const serving = pose.meal;
@@ -1047,6 +1077,7 @@ export function guestFigure(
   return () => {
     ctx.save();
     try {
+      enlarge();
       positionTorso(ctx, pose);
       dine(ctx, pose, serving, near, pose.supportGrip);
     } finally { ctx.restore(); }

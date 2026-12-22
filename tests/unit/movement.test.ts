@@ -251,7 +251,7 @@ describe('Full groups and touch guidance', () => {
     const partyId = s.parties[0].id;
     expect(firstServiceHint(s)?.highlightTargetId).toBe(partyId);
     s = dispatchAction(s, { type: 'TAP_WAITING_PARTY', partyId });
-    expect(firstServiceHint(s)?.zone).toBe('tables');
+    expect(firstServiceHint(s)?.highlightTargetId).toMatch(/^table_/);
     expect(walk(s, 640, 340).selectedPartyId).toBeNull();
     s = dispatchAction(s, { type: 'TAP_TABLE', tableId: 'table_1' });
     s = stepSimulation(s, 7);
