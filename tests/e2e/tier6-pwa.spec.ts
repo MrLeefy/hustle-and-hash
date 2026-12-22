@@ -81,6 +81,21 @@ test.describe('Tier 6 — Installable PWA (@tier6)', () => {
     await expect(page.getByTestId('btn-install-dismiss')).toHaveText(/Play in browser for now/);
   });
 
+  test('The install screen can copy a public link while the initial prompt stays open', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: async (url: string) => { document.body.dataset.copied = url; } },
+      });
+    });
+    await page.goto('/?forcepwa&return=private#session');
+    const gate = page.getByTestId('install-gate');
+    const copy = gate.getByTestId('copy-install-link');
+    await copy.click();
+    await expect(copy).toHaveText('Copied!');
+    await expect(page.locator('body')).toHaveAttribute('data-copied', 'https://dizzys-diner.vercel.app/');
+    await expect(gate.getByTestId('btn-install-dismiss')).toBeVisible();
+  });
+
   test('T6-05 "Play in browser for now" dismisses the gate for the session (never a hard lock)', async ({ page }) => {
     await page.goto('/?forcepwa');
     await expect(page.getByTestId('install-gate')).toBeVisible();

@@ -166,6 +166,8 @@ test('Keyboard focus stays in the active dialog and returns to its opener @stabi
   const close = page.getByTestId('btn-close-how-to-play');
   await expect(close).toBeFocused();
   await page.keyboard.press('Tab');
+  await expect(page.getByTestId('modal-how-to-play').getByTestId('copy-install-link')).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(close).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(how).toBeFocused();
@@ -205,6 +207,43 @@ async function openWithUpdate(page: Page) {
   await expect(notice).toBeInViewport();
   return notice;
 }
+
+test('Players can copy the clean install link during updates and after Later @stability @offline-shell', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const notice = await openWithUpdate(page);
+  await context.setOffline(true);
+  const link = 'https://dizzys-diner.vercel.app/';
+  const copy = notice.getByTestId('copy-install-link');
+  await copy.click();
+  await expect(copy).toHaveText('Copied!');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
+  await notice.getByTestId('update-later').click();
+  await page.getByTestId('btn-how-to-play').click();
+  const help = page.getByTestId('modal-how-to-play').getByTestId('copy-install-link');
+  await help.click();
+  await expect(help).toHaveText('Copied!');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
+});
+
+test('Clipboard denial offers manual copy without replacing the update actions permanently @stability @offline-shell', async ({ page }) => {
+  const notice = await openWithUpdate(page);
+  await launchLevel(page, 'hustle_hash_1');
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
+  await page.setViewportSize({ width: 320, height: 568 });
+  await expect(notice.getByTestId('copy-install-link')).toBeInViewport({ ratio: 1 });
+  await notice.getByTestId('copy-install-link').click();
+  const field = notice.getByRole('textbox', { name: 'Game install link' });
+  await expect(field).toHaveValue('https://dizzys-diner.vercel.app/');
+  await expect(field).toBeInViewport({ ratio: 1 });
+  await expect(notice.getByTestId('update-now')).toBeHidden();
+  const countdown = await notice.getByTestId('update-now').textContent();
+  await page.waitForTimeout(1200);
+  expect(await notice.getByTestId('update-now').textContent()).toBe(countdown);
+  await notice.getByRole('button', { name: 'Done' }).click();
+  await expect(notice.getByTestId('update-now')).toBeVisible();
+  await expect(notice.getByTestId('update-later')).toBeVisible();
+  await expect(notice.getByTestId('update-now')).not.toHaveText(countdown!);
+});
 
 test('Later on the title defers that update across a shift and back to the map @stability @offline-shell', async ({ page }) => {
   const notice = await openWithUpdate(page);

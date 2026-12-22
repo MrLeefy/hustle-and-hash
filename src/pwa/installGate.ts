@@ -3,6 +3,14 @@
 /** sessionStorage flag set when the player picks "Play in browser for now". */
 export const INSTALL_GATE_DISMISS_KEY = 'hustle_hash_install_gate_dismissed';
 
+// Local saves belong to the origin. Keep original installs on their own
+// site, and never share a preview address, login callback or query string.
+export function installLink(origin: string): string {
+  return origin === 'https://hustle-and-hash.vercel.app'
+    ? 'https://hustle-and-hash.vercel.app/'
+    : 'https://dizzys-diner.vercel.app/';
+}
+
 export type InstallPlatform = 'ios' | 'chromium' | 'other';
 
 export interface InstallGateInputs {

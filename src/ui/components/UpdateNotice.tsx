@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { deferUpdate, subscribeUpdates, updateReady } from '../../pwa/updates';
+import { CopyInstallLink } from './CopyInstallLink';
 
 export function UpdateNotice({ prepare, retrySave }: { prepare?: () => boolean; retrySave?: () => void }) {
   const ready = useSyncExternalStore(subscribeUpdates, updateReady);
   const [seconds, setSeconds] = useState(12);
   const [failed, setFailed] = useState(false);
+  const [copying, setCopying] = useState(false);
   const applying = useRef(false);
-  const auto = ready && !!prepare && !failed && !retrySave;
+  const auto = ready && !!prepare && !failed && !retrySave && !copying;
 
   useEffect(() => {
     if (!auto) return;
@@ -50,6 +52,7 @@ export function UpdateNotice({ prepare, retrySave }: { prepare?: () => boolean; 
         setSeconds(12);
         setFailed(false);
       }} data-testid="update-later">Later</button>
+      <CopyInstallLink onCopying={setCopying} />
     </div>
   );
 }

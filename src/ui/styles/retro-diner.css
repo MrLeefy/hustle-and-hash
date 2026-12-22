@@ -2359,6 +2359,36 @@ canvas {
 .install-gate-logo { width:min(180px,34vh); height:auto; }
 .install-gate-title { position:absolute; clip-path:inset(100%); width:1px; height:1px; overflow:hidden; }
 .install-gate-card { max-height:95dvh; overflow:auto; }
+.install-gate-card > * { flex-shrink: 0; }
+.install-gate-card .copy-install, .help-footer .copy-install { min-width: 132px; }
+.help-footer { justify-content: flex-end; }
+.help-footer .copy-install, .help-footer .manual-install-link { margin-right: auto; order: -1; }
+.manual-install-link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  font: 700 12px/1.2 system-ui, sans-serif;
+  text-align: center;
+}
+.manual-install-link label { min-width: 0; }
+.manual-install-link input {
+  display: block;
+  width: 240px;
+  max-width: 100%;
+  border: 0;
+  border-radius: 5px;
+  padding: 3px;
+  font: 600 13px/1.25 system-ui, sans-serif;
+  color: #13344a;
+  text-align: center;
+  user-select: text;
+  -webkit-user-select: text;
+}
+@media (max-height: 480px) {
+  .install-gate-card { padding: 8px 14px 12px; gap: 6px; }
+  .install-gate-logo { width: 100px; }
+}
 .game-hud { padding:4px 10px; height:52px; }
 .hud-left,.hud-center,.hud-right { flex:0 1 auto; }
 .hud-right { flex-shrink:0; }
@@ -2824,6 +2854,16 @@ canvas {
   cursor: pointer;
 }
 .update-tab button + button { color: #311b29; background: #ffda77; }
+.update-tab button.copy-install { min-width: 124px; color: #113344; background: #b6f4ea; }
+.update-tab:has(.copy-install) { max-width: 100%; }
+@media (max-width: 360px) {
+  .help-footer .btn-enamel { min-width: 0; padding-inline: 6px; font-size: 12px; }
+  .update-tab button { padding-inline: 5px; font-size: 12px; }
+  .update-tab button.copy-install { min-width: 106px; }
+}
+.update-tab:has(.manual-install-link) > button { display: none; }
+.update-tab .manual-install-link { color: #fff8e7; padding-left: 6px; max-width: calc(100vw - 12px); }
+.update-tab .manual-install-link button { color: #311b29; background: #ffda77; }
 .update-tab button:active { box-shadow: inset 0 2px 6px #35192799; }
 /* Keep updates out of menu toolbars, dialogs and the kitchen pass. */
 #root > .update-tab ~ :is(.title-screen, .map-screen) {

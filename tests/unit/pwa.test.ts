@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   INSTALL_GATE_DISMISS_KEY,
   detectInstallPlatform,
+  installLink,
   readInstallGateDismissed,
   shouldRegisterServiceWorker,
   shouldShowInstallGate,
@@ -14,6 +15,13 @@ import { buildInstallMetadata } from '../../src/pwa/manifestBuild';
 const base = { standalone: false, webdriver: false, search: '', dismissed: false };
 
 describe('PWA install gate rules', () => {
+  it('keeps returning players on their save origin and shares only public game links', () => {
+    for (const origin of ['https://dizzys-diner.vercel.app', 'https://hustle-and-hash.vercel.app']) {
+      expect(installLink(origin)).toBe(origin + '/');
+    }
+    expect(installLink('http://localhost:4173')).toBe('https://dizzys-diner.vercel.app/');
+  });
+
   it('shows for a regular first visit', () => {
     expect(shouldShowInstallGate(base)).toBe(true);
   });

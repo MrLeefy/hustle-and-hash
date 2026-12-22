@@ -1,4 +1,5 @@
 import { dialogFocus } from '../helpers/dialogFocus';
+import { CopyInstallLink } from './CopyInstallLink';
 import { useEffect, useSyncExternalStore } from 'react';
 import {
   detectInstallPlatform,
@@ -88,6 +89,7 @@ export function InstallGate({ onContinue }: InstallGateProps) {
         >
           Play in browser for now
         </button>
+        <CopyInstallLink />
       </div>
     </div>
   );

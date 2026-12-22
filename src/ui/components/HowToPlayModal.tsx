@@ -1,4 +1,6 @@
 import { dialogFocus } from '../helpers/dialogFocus';
+import { isAndroidApp } from '../../native/platform';
+import { CopyInstallLink } from './CopyInstallLink';
 import { DizzyPortrait } from './WardrobePreview';
 import type { HatId } from '../../types';
 import { SEAT_COLOR_TOKENS } from '../../data';
@@ -112,7 +114,7 @@ export function HowToPlayModal({ onClose, hat = 'none' }: HowToPlayModalProps) {
           </div>
         </div>
 
-        <div className="modal-footer" style={{ justifyContent: 'flex-end' }}>
+        <div className="modal-footer help-footer">
           <button
             type="button"
             className="btn-enamel btn-cherry"
@@ -121,6 +123,7 @@ export function HowToPlayModal({ onClose, hat = 'none' }: HowToPlayModalProps) {
           >
             Got It — Let&apos;s Dash!
           </button>
+          {!isAndroidApp && <CopyInstallLink />}
         </div>
       </div>
     </div>
