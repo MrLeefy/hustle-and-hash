@@ -309,6 +309,10 @@ export function createInitialState(params: CreateInitialStateParams): GameState 
   const seed = normalizeSeed(params.seed);
   const outfit = shiftOutfit(params);
   const upgrades = sanitizeVenueUpgrades(params.upgrades, venueId);
+  if (careerLevel?.mastery?.starterKitchen) {
+    upgrades.stove_grill = 0;
+    upgrades.pass_heat_lamp = 0;
+  }
   const decor = { ...params.decor };
 
   // Deduplicate & cap pre-shift boosts to MAX_PRE_SHIFT_BOOSTS (3)

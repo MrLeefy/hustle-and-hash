@@ -2,26 +2,25 @@ import { useEffect, useState } from 'react';
 import {
   CUSTOMER_ARCHETYPES,
   ENDLESS_LEVELS,
-  EXTREME_LEVELS,
+  CAMPAIGNS,
+  type Campaign,
+  MASTERY_PRIZES,
   VENUE_LIST,
-  LEVELS,
   VENUES,
   VENUE_VIP_ARCHETYPE,
-  getLevelsForVenue,
 } from '../../data';
 import type { SaveData, VenueId } from '../../types';
 import { CloudAccountChip } from '../components/CloudAccountChip';
 import {
   canAffordAnyVenueUpgrade,
-  getVenueEarnedStars,
   getVenueUnlockHint,
   isVenueUnlocked,
 } from '../helpers/shiftFlow';
 
 export interface VenueMapScreenProps {
   save: SaveData;
-  extreme: boolean;
-  onModeChange: (extreme: boolean) => void;
+  campaign: Campaign;
+  onModeChange: (campaign: Campaign) => void;
   selectedVenueId: VenueId;
   onSelectVenue: (venueId: VenueId) => void;
   onSelectLevel: (levelId: string) => void;
@@ -34,7 +33,7 @@ export interface VenueMapScreenProps {
 }
 
 export function VenueMapScreen({
-  save, extreme, onModeChange,
+  save, campaign, onModeChange,
   selectedVenueId,
   onSelectVenue,
   onSelectLevel,
@@ -56,12 +55,15 @@ export function VenueMapScreen({
 
   const activeVenue = VENUES[selectedVenueId];
   const canPlayExtreme = save.levels.hustle_hash_5.completed;
-  const venueLevels = extreme ? EXTREME_LEVELS.filter(l => l.venueId === selectedVenueId) : getLevelsForVenue(selectedVenueId);
-  const stars = (venueId?: VenueId) => EXTREME_LEVELS.reduce((sum, l) =>
+  const extreme = campaign === 'Hard';
+  const mastery = campaign === 'Mastery';
+  const ladder = CAMPAIGNS[campaign];
+  const venueLevels = ladder.filter(l => l.venueId === selectedVenueId);
+  const stars = (venueId?: VenueId) => ladder.reduce((sum, l) =>
     !venueId || l.venueId === venueId ? sum + (save.levels[l.id]?.bestStars ?? 0) : sum, 0);
-  const total = extreme ? stars() : save.totalStars;
-  const venueTotal = (id: VenueId) => extreme ? stars(id) : getVenueEarnedStars(save, id);
-  const switchMode = (nextMode: boolean) => {
+  const completed = (id: VenueId) => ladder.filter(l => l.venueId === id && save.levels[l.id]?.completed).length;
+  const total = campaign === 'Story' ? save.totalStars : stars();
+  const switchMode = (nextMode: Campaign) => {
     setRange(null);
     onModeChange(nextMode);
   };
@@ -83,7 +85,7 @@ export function VenueMapScreen({
     }
     setConfirmReset(false);
     setRange(null);
-    onModeChange(false);
+    onModeChange('Story');
     onResetSave();
   };
 
@@ -101,7 +103,7 @@ export function VenueMapScreen({
           </button>
           <div className="map-title-group">
             <h1 className="map-title">Hashville</h1>
-            <span className="map-subtitle">{extreme ? 'Hard Mode' : 'Story Mode'}</span>
+            <span className="map-subtitle">{campaign} Mode</span>
           </div>
         </div>
 
@@ -112,7 +114,7 @@ export function VenueMapScreen({
             data-stars={total}
           >
             <span>★</span>
-            <span>{total} / {LEVELS.length * 3}</span>
+            <span>{total} / {ladder.length * 3}</span>
           </div>
           <div
             className="bank-pill"
@@ -144,22 +146,26 @@ export function VenueMapScreen({
 
       <div className="diner-checker-strip" aria-hidden="true" />
 
-      <div className="map-body" data-extreme={extreme}>
+      <div className="map-body" data-extreme={extreme} data-mastery={mastery}>
         <nav className="career-switch" aria-label="Career mode">
-          <button type="button" data-testid="btn-mode-story" aria-pressed={!extreme}
-            onClick={() => switchMode(false)}>
+          <button type="button" data-testid="btn-mode-story" aria-pressed={campaign === 'Story'}
+            onClick={() => switchMode('Story')}>
             Story Mode <small>Shared orders</small>
           </button>
           <button type="button" data-testid="btn-mode-extreme" aria-pressed={extreme}
-            disabled={!canPlayExtreme} onClick={() => switchMode(true)}>
+            disabled={!canPlayExtreme} onClick={() => switchMode('Hard')}>
             Hard Mode <small>{canPlayExtreme ? '1.5× tip coins' : 'Beat Diner Shift 5'}</small>
+          </button>
+          <button type="button" data-testid="btn-mode-mastery" aria-pressed={mastery}
+            onClick={() => switchMode('Mastery')}>
+            Mastery <small>Win uniforms</small>
           </button>
         </nav>
         <div className="venue-tabs" role="tablist" aria-label="Hashville Venues">
           {VENUE_LIST.map((venue) => {
             const unlocked = isVenueUnlocked(save, venue.id);
             const active = venue.id === selectedVenueId;
-            const venueStars = venueTotal(venue.id);
+            const wins = completed(venue.id);
             return (
               <button
                 key={venue.id}
@@ -177,7 +183,7 @@ export function VenueMapScreen({
                   {venue.name}
                 </span>
                 <span className="venue-tab-meta">
-                  ★ {venueStars}/{venue.shiftIds.length * 3} · {venue.helperName}
+                  {wins}/{venue.shiftIds.length} {mastery ? 'challenges' : 'shifts'} · ★ {stars(venue.id)}/{venue.shiftIds.length * 3}
                 </span>
               </button>
             );
@@ -189,15 +195,20 @@ export function VenueMapScreen({
             <div className="map-venue-heading">
               <h2>{activeVenue.name}</h2>
               <p>
-                {activeVenue.subtitle} · Venue Boss: <strong>{vipArchetype.name}</strong>
+                {mastery ? <><strong>{MASTERY_PRIZES[selectedVenueId].name}</strong> uniform · {next === -1
+                  ? 'In your wardrobe' : 'Clear all 30 challenges'}</> :
+                  <>{activeVenue.subtitle} · Venue Boss: <strong>{vipArchetype.name}</strong></>}
               </p>
             </div>
-            <span className="vip-tag">
-              ★ {venueTotal(selectedVenueId)}/{venueLevels.length * 3} {extreme ? 'Hard' : 'Story'} Stars
-            </span>
+            <div className="venue-progress" data-testid="venue-progress">
+              <span>{completed(selectedVenueId)}/{venueLevels.length} {mastery ? 'Challenges' : 'Shifts'}</span>
+              <span>★ {stars(selectedVenueId)}/{venueLevels.length * 3} Stars</span>
+            </div>
           </div>
 
           {lockHint && <div className="map-lock-notice">🔒 {lockHint}</div>}
+          {mastery && venueUnlocked && !save.levels[venueLevels[0].id]?.unlocked &&
+            <div className="map-lock-notice">Finish all 30 Story shifts here to open Mastery. Hard Mode is optional.</div>}
 
           <nav className="shift-ranges" aria-label="Shift groups">
             {venueLevels.filter((_, i) => i % 5 === 0).map((start, index) => (
@@ -226,7 +237,8 @@ export function VenueMapScreen({
                 bestScore: 0,
                 timesPlayed: 0,
               };
-              const prevShiftLabel = extreme && !save.levels[lvl.id.slice(8)]?.completed
+              const prevShiftLabel = mastery && !save.levels[venueLevels[0].id]?.unlocked
+                ? 'Finish Story here' : extreme && !save.levels[lvl.id.slice(8)]?.completed
                 ? 'Beat Story ' + lvl.shiftNumber
                 : idx > 0 ? `Complete Shift ${idx}` : 'Unlock Venue';
 
@@ -251,7 +263,9 @@ export function VenueMapScreen({
                   </div>
 
                   <div className="level-card-title">{lvl.title}</div>
-                  <div className="level-card-goal">{lvl.objective.label}</div>
+                  <div className="level-card-goal">{lvl.objective.label}
+                    {lvl.mastery && <small className="challenge-rule">{lvl.mastery.rules}</small>}
+                  </div>
 
                   <div className="star-row" aria-label={`Best stars: ${prog.bestStars} of 3`}>
                     {[1, 2, 3].map((s) => (

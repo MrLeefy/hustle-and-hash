@@ -1,6 +1,6 @@
 import {
   BOOST_EFFECTS, COOKING_PATIENCE_DECAY_MULT, CUSTOMER_ARCHETYPES,
-  getUpgradeTierEffect, hatBonus, PATIENCE_DURATION_MULT, PATIENT_PEOPLE_DECAY_MULT,
+  getLevelById, getUpgradeTierEffect, hatBonus, PATIENCE_DURATION_MULT, PATIENT_PEOPLE_DECAY_MULT,
   SPILL_STINK_DRAIN_PER_SEC, TABLE_SIZE_MISMATCH_DECAY_MULT, seatsRequired,
 } from '../data';
 import type { CustomerParty, GameState, PartyMember } from '../types';
@@ -25,7 +25,8 @@ export function patienceLossMultiplier(gearPct: number, patientPeople: boolean, 
 function patienceMultiplier(state: GameState, seated: boolean) {
   const gearPct = state.waitress.outfit?.perks.patienceDecayReductionPct ??
     hatBonus(state.equippedHat, state.pairedHat, 'patienceDecayReductionPct');
-  return patienceLossMultiplier(gearPct, state.activeBoosts.includes('patient_people'),
+  const challenge = getLevelById(state.levelId)?.mastery?.halfPatience ? 2 : 1;
+  return challenge * patienceLossMultiplier(gearPct, state.activeBoosts.includes('patient_people'),
     seated ? state.upgrades.plush_booths : 0);
 }
 

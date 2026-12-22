@@ -172,7 +172,7 @@ function mergeSavesServer(incoming: SaveDataLike, existing: SaveDataLike): SaveD
     const a = primary.levels[id];
     const b = secondary.levels[id];
     const bestStars = Math.min(3, Math.max(toSafeInt(a?.bestStars), toSafeInt(b?.bestStars)));
-    if (!id.startsWith('extreme_')) totalStars += bestStars;
+    if (!id.startsWith('extreme_') && !id.startsWith('mastery_')) totalStars += bestStars;
     levels[id] = {
       levelId: id,
       unlocked: Boolean(a?.unlocked || b?.unlocked),

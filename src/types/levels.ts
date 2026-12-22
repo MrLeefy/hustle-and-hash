@@ -267,6 +267,12 @@ export interface LevelObjectiveConfig {
 }
 
 export interface LevelConfig {
+  /** Optional challenge rules. They never modify the underlying Story shift. */
+  mastery?: {
+    halfPatience: boolean;
+    starterKitchen: boolean;
+    rules: string;
+  };
   id: string;
   venueId: VenueId;
   shiftNumber: number;

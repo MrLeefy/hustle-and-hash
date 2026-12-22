@@ -1,4 +1,5 @@
 import { extraShifts } from './chapters';
+import { masteryShift } from './mastery';
 import type {
   CustomerArchetypeId,
   EndlessVenueConfig,
@@ -1036,8 +1037,10 @@ export const LEVELS: readonly LevelConfig[] = VENUE_LIST.flatMap(venue => {
 // original party, including both seat colors in place of a solo surfer.
 export function guestSchedule(level: LevelConfig, through: number): Pick<LevelConfig, 'waves' | 'featuredArchetypes'> {
   if (level.featuredArchetypes.every(id => guestUnlocked(id, through))) return level;
-  const original = authoredWaves.get(level.id.replace(/^extreme_/, ''))!;
-  const waves = level.waves.map((wave, i) => guestUnlocked(wave.archetype, through) ? wave : original[i]);
+  const original = authoredWaves.get(level.id.replace(/^(extreme|mastery)_/, ''))!;
+  const waves = level.waves.map((wave, i) => guestUnlocked(wave.archetype, through) ? wave :
+    {...original[i], delaySec:wave.delaySec,
+      colors:original[i].partySize === wave.partySize ? wave.colors : original[i].colors});
   const featured = level.featuredArchetypes.filter(id => guestUnlocked(id, through));
   return { waves, featuredArchetypes: [...new Set([...featured, ...waves.map(w => w.archetype)])] };
 }
@@ -1215,7 +1218,11 @@ export const EXTREME_LEVELS: readonly LevelConfig[] = LEVELS.map(level => ({
     line: 'One empty meter loses the party. Tap the booth to serve ready plates early, or wait for the green check. Each tray holds up to three meals.',
   },
 }));
-export const CAREER_LEVELS = [...LEVELS, ...EXTREME_LEVELS];
+export const MASTERY_LEVELS: readonly LevelConfig[] = LEVELS.map(level =>
+  masteryShift(level, VENUE_VIP_ARCHETYPE[level.venueId]));
+export const CAMPAIGNS = {Story: LEVELS, Hard: EXTREME_LEVELS, Mastery: MASTERY_LEVELS};
+export type Campaign = keyof typeof CAMPAIGNS;
+export const CAREER_LEVELS = [...LEVELS, ...EXTREME_LEVELS, ...MASTERY_LEVELS];
 
 export const LEVEL_BY_ID: Readonly<Record<string, LevelConfig>> = Object.fromEntries(
   CAREER_LEVELS.map((level) => [level.id, level]),

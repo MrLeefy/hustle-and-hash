@@ -15,6 +15,12 @@ const fabric: Record<Uniform, [RGB, RGB]> = {
   bluebell: [[49, 100, 210], [252, 160, 26]],
   luau: [[244, 80, 93], [0, 141, 124]],
   midnight: [[49, 48, 102], [255, 181, 45]],
+  checkers: [[184, 24, 66], [63, 211, 192]],
+  plumeria: [[7, 122, 121], [255, 113, 84]],
+  stardust: [[91, 55, 179], [76, 224, 246]],
+  rodeo: [[128, 53, 42], [255, 179, 58]],
+  snowdrop: [[44, 138, 196], [169, 39, 86]],
+  marquee: [[51, 32, 62], [255, 196, 66]],
 };
 
 const soles: Record<Shoes, RGB> = {
@@ -52,9 +58,15 @@ export function tailorUniform(paint: Context, id: Uniform) {
         id === 'lemon' ? dx < .075 || dy < .075 :
         id === 'bluebell' ? dy < .16 && v > .68 :
         id === 'luau' ? (dx < .11 && dy < .31) || (dy < .11 && dx < .31) :
+        id === 'checkers' ? (Math.floor(a * 12) + Math.floor(v * 12)) % 2 === 0 && v > .61 :
+        id === 'plumeria' ? Math.abs(Math.hypot(dx, dy) - .17) < .07 :
+        id === 'stardust' ? dx * dy < .016 && dx + dy < .39 :
+        id === 'rodeo' ? Math.abs(dy - dx * .55) < .055 && v > .53 :
+        id === 'snowdrop' ? (Math.min(dx, dy) < .05 || Math.abs(dx-dy) < .045) && dx + dy < .32 :
+        id === 'marquee' ? Math.abs(dx + dy - .23) < .065 :
         dx + dy < .18;
       const light = .19 + (r - 64) / 118;
-      dye(d, i, motif && r > 115 ? (id === 'midnight' ? trim : [255,241,189]) : cloth, light);
+      dye(d, i, motif && r > 115 ? (id === 'midnight' || id === 'marquee' || id === 'stardust' ? trim : [255,241,189]) : cloth, light);
     }
   }
   paint.putImageData(image, 0, 0);

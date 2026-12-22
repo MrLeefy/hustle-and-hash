@@ -1,7 +1,7 @@
 import { dialogFocus } from '../helpers/dialogFocus';
 import { useEffect, useMemo, useState } from 'react';
 import {
-  LEVELS, CLOTHING, HAT_LIST, gearItem, gearRank, itemPerks, MAX_RANK, nextRank, perkText, shiftOutfit,
+  LEVELS, ALL_CLOTHING, HAT_LIST, gearItem, gearRank, itemPerks, MAX_RANK, nextRank, perkText, prizeVenue, shiftOutfit, VENUES,
 } from '../../data';
 import type { FacingDir, GearId, HatId, OutfitSlots, SaveData } from '../../types';
 import { WardrobeIcon, WardrobePreview } from '../components/WardrobePreview';
@@ -45,7 +45,7 @@ export function HatWardrobeModal({
   const [preview, setPreview] = useState<GearId | 'none' | null>(null);
   const [confirm, setConfirm] = useState<{ id: GearId; rank: number } | null>(null);
   const { equippedHat, outfit } = useMemo(() => fitting(save, preview), [save, preview]);
-  const items = slot === 'hat' ? HAT_LIST : CLOTHING.filter(c => c.slot === slot);
+  const items = slot === 'hat' ? HAT_LIST : ALL_CLOTHING.filter(c => c.slot === slot);
   const price = confirm && nextRank(confirm.id, confirm.rank);
   const stars = save.totalStars;
 
@@ -109,8 +109,9 @@ export function HatWardrobeModal({
                 const worn = hat ? save.equippedHat === id : save.wardrobe?.look[slot as keyof OutfitSlots] === id;
                 const paired = id !== 'none' && save.pairedHat === id;
                 const next = id === 'none' ? null : nextRank(id, rank);
-                const locked = !owned && stars < item.requiredStars;
-                const action = !owned ? locked ? 'Need ' + item.requiredStars + ' ★' : 'Buy · ' + item.costCoins
+                const venue = prizeVenue(id);
+                const locked = !owned && (!!venue || stars < item.requiredStars);
+                const action = !owned ? venue ? 'Mastery' : locked ? 'Need ' + item.requiredStars + ' ★' : 'Buy · ' + item.costCoins
                   : worn ? hat ? 'Equipped' : 'Remove' : paired && save.equippedHat !== 'none' ? 'Swap' : 'Equip';
                 const handleClick = () => {
                   setPreview(null);
@@ -140,6 +141,7 @@ export function HatWardrobeModal({
                               <span aria-label={'Rank ' + rank + ' of 5'} data-testid={'rank-' + id}>
                                 {Array.from({length: MAX_RANK}, (_,i) => <i key={i} data-lit={i < rank} />)}
                               </span>{rank === MAX_RANK && <b>Max</b>}</>
+                          : venue ? <b>Finish Mastery at {VENUES[venue].name}</b>
                           : <b>{item.requiredStars} ★ · {item.costCoins} coins</b>}
                       </div>}
                     </div>

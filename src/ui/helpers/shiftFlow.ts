@@ -3,8 +3,8 @@
 
 import {
   BOOSTS,
-  LEVELS,
-  EXTREME_LEVELS,
+  CAMPAIGNS,
+  type Campaign,
   MAX_PRE_SHIFT_BOOSTS,
   UPGRADE_LIST,
   VENUE_UNLOCK_MIN_STARS,
@@ -22,9 +22,13 @@ import type {
 } from '../../types';
 
 // The saved Hard ladder still uses its original IDs.
-export function modeLabel(levelId: string): 'Hard' | 'Story' | 'Endless' {
+export function campaignFor(levelId: string): Campaign {
   if (levelId.startsWith('extreme_')) return 'Hard';
-  return levelId.startsWith('endless_') ? 'Endless' : 'Story';
+  return levelId.startsWith('mastery_') ? 'Mastery' : 'Story';
+}
+
+export function modeLabel(levelId: string) {
+  return levelId.startsWith('endless_') ? 'Endless' : campaignFor(levelId);
 }
 
 export type AppScreen = 'title' | 'map' | 'gameplay';
@@ -231,12 +235,15 @@ export function resolveNextCareerLevel(
   if (result.mode !== 'career') {
     return { nextLevel: null, isUnlocked: false, lockedMessage: null };
   }
-  const ladder = result.levelId.startsWith('extreme_') ? EXTREME_LEVELS : LEVELS;
+  const ladder = CAMPAIGNS[campaignFor(result.levelId)];
   const idx = ladder.findIndex((lvl) => lvl.id === result.levelId);
   if (idx < 0 || idx + 1 >= ladder.length) {
     return { nextLevel: null, isUnlocked: false, lockedMessage: null };
   }
   const nextLevel = ladder[idx + 1];
+  if (nextLevel.mastery && nextLevel.venueId !== result.venueId) {
+    return { nextLevel:null, isUnlocked:false, lockedMessage:null };
+  }
   const unlocked = Boolean(save.levels[nextLevel.id]?.unlocked);
   if (unlocked) {
     return { nextLevel, isUnlocked: true, lockedMessage: null };

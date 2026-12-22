@@ -2875,7 +2875,7 @@ canvas {
 .career-switch {
   display: flex;
   margin-inline: auto;
-  width: min(100%, 448px);
+  width: min(100%, 566px);
   padding: 3px;
   border: 2px solid #321320;
   border-radius: 28px;
@@ -2902,7 +2902,29 @@ canvas {
   box-shadow: inset 0 0 0 2px #ffe5a0;
   text-shadow: 0 2px #172038;
 }
-.career-switch button:last-child[aria-pressed=true] { background: linear-gradient(#d93350,#8c123b); }
+.map-body[data-extreme=true] .career-switch button[aria-pressed=true] { background: linear-gradient(#d93350,#8c123b); }
+.map-body[data-mastery=true] .career-switch button[aria-pressed=true] { background: linear-gradient(#944895,#53215c); }
+.venue-progress {
+  display: inline-flex;
+  align-items: center;
+  border: 2px solid #572339;
+  border-radius: 18px;
+  background: #fff5d9;
+  font-size: clamp(12px, 1.2vw, 15px);
+  font-weight: 850;
+  white-space: nowrap;
+  color: #522036;
+  overflow: hidden;
+}
+.venue-progress span { padding: 4px 9px; }
+.venue-progress span + span { color: #ffe298; background: #51223b; }
+.challenge-rule { display: block; margin-top: 3px; font-weight: 750; color: #672b61; font-size: 12px; }
+.map-body[data-mastery=true] .level-card { height: auto; }
+@media (max-width: 540px) {
+  .career-switch button { padding: 4px 2px; font-size: 13px; }
+  .career-switch button small { font-size: 10px; }
+  .map-venue-banner { gap: 5px; }
+}
 .career-switch small { display: block; color: #ffda7e; font-size: 12px; line-height: 1.15; }
 .career-switch button:disabled { color: #ebd9c6; cursor: default; }
 .map-body[data-extreme=true] .level-card:not(:disabled) { border-color: #961535; }

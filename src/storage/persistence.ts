@@ -28,6 +28,7 @@ import {
   LEVELS,
   LEVEL_BY_ID,
   CAREER_LEVELS,
+  MASTERY_PRIZES,
   cleanWardrobe,
   gearItem,
   gearRank,
@@ -208,6 +209,7 @@ function cloneSaveData(data: SaveData): SaveData {
   const levels: Record<string, LevelProgress> = {};
   for (const lvl of CAREER_LEVELS) {
     const entry = Object.hasOwn(data.levels, lvl.id) ? data.levels[lvl.id] : undefined;
+    if (lvl.mastery && !entry) continue;
     levels[lvl.id] = entry
       ? {
           levelId: lvl.id,
@@ -377,6 +379,21 @@ function reconcileProgression(
       levels[lvl.id].completed && (lvl.shiftNumber === 1 || !!prior?.completed));
   }
 
+  // Mastery belongs to each restaurant independently. Derive access from
+  // wins so a stale unlock flag can never bypass a missing challenge.
+  for (const venue of VENUE_LIST) {
+    let ready = unlockedVenueSet.has(venue.id) && venue.shiftIds.every(id => levels[id].completed);
+    for (const id of venue.shiftIds) {
+      const challenge = levels['mastery_' + id];
+      challenge.unlocked = ready;
+      ready = ready && challenge.completed;
+      // Keep the original save footprint until a challenge actually opens.
+      if (!challenge.unlocked && !challenge.completed && !challenge.timesPlayed && !challenge.bestScore) {
+        delete levels[challenge.levelId];
+      }
+    }
+  }
+
   const totalStars = LEVELS.reduce((sum, lvl) => sum + levels[lvl.id].bestStars, 0);
 
   return { levels, unlockedVenues, totalStars };
@@ -388,6 +405,7 @@ function reconcileProgression(
 export function createDefaultSaveData(nowIso?: string): SaveData {
   const levels: Record<string, LevelProgress> = {};
   for (const lvl of CAREER_LEVELS) {
+    if (lvl.mastery) continue;
     levels[lvl.id] = {
       levelId: lvl.id,
       unlocked: lvl.id === 'hustle_hash_1',
@@ -621,7 +639,7 @@ export function sanitizeSaveData(raw: unknown, now: () => string = defaultNowIso
     equippedHat,
     pairedHat: typeof raw.pairedHat === 'string' && raw.pairedHat !== equippedHat &&
       unlockedHatSet.has(raw.pairedHat as HatId) ? raw.pairedHat as HatId : 'none',
-    wardrobe: cleanWardrobe(raw.wardrobe, unlockedHats),
+    wardrobe: earnedWardrobe(raw.wardrobe, unlockedHats, reconciled.levels),
     endlessRecords,
     settings,
     updatedAtIso,
@@ -680,6 +698,7 @@ function recordShiftResultInternal(
   }
 
   const levelCfg = LEVEL_BY_ID[levelId];
+  if (levelCfg.mastery && !data.levels[levelId]?.unlocked) return data;
   const next = cloneSaveData(data);
   const prev = next.levels[levelCfg.id];
   const won = result.won === true;
@@ -710,8 +729,25 @@ function recordShiftResultInternal(
   next.levels = reconciled.levels;
   next.unlockedVenues = reconciled.unlockedVenues;
   next.totalStars = reconciled.totalStars;
+  next.wardrobe = earnedWardrobe(next.wardrobe, next.unlockedHats, reconciled.levels);
   next.updatedAtIso = now();
   return next;
+}
+
+// Rebuild from the merged wins too, so a missing wardrobe or a second device
+// can't lose an earned uniform. Never auto-equip over the player's choice.
+function earnedWardrobe(raw: unknown, hats: HatId[], levels: SaveData['levels']) {
+  const wardrobe = cleanWardrobe(raw, hats);
+  for (const venue of VENUE_LIST) {
+    const id = MASTERY_PRIZES[venue.id].id;
+    if (venue.shiftIds.every(shift => levels['mastery_' + shift]?.completed)) {
+      wardrobe.ranks[id] ??= 1;
+    } else {
+      delete wardrobe.ranks[id];
+      if (wardrobe.look.uniform === id) delete wardrobe.look.uniform;
+    }
+  }
+  return wardrobe;
 }
 
 function purchaseUpgradeInternal(

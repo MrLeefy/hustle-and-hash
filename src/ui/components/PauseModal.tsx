@@ -1,6 +1,7 @@
 import { dialogFocus } from '../helpers/dialogFocus';
 import { useEffect, useRef, useState } from 'react';
 import type { GameState } from '../../types';
+import { getLevelById } from '../../data';
 import { formatObjectiveDisplay, modeLabel } from '../helpers/shiftFlow';
 
 export interface PauseModalProps {
@@ -19,6 +20,7 @@ export function PauseModal({
   const [showFloor, setShowFloor] = useState(false);
   const resumeBtnRef = useRef<HTMLButtonElement | null>(null);
   const objDisplay = formatObjectiveDisplay(state.objective, state.endlessWave);
+  const challenge = getLevelById(state.levelId)?.mastery;
 
   useEffect(() => {
     resumeBtnRef.current?.focus();
@@ -59,6 +61,7 @@ export function PauseModal({
         {!showFloor && (
           <div className="modal-body pause-goal" data-testid="pause-goal-reminder">
             <div>{state.objective.label} <strong>{objDisplay.progressText}</strong></div>
+            {challenge && <small>{challenge.rules}</small>}
           </div>
         )}
         <div className="modal-footer">

@@ -13,7 +13,7 @@ import {
 import { getAudioController } from '../audio';
 import { isAndroidApp } from '../native/platform';
 import { invalidateCanvasLayers } from '../renderer/canvasLayers';
-import { DECORS, ENDLESS_LEVELS, getEndlessById, getLevelById } from '../data';
+import { DECORS, ENDLESS_LEVELS, getEndlessById, getLevelById, type Campaign } from '../data';
 import { createDefaultSaveData, persistence, sanitizeSaveData, SAVE_STORAGE_KEY } from '../storage';
 import { consumeEvents, createInitialHelperBot, createInitialState, dispatchAction } from '../engine';
 import { beginShift, clearShift, loadShift, takeUpdateResume, SHIFT_KEY, type ShiftRun } from '../storage/shiftCheckpoint';
@@ -43,6 +43,7 @@ import {
   type AppScreen,
   type PreShiftLaunchLatch,
   type ShiftRecorder,
+  campaignFor,
 } from './helpers/shiftFlow';
 import { HatWardrobeModal } from './screens/HatWardrobeModal';
 import { PreShiftModal } from './screens/PreShiftModal';
@@ -247,7 +248,7 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
   const cloudSync = useCloudSync();
 
   const [screen, setScreen] = useState<AppScreen>('title');
-  const [extreme, setExtreme] = useState(false);
+  const [campaign, setCampaign] = useState<Campaign>('Story');
   const [selectedVenueId, setSelectedVenueId] = useState<VenueId>('hustle_hash');
   const [showHowToPlay, setShowHowToPlay] = useState<boolean>(false);
   const [preShiftLevelId, setPreShiftLevelId] = useState<string | null>(null);
@@ -300,7 +301,9 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
 
   // A reset elsewhere can invalidate a briefing or a finished shift's Replay.
   useEffect(() => {
-    if (!save.levels.hustle_hash_5.completed && screen === 'map') setExtreme(false);
+    if (!save.levels.hustle_hash_5.completed && screen === 'map') {
+      setCampaign(current => current === 'Hard' ? 'Story' : current);
+    }
     const lockedReplay = activeShift?.run.finished && !canStartShift(save, activeShift.levelId);
     if (lockedReplay || (preShiftLevelId && !canStartShift(save, preShiftLevelId))) {
       if (lockedReplay) {
@@ -511,7 +514,7 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
       setShowInstallGate(false);
     }
     const { levelId } = checkpoint.state;
-    setExtreme(levelId.startsWith('extreme_'));
+    setCampaign(campaignFor(levelId));
     setSelectedVenueId(checkpoint.state.venueId);
     setActiveShift({ instanceId: ++shiftCounterRef.current, levelId, run: beginShift(checkpoint) });
     setScreen('gameplay');
@@ -642,7 +645,7 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
           onOpenWardrobe={openWardrobe}
           onContinue={canContinue ? () => handleContinue() : undefined}
           onPlayCareer={() => {
-            setExtreme(false);
+            setCampaign('Story');
             playUiSfx('seat_pop', { volumeScale: 0.65 });
             setScreen('map');
           }}
@@ -670,8 +673,8 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
 
       {screen === 'map' && (
         <VenueMapScreen
-          extreme={extreme}
-          onModeChange={setExtreme}
+          campaign={campaign}
+          onModeChange={setCampaign}
           save={save}
           selectedVenueId={selectedVenueId}
           onSelectVenue={(venueId) => {

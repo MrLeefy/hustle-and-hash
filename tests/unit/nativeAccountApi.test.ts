@@ -54,7 +54,7 @@ it('takes the Android profile from Clerk and never looks up a caller-supplied us
   expect(fake.getUser).toHaveBeenCalledWith('user_one');
 });
 
-it('loads a three-venue save and syncs all 360 Story and Hard records on the original account', async () => {
+it('loads a three-venue save and syncs all 540 Story, Hard and Mastery records on the original account', async () => {
   const old = createDefaultSaveData();
   old.coins = 1759;
   old.upgradesByVenue.hustle_hash.dish_bin = 2;
@@ -71,8 +71,9 @@ it('loads a three-venue save and syncs all 360 Story and Hard records on the ori
   expect(save.levels.rusty_spur_1.unlocked).toBe(true);
   expect(save.levels.frostbite_1.unlocked).toBe(false);
   expect(save.levels.extreme_rusty_spur_1.unlocked).toBe(false);
-  for (const record of Object.values(save.levels)) {
-    Object.assign(record, { completed: true, unlocked: true, bestStars: 3, bestScore: 34500, timesPlayed: 25 });
+  const { CAREER_LEVELS } = await import('../../src/data');
+  for (const {id} of CAREER_LEVELS) {
+    save.levels[id] = {levelId:id, completed:true, unlocked:true, bestStars:3, bestScore:34500, timesPlayed:25};
   }
   const full = sanitizeSaveData(save);
   expect(full.totalStars).toBe(540);
@@ -80,7 +81,9 @@ it('loads a three-venue save and syncs all 360 Story and Hard records on the ori
   expect(response.status).toBe(200);
   const read = await GET(new Request(url, { headers }));
   const restored = (await read.json()).save;
-  expect(Object.keys(restored.levels)).toHaveLength(360);
+  expect(Object.keys(restored.levels)).toHaveLength(540);
+  expect(restored.totalStars).toBe(540);
+  expect(restored.wardrobe.ranks).toEqual(full.wardrobe?.ranks);
   expect(restored.levels).toEqual(full.levels);
   expect(restored.upgradesByVenue).toEqual(full.upgradesByVenue);
 });

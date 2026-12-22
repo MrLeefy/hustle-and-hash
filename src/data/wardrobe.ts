@@ -1,5 +1,5 @@
 import type {
-  ClothingId, GearId, HatId, OutfitPerks, OutfitSlots, SaveData, ShiftOutfit, Wardrobe,
+  ClothingId, GearId, HatId, OutfitPerks, OutfitSlots, SaveData, ShiftOutfit, VenueId, Wardrobe,
 } from '../types';
 import { HATS } from './upgrades';
 
@@ -37,7 +37,23 @@ export const CLOTHING: readonly Clothing[] = [
   { slot: 'cape', id: 'aurora', name: 'Aurora Royale', costCoins: 1850, requiredStars: 160, perk: { comboBonusPct: 15, colorBonusPct: 12 } },
 ];
 
-const byId = new Map<ClothingId, Clothing>(CLOTHING.map(item => [item.id, item]));
+// Mastery awards the first rank. The coin price only applies to later tailoring.
+function prize(id: NonNullable<OutfitSlots['uniform']>, name: string, perk: OutfitPerks) {
+  return {slot:'uniform' as const, id, name, perk, requiredStars:0, costCoins:1300};
+}
+export const MASTERY_PRIZES: Record<VenueId, ReturnType<typeof prize>> = {
+  hustle_hash: prize('checkers', 'Soda Shop Swing', {serviceSpeedPct:16, comboBonusPct:8}),
+  lagoon_luau: prize('plumeria', 'Plumeria Punch', {patienceDecayReductionPct:8, colorBonusPct:10}),
+  moonbase_malt: prize('stardust', 'Stardust Float', {cookSpeedBonusPct:6, serviceSpeedPct:12}),
+  rusty_spur: prize('rodeo', 'Rodeo Rose', {speedBonusPct:5, comboBonusPct:12}),
+  frostbite: prize('snowdrop', 'Snowdrop Swirl', {slipRecoveryPct:30, patienceDecayReductionPct:7}),
+  hollywood: prize('marquee', 'Marquee Gold', {tipBonusPct:8, colorBonusPct:10}),
+};
+export const ALL_CLOTHING: readonly Clothing[] = [...CLOTHING, ...Object.values(MASTERY_PRIZES)];
+const byId = new Map<ClothingId, Clothing>(ALL_CLOTHING.map(item => [item.id, item]));
+export function prizeVenue(id: GearId | 'none') {
+  return (Object.keys(MASTERY_PRIZES) as VenueId[]).find(v => MASTERY_PRIZES[v].id === id);
+}
 export function gearItem(id: GearId) {
   if (Object.hasOwn(HATS, id)) return HATS[id as HatId];
   return byId.get(id as ClothingId);
@@ -53,6 +69,7 @@ export function gearRank(save: SaveData, id: GearId) {
 }
 
 export function nextRank(id: GearId, rank: number) {
+  if (rank === 0 && prizeVenue(id)) return null;
   const item = gearItem(id);
   if (!item || rank < 0 || rank >= MAX_RANK || !Number.isInteger(rank)) return null;
   return {
@@ -74,7 +91,7 @@ export function cleanWardrobe(raw: unknown, hats: readonly HatId[]): Wardrobe {
   for (const id of hats) {
     if (id !== 'none' && rank(id) > 1) result.ranks[id] = rank(id);
   }
-  for (const item of CLOTHING) {
+  for (const item of ALL_CLOTHING) {
     const n = rank(item.id);
     if (!n) continue;
     result.ranks[item.id] = n;

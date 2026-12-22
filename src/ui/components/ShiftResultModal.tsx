@@ -1,6 +1,6 @@
 import { dialogFocus } from '../helpers/dialogFocus';
 import { useEffect, useRef } from 'react';
-import { VENUES } from '../../data';
+import { MASTERY_PRIZES, VENUES } from '../../data';
 import type { SaveData, ShiftResult } from '../../types';
 import {
   canAffordAnyVenueUpgrade,
@@ -77,6 +77,10 @@ export function ShiftResultModal({
             {statusInfo.headline}
           </h2>
           <p className="receipt-subtext">{statusInfo.subtext}</p>
+          {result.won && result.levelId === 'mastery_' + venue.shiftIds.at(-1) &&
+            <strong>{MASTERY_PRIZES[venue.id].name} is in your wardrobe!</strong>}
+          {result.won && result.levelId === venue.shiftIds.at(-1) &&
+            <strong>Mastery is open at {venue.name}!</strong>}
         </div>
 
         <div className="modal-body">

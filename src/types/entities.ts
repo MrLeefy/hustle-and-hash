@@ -569,7 +569,8 @@ export type HatId =
   | 'golden_crown';
 
 export interface OutfitSlots {
-  uniform?: 'cherry' | 'mint' | 'lemon' | 'bluebell' | 'luau' | 'midnight';
+  uniform?: 'cherry' | 'mint' | 'lemon' | 'bluebell' | 'luau' | 'midnight' |
+    'checkers' | 'plumeria' | 'stardust' | 'rodeo' | 'snowdrop' | 'marquee';
   shoes?: 'sprinters' | 'rainboots' | 'gumdrops' | 'sundaes' | 'lagoon' | 'comets';
   cape?: 'picnic' | 'rainbow' | 'satin' | 'surf' | 'eclipse' | 'aurora';
 }
