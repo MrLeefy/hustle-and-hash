@@ -21,7 +21,7 @@ import {
   PATIENT_PEOPLE_DECAY_MULT,
 } from './constants';
 
-const ALL_VENUES: VenueId[] = ['hustle_hash', 'lagoon_luau', 'moonbase_malt'];
+const ALL_VENUES: VenueId[] = ['hustle_hash', 'lagoon_luau', 'moonbase_malt', 'rusty_spur', 'frostbite', 'hollywood'];
 
 // ============================================================================
 // 10 Per-Venue Coin Upgrades (Zero Paywalls / Zero Stamina)
@@ -307,7 +307,7 @@ export const UPGRADES: Readonly<Record<UpgradeId, UpgradeConfig>> = {
     id: 'snack_counter',
     name: 'Snack & Dessert Counter',
     description: 'Increases ready pastry capacity and restock speed for Venue 2+ side orders.',
-    availableVenues: ['lagoon_luau', 'moonbase_malt'],
+    availableVenues: ['lagoon_luau', 'moonbase_malt', 'rusty_spur', 'frostbite', 'hollywood'],
     maxTier: 2,
     tiers: [
       {
@@ -340,6 +340,7 @@ export const UPGRADES: Readonly<Record<UpgradeId, UpgradeConfig>> = {
       hustle_hash: 'Moppo',
       lagoon_luau: 'Swabbo',
       moonbase_malt: 'Divert-O',
+      rusty_spur: 'Moppo', frostbite: 'Swabbo', hollywood: 'Moppo',
     },
     description: 'One permanent hire for this venue. Cleans spills, food and litter every shift.',
     availableVenues: [...ALL_VENUES],
@@ -488,6 +489,9 @@ export const DEFAULT_VENUE_DECOR: Readonly<Record<VenueId, VenueDecorSelection>>
     signage: 'sign_classic_neon',
     counter: 'counter_chrome',
   },
+  rusty_spur: { floor: 'floor_classic_mint', signage: 'sign_classic_neon', counter: 'counter_chrome' },
+  frostbite: { floor: 'floor_classic_mint', signage: 'sign_classic_neon', counter: 'counter_chrome' },
+  hollywood: { floor: 'floor_classic_mint', signage: 'sign_classic_neon', counter: 'counter_chrome' },
   moonbase_malt: {
     floor: 'floor_classic_mint',
     signage: 'sign_classic_neon',

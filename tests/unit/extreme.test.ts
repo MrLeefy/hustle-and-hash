@@ -37,7 +37,7 @@ function booth(size = 4, coffee = false, wait = 28) {
 describe('Story and Extreme service', () => {
   it('keeps a single Story meter and the same floor and arrival schedule in Extreme', () => {
     expect(stepSimulation(game(''), 5).parties[0].members).toBeUndefined();
-    expect(EXTREME_LEVELS).toHaveLength(90);
+    expect(EXTREME_LEVELS).toHaveLength(180);
     for (const [i, x] of EXTREME_LEVELS.entries()) {
       expect(x.waves).toEqual(LEVELS[i].waves);
       expect(x.tableCount).toBe(LEVELS[i].tableCount);

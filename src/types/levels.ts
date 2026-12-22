@@ -139,7 +139,7 @@ export interface VenueConfig {
     minStarsInPreviousVenue: number;
     requireFinalShiftCompleted: boolean;
   };
-  themeTag: 'americana_1950s' | 'nautical_pier' | 'googie_space';
+  themeTag: 'americana_1950s' | 'nautical_pier' | 'googie_space' | 'frontier' | 'alpine' | 'art_deco';
   dishIds: string[];
   /**
    * Primary signature snack dish ID displayed on the Snack Counter (null for Dizzys Diner).

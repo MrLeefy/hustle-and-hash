@@ -26,7 +26,7 @@ describe('Wardrobe purchases', () => {
   it('gates every rank by stars and coins, keeps stars and stops at double the base perk', () => {
     const all = [...CLOTHING, ...HAT_LIST.filter(h => h.id !== 'none')];
     expect(new Set(all.map(item => item.id)).size).toBe(24);
-    expect(career().totalStars).toBe(270);
+    expect(career().totalStars).toBe(540);
     for (const item of all) {
       if (item.id === 'none') throw Error('Free style has no ranks');
       const id = item.id;
@@ -48,7 +48,7 @@ describe('Wardrobe purchases', () => {
         const prior = save;
         save = pay(save);
         expect(save.coins).toBe(prior.coins - price.coins);
-        expect(save.totalStars).toBe(270);
+        expect(save.totalStars).toBe(540);
         expect(gearRank(prior, id)).toBe(rank);
         expect(pay(save)).toBe(save);
       }

@@ -1,7 +1,7 @@
 import { dialogFocus } from '../helpers/dialogFocus';
 import { useEffect, useMemo, useState } from 'react';
 import {
-  CLOTHING, HAT_LIST, gearItem, gearRank, itemPerks, MAX_RANK, nextRank, perkText, shiftOutfit,
+  LEVELS, CLOTHING, HAT_LIST, gearItem, gearRank, itemPerks, MAX_RANK, nextRank, perkText, shiftOutfit,
 } from '../../data';
 import type { FacingDir, GearId, HatId, OutfitSlots, SaveData } from '../../types';
 import { WardrobeIcon, WardrobePreview } from '../components/WardrobePreview';
@@ -72,7 +72,7 @@ export function HatWardrobeModal({
         aria-labelledby="hats-heading" data-testid="modal-hat-wardrobe" onClick={e => e.stopPropagation()}>
         <header className="dress-header" inert={!!confirm}>
           <h2 id="hats-heading">Dizzy’s Wardrobe</h2>
-          <span className="bank-pill bank-pill-stars" title="Story stars">★ {stars}/270</span>
+          <span className="bank-pill bank-pill-stars" title="Story stars">★ {stars}/{LEVELS.length * 3}</span>
           <span className="bank-pill" data-testid="wardrobe-coins">🪙 {save.coins.toLocaleString()}</span>
           <button type="button" className="btn-enamel btn-cherry" aria-label="Close Wardrobe"
             data-testid="btn-close-hats" onClick={onClose}>×</button>

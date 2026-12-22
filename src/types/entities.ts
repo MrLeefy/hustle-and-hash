@@ -23,7 +23,7 @@ export type SeatColor = 'red' | 'blue' | 'green' | 'yellow' | 'purple';
 
 export type ColorblindShape = 'diamond' | 'circle' | 'triangle' | 'star' | 'square';
 
-export type VenueId = 'hustle_hash' | 'lagoon_luau' | 'moonbase_malt';
+export type VenueId = 'hustle_hash' | 'lagoon_luau' | 'moonbase_malt' | 'rusty_spur' | 'frostbite' | 'hollywood';
 
 /**
  * original Dizzys Diner table-service roster:

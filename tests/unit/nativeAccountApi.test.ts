@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { GET, PUT } from '../../api/save';
-import { createDefaultSaveData } from '../../src/storage/persistence';
+import { createDefaultSaveData, sanitizeSaveData } from '../../src/storage/persistence';
 
 const fake = vi.hoisted(() => ({
   rows: new Map<string, unknown>(),
@@ -52,6 +52,37 @@ it('takes the Android profile from Clerk and never looks up a caller-supplied us
   const profile = await GET(new Request(url + '?profile=1&userId=ignored', { headers }));
   expect(await profile.json()).toEqual({ id: 'user_one', name: 'Dizzy', email: 'd@example.test' });
   expect(fake.getUser).toHaveBeenCalledWith('user_one');
+});
+
+it('loads a three-venue save and syncs all 360 Story and Hard records on the original account', async () => {
+  const old = createDefaultSaveData();
+  old.coins = 1759;
+  old.upgradesByVenue.hustle_hash.dish_bin = 2;
+  const levels = Object.fromEntries(Object.entries(old.levels)
+    .filter(([id]) => !/rusty_spur|frostbite|hollywood/.test(id)));
+  expect(Object.keys(levels)).toHaveLength(180);
+  for (const record of Object.values(levels)) {
+    Object.assign(record, { completed: true, unlocked: true, bestStars: 3, bestScore: 17800, timesPlayed: 2 });
+  }
+  const save = sanitizeSaveData({ ...old, levels, upgradesByVenue: { hustle_hash: old.upgradesByVenue.hustle_hash } });
+  expect(save.coins).toBe(1759);
+  expect(save.upgradesByVenue.hustle_hash.dish_bin).toBe(2);
+  expect(save.totalStars).toBe(270);
+  expect(save.levels.rusty_spur_1.unlocked).toBe(true);
+  expect(save.levels.frostbite_1.unlocked).toBe(false);
+  expect(save.levels.extreme_rusty_spur_1.unlocked).toBe(false);
+  for (const record of Object.values(save.levels)) {
+    Object.assign(record, { completed: true, unlocked: true, bestStars: 3, bestScore: 34500, timesPlayed: 25 });
+  }
+  const full = sanitizeSaveData(save);
+  expect(full.totalStars).toBe(540);
+  const response = await PUT(new Request(url, { method: 'PUT', headers, body: JSON.stringify({ save: full }) }));
+  expect(response.status).toBe(200);
+  const read = await GET(new Request(url, { headers }));
+  const restored = (await read.json()).save;
+  expect(Object.keys(restored.levels)).toHaveLength(360);
+  expect(restored.levels).toEqual(full.levels);
+  expect(restored.upgradesByVenue).toEqual(full.upgradesByVenue);
 });
 
 it.each([{ clientId: 'other' }, { userId: null }, { scopes: [] }, { isAuthenticated: false }])(

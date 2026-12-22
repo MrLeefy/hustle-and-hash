@@ -645,13 +645,13 @@ describe('2. Customer Roster & Anti-Counter-Service Guardrail', () => {
 // ============================================================================
 
 describe('3. Recipes & Venue Menus', () => {
-  it('defines 12 main dishes (4 per venue) and 4 Venue 2+ snacks with valid cook times & tips', () => {
+  it('defines 24 main dishes (4 per venue) and 8 Venue 2+ snacks with valid cook times & tips', () => {
     const allDishes = Object.values(DISHES);
     const mains = allDishes.filter((d) => d.category === 'main');
     const snacks = allDishes.filter((d) => d.category === 'snack');
 
-    expect(mains).toHaveLength(12);
-    expect(snacks).toHaveLength(4);
+    expect(mains).toHaveLength(24);
+    expect(snacks).toHaveLength(8);
     expect(MAIN_DISHES_BY_VENUE.hustle_hash).toHaveLength(4);
     expect(MAIN_DISHES_BY_VENUE.lagoon_luau).toHaveLength(4);
     expect(MAIN_DISHES_BY_VENUE.moonbase_malt).toHaveLength(4);
@@ -713,10 +713,10 @@ describe('4. Floor Geometry, Hitboxes & >= 110px Aisle Proofs', () => {
   const venueTableCounts: Record<VenueId, number> = {
     hustle_hash: 4,
     lagoon_luau: 5,
-    moonbase_malt: 6,
+    moonbase_malt: 6, rusty_spur: 6, frostbite: 6, hollywood: 6,
   };
 
-  for (const venueId of ['hustle_hash', 'lagoon_luau', 'moonbase_malt'] as const) {
+  for (const venueId of ['hustle_hash', 'lagoon_luau', 'moonbase_malt', 'rusty_spur', 'frostbite', 'hollywood'] as const) {
     it(`proves zero overlap, HUD clearance, >=56px hitboxes, and >=110px aisles for ${venueId}`, () => {
       const layout = getVenueLayout(venueId);
       expect(layout).toBe(VENUE_LAYOUTS[venueId]);
@@ -1007,7 +1007,7 @@ describe('5. Upgrades, Decor, Boosts & Dizzy Hats', () => {
     }
 
     expect(UPGRADES.snack_counter.availableVenues).not.toContain('hustle_hash');
-    expect(UPGRADES.snack_counter.availableVenues).toEqual(['lagoon_luau', 'moonbase_malt']);
+    expect(UPGRADES.snack_counter.availableVenues).toEqual(['lagoon_luau', 'moonbase_malt', 'rusty_spur', 'frostbite', 'hollywood']);
     expect(getUpgradeDisplayName('venue_helper', 'hustle_hash')).toBe('Moppo');
     expect(getUpgradeDisplayName('venue_helper', 'lagoon_luau')).toBe('Swabbo');
     expect(getUpgradeDisplayName('venue_helper', 'moonbase_malt')).toBe('Divert-O');
@@ -1044,7 +1044,7 @@ describe('5. Upgrades, Decor, Boosts & Dizzy Hats', () => {
     for (const id of DEFAULT_OWNED_DECOR) {
       expect(DECORS[id].costCoins).toBe(0);
     }
-    for (const venueId of ['hustle_hash', 'lagoon_luau', 'moonbase_malt'] as const) {
+    for (const venueId of ['hustle_hash', 'lagoon_luau', 'moonbase_malt', 'rusty_spur', 'frostbite', 'hollywood'] as const) {
       const sel = DEFAULT_VENUE_DECOR[venueId];
       for (const slot of slots) {
         const decor = DECORS[sel[slot]];
@@ -1093,9 +1093,12 @@ describe('5. Upgrades, Decor, Boosts & Dizzy Hats', () => {
 // Suite 6: 15 Campaign Shifts & 3 Endless Configs
 // ============================================================================
 
-describe('6. 90 Campaign Shifts & 3 Endless Configs', () => {
+describe('6. 180 Campaign Shifts & 6 Endless Configs', () => {
   it('defines 30 shifts per venue with milestone VIPs and Moonbase power outages', () => {
-    expect(LEVELS).toHaveLength(90);
+    expect(LEVELS).toHaveLength(180);
+    for (const id of ['rusty_spur', 'frostbite', 'hollywood'] as const) {
+      expect(getLevelsForVenue(id)).toHaveLength(30);
+    }
     expect(getLevelsForVenue('hustle_hash')).toHaveLength(30);
     expect(getLevelsForVenue('lagoon_luau')).toHaveLength(30);
     expect(getLevelsForVenue('moonbase_malt')).toHaveLength(30);
@@ -1268,8 +1271,8 @@ describe('6. 90 Campaign Shifts & 3 Endless Configs', () => {
     }
   });
 
-  it('defines valid Endless Shift configurations for all 3 venues', () => {
-    const venueIds: VenueId[] = ['hustle_hash', 'lagoon_luau', 'moonbase_malt'];
+  it('defines valid Endless Shift configurations for all 6 venues', () => {
+    const venueIds: VenueId[] = ['hustle_hash', 'lagoon_luau', 'moonbase_malt', 'rusty_spur', 'frostbite', 'hollywood'];
     for (const venueId of venueIds) {
       const cfg = ENDLESS_LEVELS[venueId];
       expect(cfg).toBeDefined();

@@ -11,12 +11,15 @@ export const roomPainting = {
   hustle_hash: 'diner',
   lagoon_luau: 'beach',
   moonbase_malt: 'space',
+  rusty_spur: 'saloon',
+  frostbite: 'lodge',
+  hollywood: 'studio',
 } as const;
 
 // Both loading paths use the same lossless RGBA sheets.
 export const characterSheets = ['dizzy', 'heads', 'friends', 'outfits', 'crew', 'details', 'frowns', 'impatient', 'gestures'] as const;
 const pngSheets = new Set<string>(characterSheets);
-type Sheet = typeof characterSheets[number] | 'plates' | 'service' | 'props';
+type Sheet = typeof characterSheets[number] | 'specialties' | 'plates' | 'service' | 'props';
 type Art = (typeof roomPainting)[VenueId] | 'splash' | 'wardrobe' | Sheet;
 const bitmaps = new Map<Art, HTMLImageElement>();
 
@@ -24,6 +27,7 @@ const bitmaps = new Map<Art, HTMLImageElement>();
  * illustrations as the rest of the shift, even on a cold cache. */
 export function prepareShiftArtwork(venueId: VenueId, hat: HatId = 'none'): void {
   if (hat !== 'none') artwork('wardrobe');
+  if (venueId === 'rusty_spur' || venueId === 'frostbite' || venueId === 'hollywood') artwork('specialties');
   const keys: Art[] = [roomPainting[venueId], ...characterSheets, 'props', 'service', 'plates'];
   for (const key of keys) artwork(key);
 }

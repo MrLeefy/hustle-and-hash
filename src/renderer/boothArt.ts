@@ -13,6 +13,9 @@ const ink = '#391926';
 const finishes = {
   hustle_hash: { rim: '#fffbea', mid: '#b4d8d8', dark: '#485366', accent: '#d54043', welt: '#fff4cc' },
   lagoon_luau: { rim: '#fff0a1', mid: '#df9035', dark: '#833624', accent: '#087c71', welt: '#ffdda0' },
+  rusty_spur: { rim: '#ffe6a1', mid: '#be6930', dark: '#612422', accent: '#10544e', welt: '#ffd781' },
+  frostbite: { rim: '#fff7df', mid: '#80b4c9', dark: '#173854', accent: '#186576', welt: '#e1ffff' },
+  hollywood: { rim: '#ffedb2', mid: '#dd9d47', dark: '#391d40', accent: '#60204e', welt: '#ffe8ac' },
   moonbase_malt: { rim: '#e8ffff', mid: '#859ad1', dark: '#2f345c', accent: '#4366b9', welt: '#66fffc' },
 };
 
@@ -253,7 +256,7 @@ export function drawBenches(c: Context, table: TableState, venue: VenueId, tier:
 export function drawDiningSurface(c: Context, palette: ResolvedVenuePalette, tier: number, w: number, h: number) {
   const venue = palette.venueId;
   const { rim, mid, dark, accent, welt } = finishes[venue];
-  const wood = venue === 'lagoon_luau';
+  const wood = venue === 'lagoon_luau' || venue === 'rusty_spur' || venue === 'frostbite';
   const space = venue === 'moonbase_malt';
   const r = space ? 12 : 8;
   const l = -w / 2, t = -h / 2;

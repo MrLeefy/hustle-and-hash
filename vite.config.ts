@@ -11,6 +11,7 @@ const SHELL_FILES = [
   'art/splash.webp',
   'art/logo.webp',
   'art/venues.webp',
+  'art/postcards.webp', 'art/saloon.webp', 'art/lodge.webp', 'art/studio.webp', 'art/specialties.webp',
   'art/diner.webp',
   'art/beach.webp',
   'art/space.webp',

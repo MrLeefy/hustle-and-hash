@@ -159,7 +159,7 @@ describe('1. Fresh default save & schema invariants', () => {
     expect(save.unlockedVenues).toEqual(['hustle_hash']);
 
     // All 15 canonical campaign levels present; ONLY hustle_hash_1 unlocked
-    expect(Object.keys(save.levels)).toHaveLength(180);
+    expect(Object.keys(save.levels)).toHaveLength(360);
     for (const lvl of LEVELS) {
       const progress = save.levels[lvl.id];
       expect(progress).toBeDefined();
@@ -417,7 +417,7 @@ describe('3. Corrupt & adversarial JSON sanitization', () => {
     // Zero prototype pollution
     expect(({} as { polluted?: unknown }).polluted).toBeUndefined();
     expect(({} as { pollutedRoot?: unknown }).pollutedRoot).toBeUndefined();
-    expect(Object.keys(loaded.levels)).toHaveLength(180);
+    expect(Object.keys(loaded.levels)).toHaveLength(360);
     expect(Object.hasOwn(loaded.levels, 'evil_level')).toBe(false);
 
     // Numeric clamping & recomputed totals
@@ -482,10 +482,29 @@ describe('3. Corrupt & adversarial JSON sanitization', () => {
 });
 
 // ============================================================================
-// Suite 4: 15-Shift / 3-Venue Campaign Progression (OR Venue Unlock Rule)
+// Suite 4: Campaign progression (critic win or star threshold)
 // ============================================================================
 
-describe('4. 15-shift / 3-venue campaign progression (OR venue unlock semantics)', () => {
+describe('4. Campaign progression (OR venue unlock semantics)', () => {
+  it('can reach all six restaurants and finish every shift one star at a time across reloads', () => {
+    const route = ['hustle_hash', 'lagoon_luau', 'moonbase_malt', 'rusty_spur', 'frostbite', 'hollywood'] as const;
+    let save = createDefaultSaveData();
+    for (const [index, venueId] of route.entries()) {
+      const next = route[index + 1];
+      for (let n = 1; n <= 30; n++) {
+        const levelId = venueId + '_' + n;
+        expect(save.levels[levelId].unlocked, levelId).toBe(true);
+        if (n < 30) expect(save.levels[venueId + '_' + (n + 1)].unlocked).toBe(false);
+        save = recordShiftResult(save, makeShiftResult({ venueId, levelId, starsEarned: 1 }));
+        if (n === 5 || n === 30) save = sanitizeSaveData(JSON.parse(JSON.stringify(save)));
+        if (next) expect(save.levels[next + '_1'].unlocked).toBe(n >= 5);
+        expect(save.levels[levelId].completed).toBe(true);
+      }
+    }
+    expect(save.totalStars).toBe(180);
+    expect(save.unlockedVenues).toEqual(route);
+  });
+
   it('unlocks next venue via Path A: completing Shift 5 (even with < 10 stars)', () => {
     let save = createDefaultSaveData();
 
@@ -724,7 +743,7 @@ describe('5. Endless shift records', () => {
 
     expect(save.coins).toBe(420);
     expect(save.totalStars).toBe(0);
-    expect(Object.keys(save.levels)).toHaveLength(180);
+    expect(Object.keys(save.levels)).toHaveLength(360);
     expect(Object.hasOwn(save.levels, 'endless_hustle_hash')).toBe(false);
     expect(save.endlessRecords.hustle_hash).toEqual({
       venueId: 'hustle_hash',

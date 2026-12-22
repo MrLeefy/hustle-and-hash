@@ -19,7 +19,7 @@ import type {
 
 export interface ResolvedVenuePalette {
   venueId: VenueId;
-  themeTag: 'americana_1950s' | 'nautical_pier' | 'googie_space';
+  themeTag: 'americana_1950s' | 'nautical_pier' | 'googie_space' | 'frontier' | 'alpine' | 'art_deco';
   signTitle: string;
   signSubtitle: string;
   backdropMatte: string;
@@ -94,7 +94,7 @@ export interface SeatVisualToken {
   shadow: string;
 }
 
-const BASE_VENUE_PALETTES: Readonly<Record<VenueId, ResolvedVenuePalette>> = {
+const originals: Record<'hustle_hash' | 'lagoon_luau' | 'moonbase_malt', ResolvedVenuePalette> = {
   hustle_hash: {
     venueId: 'hustle_hash',
     themeTag: 'americana_1950s',
@@ -304,6 +304,35 @@ const BASE_VENUE_PALETTES: Readonly<Record<VenueId, ResolvedVenuePalette>> = {
       highlight: '#C39BFF',
       bubble: '#72F5E8',
     },
+  },
+};
+
+const classic = originals.hustle_hash;
+const BASE_VENUE_PALETTES: Readonly<Record<VenueId, ResolvedVenuePalette>> = {
+  ...originals,
+  rusty_spur: {
+    ...classic, venueId: 'rusty_spur', themeTag: 'frontier',
+    signTitle: 'RUSTY SPUR SALOON', signSubtitle: 'COPPER CANYON',
+    runner: { ...classic.runner, fill: '#156a61', fillDark: '#133c39' },
+    floor: { ...classic.floor, tileA: '#f6cc84', tileB: '#d99856' },
+    counter: { ...classic.counter, trimStripe: '#92401b' },
+    signage: { ...classic.signage, faceFill: '#74261a', frameFill: '#ffc868' },
+  },
+  frostbite: {
+    ...classic, venueId: 'frostbite', themeTag: 'alpine',
+    signTitle: 'FROSTBITE CAFÉ', signSubtitle: 'MOUNT FROST',
+    runner: { ...classic.runner, fill: '#1a6777', fillDark: '#20344a' },
+    floor: { ...classic.floor, tileA: '#fff1d5', tileB: '#abcadd' },
+    counter: { ...classic.counter, trimStripe: '#176c75' },
+    signage: { ...classic.signage, faceFill: '#17455e', frameFill: '#ffc868' },
+  },
+  hollywood: {
+    ...classic, venueId: 'hollywood', themeTag: 'art_deco',
+    signTitle: 'HOLLYWOOD HIDEAWAY', signSubtitle: 'SILVER SCREEN',
+    runner: { ...classic.runner, fill: '#87133a', fillDark: '#45112e' },
+    floor: { ...classic.floor, tileA: '#fff2da', tileB: '#e8b6a4' },
+    counter: { ...classic.counter, trimStripe: '#9e2558' },
+    signage: { ...classic.signage, faceFill: '#0e4142', frameFill: '#ffc868' },
   },
 };
 
@@ -1155,8 +1184,17 @@ const dishCells = [
   'key_lime_tart', 'pretzel_bites', 'star_parfait', 'moon_donut',
 ];
 
+const specialtyCells = [
+  'trail_steak', 'fried_chicken', 'camp_chili', 'canyon_taco',
+  'fondue', 'ski_dog', 'waffles', 'tomato_soup',
+  'popcorn', 'star_slider', 'premiere_pizza', 'spaghetti',
+  'apple_pie', 'forest_cake', 'pink_sundae', 'cookie',
+];
+
 export function drawFoodArt(ctx: CanvasRenderingContext2D, key: string, x: number, y: number, width: number) {
-  return sprite(ctx, 'plates', dishCells.indexOf(key), x, y, width);
+  const cell = specialtyCells.indexOf(key);
+  return cell < 0 ? sprite(ctx, 'plates', dishCells.indexOf(key), x, y, width)
+    : sprite(ctx, 'specialties', cell, x, y, width);
 }
 
 export function drawDishIllustration(

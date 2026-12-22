@@ -121,6 +121,14 @@ function createSharedStations(): StationLayoutConfig {
  * - All tables strictly inside [260..1040, 230..640]
  * - All interactive hitboxes >= 56x56 and top >= 68
  */
+function fullServiceLayout(venueId: VenueId): VenueLayoutConfig {
+  return {
+    venueId, worldWidth: WORLD_WIDTH, worldHeight: WORLD_HEIGHT, hudSafeTopY: HUD_SAFE_TOP_Y,
+    walkableBounds: { ...WALKABLE_FLOOR_BOUNDS }, stations: createSharedStations(),
+    tables: tablesForShift(venueId, 6),
+  };
+}
+
 export const VENUE_LAYOUTS: Readonly<Record<VenueId, VenueLayoutConfig>> = {
   hustle_hash: {
     venueId: 'hustle_hash',
@@ -232,6 +240,9 @@ export const VENUE_LAYOUTS: Readonly<Record<VenueId, VenueLayoutConfig>> = {
       },
     ],
   },
+  rusty_spur: fullServiceLayout('rusty_spur'),
+  frostbite: fullServiceLayout('frostbite'),
+  hollywood: fullServiceLayout('hollywood'),
   moonbase_malt: {
     venueId: 'moonbase_malt',
     worldWidth: WORLD_WIDTH,
@@ -304,6 +315,11 @@ export const VENUE_LAYOUTS: Readonly<Record<VenueId, VenueLayoutConfig>> = {
   },
 } as const;
 
+const fullServiceAisles = [
+  { x: 418, y: 462 }, { x: 660, y: 462 }, { x: 900, y: 462 },
+  { x: 539, y: 360 }, { x: 780, y: 360 }, { x: 539, y: 562 }, { x: 780, y: 562 },
+];
+
 export const SPILL_ANCHORS_BY_VENUE: Readonly<Record<VenueId, readonly Vec2[]>> = {
   hustle_hash: [
     { x: 485, y: 462 },
@@ -321,6 +337,9 @@ export const SPILL_ANCHORS_BY_VENUE: Readonly<Record<VenueId, readonly Vec2[]>> 
     { x: 779, y: 360 },
     { x: 660, y: 568 },
   ],
+  rusty_spur: fullServiceAisles,
+  frostbite: fullServiceAisles,
+  hollywood: fullServiceAisles,
   moonbase_malt: [
     { x: 418, y: 462 },
     { x: 664, y: 462 },

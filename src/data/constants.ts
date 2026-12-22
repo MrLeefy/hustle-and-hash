@@ -222,4 +222,7 @@ export const VENUE_BASE_COOK_TIME_SEC: Readonly<Record<VenueId, number>> = {
   hustle_hash: 16.5,
   lagoon_luau: 18,
   moonbase_malt: 19.5,
+  rusty_spur: 18.5,
+  frostbite: 18.5,
+  hollywood: 18.5,
 } as const;

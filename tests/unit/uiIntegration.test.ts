@@ -594,9 +594,14 @@ describe('M5 UI Integration — Pre-Shift Boosts, Single-Record Latch & Progress
     expect(lockedCheck.isUnlocked).toBe(false);
     expect(lockedCheck.lockedMessage).toContain('Lagoon Luau Lounge');
 
-    // Final shift (moonbase_malt_30) and Endless mode return nextLevel: null
+    for (const [id, next] of [['moonbase_malt', 'rusty_spur'], ['rusty_spur', 'frostbite'],
+      ['frostbite', 'hollywood']] as const) {
+      expect(resolveNextCareerLevel(makeSampleShiftResult({ levelId: id + '_30', venueId: id }), base)
+        .nextLevel?.id).toBe(next + '_1');
+    }
+    // The new finale and Endless have no following shift.
     expect(
-      resolveNextCareerLevel(makeSampleShiftResult({ levelId: 'moonbase_malt_30', venueId: 'moonbase_malt' }), base)
+      resolveNextCareerLevel(makeSampleShiftResult({ levelId: 'hollywood_30', venueId: 'hollywood' }), base)
         .nextLevel,
     ).toBeNull();
     expect(

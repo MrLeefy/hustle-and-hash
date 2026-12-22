@@ -1388,11 +1388,16 @@ function drawPassCounterAndBackStations(
 
 /** Continue the painted walls and floor past the playable rectangle on
  * ultrawide phones and portrait Fit. Actors and hit testing keep one scale. */
+// Horizontal edge between the wall and playable floor in each source painting.
+const sillHeight: Record<GameState['venueId'], number> = {
+  hustle_hash: 310, lagoon_luau: 310, moonbase_malt: 306, rusty_spur: 338, frostbite: 344, hollywood: 314,
+};
+
 export function extendRoom(ctx: CanvasRenderingContext2D, venue: GameState['venueId'],
   x: number, y: number, w: number, h: number, width: number, height: number) {
   const plate = artwork(roomPainting[venue]);
   if (!plate || !ctx.drawImage) return;
-  const sill = venue === 'moonbase_malt' ? 306 : 310;
+  const sill = sillHeight[venue];
   const floorY = y + h * 207 / WORLD_HEIGHT;
   // Mirror only the decorative edges of the background, never the playfield.
   for (const left of [true, false]) {
@@ -1473,7 +1478,7 @@ function drawRoom(
     }
     base.scale(surface.width / WORLD_WIDTH, surface.height / WORLD_HEIGHT);
     // Align painted sills and floor with the fixed 202px edge of the pass.
-    const sill = venue === 'moonbase_malt' ? 306 : 310;
+    const sill = sillHeight[venue];
     base.drawImage(plate, 0, 0, plate.width, sill, 0, 0, WORLD_WIDTH, 207);
     base.drawImage(plate, 0, sill, plate.width, plate.height - sill, 0, 207, WORLD_WIDTH, 513);
     if (state.decor.floor === 'floor_cherry_check' || state.decor.floor === 'floor_starlight') {
@@ -1533,6 +1538,17 @@ function drawRoom(
   const sec = timeMs / 1000;
   if (venue === 'hustle_hash') {
     streetScene(ctx, 81, 150, 339, sec);
+  } else if (venue === 'frostbite') {
+    ctx.fillStyle = '#ffffffcd';
+    for (let i = 0; i < 46; i++) {
+      const x = 90 + (i * 87 % 312) + (i % 2) * 787 + 5 * Math.sin(sec + i);
+      const y = 80 + ((i * 47 + sec * (9 + i % 8)) % 65);
+      ctx.beginPath();
+      ctx.arc(x, y, 0.7 + (i % 3) * 0.45, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (venue === 'rusty_spur') {
+    for (const x of [128, 388, 893, 1150]) glint(ctx, x, 48, 4 + 2 * Math.sin(sec * 2.5 + x));
   } else {
     for (let i = 0; i < 16; i++) {
       const x = 121 + ((i * 77) % 241) + (i % 2) * 783;
@@ -1710,8 +1726,8 @@ function drawDrinkSpill(
     ctx.scale(spread, spread);
     ctx.translate(-sx, -sy);
   }
-  if (!sprite(ctx, 'service', palette.venueId === 'hustle_hash' ? 12 :
-      palette.venueId === 'lagoon_luau' ? 13 : 14, sx, sy, r * 2.55)) {
+  if (!sprite(ctx, 'service', palette.venueId === 'moonbase_malt' ? 14 :
+      palette.venueId === 'lagoon_luau' ? 13 : 12, sx, sy, r * 2.55)) {
     // Organic 3-lobe glossy puddle
     ctx.beginPath();
     ctx.moveTo(sx - r * 0.9, sy);

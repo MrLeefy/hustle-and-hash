@@ -68,6 +68,9 @@ export const VENUE_LEVEL_IDS: Record<VenueId, readonly string[]> = {
     'lagoon_luau_4',
     'lagoon_luau_5',
   ],
+  rusty_spur: Array.from({ length: 5 }, (_, i) => 'rusty_spur_' + (i + 1)),
+  frostbite: Array.from({ length: 5 }, (_, i) => 'frostbite_' + (i + 1)),
+  hollywood: Array.from({ length: 5 }, (_, i) => 'hollywood_' + (i + 1)),
   moonbase_malt: [
     'moonbase_malt_1',
     'moonbase_malt_2',
@@ -290,6 +293,9 @@ function inferVenueFromLevelId(levelId: string): VenueId | null {
   if (levelId.startsWith('hustle_hash')) return 'hustle_hash';
   if (levelId.startsWith('lagoon_luau')) return 'lagoon_luau';
   if (levelId.startsWith('moonbase_malt')) return 'moonbase_malt';
+  if (levelId.includes('rusty_spur_')) return 'rusty_spur';
+  if (levelId.includes('frostbite_')) return 'frostbite';
+  if (levelId.includes('hollywood_')) return 'hollywood';
   return null;
 }
 
@@ -362,6 +368,13 @@ export async function seedProfile(
     }
   };
 
+  const routes: VenueId[] = ['moonbase_malt', 'rusty_spur', 'frostbite', 'hollywood'];
+  for (let i = routes.length - 1; i > 0; i--) {
+    if (venueSet.has(routes[i])) {
+      venueSet.add(routes[i - 1]);
+      ensureVenueCompletedWithThreeStars(routes[i - 1]);
+    }
+  }
   if (venueSet.has('moonbase_malt')) {
     venueSet.add('lagoon_luau');
     venueSet.add('hustle_hash');

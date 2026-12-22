@@ -810,13 +810,13 @@ describe('CanvasRenderer &  Art Modules — Exhaustive Mock-Canvas2D Verificatio
     }
   });
 
-  it('renders all 3 venues x all 9 DecorIds x all 10 UpgradeIds (0..maxTier) + all 3 helper bots cleanly', () => {
+  it('renders all 6 venues x all 9 DecorIds x all 10 UpgradeIds (0..maxTier) + all 3 helper bots cleanly', () => {
     const renderer = new CanvasRenderer();
-    const venues: VenueId[] = ['hustle_hash', 'lagoon_luau', 'moonbase_malt'];
+    const venues: VenueId[] = ['hustle_hash', 'lagoon_luau', 'moonbase_malt', 'rusty_spur', 'frostbite', 'hollywood'];
     const helperByVenue: Record<VenueId, HelperKind> = {
       hustle_hash: 'moppo',
       lagoon_luau: 'swabbo',
-      moonbase_malt: 'divert_o',
+      moonbase_malt: 'divert_o', rusty_spur: 'moppo', frostbite: 'swabbo', hollywood: 'moppo',
     };
     const helperStates: Array<'docked' | 'moving_to_target' | 'working' | 'returning'> = [
       'docked',

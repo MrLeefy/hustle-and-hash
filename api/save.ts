@@ -5,7 +5,8 @@ import { createHash } from 'node:crypto';
 import { createClerkClient, verifyToken } from '@clerk/backend';
 import { neon } from '@neondatabase/serverless';
 
-const MAX_BODY_BYTES = 64 * 1024;
+// 180 shifts per mode, with independent records for each, plus upgrades and outfits.
+const MAX_BODY_BYTES = 128 * 1024;
 const SAVE_SCHEMA_VERSION = 1;
 // Mirror the starter profile without importing the browser bundle into Vercel.
 const STARTING_COINS = 0;
@@ -376,7 +377,7 @@ export async function PUT(request: Request): Promise<Response> {
     }
 
     const rawText = await request.text();
-    if (rawText.length === 0 || rawText.length > MAX_BODY_BYTES) {
+    if (rawText.length === 0 || Buffer.byteLength(rawText, 'utf8') > MAX_BODY_BYTES) {
       return jsonResponse({ error: 'Invalid save payload size.' }, 400);
     }
 

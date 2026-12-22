@@ -607,6 +607,10 @@ canvas {
   background: linear-gradient(180deg, #f0ecfb 0%, #d8d0f1 100%);
 }
 
+.map-venue-stage[data-theme='frontier'] { background: linear-gradient(#fff0cd, #ffc58a); }
+.map-venue-stage[data-theme='alpine'] { background: linear-gradient(#fbfeff, #c4deed); }
+.map-venue-stage[data-theme='art_deco'] { background: linear-gradient(#fff1da, #fbc7cb); }
+
 .map-venue-banner {
   display: flex;
   align-items: center;
@@ -1702,11 +1706,11 @@ canvas {
 }
 
 .shop-venue-pills {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
 }
+.shop-venue-pills .btn-enamel { white-space:normal; min-width:0; padding-inline:6px; }
 
 .section-heading {
   margin: 2px 0 0;
@@ -2253,7 +2257,8 @@ canvas {
   color: white;
   background: #102038;
   overflow: hidden;
-  height: clamp(116px, 24vh, 204px);
+  --card-height: clamp(96px, 16vh, 154px);
+  height: var(--card-height);
   justify-content: flex-end;
   padding: 10px 13px;
   box-shadow: 0 4px #21112a;
@@ -2279,14 +2284,19 @@ canvas {
   position: absolute;
   inset: 0;
   z-index: -2;
+  width: max(100%, calc(3 * var(--card-height)));
+  height: auto;
+  aspect-ratio: 3 / 1;
+  inset: 50% auto auto 50%;
+  translate: -50% -50%;
   background: url('/art/venues.webp') center top / 100% auto no-repeat;
-  background-size: max(100%,calc(3 * clamp(116px,24vh,204px))) auto;
   transition: transform 200ms;
 }
-.venue-tab:nth-child(2) .venue-view { background-position-y: 50%; }
-.venue-tab:nth-child(3) .venue-view { background-position-y: 100%; }
+.venue-tab:nth-child(n+4) .venue-view { background-image: url('/art/postcards.webp'); }
+.venue-tab:nth-child(3n+2) .venue-view { background-position-y: 50%; }
+.venue-tab:nth-child(3n) .venue-view { background-position-y: 100%; }
 .venue-tab:hover .venue-view { transform: scale(1.05); }
-.venue-tab::after { content: ''; position:absolute; inset:0; z-index:-1; background:linear-gradient(transparent 39%,#150f2ad6 86%); }
+.venue-tab::after { content: ''; position:absolute; inset:0; z-index:-1; background:linear-gradient(transparent 32%,#150f2ac7 73%,#110920f2); }
 .venue-tab-name { font-size: clamp(15px,1.64vw,22px); letter-spacing: -.035em; font-weight: 950; }
 .venue-tab-meta { color: #ffe596; opacity: 1; font-size: 13px; }
 .map-venue-heading h2 { color:#ac1935; font-size: 24px; }
@@ -2388,7 +2398,7 @@ canvas {
   .hud-btn::after { inset:-4px 0 -10px; }
   .map-body { padding-block:7px; gap:9px; }
   .map-topbar { padding-block:4px; }
-  .venue-tab { height:90px; padding:5px 9px; }
+  .venue-tab { --card-height: 85px; padding:5px 9px; }
   .map-venue-stage { padding:8px; }
   .map-venue-heading h2 { font-size:17px; }
   .map-venue-heading p,.venue-tab-meta { font-size:11px; }
@@ -2407,8 +2417,13 @@ canvas {
   .map-topbar-right { justify-content:flex-end; }
   .map-topbar .bank-pill { padding:4px; font-size:11px; gap:3px; }
   .map-settings-actions { width:100%; justify-content:center; }
-  .venue-tab { height:88px; padding:6px 10px; }
-  .venue-view { background-size:100% auto; }
+  .venue-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .venue-tab { --card-height: 88px; padding:5px 7px; }
+  .venue-tab-name { font-size:clamp(11px,3.25vw,15px); gap:2px; line-height:1.05; }
+  .venue-tab-meta { font-size:10px; }
+  .venue-tab-active::before { width:21px; line-height:19px; font-size:14px; right:4px; top:4px; }
+  .shop-venue-pills { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .shop-venue-pills .btn-enamel { min-width:0; font-size:12px; padding:4px; }
   .map-venue-stage { padding:9px; }
   .map-venue-heading h2 { font-size:20px; }
   .map-venue-heading p { font-size:11px; }

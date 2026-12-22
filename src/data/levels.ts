@@ -69,6 +69,42 @@ export const VENUES: Readonly<Record<VenueId, VenueConfig>> = {
     snackDishId: 'ds_key_lime_tart',
     shiftIds: Array.from({ length: 30 }, (_, i) => 'lagoon_luau_' + (i + 1)),
   },
+  rusty_spur: {
+    id: 'rusty_spur', name: 'Rusty Spur Saloon', subtitle: 'Sunset at Copper Canyon', orderIndex: 3,
+    baseCookTimeSec: VENUE_BASE_COOK_TIME_SEC.rusty_spur,
+    hasSnackStation: true, hasSpills: true, hasRocketBlasts: false,
+    helperKind: 'moppo', helperName: 'Moppo',
+    unlockRequirement: {
+      previousVenueId: 'moonbase_malt', minStarsInPreviousVenue: VENUE_UNLOCK_MIN_STARS,
+      requireFinalShiftCompleted: true,
+    },
+    themeTag: 'frontier', dishIds: MAIN_DISHES_BY_VENUE.rusty_spur.map(d => d.id),
+    snackDishId: 'apple_pie', shiftIds: Array.from({ length: 30 }, (_, i) => 'rusty_spur_' + (i + 1)),
+  },
+  frostbite: {
+    id: 'frostbite', name: 'Frostbite Café', subtitle: 'Mount Frost Alpine Lodge', orderIndex: 4,
+    baseCookTimeSec: VENUE_BASE_COOK_TIME_SEC.frostbite,
+    hasSnackStation: true, hasSpills: true, hasRocketBlasts: false,
+    helperKind: 'swabbo', helperName: 'Swabbo',
+    unlockRequirement: {
+      previousVenueId: 'rusty_spur', minStarsInPreviousVenue: VENUE_UNLOCK_MIN_STARS,
+      requireFinalShiftCompleted: true,
+    },
+    themeTag: 'alpine', dishIds: MAIN_DISHES_BY_VENUE.frostbite.map(d => d.id),
+    snackDishId: 'forest_cake', shiftIds: Array.from({ length: 30 }, (_, i) => 'frostbite_' + (i + 1)),
+  },
+  hollywood: {
+    id: 'hollywood', name: 'Hollywood Hideaway', subtitle: 'A Silver Screen Supper Club', orderIndex: 5,
+    baseCookTimeSec: VENUE_BASE_COOK_TIME_SEC.hollywood,
+    hasSnackStation: true, hasSpills: true, hasRocketBlasts: false,
+    helperKind: 'moppo', helperName: 'Moppo',
+    unlockRequirement: {
+      previousVenueId: 'frostbite', minStarsInPreviousVenue: VENUE_UNLOCK_MIN_STARS,
+      requireFinalShiftCompleted: true,
+    },
+    themeTag: 'art_deco', dishIds: MAIN_DISHES_BY_VENUE.hollywood.map(d => d.id),
+    snackDishId: 'pink_sundae', shiftIds: Array.from({ length: 30 }, (_, i) => 'hollywood_' + (i + 1)),
+  },
   moonbase_malt: {
     id: 'moonbase_malt',
     name: 'Moonbase Malt Shop',
@@ -96,12 +132,16 @@ export const VENUE_LIST: readonly VenueConfig[] = [
   VENUES.hustle_hash,
   VENUES.lagoon_luau,
   VENUES.moonbase_malt,
+  VENUES.rusty_spur, VENUES.frostbite, VENUES.hollywood,
 ] as const;
 
 export const VENUE_VIP_ARCHETYPE: Readonly<Record<VenueId, CustomerArchetypeId>> = {
   hustle_hash: 'vip_marguerite',
   lagoon_luau: 'vip_lola',
   moonbase_malt: 'vip_baron_crumb',
+  rusty_spur: 'vip_marguerite',
+  frostbite: 'vip_baron_crumb',
+  hollywood: 'vip_lola',
 } as const;
 
 // ============================================================================
@@ -905,7 +945,7 @@ export const LEVELS: readonly LevelConfig[] = VENUE_LIST.flatMap(venue => [
   ...extraShifts(venue, VENUE_VIP_ARCHETYPE[venue.id]),
 ]);
 
-// 3 Endless Shift Configs (1 Per Venue — Objective: 'survive_waves')
+// Endless Shift Configs (1 Per Venue — Objective: 'survive_waves')
 // ============================================================================
 
 export const ENDLESS_LEVELS: Readonly<Record<VenueId, EndlessVenueConfig>> = {
@@ -966,6 +1006,45 @@ export const ENDLESS_LEVELS: Readonly<Record<VenueId, EndlessVenueConfig>> = {
     rocketIntervalSec: 0,
     enableSnackOrders: true,
     starThresholds: [5500, 12000, 21000],
+  },
+  rusty_spur: {
+    id: 'endless_rusty_spur', venueId: 'rusty_spur', title: 'Rusty Spur Saloon Endless Shift',
+    tableCount: 6, initialSpawnIntervalSec: 9.5, minSpawnIntervalSec: 3.8,
+    spawnRampPerWaveSec: 0.55, partiesPerWave: 8,
+    allowedColors: ['red', 'blue', 'green', 'yellow', 'purple'],
+    archetypePoolByWave: [
+      { minWave: 1, archetypes: ['poppy', 'tilly', 'gus'] },
+      { minWave: 2, archetypes: ['poppy', 'tilly', 'bruno', 'fizz', 'gus', 'odo'] },
+      { minWave: 3, archetypes: ['poppy', 'tilly', 'bruno', 'fizz', 'jinx', 'odo', 'marlowe', 'mopsy', 'dahlia', 'gus', 'otto', 'nook'] },
+    ],
+    vipEveryNWaves: 4, enableSpills: true, spillIntervalSec: 21, enableRocketBlasts: false,
+    rocketIntervalSec: 0, enableSnackOrders: true, starThresholds: [7000, 15000, 26000],
+  },
+  frostbite: {
+    id: 'endless_frostbite', venueId: 'frostbite', title: 'Frostbite Café Endless Shift',
+    tableCount: 6, initialSpawnIntervalSec: 9.5, minSpawnIntervalSec: 3.8,
+    spawnRampPerWaveSec: 0.55, partiesPerWave: 8,
+    allowedColors: ['red', 'blue', 'green', 'yellow', 'purple'],
+    archetypePoolByWave: [
+      { minWave: 1, archetypes: ['poppy', 'tilly', 'mopsy'] },
+      { minWave: 2, archetypes: ['poppy', 'tilly', 'bruno', 'fizz', 'mopsy', 'nook'] },
+      { minWave: 3, archetypes: ['poppy', 'tilly', 'bruno', 'fizz', 'jinx', 'odo', 'marlowe', 'mopsy', 'dahlia', 'gus', 'otto', 'nook'] },
+    ],
+    vipEveryNWaves: 4, enableSpills: true, spillIntervalSec: 20, enableRocketBlasts: false,
+    rocketIntervalSec: 0, enableSnackOrders: true, starThresholds: [7000, 15000, 26000],
+  },
+  hollywood: {
+    id: 'endless_hollywood', venueId: 'hollywood', title: 'Hollywood Hideaway Endless Shift',
+    tableCount: 6, initialSpawnIntervalSec: 9.5, minSpawnIntervalSec: 3.8,
+    spawnRampPerWaveSec: 0.55, partiesPerWave: 8,
+    allowedColors: ['red', 'blue', 'green', 'yellow', 'purple'],
+    archetypePoolByWave: [
+      { minWave: 1, archetypes: ['poppy', 'tilly', 'dahlia'] },
+      { minWave: 2, archetypes: ['poppy', 'tilly', 'bruno', 'fizz', 'dahlia', 'marlowe'] },
+      { minWave: 3, archetypes: ['poppy', 'tilly', 'bruno', 'fizz', 'jinx', 'odo', 'marlowe', 'mopsy', 'dahlia', 'gus', 'otto', 'nook'] },
+    ],
+    vipEveryNWaves: 4, enableSpills: true, spillIntervalSec: 19, enableRocketBlasts: false,
+    rocketIntervalSec: 0, enableSnackOrders: true, starThresholds: [7000, 15000, 26000],
   },
   moonbase_malt: {
     id: 'endless_moonbase_malt',

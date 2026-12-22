@@ -1,7 +1,28 @@
 import type { DishConfig, VenueId } from '../types';
 import { BASE_COFFEE_BREW_SEC, COFFEE_SOOTHE_HEART_RELIEF } from './constants';
 
+function specialty(venueId: VenueId, id: string, name: string, cookTimeSec: number): DishConfig {
+  return { id, venueId, name, visualKey: id, cookTimeSec,
+    category: cookTimeSec ? 'main' : 'snack', baseTipPoints: cookTimeSec ? 50 : 100 };
+}
+
 export const DISHES: Readonly<Record<string, DishConfig>> = {
+  trail_steak: specialty('rusty_spur', 'trail_steak', "Trail Boss Steak", 20),
+  fried_chicken: specialty('rusty_spur', 'fried_chicken', "Gold Rush Chicken", 18),
+  camp_chili: specialty('rusty_spur', 'camp_chili', "Campfire Chili", 19),
+  canyon_taco: specialty('rusty_spur', 'canyon_taco', "Canyon Taco", 17),
+  apple_pie: specialty('rusty_spur', 'apple_pie', "Orchard Pie à la Mode", 0),
+  fondue: specialty('frostbite', 'fondue', "Summit Fondue", 20),
+  ski_dog: specialty('frostbite', 'ski_dog', "Ski Lodge Dog", 18),
+  waffles: specialty('frostbite', 'waffles', "Blueberry Waffles", 19),
+  tomato_soup: specialty('frostbite', 'tomato_soup', "Fireside Tomato Soup", 17),
+  forest_cake: specialty('frostbite', 'forest_cake', "Black Forest Cake", 0),
+  popcorn: specialty('hollywood', 'popcorn', "Showtime Popcorn", 16),
+  star_slider: specialty('hollywood', 'star_slider', "Starlet Slider", 19),
+  premiere_pizza: specialty('hollywood', 'premiere_pizza', "Premiere Pepperoni", 19),
+  spaghetti: specialty('hollywood', 'spaghetti', "Director's Spaghetti", 20),
+  pink_sundae: specialty('hollywood', 'pink_sundae', "Strawberry Spotlight", 0),
+  cookie: specialty('hollywood', 'cookie', "Studio Cookie", 0),
   // Venue 1 — Dizzys Diner (4 Main Dishes)
   gs_cheeseburger: {
     id: 'gs_cheeseburger',
@@ -168,6 +189,9 @@ export const MAIN_DISHES_BY_VENUE: Readonly<Record<VenueId, readonly DishConfig[
     DISHES.ds_fish_and_chips,
     DISHES.ds_grilled_shrimp,
   ],
+  rusty_spur: [DISHES.trail_steak, DISHES.fried_chicken, DISHES.camp_chili, DISHES.canyon_taco],
+  frostbite: [DISHES.fondue, DISHES.ski_dog, DISHES.waffles, DISHES.tomato_soup],
+  hollywood: [DISHES.popcorn, DISHES.star_slider, DISHES.premiere_pizza, DISHES.spaghetti],
   moonbase_malt: [
     DISHES.rd_astro_burger,
     DISHES.rd_cosmic_ribs,
@@ -178,6 +202,9 @@ export const MAIN_DISHES_BY_VENUE: Readonly<Record<VenueId, readonly DishConfig[
 
 export const SNACK_DISHES_BY_VENUE: Readonly<Record<VenueId, readonly DishConfig[]>> = {
   hustle_hash: [],
+  rusty_spur: [DISHES.apple_pie],
+  frostbite: [DISHES.forest_cake],
+  hollywood: [DISHES.pink_sundae, DISHES.cookie],
   lagoon_luau: [DISHES.ds_key_lime_tart, DISHES.ds_sea_salt_pretzels],
   moonbase_malt: [DISHES.rd_starlight_parfait, DISHES.rd_moon_donut],
 } as const;

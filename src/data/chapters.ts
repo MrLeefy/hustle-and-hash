@@ -1,14 +1,14 @@
 import type { CustomerArchetypeId, LevelConfig, SeatColor, VenueConfig, WaveSpawnEntry } from '../types';
 import { CUSTOMER_ARCHETYPES } from './customers';
 import { tableCountForShift } from './layout';
+import { roadTrip, type Goal, type ShiftPlan } from './roadTrip';
 
-// Each row defines one service in all three restaurants. The sequence of
+// Each row defines one service in the first three restaurants. The sequence of
 // letters is the actual guest list, including a quieter window for VIPs.
 const guests = {
   P: 'poppy', T: 'tilly', B: 'bruno', F: 'fizz', J: 'jinx',
   O: 'odo', M: 'marlowe', S: 'mopsy', D: 'dahlia', G: 'gus', A: 'otto', N: 'nook',
 } as const;
-type Goal = 'serve' | 'coffee' | 'match' | 'tidy' | 'perfect' | 'chain' | 'special' | 'vip';
 type Service = [string, string, string, Goal, number, string];
 
 const services: Service[] = [
@@ -48,6 +48,7 @@ const palette: SeatColor[] = ['red', 'blue', 'green', 'yellow', 'purple'];
 // Palette offsets in arrival order. Stagger returns across service rounds so
 // the same table won't automatically line up with the same color every time.
 const floorColors: Record<number, readonly number[]> = {
+  4: [0, 1, 2, 3, 2, 1, 3, 0, 2, 0, 1],
   5: [0, 1, 2, 3, 4, 3, 0, 1, 4, 2, 0],
   6: [0, 1, 2, 3, 4, 3, 0, 4, 1, 2, 1, 2, 4],
   7: [0, 1, 2, 3, 4, 2, 0, 1, 4, 3, 1, 0, 4, 3, 2, 4],
@@ -69,9 +70,11 @@ const regulars: CustomerArchetypeId[][] = [
 
 export function extraShifts(venue: VenueConfig, vip: CustomerArchetypeId): LevelConfig[] {
   const v = venue.orderIndex;
-  return services.map(([diner, lagoon, moon, goal, target, lineup], offset) => {
-    const n = offset + 6;
-    const title = [diner, lagoon, moon][v];
+  const itinerary = roadTrip[venue.id];
+  const plan: ShiftPlan[] = itinerary ?? services.map(([diner, lagoon, moon, goal, target, lineup]) =>
+    [[diner, lagoon, moon][v], goal, target, lineup]);
+  return plan.map(([title, goal, target, lineup], offset) => {
+    const n = offset + (itinerary ? 1 : 6);
     const tableCount = tableCountForShift(n);
     const colors = challengeColors[n] ?? floorColors[tableCount];
     const boss = goal === 'vip';
@@ -86,8 +89,8 @@ export function extraShifts(venue: VenueConfig, vip: CustomerArchetypeId): Level
     let snackIndex = 0;
     for (const [i, code] of Array.from(lineup).entries()) {
       let archetype: CustomerArchetypeId = code === 'V' ? vip : guests[code as keyof typeof guests];
-      if (code === 'O' || code === 'M') archetype = regulars[v][(i + n) % 3];
-      if (v && code === 'B' && goal !== 'match') archetype = v === 1 ? 'dahlia' : 'otto';
+      if (!itinerary && (code === 'O' || code === 'M')) archetype = regulars[v][(i + n) % 3];
+      if (!itinerary && v && code === 'B' && goal !== 'match') archetype = v === 1 ? 'dahlia' : 'otto';
       const guest = CUSTOMER_ARCHETYPES[archetype];
       const partySize = code === 'B' && guest.allowedPartySizes.includes(4)
         ? (v && i % 2 && guest.allowedPartySizes.includes(6) ? 6 : 4) : 2;
@@ -98,7 +101,11 @@ export function extraShifts(venue: VenueConfig, vip: CustomerArchetypeId): Level
         // Pairs arrive together with a pause to post tickets. VIPs get a
         // full cooking interval before another order joins the kitchen.
         const stagger = goal === 'chain' ? (i % 3 === 0 ? 8 : -4) : (i % 2 ? -2 : 2);
-        time += interval + stagger + (boss && i === 3 ? 13 : 0);
+        // Coach arrivals, ski-lift groups and cinema intermissions have a
+        // different cadence, with a recovery gap after each small rush.
+        const rhythm = v === 3 ? [-3, -1, 4] : v === 4 ? [-3, 3] : [-2, -2, -1, 5];
+        const beat = itinerary && goal !== 'chain' && goal !== 'match' ? rhythm[(i - 1) % rhythm.length] : stagger;
+        time += interval + beat + (boss && i === 3 ? 13 : 0);
       }
       waves.push({ delaySec: time, archetype, partySize, colors: Array<SeatColor>(partySize).fill(color), requestsSnack });
     }

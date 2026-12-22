@@ -288,13 +288,22 @@ export class SwingBgmSequencer {
     } else {
       // Small answering phrases share the walking bass changes and swing clock.
       // Tiki uses a double mallet attack, space lets arpeggios ring into each other.
-      const tones = tiki ? [2,-1,-1,1,3,-1,-1,2]
+      const spur = this.venue === 'rusty_spur';
+      const alpine = this.venue === 'frostbite';
+      const studio = this.venue === 'hollywood';
+      const tones = spur ? [0,-1,2,1,-1,2,3,-1]
+        : alpine ? [3,-1,-1,2,1,-1,0,-1]
+        : studio ? [-1,1,3,-1,2,1,-1,0]
+        : tiki ? [2,-1,-1,1,3,-1,-1,2]
         : space ? [0,2,1,3,2,1,3,2] : [-1,2,-1,3,-1,-1,1,-1];
       const note = tones[barStep];
-      const answer = space || barIndex % 2 === 1 || tiki ? 1 : energy;
+      const answer = spur || alpine || studio || space || barIndex % 2 === 1 || tiki ? 1 : energy;
       if (note !== -1 && answer > 0) {
         const hz = chord[note] * (space && barStep % 2 === 0 ? 1 : 2);
-        this.scheduleCompTone(hz, time, space ? .49 : tiki ? .17 : .29, (space ? .037 : .059) * answer, 'sine');
+        if (spur) this.scheduleCompTone(hz / 2, time, .16, .054, 'triangle');
+        else if (alpine) this.scheduleCompTone(hz, time, .56, .041, 'sine');
+        else if (studio) this.scheduleCompTone(hz / 2, time, .38, .052, 'triangle');
+        else this.scheduleCompTone(hz, time, space ? .49 : tiki ? .17 : .29, (space ? .037 : .059) * answer, 'sine');
         if (tiki) this.scheduleCompTone(hz * 2.97, time + .008, .061, .019, 'sine');
         if (space && barStep % 2) this.scheduleCompTone(hz / 2, time + beatSec * .62, .34, .019, 'sine');
       }

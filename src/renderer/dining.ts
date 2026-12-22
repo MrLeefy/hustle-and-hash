@@ -46,10 +46,10 @@ export function diningPose(table: TableState, party: CustomerParty, index: numbe
   const fries = food === 'cheeseburger' || food === 'fish_and_chips';
   const style = sip ? 'cup'
     : fries && cycle % 2 === (food === 'cheeseburger' ? 1 : 0) ? 'fry'
-    : ['cheeseburger', 'astro_burger', 'club_sandwich', 'cosmic_ribs'].includes(food) ? 'both'
-    : ['pretzel_bites', 'moon_donut', 'saturn_rings'].includes(food) ? 'pinch'
+    : ['cheeseburger', 'astro_burger', 'club_sandwich', 'cosmic_ribs', 'canyon_taco', 'star_slider', 'ski_dog', 'premiere_pizza', 'fried_chicken'].includes(food) ? 'both'
+    : ['pretzel_bites', 'moon_donut', 'saturn_rings', 'popcorn', 'cookie'].includes(food) ? 'pinch'
     : food === 'grilled_shrimp' ? 'skewer'
-    : ['clam_chowder', 'meteorite_sundae', 'star_parfait'].includes(food) ? 'spoon'
+    : ['clam_chowder', 'meteorite_sundae', 'star_parfait', 'pink_sundae', 'camp_chili', 'tomato_soup', 'fondue'].includes(food) ? 'spoon'
     : 'fork';
   const reach = ease(phase, 0, .105) * (1 - ease(phase, .79, .995));
   const gather = ease(phase, .08, .29) * (1 - ease(phase, .72, .92));

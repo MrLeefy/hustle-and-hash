@@ -87,7 +87,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     assertZeroExternalAudioRequests(telemetry);
   });
 
-  test('T1-03 Hashville Venue Map exposes all 3 venues, 90 shifts, Endless & navigation', async ({ page }) => {
+  test('T1-03 Hashville Venue Map exposes all 6 venues, 180 shifts, Endless & navigation', async ({ page }) => {
     const telemetry = attachTelemetry(page);
     await seedProfile(page, ALL_VENUES_PATCH, { seed: 1003 });
 
@@ -99,7 +99,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     await expect(page.getByTestId('btn-open-shop')).toBeVisible();
     await expect(page.getByTestId('btn-open-hats')).toBeVisible();
 
-    for (const venueId of ['hustle_hash', 'lagoon_luau', 'moonbase_malt'] as const) {
+    for (const venueId of ['hustle_hash', 'lagoon_luau', 'moonbase_malt', 'rusty_spur', 'frostbite', 'hollywood'] as const) {
       await selectVenue(page, venueId);
       for (const start of [6, 11, 16, 21, 26, 1]) {
         await page.getByTestId('shift-range-' + start).click();
