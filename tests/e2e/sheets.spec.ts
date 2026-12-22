@@ -10,7 +10,7 @@ test('Character sheets keep transparent gutters and stable expression anchors @s
     let gutter = Infinity;
     for (const name of names) {
       const image = new Image();
-      image.src = '/art/' + name + '.png';
+      image.src = '/art/' + name + '.webp';
       await image.decode();
       const cols = name === 'crew' || name === 'dizzy' || name === 'gestures' ? 2 : 4;
       const canvas = document.createElement('canvas');

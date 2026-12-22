@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_ZOOM, OVERVIEW, cameraViewport, diningViewport, moveCamera } from '../../src/renderer/camera';
+import { MAX_ZOOM, OVERVIEW, cameraViewport, diningViewport, inView, moveCamera } from '../../src/renderer/camera';
 import { clientToWorld, computeViewport, isValidViewport, worldToClient } from '../../src/renderer/viewport';
 
 describe('Dining room camera', () => {
@@ -44,5 +44,18 @@ describe('Dining room camera', () => {
     const vp = cameraViewport(portrait, moveCamera(base, OVERVIEW, 2, center, center));
     expect(vp.offsetY).toBeCloseTo((667 - 720 * vp.scale) / 2);
     expect(isValidViewport(vp)).toBe(true);
+  });
+
+  it('skips only art that cannot reach the screen', () => {
+    const portrait = computeViewport(390, 700, 2);
+    const reach = { x: 230, up: 230, down: 180 };
+    const line = cameraViewport(portrait, { x: 0, y: 360, zoom: 2.25 });
+    expect(inView(line, { x: 420, y: 360 }, reach)).toBe(true);
+    expect(inView(line, { x: 1000, y: 360 }, reach)).toBe(false);
+    // The nearest edge of a booth's reach still counts as visible.
+    const edge = (390 - line.offsetX) / line.scale;
+    expect(inView(line, { x: edge + 229, y: 360 }, reach)).toBe(true);
+    expect(inView(line, { x: edge + 231, y: 360 }, reach)).toBe(false);
+    for (const x of [0, 640, 1280]) expect(inView(portrait, { x, y: 360 }, reach)).toBe(true);
   });
 });

@@ -53,16 +53,16 @@ export function WardrobeIcon({id}: {id: GearId | 'none'}) {
   useEffect(() => {
     const ctx = ref.current?.getContext('2d');
     if (!ctx) return;
-    let ticket = 0;
-    let attempts = 0;
+    let retry = 0;
     function draw() {
       ctx!.save();
       try {
-        if (!icon(ctx!, id) && attempts++ < 150) ticket = requestAnimationFrame(draw);
+        // Art can take many seconds on a phone connection. Keep waiting while the card is open.
+        if (!icon(ctx!, id)) retry = window.setTimeout(draw, 120);
       } finally { ctx!.restore(); }
     }
     draw();
-    return () => cancelAnimationFrame(ticket);
+    return () => window.clearTimeout(retry);
   }, [id]);
   return <canvas aria-hidden="true" ref={ref} width={160} height={160} />;
 }

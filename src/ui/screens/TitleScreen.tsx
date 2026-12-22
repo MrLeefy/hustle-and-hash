@@ -4,6 +4,7 @@ import { MAX_DPR } from '../../data';
 import { renderStorefrontBackdrop } from '../../renderer';
 import type { SaveData } from '../../types';
 import { CloudAccountChip } from '../components/CloudAccountChip';
+import { SoundIcon } from '../components/SoundIcons';
 import { isDocumentHidden } from '../helpers/shiftFlow';
 
 export interface TitleScreenProps {
@@ -129,7 +130,7 @@ export function TitleScreen({
             aria-label={sfxMuted ? "Enable sounds" : "Mute sounds"}
             onClick={onToggleSfx}
           >
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9h4l6-5v16l-6-5H2z"/><path d="M15 8q4 4 0 8M18 5q7 7 0 14" fill="none" stroke="currentColor" strokeWidth="2"/></svg>
+            <SoundIcon kind="sfx" muted={sfxMuted} />
           </button>
           <button
             type="button"
@@ -140,7 +141,7 @@ export function TitleScreen({
             aria-label={bgmMuted ? "Enable music" : "Mute music"}
             onClick={onToggleBgm}
           >
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l13-3v14a4 3.5 0 1 1-2-3V8l-9 2v9a4 3.5 0 1 1-2-3z"/></svg>
+            <SoundIcon kind="bgm" muted={bgmMuted} />
           </button>
         </div>
       </div>

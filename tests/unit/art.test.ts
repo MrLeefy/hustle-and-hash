@@ -9,22 +9,23 @@ describe('Offline illustration sheets', () => {
   it('includes every painting and sheet in the service worker shell', () => {
     const config = readFileSync('vite.config.ts', 'utf8');
     const files = readdirSync('public/art');
-    const sheets = characterSheets.map(name => name + '.png');
-    expect(files.filter(file => file.endsWith('.png')).sort()).toEqual(sheets.sort());
+    const sheets = characterSheets.map(name => name + '.webp');
+    expect(files).toEqual(expect.arrayContaining(sheets));
     for (const file of files) {
       expect(config).toContain(`'art/${file}'`);
       const bytes = readFileSync('public/art/' + file);
       if (sheets.includes(file)) {
-        const dimensions = file === 'dizzy.png' ? [512, 506] : file === 'outfits.png' ? [1024, 1024]
-          : file === 'gestures.png' ? [920, 1080] : ['crew.png', 'details.png'].includes(file) ? [1254, 1254] : [768, 768];
-        expect(bytes.toString('hex', 0, 8)).toBe('89504e470d0a1a0a');
-        expect(bytes.toString('ascii', 12, 16)).toBe('IHDR');
-        expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual(dimensions);
-        expect([bytes[24], bytes[25]]).toEqual([8, 6]); // 8-bit RGBA.
-      } else {
-        expect(file.endsWith('.webp')).toBe(true);
-        expect(bytes.toString('ascii', 8, 12)).toBe('WEBP');
+        const dimensions = file === 'dizzy.webp' ? [512, 506] : file === 'outfits.webp' ? [1024, 1024]
+          : file === 'gestures.webp' ? [920, 1080] : ['crew.webp', 'details.webp'].includes(file) ? [1254, 1254] : [768, 768];
+        // A lossless bitstream packs 14-bit width and height, then the alpha flag.
+        expect(bytes.toString('ascii', 12, 16)).toBe('VP8L');
+        expect(bytes[20]).toBe(0x2f);
+        const header = bytes.readUInt32LE(21);
+        expect([(header & 0x3fff) + 1, ((header >>> 14) & 0x3fff) + 1]).toEqual(dimensions);
+        expect((header >>> 28) & 1).toBe(1);
       }
+      expect(file.endsWith('.webp')).toBe(true);
+      expect(bytes.toString('ascii', 8, 12)).toBe('WEBP');
     }
   });
 

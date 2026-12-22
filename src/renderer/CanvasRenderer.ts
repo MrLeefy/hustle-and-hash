@@ -1,3 +1,4 @@
+import { inView } from './camera';
 import { DizzyMotion } from './dizzyMotion';
 import { TaskFeedback } from './taskFeedback';
 import type { DizzyReaction } from './dizzyFace';
@@ -38,6 +39,7 @@ import {
   drawBoothComposite,
   drawDinerBackLayer,
   extendRoom,
+  hasPatternFloor,
   drawDisabledStationOverlays,
   drawDishBinStation,
   drawFloorSpills,
@@ -60,6 +62,11 @@ interface SeatFadeState {
   to: SeatColor | null;
   progress: number;
 }
+
+// World units around each anchor, well past the largest pose, prop and shake.
+const BOOTH_REACH = { x: 230, up: 230, down: 180 };
+const PARTY_REACH = { x: 230, up: 210, down: 260 };
+const WALKER_REACH = { x: 140, up: 210, down: 80 };
 
 interface YSortItem {
   sortY: number;
@@ -288,7 +295,8 @@ export class CanvasRenderer implements GameCanvasRenderer {
         const y = effectiveDpr * vp.offsetY;
         const scale = effectiveDpr * vp.scale;
         if (x > 0 || y > 0 || x + WORLD_WIDTH * scale < backing.width || y + WORLD_HEIGHT * scale < backing.height) {
-          extendRoom(ctx, state.venueId, x, y, scale * WORLD_WIDTH, scale * WORLD_HEIGHT, backing.width, backing.height);
+          extendRoom(ctx, state.venueId, x, y, scale * WORLD_WIDTH, scale * WORLD_HEIGHT, backing.width, backing.height,
+            hasPatternFloor(state) ? palette : undefined);
         }
         ctx.beginPath();
         ctx.rect(Math.floor(x), Math.floor(y),
@@ -298,12 +306,16 @@ export class CanvasRenderer implements GameCanvasRenderer {
         ctx.setTransform(scale, 0, 0, scale, x, y);
 
         // Pass 1 & 2: Architecture, Kitchen Pass, Stove Burners, Chef Bram, Pass Counter & Back Stations
+        // On a phone held sideways the status bar cuts the sign's lettering in half.
+        const signCovered = vp.cssWidth > vp.cssHeight && vp.cssHeight <= 480 &&
+          vp.scale < .85 && vp.offsetY + 83 * vp.scale < 44;
         drawDinerBackLayer(
           ctx,
           state,
           palette,
           safeTimeMs,
           this.effects.bellPulseTimer,
+          !signCovered,
         );
 
         // Pass 3: Floor Hazards (Spills strictly below feet/booths)
@@ -343,6 +355,7 @@ export class CanvasRenderer implements GameCanvasRenderer {
 
         // Dining Booths + Seated Parties + Tabletop Content
         for (const table of state.tables) {
+          if (!inView(vp, table.pos, BOOTH_REACH)) continue;
           const seatedParty =
             table.occupiedByPartyId !== null
               ? partyById.get(table.occupiedByPartyId) ?? null
@@ -375,6 +388,7 @@ export class CanvasRenderer implements GameCanvasRenderer {
             const tableId = party.assignedTableId ?? party.walk.departingFrom;
             const table = state.tables.find(t => t.id === tableId);
             for (const walker of walkingMembers(party, table)) {
+              if (!inView(vp, walker, WALKER_REACH)) continue;
               drawList.push({
                 sortY: walker.y, subOrder: 30,
                 draw: () => drawStandingParty(ctx, party, timeSec, {
@@ -384,6 +398,7 @@ export class CanvasRenderer implements GameCanvasRenderer {
             }
             continue;
           }
+          if (!inView(vp, party.pos, PARTY_REACH)) continue;
           drawList.push({
             sortY: party.pos.y + 22,
             subOrder: 30,

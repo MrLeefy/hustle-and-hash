@@ -125,6 +125,7 @@ test('Offline reopen continues a paid shift twice without charging again @tier6 
   }
   await reopened.getByTestId('btn-pause').click();
   await reopened.getByTestId('btn-restart-shift').click();
+  await reopened.getByTestId('btn-restart-shift').click(); // Confirm.
   await waitForSnapshot(reopened, s => s.status === 'active' && s.waitress.maxHands === 2, 4000);
   await reopened.reload();
   await reopened.getByTestId('btn-continue-shift').click();

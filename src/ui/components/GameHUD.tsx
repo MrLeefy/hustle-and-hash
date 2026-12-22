@@ -6,6 +6,7 @@ import {
 } from '../../data';
 import type { GameState } from '../../types';
 import { formatClockDisplay, formatObjectiveDisplay, modeLabel } from '../helpers/shiftFlow';
+import { SoundIcon } from './SoundIcons';
 
 export interface GameHUDProps {
   state: GameState;
@@ -234,7 +235,7 @@ export function GameHUD({
               title={sfxMuted ? 'Unmute Sound Effects' : 'Mute Sound Effects'}
               onClick={onToggleSfx}
             >
-              {sfxMuted ? 'SFX✕' : 'SFX'}
+              <SoundIcon kind="sfx" muted={sfxMuted} />
             </button>
 
             <button
@@ -246,7 +247,7 @@ export function GameHUD({
               title={bgmMuted ? 'Unmute Diner Swing Music' : 'Mute Diner Swing Music'}
               onClick={onToggleBgm}
             >
-              {bgmMuted ? '♫✕' : '♫'}
+              <SoundIcon kind="bgm" muted={bgmMuted} />
             </button>
 
             <button
@@ -256,7 +257,7 @@ export function GameHUD({
               title="Pause Shift (Space / Esc)"
               onClick={onPause}
             >
-              ❚❚
+              <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z" /></svg>
             </button>
           </div>
         </div>

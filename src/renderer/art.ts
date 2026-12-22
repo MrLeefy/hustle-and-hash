@@ -41,9 +41,8 @@ export const roomPainting = {
   hollywood: 'studio',
 } as const;
 
-// Both loading paths use the same lossless RGBA sheets.
+// Lossless WebP: a third smaller than PNG, with identical pixels.
 export const characterSheets = ['dizzy', 'heads', 'friends', 'outfits', 'crew', 'details', 'frowns', 'impatient', 'gestures'] as const;
-const pngSheets = new Set<string>(characterSheets);
 type Sheet = typeof characterSheets[number] | 'regulars' | 'specialties' | 'plates' | 'service' | 'props';
 type Art = (typeof roomPainting)[VenueId] | 'splash' | 'wardrobe' | Sheet;
 const bitmaps = new Map<Art, HTMLImageElement>();
@@ -62,8 +61,10 @@ export function artwork(key: Art): HTMLImageElement | undefined {
   let image = bitmaps.get(key);
   if (!image) {
     image = new Image();
-    image.src = '/art/' + key + (pngSheets.has(key) ? '.png' : '.webp');
+    image.src = '/art/' + key + '.webp';
     void image.decode?.().catch(() => { /* keep the canvas fallback */ });
+    // A dropped connection must not leave the fallback art up for the whole shift.
+    image.onerror = () => { setTimeout(() => bitmaps.delete(key), 3000); };
     bitmaps.set(key, image);
   }
   if (image.complete && image.naturalWidth) return image;

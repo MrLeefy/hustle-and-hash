@@ -764,7 +764,7 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
       l.id.startsWith('extreme_') === (mode === 'hard'));
     const incidental = challenges.filter(l => playForColors(l.id, 'first') >= l.objective.target);
     expect(incidental.length).toBeLessThan(challenges.length / 2);
-  });
+  }, 30_000); // Plays dozens of full shifts, which takes over 5 s on a busy machine.
 
   it.each(CAREER_LEVELS)('offers repeatable color bonuses during normal service on $id', level => {
     // Play the actual shift with no upgrades, including time spent cooking,

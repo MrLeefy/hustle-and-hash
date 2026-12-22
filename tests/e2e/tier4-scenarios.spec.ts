@@ -684,6 +684,7 @@ test.describe('Tier 4 — Real-World Application Scenarios (@tier4)', () => {
 
     // 5. Restart Shift via btn-restart-shift -> verify clean full reset
     await page.getByTestId('btn-restart-shift').click();
+    await page.getByTestId('btn-restart-shift').click(); // Confirm.
     await expect(page.getByTestId('modal-pause')).toBeHidden();
     const restarted = await waitForSnapshot(
       page,

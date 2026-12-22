@@ -6,6 +6,8 @@ import type { HitTarget, Vec2, ViewportTransform } from '../../types';
 
 type Contact = { pos: Vec2; start: Vec2; hit: HitTarget | null; moved: boolean };
 type Pointer = Pick<PointerEvent, 'pointerId' | 'clientX' | 'clientY'>;
+/** World y just above the front guests, so the head of the line is never cut off. */
+export const LINE_TOP = 180;
 const STEPS = [1, 1.6, 2.25, 3, 3.5, 4.25, MAX_ZOOM];
 
 function localPoint(pointer: Pick<Pointer, 'clientX' | 'clientY'>, rect: DOMRect): Vec2 {
@@ -49,8 +51,14 @@ export function useRoomCamera(
       view.current = next;
       hover.current = null;
     }
-    function focus(x: number, y: number, zoom = 1.9) {
+    function focus(x: number, y: number, zoom = 1.9, top?: number) {
       if (dragging.current) return;
+      const rect = canvas.current?.getBoundingClientRect();
+      if (top !== undefined && rect?.width && rect.height) {
+        // Tips and booth buttons shorten the room on a small phone.
+        const base = diningViewport(computeViewport(rect.width, rect.height, window.devicePixelRatio), deepBooths);
+        y = Math.min(y, top + rect.height / (base.scale * zoom) / 2);
+      }
       view.current = { x, y, zoom };
       hover.current = null;
       setZoom(zoom);
@@ -64,7 +72,7 @@ export function useRoomCamera(
       // Keep the first ticket visible while enlarging the queue. Pinch
       // and drag still allow free framing anywhere else in the room.
       if (direction && view.current.x === 0) {
-        focus(0, next >= 4 ? 316 : next >= 3.5 ? 368 : 395, next);
+        focus(0, next >= 4 ? 316 : next >= 3.5 ? 368 : 395, next, LINE_TOP);
       } else move(direction ? next : 1);
     }
     function pan(x: number, y: number) {

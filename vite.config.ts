@@ -18,17 +18,17 @@ const SHELL_FILES = [
   'art/plates.webp',
   'art/props.webp',
   'art/service.webp',
-  'art/heads.png',
+  'art/heads.webp',
   'art/regulars.webp',
-  'art/outfits.png',
-  'art/crew.png',
-  'art/details.png',
-  'art/gestures.png',
+  'art/outfits.webp',
+  'art/crew.webp',
+  'art/details.webp',
+  'art/gestures.webp',
   'art/wardrobe.webp',
-  'art/friends.png',
-  'art/impatient.png',
-  'art/frowns.png',
-  'art/dizzy.png',
+  'art/friends.webp',
+  'art/impatient.webp',
+  'art/frowns.webp',
+  'art/dizzy.webp',
   'index.html',
   'manifest.webmanifest',
   'favicon.svg',
@@ -53,14 +53,17 @@ function serviceWorkerPlugin(): Plugin {
       hash.update(template);
       hash.update(install.manifest);
       // A repaint of a public asset must invalidate installed offline copies too.
+      const digests: Record<string, string> = {};
       for (const file of SHELL_FILES.slice(1)) {
-        hash.update(readFileSync(file === 'index.html' ? file : 'public/' + file));
+        const bytes = readFileSync(file === 'index.html' ? file : 'public/' + file);
+        hash.update(bytes);
+        if (file.startsWith('art/')) digests[file] = createHash('sha256').update(bytes).digest('hex');
       }
       const version = hash.digest('hex').slice(0, 12);
       this.emitFile({
         type: 'asset',
         fileName: 'sw.js',
-        source: buildServiceWorkerSource(template, [...SHELL_FILES, ...install.iconPaths, ...assetFiles], version),
+        source: buildServiceWorkerSource(template, [...SHELL_FILES, ...install.iconPaths, ...assetFiles], version, digests),
       });
     },
   };

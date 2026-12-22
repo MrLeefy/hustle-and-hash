@@ -78,19 +78,22 @@ export function isPartySeatedAtBooth(party: CustomerParty): boolean {
 function drawFloorTiles(
   ctx: CanvasRenderingContext2D,
   palette: ResolvedVenuePalette,
+  left = 0,
+  right = WORLD_WIDTH,
 ): void {
   const tile = palette.floor.tileSize;
   const startY = 185;
-  const cols = Math.ceil(WORLD_WIDTH / tile);
+  const firstCol = Math.floor(left / tile);
+  const cols = Math.ceil(right / tile);
   const rows = Math.ceil((WORLD_HEIGHT - startY) / tile);
 
   ctx.save();
   try {
     for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
+    for (let c = firstCol; c < cols; c++) {
       const tx = c * tile;
       const ty = startY + r * tile;
-      const isAlt = (r + c) % 2 === 1;
+      const isAlt = Math.abs(r + c) % 2 === 1;
       ctx.fillStyle = isAlt ? palette.floor.tileB : palette.floor.tileA;
       ctx.fillRect(tx, ty, tile, tile);
 
@@ -99,7 +102,7 @@ function drawFloorTiles(
         const cx = tx + tile * 0.5;
         const cy = ty + tile * 0.5;
         traceStarPath(ctx, cx, cy, 5.5, 2, 4);
-        ctx.fillStyle = (r + c) % 4 === 1 ? '#FFD166' : '#FFFFFF';
+        ctx.fillStyle = (r + c - 1) % 4 === 0 ? '#FFD166' : '#FFFFFF';
         ctx.fill();
         ctx.fillStyle = 'rgba(155, 77, 202, 0.32)';
         ctx.fillRect(tx + 9, ty + 11, 2.5, 2.5);
@@ -111,7 +114,7 @@ function drawFloorTiles(
   // Subtle tile grout lines
   ctx.strokeStyle = palette.floor.grout;
   ctx.lineWidth = 1.25;
-  for (let c = 0; c <= cols; c++) {
+  for (let c = firstCol; c <= cols; c++) {
     ctx.beginPath();
     ctx.moveTo(c * tile, startY);
     ctx.lineTo(c * tile, WORLD_HEIGHT);
@@ -119,8 +122,8 @@ function drawFloorTiles(
   }
   for (let r = 0; r <= rows; r++) {
     ctx.beginPath();
-    ctx.moveTo(0, startY + r * tile);
-    ctx.lineTo(WORLD_WIDTH, startY + r * tile);
+    ctx.moveTo(left, startY + r * tile);
+    ctx.lineTo(right, startY + r * tile);
     ctx.stroke();
   }
 
@@ -1393,8 +1396,27 @@ const sillHeight: Record<GameState['venueId'], number> = {
   hustle_hash: 310, lagoon_luau: 310, moonbase_malt: 306, rusty_spur: 338, frostbite: 344, hollywood: 314,
 };
 
+// Order rails above and below a portrait room, in each restaurant's own colors.
+const railTints: Record<GameState['venueId'], string> = {
+  hustle_hash: '#175166', lagoon_luau: '#135850', moonbase_malt: '#433263',
+  rusty_spur: '#6a3520', frostbite: '#235a7d', hollywood: '#5b1f43',
+};
+
+/** The room darkens toward its walls. The mirrored sides continue the same light. */
+function wallFalloff(ctx: CanvasRenderingContext2D) {
+  const falloff = ctx.createRadialGradient(632, 435, 263, 632, 410, 743);
+  falloff.addColorStop(0, '#34122a00');
+  falloff.addColorStop(1, '#21082c79');
+  return falloff;
+}
+
+/** Bought floors that are painted over the room's own floor. */
+export function hasPatternFloor(state: GameState): boolean {
+  return state.decor.floor === 'floor_cherry_check' || state.decor.floor === 'floor_starlight';
+}
+
 export function extendRoom(ctx: CanvasRenderingContext2D, venue: GameState['venueId'],
-  x: number, y: number, w: number, h: number, width: number, height: number) {
+  x: number, y: number, w: number, h: number, width: number, height: number, boughtFloor?: ResolvedVenuePalette) {
   const plate = artwork(roomPainting[venue]);
   if (!plate || !ctx.drawImage) return;
   const sill = sillHeight[venue];
@@ -1412,18 +1434,36 @@ export function extendRoom(ctx: CanvasRenderingContext2D, venue: GameState['venu
       ctx.drawImage(plate, u, 0, slice, sill, 0, y, extent + 1, floorY - y + 1);
       ctx.drawImage(plate, u, sill, slice, plate.height - sill, 0, floorY, extent + 1, y + h - floorY + 1);
     } finally { ctx.restore(); }
+    ctx.save();
+    try {
+      ctx.translate(x, y);
+      ctx.scale(w / WORLD_WIDTH, h / WORLD_HEIGHT);
+      const side = extent * WORLD_WIDTH / w;
+      const from = left ? -side : WORLD_WIDTH;
+      if (boughtFloor) {
+        ctx.save();
+        try {
+          ctx.beginPath();
+          ctx.rect(from, 208, side, 512);
+          ctx.clip();
+          ctx.globalAlpha = .76;
+          drawFloorTiles(ctx, boughtFloor, from, from + side);
+        } finally { ctx.restore(); }
+      }
+      ctx.fillStyle = wallFalloff(ctx);
+      ctx.fillRect(from, 0, side, WORLD_HEIGHT);
+    } finally { ctx.restore(); }
   }
   if (height > width && (y > 0 || y + h < height)) {
     // A portrait overview has room for an order rail on either side. Do
     // not stretch another copy of the kitchen into these margins.
     ctx.save();
     try {
-      const tint = venue === 'lagoon_luau' ? '#135850' : venue === 'moonbase_malt' ? '#433263' : '#175166';
       for (const [edge, outer] of [[y, 0], [y + h, height]]) {
         if (Math.abs(edge - outer) < .5) continue;
         const rail = ctx.createLinearGradient(0, edge, 0, outer);
         rail.addColorStop(0, '#0f1e34');
-        rail.addColorStop(1, tint);
+        rail.addColorStop(1, railTints[venue]);
         ctx.fillStyle = rail;
         ctx.fillRect(0, outer, width, edge - outer);
         const step = width / 22;
@@ -1481,7 +1521,7 @@ function drawRoom(
     const sill = sillHeight[venue];
     base.drawImage(plate, 0, 0, plate.width, sill, 0, 0, WORLD_WIDTH, 207);
     base.drawImage(plate, 0, sill, plate.width, plate.height - sill, 0, 207, WORLD_WIDTH, 513);
-    if (state.decor.floor === 'floor_cherry_check' || state.decor.floor === 'floor_starlight') {
+    if (hasPatternFloor(state)) {
       base.save();
       try {
         base.beginPath();
@@ -1500,10 +1540,7 @@ function drawRoom(
         base.fillRect(x, y, i % 3 + 1, i % 2 + 1);
       }
     }
-    const falloff = base.createRadialGradient(632, 435, 263, 632, 410, 743);
-    falloff.addColorStop(0, '#34122a00');
-    falloff.addColorStop(1, '#21082c79');
-    base.fillStyle = falloff;
+    base.fillStyle = wallFalloff(base);
     base.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
     for (const x of [181, 633, 1102]) {
       const lamp = base.createRadialGradient(x, 152, 0, x, 152, 177);
@@ -1566,11 +1603,12 @@ export function drawDinerBackLayer(
   palette: ResolvedVenuePalette,
   timeMs: number,
   bellPulseTimer: number,
+  showSign = true,
 ): void {
   drawRoom(ctx, state, palette, timeMs);
   drawEntranceRunnerAndDoor(ctx, state, palette);
 
-  drawVenueMarqueeSign(ctx, palette, timeMs);
+  if (showSign) drawVenueMarqueeSign(ctx, palette, timeMs);
   drawKitchenInteriorAndGrills(ctx, state, palette, timeMs);
   drawPassCounterAndBackStations(ctx, state, palette, timeMs, bellPulseTimer);
 }

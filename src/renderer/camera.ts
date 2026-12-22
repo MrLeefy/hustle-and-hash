@@ -30,6 +30,16 @@ export function diningViewport(base: ViewportTransform, deepBooths = false): Vie
   };
 }
 
+/** Whether art around a world point can reach the screen. A zoomed phone shows
+ * a few booths at a time, and drawing the hidden ones costs as much as the visible ones. */
+export function inView(vp: ViewportTransform, at: Vec2, reach: { x: number; up: number; down: number }): boolean {
+  const left = vp.offsetX + (at.x - reach.x) * vp.scale;
+  const right = vp.offsetX + (at.x + reach.x) * vp.scale;
+  const top = vp.offsetY + (at.y - reach.up) * vp.scale;
+  const bottom = vp.offsetY + (at.y + reach.down) * vp.scale;
+  return right >= 0 && left <= vp.cssWidth && bottom >= 0 && top <= vp.cssHeight;
+}
+
 export function cameraViewport(base: ViewportTransform, view: RoomCamera): ViewportTransform {
   if (view.zoom <= 1) return base;
   const scale = base.scale * view.zoom;

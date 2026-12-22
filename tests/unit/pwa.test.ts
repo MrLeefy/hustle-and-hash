@@ -9,6 +9,7 @@ import {
   shouldShowInstallGate,
   writeInstallGateDismissed,
 } from '../../src/pwa/installGate';
+import { createHash, webcrypto } from 'node:crypto';
 import { buildServiceWorkerSource } from '../../src/pwa/swSource';
 import { buildInstallMetadata } from '../../src/pwa/manifestBuild';
 
@@ -178,5 +179,69 @@ describe('PWA manifest & service worker build', () => {
     expect(template).toContain('self.clients.claim()');
     expect(template).toContain("caches.delete(k)");
     expect(template).toContain("request.mode === 'navigate'");
+  });
+});
+
+describe('Service worker updates', () => {
+  const sha = (text: string) => createHash('sha256').update(text).digest('hex');
+  const origin = 'https://diner.test/';
+
+  // Runs the shipped worker against an in-memory Cache Storage.
+  async function install(stored: Record<string, Record<string, string>>, files: string[], digests: Record<string, string>) {
+    const store = new Map(Object.entries(stored).map(([name, entries]) =>
+      [name, new Map(Object.entries(entries).map(([path, body]) => [origin + path, new Response(body)]))]));
+    const downloaded: string[] = [];
+    const caches = {
+      keys: async () => [...store.keys()],
+      delete: async (name: string) => store.delete(name),
+      open: async (name: string) => {
+        const entries = store.get(name) ?? new Map<string, Response>();
+        store.set(name, entries);
+        return {
+          match: async (url: string) => entries.get(url)?.clone(),
+          put: async (url: string, response: Response) => { entries.set(url, response); },
+          addAll: async (requests: { url: string }[]) => {
+            for (const { url } of requests) {
+              downloaded.push(url.slice(origin.length));
+              entries.set(url, new Response('new'));
+            }
+          },
+        };
+      },
+    };
+    const handlers: Record<string, (event: { waitUntil: (work: Promise<unknown>) => void }) => void> = {};
+    const self = {
+      registration: { scope: origin }, location: { origin }, clients: { claim: async () => {} },
+      skipWaiting: async () => {}, addEventListener: (type: string, fn: typeof handlers[string]) => { handlers[type] = fn; },
+    };
+    const source = buildServiceWorkerSource(readFileSync('src/pwa/sw.template.js', 'utf8'), files, 'next', digests);
+    new Function('self', 'caches', 'crypto', 'Request', source)(self, caches, webcrypto, class { constructor(public url: string) {} });
+    for (const type of ['install', 'activate']) {
+      let work: Promise<unknown> = Promise.resolve();
+      handlers[type]({ waitUntil: promise => { work = promise; } });
+      await work;
+    }
+    const body = async (path: string) => store.get('dizzys-diner-next')?.get(origin + path)?.clone().text();
+    return { downloaded, body, names: [...store.keys()] };
+  }
+
+  const files = ['art/diner.webp', 'art/heads.webp', 'assets/index-abc.js', 'icons/icon.png?v=0123456789ab', 'index.html'];
+  const digests = { 'art/diner.webp': sha('diner'), 'art/heads.webp': sha('repainted') };
+
+  it('downloads only what changed and keeps the rest from the installed release', async () => {
+    const run = await install({ 'dizzys-diner-old': {
+      'art/diner.webp': 'diner', 'art/heads.webp': 'first draft', 'assets/index-abc.js': 'code',
+      'icons/icon.png?v=0123456789ab': 'icon', 'index.html': 'old page',
+    } }, files, digests);
+    expect(run.downloaded).toEqual(['art/heads.webp', 'index.html']);
+    expect(await run.body('art/diner.webp')).toBe('diner');
+    expect(await run.body('art/heads.webp')).toBe('new');
+    expect(await run.body('index.html')).toBe('new');
+    expect(run.names).toEqual(['dizzys-diner-next']);
+  });
+
+  it('downloads everything on a first visit', async () => {
+    const run = await install({}, files, digests);
+    expect(run.downloaded).toEqual([...files].sort());
   });
 });

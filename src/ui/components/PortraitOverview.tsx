@@ -27,13 +27,19 @@ function boothLabel(state: GameState, table: TableState) {
   }
 }
 
+export function waitingParties(state: GameState) {
+  return state.waitingQueueIds.map(id => state.parties.find(p => p.id === id))
+    .filter(p => p && (p.state === 'WAITING_IN_LINE' || p.state === 'WAITING_BLUE_HEARTS'));
+}
+
+interface PortraitRailProps { state: GameState; tap: (hit: HitTarget) => void }
+
 /** Fit mode only. Keep the exact same input rules and double-taps as the canvas. */
-export function PortraitOverview({state, tap}: {state: GameState; tap: (hit: HitTarget) => void}) {
+export function PortraitLine({state, tap}: PortraitRailProps) {
   const route = plannedStops(state);
   const numberFor = (id: string) => route.findIndex(stop => stop.targetId === id) + 1;
-  const line = state.waitingQueueIds.map(id => state.parties.find(p => p.id === id))
-    .filter(p => p && (p.state === 'WAITING_IN_LINE' || p.state === 'WAITING_BLUE_HEARTS'));
-  return <>
+  const line = waitingParties(state);
+  return (
     <div className="fit-rail fit-line">
       <strong>{line.length ? 'Waiting parties' : 'Line clear'}</strong>
       <div>{line.map(p => p && (
@@ -41,12 +47,21 @@ export function PortraitOverview({state, tap}: {state: GameState; tap: (hit: Hit
           onClick={() => tap({kind: 'waiting_party', id: p.id, worldPos: p.pos})}>
           <b>{CUSTOMER_ARCHETYPES[p.archetype].name.replace('VIP ', '').split(' ')[0]}</b>
           {numberFor(p.id) ? <span className="fit-stop">{numberFor(p.id)}</span> :
-            p.blueHearts ? 'Menu' : p.size + ' guests'}
+            p.blueHearts ? 'Menu' : p.size + (p.size === 1 ? ' guest' : ' guests')}
         </button>
       ))}</div>
     </div>
-    <div className="fit-rail fit-booths">
-      <strong>{state.selectedPartyId ? 'Choose a booth' : 'Tap a booth'}</strong>
+  );
+}
+
+/** Every booth and its next job, at any zoom. A phone held upright can only
+ * show a few booths at a readable size, so the others stay one tap away. */
+export function PortraitBooths({state, tap}: PortraitRailProps) {
+  const route = plannedStops(state);
+  const numberFor = (id: string) => route.findIndex(stop => stop.targetId === id) + 1;
+  return (
+    <div className="fit-booths" role="group" aria-label={state.selectedPartyId ? 'Choose a booth' : 'Booths'}
+      data-choosing={!!state.selectedPartyId}>
       <div>{state.tables.map(t => {
         const bonus = state.selectedPartyId && evaluateSeatingPreview(state, state.selectedPartyId, t.id).colorBonus;
         const label = bonus ? '+' + bonus : boothLabel(state, t);
@@ -58,5 +73,5 @@ export function PortraitOverview({state, tap}: {state: GameState; tap: (hit: Hit
         </button>;
       })}</div>
     </div>
-  </>;
+  );
 }

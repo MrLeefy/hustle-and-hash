@@ -354,13 +354,29 @@ test.describe('Tier 3 — Cross-Feature Pairwise Combinations (@tier3)', () => {
     );
     expect(clear1.combo).toBe(1);
 
-    // Step 2: Drop at Dish Bin (non-breaking)
+    // The messes left for Step 5 drain Tilly's patience, so her coffee comes before the longer errands.
+    // Step 2: Serve soothing Coffee to seated Tilly on table_3 (DELIVER_SOOTHING_COFFEE is non-breaking!)
+    await waitForSnapshot(page, (s) => s.stations.coffeeReadyCups >= 1, 8_000);
+    await clickStation(page, 'coffee_station');
+    await waitForSnapshot(page, (s) => s.waitress.hands.some((h) => h.kind === 'COFFEE_CUP'), 8_000);
+    const tillyPreCoffee = (await getSnapshot(page)).tables.find((t) => t.id === 'table_3')!.partyHearts!;
+    await clickTable(page, 'table_3');
+    const afterCoffee = await waitForSnapshot(
+      page,
+      (s) => !s.waitress.hands.some((h) => h.kind === 'COFFEE_CUP'),
+      8_000,
+    );
+    expect(afterCoffee.tables.find((t) => t.id === 'table_3')!.partyHearts!).toBeGreaterThan(tillyPreCoffee + 0.35);
+    expect(afterCoffee.comboAction).toBe('CLEAR_DISHES');
+    expect(afterCoffee.combo).toBe(1);
+
+    // Step 3: Drop at Dish Bin (non-breaking)
     await clickStation(page, 'dish_bin');
     const afterBin = await waitForSnapshot(page, (s) => s.waitress.hands.length === 0, 8_000);
     expect(afterBin.comboAction).toBe('CLEAR_DISHES');
     expect(afterBin.combo).toBe(1);
 
-    // Step 3: Seat waiting party at table_4 (SEAT_CUSTOMER is non-breaking)
+    // Step 4: Seat waiting party at table_4 (SEAT_CUSTOMER is non-breaking)
     const seatSnap = await waitForSnapshot(
       page,
       (s) => s.waitingParties.some((p) => isSeatReadyInLine(p)),
@@ -377,25 +393,10 @@ test.describe('Tier 3 — Cross-Feature Pairwise Combinations (@tier3)', () => {
     expect(afterSeat.comboAction).toBe('CLEAR_DISHES');
     expect(afterSeat.combo).toBe(1);
 
-    // Step 4: Serve soothing Coffee to seated Tilly on table_3 (DELIVER_SOOTHING_COFFEE is non-breaking!)
-    await waitForSnapshot(page, (s) => s.stations.coffeeReadyCups >= 1, 8_000);
-    await clickStation(page, 'coffee_station');
-    await waitForSnapshot(page, (s) => s.waitress.hands.some((h) => h.kind === 'COFFEE_CUP'), 8_000);
-    const tillyPreCoffee = (await getSnapshot(page)).tables.find((t) => t.id === 'table_3')!.partyHearts!;
-    await clickTable(page, 'table_3');
-    const afterCoffee = await waitForSnapshot(
-      page,
-      (s) => !s.waitress.hands.some((h) => h.kind === 'COFFEE_CUP'),
-      8_000,
-    );
-    expect(afterCoffee.tables.find((t) => t.id === 'table_3')!.partyHearts!).toBeGreaterThan(tillyPreCoffee + 0.35);
-    expect(afterCoffee.comboAction).toBe('CLEAR_DISHES');
-    expect(afterCoffee.combo).toBe(1);
-
     // Step 5: Clean active Spill (CLEAN_SPILL is non-breaking; wait for next spill if walking auto-cleaned Spill #1)
     const spillReadySnap =
-      afterCoffee.hazards.spills.length >= 1
-        ? afterCoffee
+      afterSeat.hazards.spills.length >= 1
+        ? afterSeat
         : await waitForSnapshot(
             page,
             (s) => s.hazards.spills.length >= 1,

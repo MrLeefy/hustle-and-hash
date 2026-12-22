@@ -234,6 +234,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     await page.getByTestId('btn-pause').click();
     await expect(page.getByTestId('modal-pause')).toBeVisible();
     await page.getByTestId('btn-restart-shift').click();
+    await page.getByTestId('btn-restart-shift').click(); // Confirm.
     await expect(page.getByTestId('modal-pause')).toBeHidden();
     const restarted = await waitForSnapshot(
       page,

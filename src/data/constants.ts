@@ -18,6 +18,8 @@ export const MIN_HITBOX_SIZE = 56;
 export const DRAG_THRESHOLD_PX = 12;
 export const DOUBLE_TAP_WINDOW_MS = 320;
 export const FIXED_STEP_MAX_DT = 0.05;
+/** Longest real frame the game catches up on. A longer gap is a stall, not a slow phone. */
+export const MAX_FRAME_DT = 0.2;
 export const MAX_DPR = 2.5;
 
 // ============================================================================

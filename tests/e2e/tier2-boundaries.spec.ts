@@ -399,6 +399,7 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     if (postEmpty.stations.jukeboxCooldown > 0) {
       await page.getByTestId('btn-pause').click();
       await page.getByTestId('btn-restart-shift').click();
+      await page.getByTestId('btn-restart-shift').click(); // Confirm.
       await waitForSnapshot(page, (s) => s.status === 'active' && s.stations.jukeboxCooldown <= 0, 8_000);
       await ensureSpeed15x(page);
     }
@@ -695,6 +696,7 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     // Phase B: Restart cleanly at 1x, then issue 10 rapid alternating clicks -> queueLength must NEVER exceed MAX_WAITRESS_ACTION_QUEUE (8)
     await page.getByTestId('btn-pause').click();
     await page.getByTestId('btn-restart-shift').click();
+    await page.getByTestId('btn-restart-shift').click(); // Confirm.
     await waitForSnapshot(
       page,
       (s) =>
@@ -723,6 +725,7 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     // Phase C: Restart cleanly, then fill both hands with unwanted Coffee + Menu and discard via Dish Bin
     await page.getByTestId('btn-pause').click();
     await page.getByTestId('btn-restart-shift').click();
+    await page.getByTestId('btn-restart-shift').click(); // Confirm.
     await waitForSnapshot(
       page,
       (s) =>

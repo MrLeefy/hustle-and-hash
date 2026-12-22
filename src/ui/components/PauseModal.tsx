@@ -18,6 +18,7 @@ export function PauseModal({
   onQuitToMap,
 }: PauseModalProps) {
   const [showFloor, setShowFloor] = useState(false);
+  const [confirmRestart, setConfirmRestart] = useState(false);
   const resumeBtnRef = useRef<HTMLButtonElement | null>(null);
   const objDisplay = formatObjectiveDisplay(state.objective, state.endlessWave);
   const challenge = getLevelById(state.levelId)?.mastery;
@@ -60,8 +61,12 @@ export function PauseModal({
         </div>
         {!showFloor && (
           <div className="modal-body pause-goal" data-testid="pause-goal-reminder">
-            <div>{state.objective.label} <strong>{objDisplay.progressText}</strong></div>
-            {challenge && <small>{challenge.rules}</small>}
+            {confirmRestart
+              ? <div role="status">Start this shift over? Tips and progress from it will be lost.</div>
+              : <>
+                <div>{state.objective.label} <strong>{objDisplay.progressText}</strong></div>
+                {challenge && <small>{challenge.rules}</small>}
+              </>}
           </div>
         )}
         <div className="modal-footer">
@@ -76,12 +81,13 @@ export function PauseModal({
           </button>
           <button
             type="button"
-            className="btn-enamel btn-gold btn-sm"
+            className={`btn-enamel btn-sm ${confirmRestart ? 'btn-cherry' : 'btn-gold'}`}
             data-testid="btn-restart-shift"
-            aria-label="Restart Shift"
-            onClick={onRestartShift}
+            data-confirm={confirmRestart}
+            aria-label={confirmRestart ? 'Confirm Restart' : 'Restart Shift'}
+            onClick={() => { if (confirmRestart) onRestartShift(); else setConfirmRestart(true); }}
           >
-            Restart
+            {confirmRestart ? 'Start over' : 'Restart'}
           </button>
           <button
             ref={resumeBtnRef}

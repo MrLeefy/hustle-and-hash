@@ -1,13 +1,13 @@
-import { PortraitOverview } from './PortraitOverview';
+import { PortraitBooths, PortraitLine, waitingParties } from './PortraitOverview';
 import { UpdateNotice } from './UpdateNotice';
 import type { ShiftRun } from '../../storage/shiftCheckpoint';
-import { useRoomCamera } from '../helpers/useRoomCamera';
+import { LINE_TOP, useRoomCamera } from '../helpers/useRoomCamera';
 import { stridePhase } from '../../renderer/figureLayout';
 import { MAX_ZOOM } from '../../renderer/camera';
 import { invalidateCanvasLayers } from '../../renderer/canvasLayers';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  FIXED_STEP_MAX_DT,
+  MAX_FRAME_DT,
   WORLD_HEIGHT,
   WORLD_WIDTH,
 } from '../../data';
@@ -171,6 +171,7 @@ export function GameCanvas({
   const dragPreviewRef = useRef<DragPreviewState | null>(null);
   const hoveredTargetRef = useRef<HitTarget | null>(null);
   const playable = hudState.status === 'active' || hudState.status === 'last_call';
+  const waiting = isPortraitNarrow ? waitingParties(hudState).length : 0;
   const deepBooths = run.initial.state.tables.some(t => t.capacity === 6 && t.pos.y > 500);
   const { zoom, controls: camera } = useRoomCamera(
     canvasRef, playable, isPortraitNarrow, dragRef, hoveredTargetRef, deepBooths, run.initial.views,
@@ -532,8 +533,9 @@ export function GameCanvas({
         rafId = window.requestAnimationFrame(tick);
         return;
       }
-      // CRITICAL: Pass raw clamped dt (<= 0.05s); stepSimulation already scales by speedMultiplier!
-      const clampedDtSec = Math.min(FIXED_STEP_MAX_DT, rawDtSec);
+      // Pass unscaled time: stepSimulation applies speedMultiplier and divides a long
+      // frame into safe steps, so a slow phone drops frames instead of slowing the shift.
+      const clampedDtSec = Math.min(MAX_FRAME_DT, rawDtSec);
 
       let state = stateRef.current!;
       if (state.status === 'active' || state.status === 'last_call') {
@@ -874,14 +876,18 @@ export function GameCanvas({
       />
 
       {playable && isPortraitNarrow && zoom === 1 &&
-        <PortraitOverview state={hudState} tap={hit => tapAt(stateRef.current!, hit, hit.worldPos)} />}
+        <PortraitLine state={hudState} tap={hit => tapAt(stateRef.current!, hit, hit.worldPos)} />}
+      {playable && isPortraitNarrow &&
+        <PortraitBooths state={hudState} tap={hit => tapAt(stateRef.current!, hit, hit.worldPos)} />}
       {!isTerminal && <UpdateNotice prepare={prepareUpdate}
         retrySave={checkpointFailed || retrySave ? () => { retrySave?.(); saveProgress(); } : undefined} />}
       {playable && (
         <div className="room-camera" role="group" aria-label="Room view">
           {isPortraitNarrow && (
             <div className="camera-zones">
-              <button type="button" data-testid="btn-view-line" data-next={guide?.zone === 'line'} onClick={() => camera.focus(0, 412, 3)}>Line</button>
+              <button type="button" data-testid="btn-view-line" data-next={guide?.zone === 'line'} onClick={() => camera.focus(0, 412, 3, LINE_TOP)}>
+                Line{waiting > 0 && <b className="camera-count" aria-label={waiting + ' waiting'}>{waiting}</b>}
+              </button>
               <button type="button" data-testid="btn-view-tables" data-next={guide?.zone === 'tables'} onClick={() => camera.focus(657, 454, 2.25)}>Booths</button>
               <button type="button" data-testid="btn-view-pass" data-next={guide?.zone === 'pass'} onClick={() => camera.focus(566, 0, 2.4)}>Pass</button>
               <button type="button" data-testid="btn-view-bin" data-next={guide?.zone === 'bin'} onClick={() => camera.focus(1280, 422, 3)}>Bin</button>
