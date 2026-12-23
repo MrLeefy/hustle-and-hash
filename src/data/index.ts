@@ -9,6 +9,7 @@ export * from './levels';
 export * from './difficulty';
 export * from './wardrobe';
 export * from './styles';
+export * from './chest';
 export * from './monthly';
 export * from './payouts';
 export * from './products';

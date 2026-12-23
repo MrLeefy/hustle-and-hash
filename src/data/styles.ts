@@ -13,7 +13,7 @@ export interface StyleItem {
   name: string;
   blurb: string;
   rarity: Rarity;
-  /** Coins earned by playing. Legendary looks are sold in the store instead. */
+  /** Coins earned by playing. Legendary looks come from chests, or the store. */
   costCoins?: number;
   /** On sale during its own month each year, and never in the collection. */
   monthOnly?: boolean;
@@ -120,7 +120,7 @@ export function mergeStyles(primary: Styles | undefined, secondary: Styles | und
 
 export const ownsStyle = (save: Pick<SaveData, 'styles'>, id: StyleId) => !!save.styles?.owned.includes(id);
 
-/** Buys with coins and wears it. Legendary looks only arrive through grantStyles. */
+/** Buys with coins and wears it. Legendary looks, from a chest or the store, arrive through grantStyles. */
 export function buyStyle(save: SaveData, id: StyleId, now: () => string): SaveData {
   const item = styleItem(id);
   if (!item?.costCoins || ownsStyle(save, id) || !Number.isSafeInteger(save.coins) || save.coins < item.costCoins) return save;

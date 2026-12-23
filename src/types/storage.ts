@@ -1,6 +1,6 @@
 // Wave-0 Frozen Contract — Layer 3 (imports from ./entities, ./levels, ./game only, 100% pure types).
 
-import type { BoostId, HatId, VenueId, Wardrobe, GearId, Styles, DailyGift, WeeklyRecord } from './entities';
+import type { BoostId, HatId, VenueId, Wardrobe, GearId, Styles, Chests, DailyGift, WeeklyRecord } from './entities';
 import type {
   DecorId,
   UpgradeId,
@@ -56,6 +56,7 @@ export interface SaveData {
   styles?: Styles;
   /** Coin packs already paid out, by receipt. */
   receipts?: Record<string, number>;
+  chests?: Chests;
   daily?: DailyGift;
   weekly?: WeeklyRecord;
   /** Coins earned and spent so far on each device. */

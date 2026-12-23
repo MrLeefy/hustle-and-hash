@@ -635,6 +635,18 @@ export interface Styles {
   worn: WornStyles;
 }
 
+/** Chests earned and opened. Every part only grows, so two devices add up. */
+export interface Chests {
+  /** Fixes each prize ahead of time. The same chest gives the same prize on every device. */
+  seed: string;
+  /** Shifts won on each device. */
+  wins: Record<string, number>;
+  /** Days a video brought a chest, YYYY-MM-DD. */
+  days: string[];
+  /** The chest's number and what was inside, such as 7:wings_bee or 8:300 for coins. */
+  prizes: string[];
+}
+
 export interface DailyGift {
   /** The player's own calendar day, YYYY-MM-DD. */
   day: string;

@@ -11,3 +11,14 @@ export function endlessCoins(tips: number): number {
 
 /** What one video adds. The button always shows this number. */
 export const videoCoins = (earned: number) => Math.min(VIDEO_MAX_COINS, earned);
+
+/** What a video was watched for. The phone keeps this word until it is paid, even through a crash. */
+export type VideoReward = 'boost' | `coins:${number}` | `chest:${string}`;
+
+export function readVideoReward(reward: string): { coins?: number; boost?: true; chestDay?: string } | undefined {
+  if (reward === 'boost') return { boost: true };
+  const [kind, value = ''] = reward.split(':');
+  if (kind === 'chest' && /^\d{4}-\d\d-\d\d$/.test(value)) return { chestDay: value };
+  const coins = Number(value);
+  if (kind === 'coins' && Number.isInteger(coins) && coins > 0 && coins <= VIDEO_MAX_COINS) return { coins };
+}

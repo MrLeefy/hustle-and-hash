@@ -4,6 +4,7 @@ import {
   DEFAULT_OWNED_DECOR,
   DEFAULT_VENUE_UPGRADES,
   CAREER_LEVELS,
+  cleanChests,
   cleanDaily,
   cleanWeekly,
   mergeWeekly,
@@ -11,6 +12,7 @@ import {
   cleanReceipts,
   cleanStyles,
   cleanWardrobe,
+  mergeChests,
   mergeDaily,
   mergePurses,
   mergeReceipts,
@@ -39,6 +41,7 @@ import type {
 export function hasPlayerProgress(save: SaveData): boolean {
   if (Object.keys(save.wardrobe?.ranks ?? {}).length || save.styles?.owned.length) return true;
   if (Object.keys(save.receipts ?? {}).length || save.daily || save.weekly) return true;
+  if (Object.keys(save.chests?.wins ?? {}).length || save.chests?.days.length || save.chests?.prizes.length) return true;
   if (save.totalStars > 0) return true;
   if (save.coins !== STARTING_COINS) return true;
   if (save.unlockedVenues.length > 1) return true;
@@ -81,7 +84,7 @@ function parseIsoMs(iso: string): number {
  */
 export function areSavesEquivalent(a: SaveData, b: SaveData): boolean {
   const strip = (s: SaveData) => ({ ...s, wardrobe: cleanWardrobe(s.wardrobe, s.unlockedHats), styles: cleanStyles(s.styles),
-    receipts: cleanReceipts(s.receipts), daily: cleanDaily(s.daily), weekly: cleanWeekly(s.weekly), purse: cleanPurse(s.purse), updatedAtIso: '' });
+    receipts: cleanReceipts(s.receipts), chests: cleanChests(s.chests), daily: cleanDaily(s.daily), weekly: cleanWeekly(s.weekly), purse: cleanPurse(s.purse), updatedAtIso: '' });
   return JSON.stringify(strip(a)) === JSON.stringify(strip(b));
 }
 
@@ -163,11 +166,13 @@ export function mergeSaveData(
 
   const paid = mergeReceipts((primary === local ? localRaw : remoteRaw).receipts, secondary.receipts);
   const played = mergePurses((primary === local ? localRaw : remoteRaw).purse, secondary.purse);
+  const opened = mergeChests((primary === local ? localRaw : remoteRaw).chests, secondary.chests);
   const mergedCandidate: SaveData = {
     schemaVersion: primary.schemaVersion,
-    coins: Math.max(0, primary.coins + paid.coins + played.coins),
+    coins: Math.max(0, primary.coins + paid.coins + played.coins + opened.coins),
     purse: played.purse,
     receipts: paid.receipts,
+    chests: opened.chests,
     daily: mergeDaily(primary.daily, secondary.daily),
     weekly: mergeWeekly(primary.weekly, secondary.weekly),
     totalStars: primary.totalStars,

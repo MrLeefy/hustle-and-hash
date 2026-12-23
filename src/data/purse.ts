@@ -1,4 +1,5 @@
 import type { SaveData } from '../types';
+import { newChestCoins } from './chest';
 import { cleanReceipts } from './products';
 
 // Two phones can play offline on one account. Each keeps its own running
@@ -14,12 +15,12 @@ export function cleanPurse(raw: unknown): Purse {
     .sort(([a], [b]) => a < b ? -1 : 1).slice(0, 50)) as Purse;
 }
 
-/** Writes down what this device just earned or spent. Coin packs have receipts instead. */
+/** Writes down what this device just earned or spent. Coin packs and chests keep their own lists. */
 export function noteCoins(before: SaveData, after: SaveData, device: string): SaveData {
   const old = cleanReceipts(before.receipts);
   const bought = Object.entries(cleanReceipts(after.receipts))
     .reduce((sum, [key, coins]) => Object.hasOwn(old, key) ? sum : sum + coins, 0);
-  const change = after.coins - before.coins - bought;
+  const change = after.coins - before.coins - bought - newChestCoins(before.chests, after.chests);
   if (!change) return after;
   const purse = cleanPurse(after.purse);
   const [earned, spent] = purse[device] ?? [0, 0];

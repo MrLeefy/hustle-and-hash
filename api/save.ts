@@ -5,8 +5,8 @@ import { createHash } from 'node:crypto';
 import { createClerkClient, verifyToken } from '@clerk/backend';
 import { neon } from '@neondatabase/serverless';
 
-// 180 shifts per mode, with independent records for each, plus upgrades and outfits.
-const MAX_BODY_BYTES = 128 * 1024;
+// 180 shifts per mode, with independent records for each, plus upgrades, outfits and years of chests.
+const MAX_BODY_BYTES = 256 * 1024;
 const SAVE_SCHEMA_VERSION = 1;
 // Mirror the starter profile without importing the browser bundle into Vercel.
 const STARTING_COINS = 0;
@@ -62,6 +62,7 @@ interface SaveDataLike {
   wardrobe?: { look: Record<string, string>; ranks: Record<string, number> };
   styles?: { owned: string[]; worn: Record<string, string> };
   receipts?: Record<string, number>;
+  chests?: { seed: string; wins: Record<string, number>; days: string[]; prizes: string[] };
   daily?: { day: string; count: number };
   weekly?: { week: string; best: number; prize: boolean };
   purse?: Record<string, [number, number]>;
@@ -123,6 +124,39 @@ function purseFrom(raw: unknown): SaveDataLike['purse'] {
     .sort(([a], [b]) => a < b ? -1 : 1).slice(0, 50));
 }
 
+// Mirrors cleanChests in src/data/chest.ts.
+const chestNumber = (prize: string) => parseInt(prize, 10);
+function chestsFrom(raw: unknown): SaveDataLike['chests'] {
+  if (!isPlainObject(raw)) return;
+  const list = (value: unknown, ok: RegExp) => Array.isArray(value)
+    ? Array.from(new Set(value.filter((s): s is string => typeof s === 'string' && ok.test(s)))) : [];
+  return {
+    seed: typeof raw.seed === 'string' && /^c[a-z0-9]{1,12}$/.test(raw.seed) ? raw.seed : '',
+    wins: Object.fromEntries(Object.entries(isPlainObject(raw.wins) ? raw.wins : {})
+      .filter((entry): entry is [string, number] => /^d[a-z0-9]{1,12}$/.test(entry[0]) &&
+        Number.isSafeInteger(entry[1]) && (entry[1] as number) > 0 && (entry[1] as number) < 1e6)
+      .sort(([a], [b]) => a < b ? -1 : 1).slice(0, 50)),
+    days: list(raw.days, /^\d{4}-\d\d-\d\d$/).sort().slice(0, 3000),
+    prizes: list(raw.prizes, /^([1-9]\d{0,3}):((?:hair|trail|wings|gown)_[a-z]{1,24}|[1-9]\d{0,2})$/)
+      .sort((a, b) => chestNumber(a) - chestNumber(b) || (a < b ? -1 : 1)).slice(0, 5000),
+  };
+}
+
+/** Both devices' chests together, and the chest coins the newest balance never saw. */
+function mergeChests(primary: SaveDataLike['chests'], secondary: SaveDataLike['chests']) {
+  if (!primary || !secondary) return { chests: primary ?? secondary, coins: 0 };
+  const wins = { ...secondary.wins };
+  for (const [id, n] of Object.entries(primary.wins)) wins[id] = Math.max(n, wins[id] ?? 0);
+  return {
+    chests: chestsFrom({
+      seed: [primary.seed, secondary.seed].filter(Boolean).sort()[0],
+      wins, days: [...primary.days, ...secondary.days], prizes: [...primary.prizes, ...secondary.prizes],
+    }),
+    coins: secondary.prizes.filter(prize => !primary.prizes.includes(prize))
+      .reduce((sum, prize) => sum + (Number(prize.split(':')[1]) || 0), 0),
+  };
+}
+
 function dailyFrom(raw: unknown): SaveDataLike['daily'] {
   if (!isPlainObject(raw) || typeof raw.day !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(raw.day)) return;
   const count = toSafeInt(raw.count);
@@ -173,6 +207,7 @@ function validateSaveEnvelope(raw: unknown): SaveDataLike | null {
     wardrobe: wardrobeFrom(raw.wardrobe),
     styles: stylesFrom(raw.styles),
     receipts: receiptsFrom(raw.receipts),
+    chests: chestsFrom(raw.chests),
     daily: dailyFrom(raw.daily),
     weekly: weeklyFrom(raw.weekly),
     purse: purseFrom(raw.purse),
@@ -185,6 +220,7 @@ function validateSaveEnvelope(raw: unknown): SaveDataLike | null {
 function hasProgress(save: SaveDataLike): boolean {
   if (Object.keys(save.wardrobe?.ranks ?? {}).length || save.styles?.owned.length) return true;
   if (Object.keys(save.receipts ?? {}).length || save.daily || save.weekly) return true;
+  if (Object.keys(save.chests?.wins ?? {}).length || save.chests?.days.length || save.chests?.prizes.length) return true;
   if (save.totalStars > 0) return true;
   if (save.coins !== STARTING_COINS) return true;
   if (save.ownedDecor.some(id => !STARTER_DECOR.has(id))) return true;
@@ -286,12 +322,14 @@ function mergeSavesServer(incoming: SaveDataLike, existing: SaveDataLike): SaveD
     purse[id] = [Math.max(e, earned), Math.max(s, spent)];
     if (primary.purse) played += purse[id][0] - e - (purse[id][1] - s);
   }
+  const opened = mergeChests(primary.chests, secondary.chests);
   const [a, b] = [primary.daily, secondary.daily];
   return {
     ...primary,
-    coins: Math.max(0, primary.coins + played + paid.reduce((sum, [, coins]) => sum + coins, 0)),
+    coins: Math.max(0, primary.coins + played + opened.coins + paid.reduce((sum, [, coins]) => sum + coins, 0)),
     purse: purseFrom(purse),
     receipts: { ...secondary.receipts, ...primary.receipts },
+    chests: opened.chests,
     daily: !a || !b ? a ?? b : a.count !== b.count ? (a.count > b.count ? a : b) : a.day >= b.day ? a : b,
     weekly: mergeWeekly(primary.weekly, secondary.weekly),
     wardrobe: { look: (primary.wardrobe ?? secondary.wardrobe)?.look ?? {}, ranks },
