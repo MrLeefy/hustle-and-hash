@@ -95,7 +95,7 @@ export function GameHUD({
             </span>
             {nextStar >= 0 && (
               <span className="hud-next-star" data-testid="hud-next-star" aria-label={`Next star at ${state.starThresholds[nextStar]}`}>
-                / {state.starThresholds[nextStar].toLocaleString()}
+                ★ {state.starThresholds[nextStar].toLocaleString()}
               </span>
             )}
             <div className="hud-star-track" aria-label={`Stars earned: ${state.starsEarned} of 3`}>

@@ -4,16 +4,22 @@ import { useEffect, useRef, useState } from 'react';
 import { ENDLESS_FULL_COINS, ENDLESS_MAX_COINS, MASTERY_PRIZES, VENUES, videoCoins } from '../../data';
 import type { SaveData, ShiftResult } from '../../types';
 import {
-  canAffordAnyVenueUpgrade,
   computeReceiptRows,
   formatReceiptStatus,
   modeLabel,
+  receiptNote,
   resolveNextCareerLevel,
+  shortVenueName,
+  suggestUpgrade,
+  type ShiftGains,
 } from '../helpers/shiftFlow';
 
 export interface ShiftResultModalProps {
   result: ShiftResult;
   save: SaveData;
+  /** The score for each star on this shift. */
+  goals: readonly number[];
+  gains?: ShiftGains | null;
   retrySave?: () => void;
   /** Present only while a video is ready. Resolves true once the coins are paid. */
   onDoubleCoins?: (coins: number) => Promise<boolean>;
@@ -27,6 +33,8 @@ export interface ShiftResultModalProps {
 export function ShiftResultModal({
   result,
   save,
+  goals,
+  gains,
   retrySave,
   onDoubleCoins,
   videoNote,
@@ -43,7 +51,8 @@ export function ShiftResultModal({
   const nextInfo = resolveNextCareerLevel(result, save);
   const canProceedNext = result.won && nextInfo.nextLevel !== null && nextInfo.isUnlocked;
   const extra = videoCoins(result.totalCoinsEarned);
-  const shopAffordable = canAffordAnyVenueUpgrade(save, result.venueId);
+  const upgrade = suggestUpgrade(save, result.venueId);
+  const opened = gains?.opened[0];
 
   useEffect(() => {
     primaryActionBtnRef.current?.focus();
@@ -84,20 +93,27 @@ export function ShiftResultModal({
           >
             {statusInfo.headline}
           </h2>
-          <p className="receipt-subtext">{statusInfo.subtext}</p>
+          <p className="receipt-subtext">{receiptNote(result, goals, gains)}</p>
           {result.won && result.levelId === 'mastery_' + venue.shiftIds.at(-1) &&
             <strong>{MASTERY_PRIZES[venue.id].name} is in your wardrobe!</strong>}
           {result.won && result.levelId === venue.shiftIds.at(-1) &&
             <strong>Mastery is open at {venue.name}!</strong>}
         </div>
 
-        <div className="modal-body">
+        <div className="modal-body" data-opened={!!opened}>
           {retrySave && (
             <div role="alert">
               <button type="button" className="btn-enamel btn-sm btn-cherry"
                 data-testid="retry-save" onClick={retrySave}>
                 Device save failed · Retry
               </button>
+            </div>
+          )}
+          {opened && (
+            <div className="receipt-opened" data-testid="receipt-opened">
+              <strong>{VENUES[opened].name} is open!</strong>
+              <button type="button" className="btn-enamel btn-gold btn-sm" data-testid="btn-visit-venue"
+                onClick={() => onNextShift(VENUES[opened].shiftIds[0])}>Visit {shortVenueName(opened)} →</button>
             </div>
           )}
           <div
@@ -129,7 +145,7 @@ export function ShiftResultModal({
               <span>+${rows.colorBonuses.toLocaleString()}</span>
             </div>
             <div className="receipt-row">
-              <span>Action Combo Bonuses (Max ×{Math.max(1, result.maxActionChain)})</span>
+              <span>Action Combos (Max ×{Math.max(1, result.maxActionChain)})</span>
               <span className="receipt-dots" />
               <span>+${rows.comboBonuses.toLocaleString()}</span>
             </div>
@@ -140,11 +156,13 @@ export function ShiftResultModal({
                 <span>+${rows.hazardBonuses.toLocaleString()}</span>
               </div>
             )}
-            <div className={`receipt-row ${rows.walkoutPenalties > 0 ? 'receipt-penalty' : ''}`}>
-              <span>Walkout Penalties ({result.walkouts})</span>
-              <span className="receipt-dots" />
-              <span>-${rows.walkoutPenalties.toLocaleString()}</span>
-            </div>
+            {result.walkouts > 0 && (
+              <div className="receipt-row receipt-penalty">
+                <span>Walkout Penalties ({result.walkouts})</span>
+                <span className="receipt-dots" />
+                <span>-${rows.walkoutPenalties.toLocaleString()}</span>
+              </div>
+            )}
           </div>
 
           <div className="receipt-total-block">
@@ -174,6 +192,13 @@ export function ShiftResultModal({
                 +{result.totalCoinsEarned} <Coin />
               </span>
             </div>
+            {upgrade && (
+              <p className="receipt-upgrade" data-testid="receipt-upgrade" data-ready={upgrade.affordable}>
+                {upgrade.affordable
+                  ? <>You have {save.coins.toLocaleString()} <Coin />, enough to <b>{upgrade.text}</b>!</>
+                  : <>{(upgrade.cost - save.coins).toLocaleString()} <Coin /> more to <b>{upgrade.text}</b>.</>}
+              </p>
+            )}
             {result.mode === 'endless' && result.coinsFromTips > ENDLESS_FULL_COINS && (
               <p className="video-note">After {ENDLESS_FULL_COINS} coins an Endless run pays half, up to {ENDLESS_MAX_COINS.toLocaleString()}.</p>
             )}
@@ -212,7 +237,7 @@ export function ShiftResultModal({
             data-testid="btn-result-shop"
             onClick={onOpenShop}
           >
-            {shopAffordable && <span className="badge-dot" aria-hidden="true" />}
+            {upgrade?.affordable && <span className="badge-dot" aria-hidden="true" />}
             Shop
           </button>
 

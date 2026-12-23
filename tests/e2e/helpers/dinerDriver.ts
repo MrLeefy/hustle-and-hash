@@ -583,7 +583,9 @@ export async function startEndlessFromTitle(
   page: Page,
   opts?: { venueId?: VenueId; speed15x?: boolean },
 ): Promise<void> {
-  await page.getByTestId('btn-endless-shift').click();
+  // Endless takes the title's second button once a shift has been played. Before that it is on the map.
+  const endless = page.getByTestId('btn-endless-shift');
+  await (await endless.isVisible() ? endless : page.getByTestId('btn-play-career')).click();
 
   const deadline = Date.now() + 10_000;
   while (Date.now() < deadline) {

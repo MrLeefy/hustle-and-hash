@@ -162,7 +162,7 @@ const OPENING_SHIFTS: readonly LevelConfig[] = [
     title: 'Grand Re-Opening!',
     isVipBossShift: false,
     tableCount: 4,
-    shiftDurationSec: 74,
+    shiftDurationSec: 64,
     starThresholds: [1600, 3400, 4900],
     objective: {
       type: 'serve_parties',
@@ -171,14 +171,15 @@ const OPENING_SHIFTS: readonly LevelConfig[] = [
     },
     allowedColors: ['red', 'blue'],
     featuredArchetypes: ['poppy'],
+    // The first groups come close together, so a new player always has a next thing to tap.
     waves: [
       wave(2, 'poppy', ['red', 'red']),
-      wave(11, 'poppy', ['blue', 'blue']),
-      wave(21, 'poppy', ['red', 'red']),
-      wave(31, 'poppy', ['blue', 'blue', 'blue', 'blue']),
-      wave(42, 'poppy', ['red', 'red', 'red', 'red']),
-      wave(52, 'poppy', ['blue', 'blue']),
-      wave(62, 'poppy', ['red', 'red']),
+      wave(7, 'poppy', ['blue', 'blue']),
+      wave(15, 'poppy', ['red', 'red']),
+      wave(26, 'poppy', ['blue', 'blue', 'blue', 'blue']),
+      wave(37, 'poppy', ['red', 'red', 'red', 'red']),
+      wave(47, 'poppy', ['blue', 'blue']),
+      wave(53, 'poppy', ['red', 'red']),
     ],
     enableSpills: false,
     spillIntervalSec: 0,
@@ -193,10 +194,6 @@ const OPENING_SHIFTS: readonly LevelConfig[] = [
       line: 'Lord Blackout opened Grub-Mart next door — seat guests at booths, drop tickets on my wheel, and carry hot plates straight out to tables!',
       highlightArchetype: 'poppy',
     },
-    // Shown once the step-by-step guide is done.
-    tutorialTips: [
-      'Hearts running low in line? Tap the jukebox to cheer everyone up.',
-    ],
   },
   {
     id: 'hustle_hash_2',
@@ -210,21 +207,21 @@ const OPENING_SHIFTS: readonly LevelConfig[] = [
     starThresholds: [2400, 4800, 6700],
     objective: {
       type: 'color_matches',
-      target: 3,
-      label: 'Score 3 Color-Match booth seatings',
+      target: 2,
+      label: 'Score 2 Color-Match booth seatings',
     },
     allowedColors: ['red', 'blue', 'yellow'],
     featuredArchetypes: ['poppy', 'tilly'],
     waves: [
       wave(2, 'poppy', ['red', 'red']),
-      wave(10, 'tilly', ['yellow', 'yellow']),
-      wave(19, 'poppy', ['blue', 'blue', 'blue', 'blue']),
-      wave(28, 'tilly', ['red', 'red']),
-      wave(38, 'poppy', ['yellow', 'yellow', 'yellow', 'yellow']),
-      wave(48, 'tilly', ['blue', 'blue']),
-      wave(58, 'poppy', ['blue', 'blue', 'blue', 'blue']),
-      wave(67, 'tilly', ['yellow', 'yellow']),
-      wave(76, 'poppy', ['blue', 'blue']),
+      wave(8, 'tilly', ['yellow', 'yellow']),
+      wave(17, 'poppy', ['blue', 'blue', 'blue', 'blue']),
+      wave(26, 'tilly', ['red', 'red']),
+      wave(36, 'poppy', ['yellow', 'yellow', 'yellow', 'yellow']),
+      wave(46, 'tilly', ['blue', 'blue']),
+      wave(56, 'poppy', ['blue', 'blue', 'blue', 'blue']),
+      wave(65, 'tilly', ['yellow', 'yellow']),
+      wave(74, 'poppy', ['blue', 'blue']),
     ],
     enableSpills: false,
     spillIntervalSec: 0,
@@ -240,8 +237,7 @@ const OPENING_SHIFTS: readonly LevelConfig[] = [
       highlightArchetype: 'tilly',
     },
     tutorialTips: [
-      'Seating guests on matching booth colors awards a Color Bonus and restores +1 heart!',
-      'No match free? Guests can wait in line. Watch their hearts and seat them when their color opens.',
+      'Seat guests at a booth in their color for bonus points and a heart.',
     ],
   },
   {
@@ -286,10 +282,6 @@ const OPENING_SHIFTS: readonly LevelConfig[] = [
       line: 'Fizz Malone skips menus and ONLY wants 2 hot coffees straight from the carafe — and watch out for spills!',
       highlightArchetype: 'fizz',
     },
-    tutorialTips: [
-      'Fizz Malone rejects menus and orders 2 straight coffees — tap the Coffee Brewer to pour!',
-      'Tap spills, dropped food and litter to clean the floor.',
-    ],
   },
   {
     id: 'hustle_hash_4',
@@ -334,9 +326,6 @@ const OPENING_SHIFTS: readonly LevelConfig[] = [
       line: 'Tap sunglasses-wearing Jinx the instant he bolts after eating, and clean up any messes!',
       highlightArchetype: 'jinx',
     },
-    tutorialTips: [
-      'When Jinx finishes eating, tap him as he runs for the door. Your chain is safe!',
-    ],
   },
   {
     id: 'hustle_hash_5',

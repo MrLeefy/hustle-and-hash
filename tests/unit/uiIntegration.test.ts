@@ -705,10 +705,10 @@ describe('M5 UI Integration — Strictly Read-Only Debug Handle, Formatting & Tu
 
     // Tutorial toast extraction & deduplication
     const seen = new Set<string>();
-    const intro = getShiftStartTutorials('hustle_hash_2', seen);
-    expect(intro.map(tip => tip.key)).toEqual(['shift_intro_hustle_hash_2', 'shift_intro_hustle_hash_2_2']);
+    const intro = getShiftStartTutorials('lagoon_luau_1', seen);
+    expect(intro.map(tip => tip.key)).toEqual(['shift_intro_lagoon_luau_1', 'shift_intro_lagoon_luau_1_2']);
     seen.add(intro[0].key);
-    expect(getShiftStartTutorials('hustle_hash_2', seen)).toEqual([intro[1]]);
+    expect(getShiftStartTutorials('lagoon_luau_1', seen)).toEqual([intro[1]]);
 
     const events: GameEvent[] = [
       { type: 'PARTY_ARRIVED', partyId: 'p1', archetype: 'fizz', pos: { x: 95, y: 260 } },
