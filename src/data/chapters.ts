@@ -14,7 +14,7 @@ const dinerShifts: ShiftPlan[] = [
   // 6–10 · fifth booth
   ['Window Seats', 'serve', 7, 'PTFBOJPTF'],
   ['Bottomless Cup', 'coffee', 4, 'FPBTFPJFTB'],
-  ['Cherry Checkers', 'match', 3, 'PTBPFTPJTB'],
+  ['Cherry Checkers', 'match', 2, 'PTBPFTPJTB'],
   ['Pie Social', 'special', 3, 'TPMBFPTJOFP'],
   ['The Second Review', 'vip', 2, 'PFVBTJPTFOP'],
   // 11–15 · sixth booth
@@ -27,7 +27,7 @@ const dinerShifts: ShiftPlan[] = [
   ['Midnight Brew', 'coffee', 6, 'PFTBFFOJTPFBF'],
   ['Cruise Night', 'serve', 10, 'TBOPFJTBPOMTF'],
   ['Counter Classics', 'special', 4, 'BTMFPOTJBFTPO'],
-  ['Red Velvet', 'match', 4, 'PTBPTJPTBPTFPF'],
+  ['Red Velvet', 'match', 3, 'PTBPTJPTBPTFPF'],
   ['Front Page News', 'vip', 2, 'TFVPBOFJTPMFB'],
   // 21–25 · four new two-tops along the lower aisle
   ['Lucky Seven', 'serve', 10, 'PFTBOTPJFPMBTJ'],
@@ -39,7 +39,7 @@ const dinerShifts: ShiftPlan[] = [
   ['Breakfast Club', 'coffee', 7, 'FTPFBFTJPFTOFBP'],
   ['Blue Plate Special', 'special', 5, 'BPTFOJMTPFBOPTF'],
   ['Parade Day', 'serve', 12, 'TPBOFJTPBFMOPFTJ'],
-  ['Neon Nights', 'match', 5, 'PTBPTBFPTBPTBFPF'],
+  ['Neon Nights', 'match', 4, 'PTBPTBFPTBPTBFPF'],
   ['The Golden Fork', 'vip', 2, 'PFVBTJOFTMBPTFJO'],
 ];
 
@@ -75,9 +75,10 @@ const returnSwaps: Partial<Record<VenueId, Record<number, [number, number]>>> = 
 };
 const regulars: CustomerArchetypeId[] = ['tilly', 'poppy', 'bruno'];
 
-export function extraShifts(venue: VenueConfig, vip: CustomerArchetypeId): LevelConfig[] {
+const RHYTHMS = [[0], [-3, -2, 0, 5], [-3, 1, 2], [-3, -1, 4], [-3, 3], [-2, -2, -1, 5]];
+
+export function extraShifts(venue: VenueConfig, vip: CustomerArchetypeId, itinerary = roadTrip[venue.id]): LevelConfig[] {
   const v = venue.orderIndex;
-  const itinerary = roadTrip[venue.id];
   const plan = itinerary ?? dinerShifts;
   // The first three open with five shifts written out by hand.
   const first = 31 - plan.length;
@@ -101,7 +102,6 @@ export function extraShifts(venue: VenueConfig, vip: CustomerArchetypeId): Level
     const boss = goal === 'vip';
     const hearts = v && n <= 10 ? 1 : target;
     const blackout = v === 2 && (n === 14 || n === 29);
-    const count = lineup.length;
     const rockets = v === 2 && (goal === 'tidy' || n % 3 === 0 || boss);
     const snacks = v > 0 && (goal === 'special' || n % 2 === 1);
     const spills = goal === 'tidy' || (n % 2 === 0 && goal !== 'perfect') || (goal === 'special' && !v);
@@ -124,7 +124,7 @@ export function extraShifts(venue: VenueConfig, vip: CustomerArchetypeId): Level
         const stagger = goal === 'chain' ? (i % 3 === 0 ? 8 : -4) : (i % 2 ? -2 : 2);
         // Ferries, shuttles, coaches, ski lifts and cinema intermissions each have
         // their own cadence, with a recovery gap after each small rush.
-        const rhythm = [[], [-3, -2, 0, 5], [-3, 1, 2], [-3, -1, 4], [-3, 3], [-2, -2, -1, 5]][v];
+        const rhythm = RHYTHMS[v % RHYTHMS.length];
         const beat = itinerary && goal !== 'chain' && goal !== 'match' ? rhythm[(i - 1) % rhythm.length] : stagger;
         time += interval + beat + (boss && i === 3 ? 13 : 0);
       }
@@ -162,7 +162,8 @@ export function extraShifts(venue: VenueConfig, vip: CustomerArchetypeId): Level
     return {
       id: venue.id + '_' + n, venueId: venue.id, shiftNumber: n, globalShiftIndex: v * 30 + n,
       title, tableCount, isVipBossShift: boss, shiftDurationSec: time + 13,
-      starThresholds: [count * 375, count * 580, count * (v ? 760 : 700)],
+      // levels.ts sets these once the guest list is final.
+      starThresholds: [0, 0, 0],
       objective, allowedColors: [...palette], featuredArchetypes: roster, waves,
       enableSpills: spills, spillIntervalSec: spills ? (n >= 21 ? 20 : 24) : 0,
       enableRocketBlasts: rockets, rocketIntervalSec: rockets ? 23 : 0,

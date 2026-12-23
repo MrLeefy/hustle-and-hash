@@ -19,6 +19,7 @@ import {
 } from '../../src/data';
 import type { CustomerArchetypeId, CustomerParty, GameState, VenueId } from '../../src/types';
 import {
+  cloneGameState,
   applyPartyHeartDelta,
   cleanSpill,
   consumeEvents,
@@ -423,7 +424,7 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     let s = makeState('lagoon_luau_5');
     const lola = seatPartyDirectly(s, 'table_1', 'vip_lola', 'EATING', 3.0);
 
-    // Advance 14.1s -> Paparazzi spawns automatically
+    // Advance past the wait -> Paparazzi spawns automatically
     s = stepSimulation(s, PAPARAZZI_SPAWN_INTERVAL_SEC * 2 + 0.1);
     expect(s.hazards.paparazzi).toHaveLength(1);
     expect(consumeEvents(s).events.some((e) => e.type === 'PAPARAZZI_SPAWNED')).toBe(true);
@@ -450,10 +451,13 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     expect(s.waitress.currentTask?.id).toBe(waitressTaskId);
     expect(s.actionChain.streak).toBe(4);
 
-    // Unshooed Paparazzi flashes -0.5 heart after 7.5s
+    // Unshooed Paparazzi flashes -0.5 heart after 9.5s
     const p2 = spawnPaparazziForVip(s, s.parties.find((p) => p.id === lola.id)!)!;
     expect(p2).not.toBeNull();
-    const heartsBefore = s.parties.find((p) => p.id === lola.id)!.hearts;
+    // Lola also gets restless once her meal is over, so compare with the same wait undisturbed.
+    const calm = cloneGameState(s);
+    calm.hazards.paparazzi = [];
+    const heartsBefore = stepSimulation(calm, OPENING_PAPARAZZI_SEC + 0.1).parties.find((p) => p.id === lola.id)!.hearts;
     s = stepSimulation(s, OPENING_PAPARAZZI_SEC + 0.1);
     expect(s.parties.find((p) => p.id === lola.id)!.hearts).toBeCloseTo(
       heartsBefore - PAPARAZZI_HEART_PENALTY,
@@ -804,7 +808,7 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     expect(doneAfter.coursesRemaining).toBe(1);
   });
 
-  it('fires exact-duration float64 hazard boundaries cleanly (6.0s spill stink, 7.0s rocket, 7.5s paparazzi, 4.5s boss attack)', () => {
+  it('fires exact-duration float64 hazard boundaries cleanly (6.0s spill stink, 8.5s rocket, 9.5s paparazzi, 4.5s boss attack)', () => {
     // 1. Spill stink exact 6.0s (bulk + 120 x 0.05s)
     const makeSpillState = (): GameState => {
       const s = makeState('hustle_hash_4');
@@ -827,7 +831,7 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     for (let i = 0; i < 120; i++) sSpillInc = stepSimulation(sSpillInc, 0.05);
     expect(sSpillInc.hazards.spills[0].isStinking).toBe(true);
 
-    // 2. Rocket warning exact 7.0s (bulk + 140 x 0.05s)
+    // 2. Rocket warning exact 8.5s (bulk + 170 x 0.05s)
     const makeRocketState = (): GameState => {
       const s = makeState('moonbase_malt_1');
       s.nextWaveIndex = s.totalPlannedParties;
@@ -843,10 +847,10 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
       ),
     ).toBe(true);
     let sRockInc = makeRocketState();
-    for (let i = 0; i < 140; i++) sRockInc = stepSimulation(sRockInc, 0.05);
+    for (let i = 0; i < Math.round(OPENING_ROCKET_SEC / 0.05); i++) sRockInc = stepSimulation(sRockInc, 0.05);
     expect(consumeEvents(sRockInc).events.some((e) => e.type === 'ROCKET_HIT')).toBe(true);
 
-    // 3. Paparazzi flash exact 7.5s (bulk + 150 x 0.05s)
+    // 3. Paparazzi flash exact 9.5s (bulk + 190 x 0.05s)
     const makePapaState = (): GameState => {
       const s = makeState('lagoon_luau_5');
       s.nextWaveIndex = s.totalPlannedParties;
@@ -859,7 +863,7 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
       stepSimulation(makePapaState(), OPENING_PAPARAZZI_SEC).parties[0].hearts,
     ).toBeCloseTo(3.0 - PAPARAZZI_HEART_PENALTY, 2);
     let sPapaInc = makePapaState();
-    for (let i = 0; i < 150; i++) sPapaInc = stepSimulation(sPapaInc, 0.05);
+    for (let i = 0; i < Math.round(OPENING_PAPARAZZI_SEC / 0.05); i++) sPapaInc = stepSimulation(sPapaInc, 0.05);
     expect(sPapaInc.parties[0].hearts).toBeCloseTo(3.0 - PAPARAZZI_HEART_PENALTY, 2);
 
     // 4. Boss attack exact 4.5s (bulk + 90 x 0.05s)

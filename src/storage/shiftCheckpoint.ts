@@ -148,6 +148,7 @@ export function loadShift(store = localStore(), unlockedVenues?: readonly VenueI
     // loop unbounded. Keep the rest of the run, including purchased boosts.
     if (state.speedMultiplier !== 1 && state.speedMultiplier !== 1.5) state.speedMultiplier = 1;
     if (state.arrivalPace !== undefined && !(state.arrivalPace >= 1 && state.arrivalPace <= 2)) delete state.arrivalPace;
+    if (state.comeback !== undefined && !(state.comeback >= .4 && state.comeback <= 1)) delete state.comeback;
     const restored = cloneGameState(state);
     restored.pendingEvents = [];
     const ready = dispatchAction(restored, { type: 'SET_PAUSED', paused: false });

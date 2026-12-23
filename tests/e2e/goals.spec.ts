@@ -36,6 +36,6 @@ test('The clipboard shows the higher star goals that come with upgrades @goals',
   await seedProfile(page, { ...ALL_VENUES_PATCH, upgradesByVenue: { hustle_hash: upgrades } });
   await openLevelBriefing(page, 'hustle_hash_1');
   await expect(page.getByTestId('pre-shift-stars')).toContainText('1,600');
-  await expect(page.getByTestId('pre-shift-stars')).toContainText('5,800');
+  await expect(page.getByTestId('pre-shift-stars')).toContainText('5,700');
   await expect(page.getByTestId('goals-raised')).toBeVisible();
 });

@@ -14,7 +14,7 @@ import { getAudioController } from '../audio';
 import { isAndroidApp } from '../native/platform';
 import { invalidateCanvasLayers } from '../renderer/canvasLayers';
 import {
-  addCoins, addVideoChest, buyStyle, chestStatus, collectDaily, countWin, DECORS, deviceId, ENDLESS_LEVELS, getEndlessById, getLevelById, keepPurchases, localDay, noteCoins, openChest, readPrize, readVideoReward, shiftPayout, styleItem, tipLooks, tipOffers, TIPS_2X, wearStyle,
+  addCoins, addVideoChest, buyStyle, chestStatus, collectDaily, countWin, DECORS, deviceId, ENDLESS_LEVELS, getEndlessById, getLevelById, keepPurchases, localDay, lossesOn, noteCoins, openChest, readPrize, readVideoReward, shiftPayout, styleItem, tipLooks, tipOffers, TIPS_2X, wearStyle,
   WEEKLY_AFTER, WEEKLY_COINS, weeklySeed, weeklyShift, weeklyStage, weeklyUpgrades,
   type Campaign,
   type Payout,
@@ -103,6 +103,7 @@ function newShift(instanceId: number, levelId: string, save: SaveData, boosts: B
   const weekly = !!weeklyShift(levelId);
   const { state } = consumeEvents(createInitialState({
     levelId,
+    losses: lossesOn(save.levels[levelId]),
     unlockedVenues: save.unlockedVenues,
     seed: weekly ? parseSeedFromSearch(window.location.search, () => weeklySeed(levelId)).seed
       : resolveShiftSeed(window.location.search, instanceId),

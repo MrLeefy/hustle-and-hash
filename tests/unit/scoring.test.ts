@@ -255,8 +255,8 @@ describe('src/engine/scoring — Action Chains, ScoreBreakdown, Tips, All 10 Obj
     recordSpillCleanedForObjective(sSpills);
     expect(sSpills.objective.completed).toBe(true);
 
-    // 5. satisfy_vip (hustle_hash_5: vip_marguerite >= 2)
-    const sVip = makeState('hustle_hash_5');
+    // 5. satisfy_vip (hustle_hash_10: vip_marguerite >= 2)
+    const sVip = makeState('hustle_hash_10');
     const marguerite = makeParty({ archetype: 'vip_marguerite', isVip: true, hearts: 2.6 });
     sVip.parties.push(marguerite);
     syncLiveObjectiveState(sVip);
@@ -273,7 +273,7 @@ describe('src/engine/scoring — Action Chains, ScoreBreakdown, Tips, All 10 Obj
     expect(sVip.objective.completed).toBe(true);
 
     // VIP paying below target latches failed=true
-    const sVipFail = makeState('hustle_hash_5');
+    const sVipFail = makeState('hustle_hash_10');
     recordPartyServedForObjective(
       sVipFail,
       makeParty({ archetype: 'vip_marguerite', isVip: true, hearts: 1.5 }),

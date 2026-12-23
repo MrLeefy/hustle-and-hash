@@ -141,12 +141,12 @@ export const MARLOWE_JUKEBOX_HEART_PENALTY = 0.5;
 export const TABLE_SIZE_MISMATCH_HEART_PENALTY = 1.0;
 export const TABLE_SIZE_MISMATCH_DECAY_MULT = 1.4;
 
-export const ROCKET_WARNING_DURATION_SEC = 4.5;
+export const ROCKET_WARNING_DURATION_SEC = 6;
 /** Extra time to deal with rockets and photographers on a location's first ten shifts. */
 export const OPENING_HAZARD_EXTRA_SEC = 2.5;
 export const ROCKET_SHIELD_DURATION_SEC = 0.5;
-export const PAPARAZZI_SPAWN_INTERVAL_SEC = 7.0;
-export const PAPARAZZI_APPROACH_DURATION_SEC = 5.0;
+export const PAPARAZZI_SPAWN_INTERVAL_SEC = 9;
+export const PAPARAZZI_APPROACH_DURATION_SEC = 7;
 export const PAPARAZZI_TAPS_TO_SHOO = 2;
 export const PAPARAZZI_HEART_PENALTY = 0.5;
 export const BOSS_ATTACK_FLIGHT_DURATION_SEC = 4.5;
@@ -200,8 +200,8 @@ export const HEART_TIP_POINTS_PER_HEART = 50; // hearts * 50 * tipMultiplier * p
 export const HAZARD_INTERRUPT_BONUS_POINTS = 50;
 
 // Each location is a small step up from the one before. The first is unchanged.
-/** Extra guests added to the end of Story and Hard shifts, by location order. */
-export const VENUE_EXTRA_GUESTS = [0, 1, 1, 2, 2, 2] as const;
+/** Extra guests added to the end of Story and Hard shifts for each location: 0, 1, 1, 2, 2, 2, 3... */
+export const VENUE_EXTRA_GUESTS = 0.4;
 /** How much faster hearts drain with each location. */
 export const VENUE_PATIENCE_STEP = 0.03;
 /** How much sooner the next mess lands with each location. */
@@ -235,7 +235,7 @@ export const BASE_COFFEE_BREW_SEC = 4.5;
 export const VENUE_BASE_COOK_TIME_SEC: Readonly<Record<VenueId, number>> = {
   hustle_hash: 16.5,
   lagoon_luau: 18,
-  moonbase_malt: 19.5,
+  moonbase_malt: 18.4,
   rusty_spur: 18.5,
   frostbite: 18.5,
   hollywood: 18.5,

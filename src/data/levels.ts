@@ -12,6 +12,7 @@ import type {
 } from '../types';
 import { VENUE_BASE_COOK_TIME_SEC, VENUE_EXTRA_GUESTS, VENUE_MESS_STEP, VENUE_UNLOCK_MIN_STARS } from './constants';
 import { MAIN_DISHES_BY_VENUE } from './recipes';
+import { hardGoals, levelGoals, TOP_STEP } from './difficulty';
 import { CUSTOMER_ARCHETYPES, locals, REGULAR_CUSTOMER_IDS } from './customers';
 
 function wave(
@@ -248,7 +249,7 @@ const OPENING_SHIFTS: readonly LevelConfig[] = [
     isVipBossShift: false,
     tableCount: 4,
     shiftDurationSec: 96,
-    starThresholds: [2600, 5200, 7200],
+    starThresholds: [2600, 5200, 6800],
     objective: {
       type: 'serve_coffees',
       target: 4,
@@ -291,7 +292,7 @@ const OPENING_SHIFTS: readonly LevelConfig[] = [
     isVipBossShift: false,
     tableCount: 4,
     shiftDurationSec: 104,
-    starThresholds: [2900, 5700, 7800],
+    starThresholds: [2900, 5700, 7600],
     objective: {
       type: 'clean_spills',
       target: 2,
@@ -335,11 +336,11 @@ const OPENING_SHIFTS: readonly LevelConfig[] = [
     isVipBossShift: true,
     tableCount: 4,
     shiftDurationSec: 112,
-    starThresholds: [3100, 4500, 5700],
+    starThresholds: [3100, 4500, 5500],
     objective: {
       type: 'satisfy_vip',
-      target: 2,
-      label: 'Satisfy VIP Marguerite with 2+ hearts',
+      target: 1,
+      label: 'Satisfy VIP Marguerite with 1+ heart',
       vipArchetype: 'vip_marguerite',
     },
     allowedColors: ['red', 'blue', 'green', 'yellow', 'purple'],
@@ -692,8 +693,8 @@ const OPENING_SHIFTS: readonly LevelConfig[] = [
     starThresholds: [4800, 9600, 14600],
     objective: {
       type: 'color_matches',
-      target: 5,
-      label: 'Score 5 Color-Match booth seatings',
+      target: 4,
+      label: 'Score 4 Color-Match booth seatings',
     },
     allowedColors: ['red', 'blue', 'green'],
     featuredArchetypes: ['poppy', 'gus', 'otto', 'nook', 'dahlia', 'marlowe'],
@@ -790,8 +791,8 @@ const OPENING_SHIFTS: readonly LevelConfig[] = [
     starThresholds: [5000, 10200, 15400],
     objective: {
       type: 'color_matches',
-      target: 5,
-      label: 'Score 5 Color-Match booth seatings in the dark',
+      target: 4,
+      label: 'Score 4 Color-Match booth seatings in the dark',
     },
     allowedColors: ['red', 'blue', 'yellow'],
     featuredArchetypes: [
@@ -953,7 +954,7 @@ export function guestUnlocked(id: CustomerArchetypeId, through: number): boolean
 
 // Replace ordinary pairs in place, without changing the shift clock, special
 // orders, color sequence, large groups or any of the critic's arrivals.
-function welcomeRegulars(level: LevelConfig, lastVisit: Map<CustomerArchetypeId, number>): LevelConfig {
+function welcomeRegulars(level: LevelConfig, order: number, lastVisit: Map<CustomerArchetypeId, number>): LevelConfig {
   const n = level.shiftNumber;
   if ((level.isVipBossShift && n <= 5) || (level.venueId === 'hustle_hash' && n < 3)) return level;
   const home = touringCast.filter(id => locals[id].debutVenue === level.venueId);
@@ -986,7 +987,7 @@ function welcomeRegulars(level: LevelConfig, lastVisit: Map<CustomerArchetypeId,
   // Start the tour at different stops. Prefer the guest who has waited
   // longest for a return visit, even if a previous shift had no suitable pair.
   if (!level.isVipBossShift && !match && n >= 7 && (n % 3 !== 2 || n === 11)) {
-    const start = (VENUES[level.venueId].orderIndex + 2) % away.length;
+    const start = (order + 2) % away.length;
     const visitors = [...away.slice(start), ...away.slice(0, start)].sort(byAbsence);
     for (const visitor of visitors) {
       if (visitor === 'kai' && (!canHostKai || level.objective.type === 'serve_coffees')) continue;
@@ -1016,15 +1017,14 @@ function welcomeRegulars(level: LevelConfig, lastVisit: Map<CustomerArchetypeId,
 
 /** How many steps harder than the first location a shift is. Moonbase opens with
  * rockets, picky seating and the slowest grill, so its first ten add nothing. */
-export function venueStep(level: Pick<LevelConfig, 'venueId' | 'shiftNumber'>): number {
-  if (level.venueId === 'moonbase_malt' && level.shiftNumber <= 10) return 0;
-  return VENUES[level.venueId].orderIndex;
+export function venueStep(level: Pick<LevelConfig, 'venueId' | 'shiftNumber'>, order = VENUES[level.venueId].orderIndex): number {
+  return level.venueId === 'moonbase_malt' && level.shiftNumber <= 10 ? 0 : Math.min(order, TOP_STEP);
 }
 
 /** Later locations bring a few more guests, so their shifts run a little longer. */
-function stepUp(level: LevelConfig): LevelConfig {
-  const step = venueStep(level);
-  const extra = VENUE_EXTRA_GUESTS[step] ?? 0;
+function stepUp(level: LevelConfig, order: number): LevelConfig {
+  const step = venueStep(level, order);
+  const extra = Math.ceil(step * VENUE_EXTRA_GUESTS);
   if (!extra) return level;
   const { waves } = level;
   const last = waves[waves.length - 1].delaySec;
@@ -1033,29 +1033,33 @@ function stepUp(level: LevelConfig): LevelConfig {
   const diners = waves.filter(w => !CUSTOMER_ARCHETYPES[w.archetype].isVip && !CUSTOMER_ARCHETYPES[w.archetype].coffeeOnly);
   const more = Array.from({ length: extra }, (_, i): WaveSpawnEntry =>
     ({ ...diners[(i * 2 + 1) % diners.length], delaySec: last + gap * (i + 1), requestsSnack: false }));
-  const share = (waves.length + extra) / waves.length;
-  const [one, two, three] = level.starThresholds.map(goal => Math.round(goal * share / 50) * 50);
   return {
-    ...level, waves: [...waves, ...more], starThresholds: [one, two, three],
+    ...level, waves: [...waves, ...more],
     shiftDurationSec: level.shiftDurationSec + gap * extra,
     spillIntervalSec: Math.round(level.spillIntervalSec * (1 - step * VENUE_MESS_STEP)),
   };
 }
 
 const authoredWaves = new Map<string, WaveSpawnEntry[]>();
-export const LEVELS: readonly LevelConfig[] = VENUE_LIST.flatMap(venue => {
+/** Turns a location's own shifts into finished ones: extra guests, regulars and star goals all
+ * follow from its place on the map. The balance test builds its made-up location with this too. */
+export function finishShifts(venue: VenueConfig, shifts: readonly LevelConfig[]): LevelConfig[] {
   const lastVisit = new Map<CustomerArchetypeId, number>();
-  return [
-    ...OPENING_SHIFTS.filter(s => s.venueId === venue.id).map(level => openingShift(level, venue)),
-    ...extraShifts(venue, VENUE_VIP_ARCHETYPE[venue.id]),
-  ].map(base => {
-    const level = stepUp(base);
+  return shifts.map(base => {
+    const level = stepUp(base, venue.orderIndex);
     authoredWaves.set(level.id, level.waves);
-    const shift = welcomeRegulars(level, lastVisit);
+    const shift = welcomeRegulars(level, venue.orderIndex, lastVisit);
     for (const id of shift.featuredArchetypes) lastVisit.set(id, shift.shiftNumber);
-    return shift;
+    // The first five shifts of the game set their own goals. The rest follow from who comes to dinner.
+    if (!venue.orderIndex && shift.shiftNumber <= 5) return shift;
+    const { waves } = guestSchedule(shift, venue.orderIndex);
+    return { ...shift, starThresholds: levelGoals(waves, venue.orderIndex, shift.shiftNumber) };
   });
-});
+}
+export const LEVELS: readonly LevelConfig[] = VENUE_LIST.flatMap(venue => finishShifts(venue, [
+  ...OPENING_SHIFTS.filter(s => s.venueId === venue.id).map(level => openingShift(level, venue)),
+  ...extraShifts(venue, VENUE_VIP_ARCHETYPE[venue.id]),
+]));
 
 // Keep each visitor's planned slot. Until their venue opens, serve the
 // original party, including both seat colors in place of a solo surfer.
@@ -1236,8 +1240,7 @@ export const ENDLESS_LEVELS = Object.fromEntries(VENUE_LIST.map(({ id }) => {
 export const EXTREME_LEVELS: readonly LevelConfig[] = LEVELS.map(level => ({
   ...level,
   id: 'extreme_' + level.id,
-  // Hard asks a little more for two and three stars, and the same to win.
-  starThresholds: level.starThresholds.map((goal, i) => i ? Math.round(goal * 1.05 / 50) * 50 : goal) as [number, number, number],
+  starThresholds: hardGoals(level.starThresholds, VENUES[level.venueId].orderIndex),
   comicIntro: {
     speaker: 'waitress',
     headline: 'Watch every guest!',

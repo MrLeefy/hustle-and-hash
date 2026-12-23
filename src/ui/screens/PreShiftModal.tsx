@@ -15,6 +15,9 @@ import {
   shiftOutfit,
   perkText,
   starGoals,
+  comebackEase,
+  comebackGoal,
+  lossesOn,
   MAX_PRE_SHIFT_BOOSTS,
   VENUES,
   getEndlessById,
@@ -133,11 +136,12 @@ export function PreShiftModal({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onBack, suppressEscape]);
 
-  const starThresholds = careerLevel ? starGoals(careerLevel, save.upgradesByVenue[venueId])
+  const starThresholds = careerLevel ? starGoals(careerLevel, save.upgradesByVenue[venueId], shiftOutfit(save).perks)
     : endlessCfg?.starThresholds ?? [1200, 2600, 4200];
   const goalsRaised = careerLevel && starThresholds[2] > careerLevel.starThresholds[2];
+  const losses = lossesOn(save.levels[levelId]);
   const goalText = careerLevel
-    ? careerLevel.objective.label
+    ? comebackGoal(careerLevel, losses).label
     : 'Survive escalating waves (5 walkout lives)';
   const comicIntro = careerLevel
     ? careerLevel.comicIntro
@@ -208,6 +212,8 @@ export function PreShiftModal({
             <div className="preshift-box" data-testid="pre-shift-goal">
               <div className="preshift-box-label">{venue.name} · Goal &amp; Hazards</div>
               <div className="preshift-goal-text">{goalText}</div>
+              {careerLevel && comebackEase(careerLevel, losses) < 1 &&
+                <p className="shift-advice" data-testid="comeback-note">Guests are more patient this time.</p>}
               {spotlight && <p className="shift-advice">{comicIntro.line}</p>}
               {weekly && !(save.weekly?.prize && levelId.includes(save.weekly.week)) &&
                 <p className="shift-advice">Your first win this week brings {WEEKLY_COINS} coins.</p>}
@@ -226,7 +232,7 @@ export function PreShiftModal({
                 <span>★2: ${starThresholds[1].toLocaleString()}</span>
                 <span>★3: ${starThresholds[2].toLocaleString()}</span>
               </div>
-              {goalsRaised && <div className="goals-raised" data-testid="goals-raised">★2 and ★3 are higher with your upgrades.</div>}
+              {goalsRaised && <div className="goals-raised" data-testid="goals-raised">★2 and ★3 are higher with your upgrades and outfit.</div>}
               <div style={{ marginTop: 6, fontSize: 12, fontWeight: 800, color: '#137277' }}>
                 🎩 {equippedHat.name}{save.pairedHat && save.pairedHat !== 'none' && ' + ' + HATS[save.pairedHat].name}
                 <div data-testid="shift-outfit-perks">{perkText(outfit.perks)}</div>

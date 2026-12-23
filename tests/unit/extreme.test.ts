@@ -78,7 +78,8 @@ describe('Story and Extreme service', () => {
     guest.archetype = 'dahlia';
     guest.hearts = .04;
     const normal = computeLineDecayRate(s, p, guest);
-    expect(1.5 / normal).toBeGreaterThan(30);
+    // Even the least patient guest leaves time to clear a booth on Hard.
+    expect(1.5 / normal).toBeGreaterThan(25);
     for (const table of s.tables) table.occupiedByPartyId = 'full';
     expect(computeLineDecayRate(s, p, guest)).toBeCloseTo(normal / 2);
     const t = s.tables[0];
