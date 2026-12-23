@@ -27,7 +27,6 @@ const SHELL_FILES = [
   'art/gestures.webp',
   'art/wardrobe.webp',
   'art/friends.webp',
-  'art/kin.webp',
   'art/impatient.webp',
   'art/frowns.webp',
   'art/dizzy.webp',

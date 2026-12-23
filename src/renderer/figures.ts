@@ -896,8 +896,10 @@ const friendSkin = ['#ffcfad','#af5637','#ffb788','#eb9454','#b35832','#ffb783',
   '#ffd0a6','#b85d30','#fdb884','#ffbd8e','#9c4929','#fac292','#ffc196','#f7ba8e'];
 const friendClothes = [0,0,0,0,3,2,4,9,1,8,11,7,9,5,6,10];
 const touringClothes = [3, 8, 10, 11, 9, 6, 13, 14];
-// Alternate styles, ages and silhouettes for the remaining companions.
-const companions = [4, 0, 13, 8, 5, 1, 12, 10, 6, 2, 15, 9, 7, 3, 14, 11];
+// Alternate styles, ages and silhouettes for the remaining companions. The four
+// women in red bows are one design, so only two are here and never together.
+const companions = [4, 13, 8, 5, 1, 12, 10, 6, 15, 9, 7, 3, 14, 11];
+const withoutBows = companions.filter(cell => cell > 3);
 export function companionCell(party: CustomerParty, member: number): number {
   if (member === 0) return -1;
   if (party.isVip) {
@@ -908,30 +910,8 @@ export function companionCell(party: CustomerParty, member: number): number {
   // -1 draws the actual guest's face, skin and clothes in every pose.
   if (member > companionCount(party)) return -1;
   const offset = party.companionOffset ?? (Number(party.id.split('_').at(-1)) || 0);
-  return companions[(offset + member - 1) % companions.length];
-}
-
-// The matching guest at the far end of a party is a relative of the first: the
-// same face with other hair, skin, clothes and accessories. Never a twin.
-type Kin = { cell: number; skin: string; clothes: number };
-const kin: Partial<Record<CustomerArchetypeId, Kin>> = {
-  jinx: { cell: 0, skin: '#c37845', clothes: 6 },
-  dahlia: { cell: 1, skin: '#d08a55', clothes: 0 },
-  mopsy: { cell: 2, skin: '#eeb48e', clothes: 11 },
-  fizz: { cell: 3, skin: '#b8693c', clothes: 2 },
-  marlowe: { cell: 4, skin: '#e59a62', clothes: 4 },
-  tilly: { cell: 5, skin: '#b9703f', clothes: 8 },
-  gus: { cell: 6, skin: '#d58f5c', clothes: 2 },
-  otto: { cell: 7, skin: '#c07747', clothes: 10 },
-  nook: { cell: 8, skin: '#f0aa78', clothes: 7 },
-  wyatt: { cell: 9, skin: '#ba7040', clothes: 4 },
-  roxie: { cell: 10, skin: '#ffbb8b', clothes: 8 },
-};
-/** Angry faces are twelve cells below the happy ones. */
-const KIN_ANGRY = 12;
-export function relative(party: CustomerParty, member: number): Kin | undefined {
-  if (member === 0 || party.members || party.isVip || companionCell(party, member) >= 0) return;
-  return kin[party.archetype];
+  const cast = party.archetype === 'poppy' ? withoutBows : companions;
+  return cast[(offset + member - 1) % cast.length];
 }
 
 // Translation from the cell centre to the throat, plus the lower hairline
@@ -1005,10 +985,9 @@ export function guestFigure(
   // The matching guests share the briefing portrait, including mood changes.
   const escort = party.isVip && member > 0;
   const friend = companionCell(party, member);
-  const related = artwork('kin') ? relative(party, member) : undefined;
-  const cell = friend >= 0 ? friendClothes[friend] : related ? related.clothes
+  const cell = friend >= 0 ? friendClothes[friend]
     : index >= 16 ? touringClothes[index - 16] : index;
-  const tone = friend >= 0 ? friendSkin[friend] : related?.skin ?? skin;
+  const tone = friend >= 0 ? friendSkin[friend] : skin;
   const walking = !seated && party.state !== 'WAITING_IN_LINE' && party.state !== 'WAITING_BLUE_HEARTS';
   const slip = walking && party.slippingMember === member ? party.slipRemaining ?? 0 : 0;
   const fall = slip ? fallPose(slip) : 0;
@@ -1078,9 +1057,7 @@ export function guestFigure(
         sprite(ctx, angry && artwork('impatient') ? 'impatient' : 'friends', friend, 0, 0, HEAD_SIZE);
       }
       else {
-        const face = related
-          ? { sheet: 'kin' as const, cell: related.cell + (angry ? KIN_ANGRY : 0) }
-          : guestPortrait(party.archetype, angry);
+        const face = guestPortrait(party.archetype, angry);
         if (!sprite(ctx, face.sheet, face.cell, 0, 0, HEAD_SIZE))
           sprite(ctx, 'heads', cell, 0, 0, HEAD_SIZE);
       }

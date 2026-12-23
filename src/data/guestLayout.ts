@@ -1,7 +1,8 @@
 import type { CustomerArchetypeId, CustomerParty, TableState, Vec2 } from '../types';
 
-// Repeat time-sensitive guests and guests with special service or seating
-// needs. Keep ordinary and bonus-only parties visually varied.
+// Two guests together are always twins. In larger groups, repeat time-sensitive
+// guests and guests with special service or seating needs. Keep ordinary and
+// bonus-only parties visually varied.
 const matchingGuests = new Set<CustomerArchetypeId>([
   'jinx', 'dahlia', 'mopsy', 'fizz', 'marlowe', 'tilly', 'gus', 'otto', 'nook',
   'wyatt', 'roxie',
@@ -11,7 +12,7 @@ const matchingGuests = new Set<CustomerArchetypeId>([
 // at opposite ends of the line and on opposite sides of the booth.
 export function companionCount(party: CustomerParty): number {
   if (party.members) return 0;
-  const repeat = party.size > 1 && !party.isVip && matchingGuests.has(party.archetype);
+  const repeat = !party.isVip && (party.size === 2 || party.size > 2 && matchingGuests.has(party.archetype));
   return party.size - (repeat ? 2 : 1);
 }
 

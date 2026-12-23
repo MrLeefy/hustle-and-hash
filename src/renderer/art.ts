@@ -45,7 +45,7 @@ export const roomPainting = {
 
 // Lossless WebP: a third smaller than PNG, with identical pixels.
 export const characterSheets = ['dizzy', 'heads', 'friends', 'outfits', 'crew', 'details', 'frowns', 'impatient', 'gestures'] as const;
-type Sheet = typeof characterSheets[number] | 'kin' | 'regulars' | 'specialties' | 'plates' | 'service' | 'props' | 'sets';
+type Sheet = typeof characterSheets[number] | 'regulars' | 'specialties' | 'plates' | 'service' | 'props' | 'sets';
 type Art = (typeof roomPainting)[VenueId] | 'splash' | 'wardrobe' | Sheet;
 const bitmaps = new Map<Art, HTMLImageElement>();
 
@@ -55,7 +55,7 @@ export function prepareShiftArtwork(venueId: VenueId, hat: HatId = 'none'): void
   if (hat !== 'none') artwork('wardrobe');
   if (venueId === 'rusty_spur' || venueId === 'frostbite' || venueId === 'hollywood') artwork('specialties');
   if (venueId !== 'hustle_hash') artwork('sets');
-  const keys: Art[] = [roomPainting[venueId], ...characterSheets, 'kin', 'regulars', 'props', 'service', 'plates'];
+  const keys: Art[] = [roomPainting[venueId], ...characterSheets, 'regulars', 'props', 'service', 'plates'];
   for (const key of keys) artwork(key);
 }
 
@@ -96,8 +96,7 @@ export function sprite(
   const image = artwork(sheet);
   if (!image || !ctx.drawImage) return false;
   const count = sheet === 'dizzy' || sheet === 'crew' || sheet === 'gestures' ? 2 : sheet === 'sets' ? 5 : 4;
-  const rows = sheet === 'kin' ? 6 : count;
-  if (!Number.isInteger(cell) || cell < 0 || cell >= count * rows) return false;
+  if (!Number.isInteger(cell) || cell < 0 || cell >= count * count) return false;
   if (sheet === 'regulars') {
     ctx.drawImage(image, regularColumns[cell % 4], regularRows[Math.floor(cell / 4)], 313, 311,
       x - width / 2, y - height / 2, width, height);
@@ -109,7 +108,7 @@ export function sprite(
     return true;
   }
   const w = image.naturalWidth / count;
-  const h = image.naturalHeight / rows;
+  const h = image.naturalHeight / count;
   // Matching expression sheets share the whole cell and its pivot.
   ctx.drawImage(image, (cell % count) * w, Math.floor(cell / count) * h, w, h,
     x - width / 2, y - height / 2, width, height);
