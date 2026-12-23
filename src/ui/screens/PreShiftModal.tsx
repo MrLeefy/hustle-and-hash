@@ -8,6 +8,7 @@ import { guestPortraitStyle, prepareShiftArtwork } from '../../renderer/art';
 import { useEffect, useMemo, useState } from 'react';
 import {
   BOOST_LIST,
+  WEEKLY_COINS,
   CUSTOMER_ARCHETYPES,
   HATS,
   shiftOutfit,
@@ -102,7 +103,8 @@ export function PreShiftModal({
     return ['poppy', 'tilly', 'bruno'];
   }, [careerLevel, endlessCfg, through]);
 
-  const featured = careerLevel && featuredArchetypes.find(id => Object.hasOwn(locals, id));
+  const weekly = careerLevel?.weekly;
+  const featured = !careerLevel || weekly ? undefined : featuredArchetypes.find(id => Object.hasOwn(locals, id));
   // The card at the top already describes the featured guest, so open on another.
   const firstTip = featuredArchetypes.find(id => id !== featured) ?? featuredArchetypes[0] ?? 'poppy';
   const [inspectedArchetype, setInspectedArchetype] = useState<CustomerArchetypeId>(firstTip);
@@ -170,7 +172,7 @@ export function PreShiftModal({
         <div className="modal-header clipboard-header">
           <div>
             <h2 id="preshift-heading" className="modal-title">
-              {careerLevel
+              {careerLevel && weekly ? modeLabel(levelId) + ' · ' + careerLevel.title : careerLevel
                 ? `${modeLabel(levelId)} Mode · Shift ${careerLevel.shiftNumber} · ${careerLevel.title}`
                 : endlessCfg?.title ?? `${venue.name} Endless Shift`}
             </h2>
@@ -205,6 +207,8 @@ export function PreShiftModal({
               <div className="preshift-box-label">{venue.name} · Goal &amp; Hazards</div>
               <div className="preshift-goal-text">{goalText}</div>
               {spotlight && <p className="shift-advice">{comicIntro.line}</p>}
+              {weekly && !(save.weekly?.prize && levelId.includes(save.weekly.week)) &&
+                <p className="shift-advice">Your first win this week brings {WEEKLY_COINS} coins.</p>}
               <div style={{ marginTop: 4, fontSize: 11, fontWeight: 700, color: '#5c4134' }}>
                 Tables: {careerLevel?.tableCount ?? endlessCfg?.tableCount ?? 4} · Fail at 5 Walkouts
                 {careerLevel?.isPowerOutageShift ? ' · ⚡ Blackout Monochrome' : ''}
@@ -274,7 +278,7 @@ export function PreShiftModal({
             )}
             {videoNote && !freeBoost && <p className="video-note" role="status">{videoNote}</p>}
             <div className="boost-grid">
-              {BOOST_LIST.map((boost) => {
+              {BOOST_LIST.filter(boost => !weekly?.boosts.includes(boost.id)).map((boost) => {
                 const isSelected = selectedBoosts.includes(boost.id);
                 const cannotAdd = !toggleBoostSelection(selectedBoosts, boost.id, save.coins, freeBoost).changed;
                 return (

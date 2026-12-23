@@ -7,6 +7,7 @@ import {
   MAX_WAITRESS_ACTION_QUEUE,
   STATION_HITBOX_SIZES,
   VENUE_LAYOUTS,
+  waitressStart,
   WALKABLE_FLOOR_BOUNDS,
 } from '../../src/data';
 import type { GameState, Vec2, VenueId } from '../../src/types';
@@ -88,6 +89,8 @@ describe('src/engine/pathfinding — Navigation, Fast Dizzy, Inventory, Queue & 
       { venueId: 'hustle_hash', levelId: 'hustle_hash_1' },
       { venueId: 'lagoon_luau', levelId: 'lagoon_luau_1' },
       { venueId: 'moonbase_malt', levelId: 'moonbase_malt_1' },
+      ...(['lagoon_luau', 'moonbase_malt', 'rusty_spur', 'frostbite', 'hollywood'] as const).flatMap(venueId =>
+        [6, 11, 21].map(n => ({ venueId, levelId: venueId + '_' + n }))),
     ];
 
     for (const { venueId, levelId } of venueLevels) {
@@ -130,7 +133,7 @@ describe('src/engine/pathfinding — Navigation, Fast Dizzy, Inventory, Queue & 
       ];
 
       const origins: Vec2[] = [
-        layout.stations.waitressStartPos,
+        waitressStart(venueId, state.tables.length),
         layout.stations.orderWheelServicePos,
         layout.stations.dishBinServicePos,
         { x: layout.stations.queueServiceX, y: layout.stations.queueSlots[1].y },

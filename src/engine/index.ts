@@ -50,6 +50,8 @@ export {
   stepWaitress,
 } from './pathfinding';
 
+export * from './roomFeatures';
+
 export {
   createInitialTables,
   computeMoodTier,

@@ -25,13 +25,15 @@ import {
   MAX_PRE_SHIFT_BOOSTS,
   MAX_WALKOUTS,
   UPGRADE_LIST,
+  ROOM_FEATURES,
   VENUE_LAYOUTS,
   arrivalPace,
   getEndlessById,
   getLevelById,
-  guestVenueIndex,
+  guestsThrough,
   openingCookSpeed,
   starGoals,
+  waitressStart,
 } from '../data';
 import { TIMER_EPS, allocateId, normalizeSeed } from './rng';
 import {
@@ -80,6 +82,8 @@ import {
   pruneInvalidWaitressTasks,
   stepWaitress,
 } from './pathfinding';
+
+import { createRoomFeature, fireLow, playPiano, stepRoomFeature } from './roomFeatures';
 
 // ============================================================================
 // Fast Typed Structural Clone (Strict Immutability Without JSON/structuredClone)
@@ -253,6 +257,7 @@ export function cloneGameState(state: GameState): GameState {
       powerOutageActive: state.hazards.powerOutageActive,
       disabledStations: { ...state.hazards.disabledStations },
     },
+    roomFeature: state.roomFeature && { ...state.roomFeature },
     actionChain: { ...state.actionChain },
     colorChain: {
       ...state.colorChain,
@@ -304,12 +309,7 @@ export function createInitialState(params: CreateInitialStateParams): GameState 
   const mode = careerLevel ? 'career' : 'endless';
   const cfg = (careerLevel ?? endlessLevel)!;
   const venueId = cfg.venueId;
-  const layout = VENUE_LAYOUTS[venueId];
-
-  // Keep Dizzy in the aisle between the three upper booths on bigger floors.
-  const startPos = careerLevel && cfg.tableCount >= 5
-    ? { ...layout.stations.waitressStartPos, x: 545 }
-    : layout.stations.waitressStartPos;
+  const startPos = waitressStart(venueId, careerLevel ? cfg.tableCount : 4);
   const seed = normalizeSeed(params.seed);
   const outfit = shiftOutfit(params);
   const upgrades = sanitizeVenueUpgrades(params.upgrades, venueId);
@@ -328,6 +328,7 @@ export function createInitialState(params: CreateInitialStateParams): GameState 
     }
   }
 
+  for (const b of careerLevel?.weekly?.boosts ?? []) if (!uniqueBoosts.includes(b)) uniqueBoosts.push(b);
   const kitchen = createInitialKitchenState(venueId, upgrades, uniqueBoosts, params.equippedHat, params.pairedHat, outfit);
   if (careerLevel) kitchen.cookSpeedMultiplier *= openingCookSpeed(careerLevel);
 
@@ -338,10 +339,13 @@ export function createInitialState(params: CreateInitialStateParams): GameState 
     rocketIntervalSec: cfg.rocketIntervalSec,
   });
 
+  const waitress = createInitialWaitressState(startPos, upgrades, uniqueBoosts, params.equippedHat, params.pairedHat, outfit);
+  waitress.speed *= careerLevel?.weekly?.speed ?? 1;
+
   return {
     levelId: cfg.id,
     venueId,
-    guestVenueIndex: guestVenueIndex(venueId, params.unlockedVenues),
+    guestVenueIndex: guestsThrough(careerLevel ?? {}, venueId, params.unlockedVenues),
     mode,
     status: 'active',
     seed,
@@ -371,7 +375,7 @@ export function createInitialState(params: CreateInitialStateParams): GameState 
       endless: endlessLevel,
     }),
     selectedPartyId: null,
-    waitress: createInitialWaitressState(startPos, upgrades, uniqueBoosts, params.equippedHat, params.pairedHat, outfit),
+    waitress,
     tables: createInitialTables(venueId, cfg.tableCount, cfg),
     parties: [],
     waitingQueueIds: [],
@@ -381,6 +385,7 @@ export function createInitialState(params: CreateInitialStateParams): GameState 
       venueId,
       isPowerOutageShift: careerLevel ? careerLevel.isPowerOutageShift : false,
     }),
+    roomFeature: createRoomFeature(venueId, careerLevel?.shiftNumber ?? null, seed),
     actionChain: createInitialActionChain(),
     colorChain: createInitialColorChain(),
     upgrades,
@@ -780,6 +785,18 @@ export function dispatchAction(state: GameState, action: GameAction): GameState 
       return next;
     }
 
+    case 'TAP_ROOM_FEATURE': {
+      const spot = ROOM_FEATURES[next.venueId];
+      if (spot?.kind === 'piano') playPiano(next, pruneWaitressQueueTarget);
+      if (spot?.servicePos && fireLow(next) &&
+          ![next.waitress.currentTask, ...next.waitress.queue].some(q => q?.actionType === 'STOKE_FIRE')) {
+        enqueueWaitressTask(next, {
+          id: allocateId(next, 'act'), actionType: 'STOKE_FIRE', targetId: 'room_feature', targetPos: cloneVec2(spot.servicePos),
+        });
+      }
+      return next;
+    }
+
     case 'TAP_SNACK_STATION': {
       const snack = next.stations.snack;
       if (!snack.unlocked) {
@@ -1040,6 +1057,8 @@ export function stepSimulation(state: GameState, dtSec: number): GameState {
     if (next.status !== 'active' && next.status !== 'last_call') {
       break;
     }
+
+    stepRoomFeature(next, dt, pruneWaitressQueueTarget);
 
     // Phase 6: Customer 13-State FSM, Patience Decay & Walkouts
     stepCustomers(next, dt, pruneWaitressQueueTarget);

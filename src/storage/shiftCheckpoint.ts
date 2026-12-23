@@ -1,5 +1,5 @@
-import { getEndlessById, getLevelById, guestVenueIndex, BOOST_LIST, CUSTOMER_ARCHETYPES, SEAT_COLORS, VENUE_LAYOUTS, VENUES } from '../data';
-import { buildDebugSnapshot, cloneGameState, dispatchAction, stepSimulation } from '../engine';
+import { getEndlessById, getLevelById, guestsThrough, BOOST_LIST, CUSTOMER_ARCHETYPES, SEAT_COLORS, VENUE_LAYOUTS, VENUES } from '../data';
+import { buildDebugSnapshot, cloneGameState, dispatchAction, stepSimulation, validRoomFeature } from '../engine';
 import { forgetProfile, profileSuffix } from '../native/profiles';
 import { SAVE_STORAGE_KEY } from './persistence';
 import type { RoomCamera } from '../renderer/camera';
@@ -110,19 +110,35 @@ export function loadShift(store = localStore(), unlockedVenues?: readonly VenueI
         !Number.isFinite(state.elapsedSec) || state.elapsedSec < 0 ||
         !Number.isFinite(state.score) || !Number.isInteger(state.rngState) ||
         state.tables.length < 4 || state.tables.length > 7 || !validFloor(state) || !validKitchen(state.kitchen) ||
+        !validRoomFeature(state) ||
         state.activeBoosts.some(id => !BOOST_LIST.some(boost => boost.id === id)) ||
         state.waitress.maxHands !== (state.activeBoosts.includes('carry_four') ? 4 : 2)) return null;
 
     // Older checkpoints predate guest unlocks. Preserve guests already in
     // the room and use the player's earned restaurants for future arrivals.
-    const through = guestVenueIndex(state.venueId, unlockedVenues);
-    if (!Number.isInteger(state.guestVenueIndex) || state.guestVenueIndex < VENUES[state.venueId].orderIndex ||
+    const level = state.mode === 'career' ? getLevelById(state.levelId)! : {};
+    const through = guestsThrough(level, state.venueId, unlockedVenues);
+    if ('weekly' in level || !Number.isInteger(state.guestVenueIndex) || state.guestVenueIndex < VENUES[state.venueId].orderIndex ||
         (unlockedVenues && state.guestVenueIndex > through)) state.guestVenueIndex = through;
 
-    // The menu stand and the jukebox have moved since some checkpoints were saved.
-    const { podiumPos, podiumServicePos, jukeboxPos, jukeboxServicePos } = VENUE_LAYOUTS[state.venueId].stations;
+    // Some of the stations have moved since older checkpoints were saved.
+    const { podiumPos, podiumServicePos, jukeboxPos, jukeboxServicePos, dishBinPos, dishBinServicePos, helperDockPos } =
+      VENUE_LAYOUTS[state.venueId].stations;
     Object.assign(state.stations.podium, { pos: { ...podiumPos }, servicePos: { ...podiumServicePos } });
     Object.assign(state.stations.jukebox, { pos: { ...jukeboxPos }, servicePos: { ...jukeboxServicePos } });
+    Object.assign(state.stations.dishBin, { pos: { ...dishBinPos }, servicePos: { ...dishBinServicePos } });
+    const { helper } = state.stations;
+    if (helper) {
+      if (helper.state === 'docked') helper.pos = { ...helperDockPos };
+      helper.dockPos = { ...helperDockPos };
+    }
+    for (const task of [state.waitress.currentTask, ...state.waitress.queue]) {
+      const moved = task?.actionType === 'DROP_DISH_BIN' ? dishBinServicePos
+        : task?.actionType === 'ACTIVATE_JUKEBOX' ? jukeboxServicePos : null;
+      if (!task || !moved) continue;
+      task.targetPos = { ...moved };
+      if (task === state.waitress.currentTask) state.waitress.waypoints = [];
+    }
 
     // Exercise the engine's nested state readers on a disposable copy. A bad
     // or incompatible checkpoint must never prevent booting the main menu.

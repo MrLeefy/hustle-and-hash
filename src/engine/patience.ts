@@ -4,6 +4,7 @@ import {
   SPILL_STINK_DRAIN_PER_SEC, VENUE_PATIENCE_STEP, TABLE_SIZE_MISMATCH_DECAY_MULT, seatsRequired,
 } from '../data';
 import type { CustomerParty, GameState, PartyMember } from '../types';
+import { warmth } from './roomFeatures';
 
 // Extreme parties leave on the first empty meter. Allow for escorting a group,
 // posting several meals and returning with a second tray on a starter grill.
@@ -67,7 +68,7 @@ export function computeSeatedDecayRate(state: GameState, party: CustomerParty, m
     rate *= posted ? EXTREME_KITCHEN_MULT : COOKING_PATIENCE_DECAY_MULT;
   }
   if (member?.dislikesBooth ?? party.tableSizePenaltyActive) rate *= TABLE_SIZE_MISMATCH_DECAY_MULT;
-  return rate * patienceMultiplier(state, true);
+  return rate * patienceMultiplier(state, true) * warmth(state, party);
 }
 
 export function extremeSpillRate(state: GameState) {

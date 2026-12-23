@@ -889,25 +889,25 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     sGus.nextWaveIndex = sGus.totalPlannedParties;
     sGus.nextSpillAtSec = 0;
     sGus.nextRocketAtSec = 0;
-    const gus = seatPartyDirectly(sGus, 'table_3', 'gus', 'READY_TO_ORDER', 3.0);
-    const table3 = sGus.tables.find((t) => t.id === 'table_3')!;
-    sGus.waitress.pos = { ...table3.servicePos };
+    const gus = seatPartyDirectly(sGus, 'table_2', 'gus', 'READY_TO_ORDER', 3.0);
+    const table2 = sGus.tables.find((t) => t.id === 'table_2')!;
+    sGus.waitress.pos = { ...table2.servicePos };
     sGus.elapsedSec = 21.0;
 
     // Take Gus's order -> triggers 1.5s chat delay (taskTimer > 0) and holds ORDER_TICKET
-    sGus = dispatchAction(sGus, { type: 'TAP_TABLE', tableId: 'table_3' });
+    sGus = dispatchAction(sGus, { type: 'TAP_TABLE', tableId: 'table_2' });
     sGus = stepSimulation(sGus, 0.05);
     expect(sGus.waitress.taskTimer).toBeGreaterThan(1.0);
-    expect(sGus.waitress.hands.some((h) => h.kind === 'ORDER_TICKET' && h.tableId === 'table_3')).toBe(true);
+    expect(sGus.waitress.hands.some((h) => h.kind === 'ORDER_TICKET' && h.tableId === 'table_2')).toBe(true);
 
     // Player immediately taps Order Wheel while Gus is still chatting
     sGus = dispatchAction(sGus, { type: 'TAP_ORDER_WHEEL' });
     expect(sGus.waitress.queue.map((q) => q.actionType)).toEqual(['DROP_ORDER_WHEEL']);
 
-    // Advance to t=22.0s (Gus still has ~0.5s chat remaining) and spawn rocket blast on table_3
+    // Advance to t=22.0s (Gus still has ~0.5s chat remaining) and spawn rocket blast on table_2
     sGus = stepSimulation(sGus, 0.95);
     expect(sGus.waitress.taskTimer).toBeGreaterThan(0.2);
-    const wGus = spawnRocketWarning(sGus, 'table_3')!;
+    const wGus = spawnRocketWarning(sGus, 'table_2')!;
     sGus = consumeEvents(sGus).state;
 
     // A warning tapped after the order wheel stays behind it.
@@ -917,12 +917,12 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     // The ticket must post first, then Dizzy reaches the nearest side of the booth.
     sGus = stepSimulation(sGus, OPENING_ROCKET_SEC + 0.5);
     const gusEvs = consumeEvents(sGus).events;
-    expect(gusEvs.some((e) => e.type === 'ROCKET_SHIELDED' && e.tableId === 'table_3' && !e.byHelper)).toBe(true);
+    expect(gusEvs.some((e) => e.type === 'ROCKET_SHIELDED' && e.tableId === 'table_2' && !e.byHelper)).toBe(true);
     expect(gusEvs.some((e) => e.type === 'ROCKET_HIT')).toBe(false);
     expect(sGus.waitress.hands.some((h) => h.kind === 'ORDER_TICKET')).toBe(false);
     expect(
-      sGus.kitchen.stoveSlots.some((slot) => slot.tableId === 'table_3' && slot.status === 'cooking') ||
-        sGus.kitchen.passSlots.some((slot) => slot.tableId === 'table_3' && slot.dishId !== null),
+      sGus.kitchen.stoveSlots.some((slot) => slot.tableId === 'table_2' && slot.status === 'cooking') ||
+        sGus.kitchen.passSlots.some((slot) => slot.tableId === 'table_2' && slot.dishId !== null),
     ).toBe(true);
     void gus;
 

@@ -2,7 +2,7 @@
 
 import { CUSTOMER_ARCHETYPES, getLevelById } from '../../data';
 import { evaluateSeatingPreview } from '../../engine';
-import type { CustomerArchetypeId, GameEvent, GameState } from '../../types';
+import type { CustomerArchetypeId, GameEvent, GameState, RoomFeatureKind } from '../../types';
 
 export interface TutorialToastItem {
   readonly key: string;
@@ -24,6 +24,13 @@ const SPECIAL_ARCHETYPES: ReadonlySet<CustomerArchetypeId> = new Set<CustomerArc
   'vip_lola',
   'vip_baron_crumb',
 ]);
+
+const FEATURE_TIPS: Record<RoomFeatureKind, { title: string; body: string }> = {
+  tide: { title: 'Here comes the tide!', body: 'It washes every mess off the floor. The wet aisle slows Dizzy for a moment.' },
+  piano: { title: 'Piano time!', body: 'Tap the piano for a hoedown. Everyone cheers up a little!' },
+  fire: { title: 'Cozy fire!', body: 'Tap the fireplace and Dizzy adds a log. Booths in its glow wait more patiently.' },
+  spotlight: { title: 'Lights, camera!', body: 'Serve the booth in the spotlight before it moves on for bonus points.' },
+};
 
 /** Every written tip for this shift that the player hasn't seen, in order. */
 export function getShiftStartTutorials(
@@ -121,6 +128,13 @@ export function extractTutorialToastsFromEvents(
           title: 'Rocket Exhaust Blast!',
           body: 'Tap the flashing warning over a booth so Dizzy shields the plates!',
           highlightTargetId: ev.tableId,
+        });
+        break;
+      case 'ROOM_FEATURE':
+        pushIfNew({
+          key: 'room_' + ev.feature,
+          ...FEATURE_TIPS[ev.feature],
+          highlightTargetId: ev.tableId ?? (ev.feature === 'tide' ? undefined : 'room_feature'),
         });
         break;
       case 'PAPARAZZI_SPAWNED':

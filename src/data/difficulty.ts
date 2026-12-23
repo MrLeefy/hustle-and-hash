@@ -4,7 +4,8 @@ type Shift = Pick<LevelConfig, 'id' | 'venueId' | 'shiftNumber'>;
 type Goals = [number, number, number];
 
 const isHard = (level: Pick<LevelConfig, 'id'>) => level.id.startsWith('extreme_');
-const isMastery = (level: Pick<LevelConfig, 'id'>) => level.id.startsWith('mastery_');
+/** Mastery and the weekly special set their own terms, whatever the player owns. */
+const isFixed = (level: Pick<LevelConfig, 'id'>) => /^(mastery|weekly)_/.test(level.id);
 
 // A faster grill helps little until Dizzy can keep up, and the other way round.
 const serviceTier = (owned: VenueUpgrades) => Math.min(owned.stove_grill, owned.waitress_shoes);
@@ -18,7 +19,7 @@ const SHOES_GOAL = [0, 2, 4, 6];
 export function starGoals(level: Shift & Pick<LevelConfig, 'starThresholds'>, owned: VenueUpgrades): Goals {
   const [one, two, three] = level.starThresholds;
   const booths = owned.plush_booths;
-  if (isMastery(level) || !booths) return [one, two, three];
+  if (isFixed(level) || !booths) return [one, two, three];
   const pct = BOOTH_GOAL[booths] + SHOES_GOAL[Math.min(booths, owned.waitress_shoes)];
   const raise = (goal: number) => Math.round(goal * (1 + pct / 100) / 50) * 50;
   return [one, raise(two), raise(three)];
@@ -26,7 +27,7 @@ export function starGoals(level: Shift & Pick<LevelConfig, 'starThresholds'>, ow
 
 /** Guests come a little sooner once the kitchen and Dizzy can both keep up. */
 export function arrivalPace(level: Shift, owned: VenueUpgrades): number {
-  if (isMastery(level)) return 1;
+  if (isFixed(level)) return 1;
   return 1 + .04 * serviceTier(owned);
 }
 
@@ -35,7 +36,7 @@ export const HARD_PATIENCE_LOSS = 1.3;
 
 /** Bram is quicker on the first three shifts, so a new player isn't left waiting. */
 export function openingCookSpeed(level: Shift): number {
-  return !isHard(level) && !isMastery(level) && level.venueId === 'hustle_hash' && level.shiftNumber <= 3 ? 1.35 : 1;
+  return !isHard(level) && !isFixed(level) && level.venueId === 'hustle_hash' && level.shiftNumber <= 3 ? 1.35 : 1;
 }
 
 export const OPENING_SHIFTS_EASED = 10;
@@ -44,5 +45,5 @@ export const OPENING_SHIFTS_EASED = 10;
 const OPENING_PATIENCE: Partial<Record<VenueId, number>> = { lagoon_luau: .55, moonbase_malt: .65, rusty_spur: 1.2 };
 
 export function openingPatience(level: Shift): number {
-  return level.shiftNumber <= OPENING_SHIFTS_EASED && !isMastery(level) ? OPENING_PATIENCE[level.venueId] ?? 1 : 1;
+  return level.shiftNumber <= OPENING_SHIFTS_EASED && !isFixed(level) ? OPENING_PATIENCE[level.venueId] ?? 1 : 1;
 }

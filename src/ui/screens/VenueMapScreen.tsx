@@ -9,6 +9,9 @@ import {
   VENUE_LIST,
   VENUES,
   VENUE_VIP_ARCHETYPE,
+  isoWeek,
+  weeklyId,
+  weeklyShift,
 } from '../../data';
 import type { SaveData, VenueId } from '../../types';
 import { CloudAccountChip } from '../components/CloudAccountChip';
@@ -63,6 +66,9 @@ export function VenueMapScreen({
 
   const activeVenue = VENUES[selectedVenueId];
   const canPlayExtreme = save.levels.hustle_hash_5.completed;
+  const thisWeek = weeklyId(save.unlockedVenues);
+  const weekly = weeklyShift(thisWeek);
+  const weeklyRecord = save.weekly?.week === isoWeek() ? save.weekly : undefined;
   const extreme = campaign === 'Hard';
   const mastery = campaign === 'Mastery';
   const ladder = CAMPAIGNS[campaign];
@@ -163,6 +169,11 @@ export function VenueMapScreen({
           <button type="button" data-testid="btn-mode-mastery" aria-pressed={mastery}
             onClick={() => switchMode('Mastery')}>
             Mastery <small>Win uniforms</small>
+          </button>
+          <button type="button" className="weekly-entry" data-testid="btn-weekly" disabled={!canPlayExtreme}
+            onClick={() => onSelectLevel(thisWeek)}>
+            {weekly?.title} <small>{!canPlayExtreme ? 'Beat Diner Shift 5'
+              : weeklyRecord ? 'Weekly · Best $' + weeklyRecord.best.toLocaleString() : 'Weekly special'}</small>
           </button>
         </nav>
         <div className="venue-tabs" role="tablist" aria-label="Hashville Venues">

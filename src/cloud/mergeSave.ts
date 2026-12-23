@@ -5,6 +5,8 @@ import {
   DEFAULT_VENUE_UPGRADES,
   CAREER_LEVELS,
   cleanDaily,
+  cleanWeekly,
+  mergeWeekly,
   cleanPurse,
   cleanReceipts,
   cleanStyles,
@@ -36,7 +38,7 @@ import type {
  */
 export function hasPlayerProgress(save: SaveData): boolean {
   if (Object.keys(save.wardrobe?.ranks ?? {}).length || save.styles?.owned.length) return true;
-  if (Object.keys(save.receipts ?? {}).length || save.daily) return true;
+  if (Object.keys(save.receipts ?? {}).length || save.daily || save.weekly) return true;
   if (save.totalStars > 0) return true;
   if (save.coins !== STARTING_COINS) return true;
   if (save.unlockedVenues.length > 1) return true;
@@ -79,7 +81,7 @@ function parseIsoMs(iso: string): number {
  */
 export function areSavesEquivalent(a: SaveData, b: SaveData): boolean {
   const strip = (s: SaveData) => ({ ...s, wardrobe: cleanWardrobe(s.wardrobe, s.unlockedHats), styles: cleanStyles(s.styles),
-    receipts: cleanReceipts(s.receipts), daily: cleanDaily(s.daily), purse: cleanPurse(s.purse), updatedAtIso: '' });
+    receipts: cleanReceipts(s.receipts), daily: cleanDaily(s.daily), weekly: cleanWeekly(s.weekly), purse: cleanPurse(s.purse), updatedAtIso: '' });
   return JSON.stringify(strip(a)) === JSON.stringify(strip(b));
 }
 
@@ -167,6 +169,7 @@ export function mergeSaveData(
     purse: played.purse,
     receipts: paid.receipts,
     daily: mergeDaily(primary.daily, secondary.daily),
+    weekly: mergeWeekly(primary.weekly, secondary.weekly),
     totalStars: primary.totalStars,
     unlockedVenues,
     levels,

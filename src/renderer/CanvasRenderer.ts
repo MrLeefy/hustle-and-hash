@@ -2,8 +2,9 @@ import { inView } from './camera';
 import { DizzyMotion } from './dizzyMotion';
 import { drawTrail, FloorTrail } from './styleArt';
 import { TaskFeedback } from './taskFeedback';
+import { drawRoomFeatureAir, drawRoomFeatureFloor, drawRoomFeatureStation } from './roomFeatureArt';
 import type { DizzyReaction } from './dizzyFace';
-import { MAX_DPR, WORLD_HEIGHT, WORLD_WIDTH } from '../data';
+import { MAX_DPR, ROOM_FEATURES, WORLD_HEIGHT, WORLD_WIDTH } from '../data';
 import type {
   CustomerParty,
   GameCanvasRenderer,
@@ -322,6 +323,7 @@ export class CanvasRenderer implements GameCanvasRenderer {
 
         // Pass 3: Floor Hazards (Spills strictly below feet/booths)
         drawFloorSpills(ctx, state.hazards.spills, palette, safeTimeMs, state.tables);
+        drawRoomFeatureFloor(ctx, state, timeSec);
 
         // Pass 4: Y-Sorted Dynamic Entities (Zero Z-Fighting & Zero Clipping)
         const partyById = new Map<string, CustomerParty>();
@@ -354,6 +356,11 @@ export class CanvasRenderer implements GameCanvasRenderer {
           draw: () =>
             drawDishBinStation(ctx, state.stations.dishBin, palette, safeTimeMs),
         });
+
+        const featurePos = state.roomFeature && ROOM_FEATURES[state.venueId]?.pos;
+        if (featurePos) {
+          drawList.push({ sortY: featurePos.y + 40, subOrder: 10, draw: () => drawRoomFeatureStation(ctx, state, timeSec) });
+        }
 
         // Dining Booths + Seated Parties + Tabletop Content
         for (const table of state.tables) {
@@ -455,6 +462,7 @@ export class CanvasRenderer implements GameCanvasRenderer {
           item.draw();
         }
 
+        drawRoomFeatureAir(ctx, state);
         drawCleanupProgress(ctx, state, safeTimeMs);
 
         // Pass 5: Airborne Dishes, Rocket Warnings, VIP Boss Attacks & Bombed Station Lockdowns

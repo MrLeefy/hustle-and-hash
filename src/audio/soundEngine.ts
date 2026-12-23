@@ -614,6 +614,15 @@ export class SoundEngine implements AudioController {
         this.playSfx('eat_happy_chime', { volumeScale: event.byHelper ? 0.65 : 0.85 });
         break;
       }
+      case 'ROOM_FEATURE': {
+        if (event.phase === 'ready') break;
+        if (event.phase === 'bonus') this.playSfx('star_unlock', { volumeScale: 0.7 });
+        else if (event.feature === 'tide') this.playSfx('coffee_pour');
+        else if (event.feature === 'piano') this.playSfx('jukebox_riff');
+        else if (event.feature === 'fire') this.playSfx('kitchen_sizzle', { volumeScale: 0.8 });
+        else this.playSfx('color_chain_pop', { volumeScale: 0.7 });
+        break;
+      }
       case 'ROCKET_WARNING': {
         this.playSfx('angry_steam_buzz', { volumeScale: 0.8 });
         break;

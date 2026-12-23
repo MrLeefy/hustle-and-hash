@@ -1,5 +1,6 @@
 import { extraShifts } from './chapters';
 import { masteryShift } from './mastery';
+import { weeklyShift } from './weekly';
 import type {
   CustomerArchetypeId,
   EndlessVenueConfig,
@@ -925,7 +926,8 @@ function openingShift(level: LevelConfig, venue: VenueConfig): LevelConfig {
   const count = match ? 12 : boss ? 9 : n === 1 ? 10 : 11;
   // Reuse the opening party sizes but vary which colors come back together.
   // In the blackout, several pairs compete for the same booth color.
-  const returnColors = n === 4 ? [0, 0, 1, 0, 0, 2, 0, 0] : [0, 1, 2, 0, 1, 0, 0, 2];
+  const returnColors = n === 4 ? [0, 0, 1, 0, 0, 2, 0, 0] :
+    venue.id === 'lagoon_luau' ? [0, 1, 0, 2, 1, 0, 0, 2] : [0, 1, 2, 0, 1, 0, 0, 2];
   const waves = level.waves.slice(0, count).map((wave, i) => {
     const delaySec = i <= 3 ? wave.delaySec :
       level.waves[3].delaySec + (i - 3) * (boss || n === 3 ? 16 : 13) + (boss ? 14 : 4);
@@ -949,6 +951,11 @@ const returningGuests: CustomerArchetypeId[] = ['odo', 'nook', 'marlowe', 'otto'
 // a shift so a profile sync cannot change an arrival halfway through service.
 export function guestVenueIndex(venue: VenueId, unlocked: readonly VenueId[] = []): number {
   return unlocked.reduce((last, id) => Math.max(last, VENUES[id].orderIndex), VENUES[venue].orderIndex);
+}
+
+/** A weekly special keeps the locations that were open when it began. */
+export function guestsThrough(level: Pick<LevelConfig, 'weekly'>, venue: VenueId, unlocked?: readonly VenueId[]): number {
+  return level.weekly?.through ?? guestVenueIndex(venue, unlocked);
 }
 
 export function guestUnlocked(id: CustomerArchetypeId, through: number): boolean {
@@ -1263,7 +1270,7 @@ export const ENDLESS_BY_ID: Readonly<Record<string, EndlessVenueConfig>> = Objec
 );
 
 export function getLevelById(id: string): LevelConfig | undefined {
-  return Object.hasOwn(LEVEL_BY_ID, id) ? LEVEL_BY_ID[id] : undefined;
+  return Object.hasOwn(LEVEL_BY_ID, id) ? LEVEL_BY_ID[id] : weeklyShift(id);
 }
 
 export function getEndlessById(id: string): EndlessVenueConfig | undefined {

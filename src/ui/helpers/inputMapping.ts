@@ -233,6 +233,12 @@ export function mapHitTargetToAction(
         nextTableTap: null,
       };
 
+    case 'room_feature':
+      return {
+        action: { type: 'TAP_ROOM_FEATURE' },
+        nextTableTap: null,
+      };
+
     case 'snack_station':
       return {
         action: { type: 'TAP_SNACK_STATION' },

@@ -3,45 +3,44 @@ import { CUSTOMER_ARCHETYPES } from './customers';
 import { tableCountForShift } from './layout';
 import { roadTrip, type Goal, type ShiftPlan } from './roadTrip';
 
-// Each row defines one service in the first three restaurants. The sequence of
-// letters is the actual guest list, including a quieter window for VIPs.
+// Each row defines one service in the first restaurant; the others are in
+// roadTrip.ts. The sequence of letters is the actual guest list, including a
+// quieter window for VIPs.
 const guests = {
   P: 'poppy', T: 'tilly', B: 'bruno', F: 'fizz', J: 'jinx',
   O: 'odo', M: 'marlowe', S: 'mopsy', D: 'dahlia', G: 'gus', A: 'otto', N: 'nook',
 } as const;
-type Service = [string, string, string, Goal, number, string];
-
-const services: Service[] = [
+const dinerShifts: ShiftPlan[] = [
   // 6–10 · fifth booth
-  ['Window Seats', 'A Pier for Two', 'Observation Deck', 'serve', 7, 'PTFBOJPTF'],
-  ['Bottomless Cup', 'Island Roast', 'Rocket Fuel', 'coffee', 4, 'FPBTFPJFTB'],
-  ['Cherry Checkers', 'Coral Colors', 'Star Patterns', 'match', 3, 'PTBPFTPJTB'],
-  ['Pie Social', 'Tart Cart', 'Parfait Parade', 'special', 3, 'TPMBFPTJOFP'],
-  ['The Second Review', 'Flashbulb Friday', 'Encore in Orbit', 'vip', 2, 'PFVBTJPTFOP'],
+  ['Window Seats', 'serve', 7, 'PTFBOJPTF'],
+  ['Bottomless Cup', 'coffee', 4, 'FPBTFPJFTB'],
+  ['Cherry Checkers', 'match', 3, 'PTBPFTPJTB'],
+  ['Pie Social', 'special', 3, 'TPMBFPTJOFP'],
+  ['The Second Review', 'vip', 2, 'PFVBTJPTFOP'],
   // 11–15 · sixth booth
-  ['Saturday Brunch', 'Big Kahuna Lunch', 'Launch Party', 'serve', 8, 'PTBOFPMBTJF'],
-  ['Two at a Time', 'Twin Tides', 'Double Stars', 'chain', 2, 'PPTTBBFFPPTT'],
-  ['Clean Sweep', 'Sea Foam', 'Meteor Shower', 'tidy', 3, 'TBFJOPTMFJBP'],
-  ['Sundae Stripes', 'Palm Prints', 'Lunar Eclipse', 'match', 3, 'PTBTPTFPTBFP'],
-  ['Regulars Only', 'Beach Club', 'Smooth Landing', 'perfect', 0, 'PFTBPFTBPFT'],
+  ['Saturday Brunch', 'serve', 8, 'PTBOFPMBTJF'],
+  ['Two at a Time', 'chain', 2, 'PPTTBBFFPPTT'],
+  ['Clean Sweep', 'tidy', 3, 'TBFJOPTMFJBP'],
+  ['Sundae Stripes', 'match', 3, 'PTBTPTFPTBFP'],
+  ['Regulars Only', 'perfect', 0, 'PFTBPFTBPFT'],
   // 16–20 · alternating rushes
-  ['Midnight Brew', 'Cold Brew Cove', 'Zero Gravity Joe', 'coffee', 6, 'PFTBFFOJTPFBF'],
-  ['Cruise Night', 'Sunset Cruise', 'Shuttle Stop', 'serve', 10, 'TBOPFJTBPOMTF'],
-  ['Counter Classics', 'Tiki Tasters', 'Cosmic Cones', 'special', 4, 'BTMFPOTJBFTPO'],
-  ['Red Velvet', 'Sunset Stripes', 'Solar Flare', 'match', 4, 'PTBPTJPTBPTFPF'],
-  ['Front Page News', 'Island Premiere', 'Stadium Lights', 'vip', 2, 'TFVPBOFJTPMFB'],
+  ['Midnight Brew', 'coffee', 6, 'PFTBFFOJTPFBF'],
+  ['Cruise Night', 'serve', 10, 'TBOPFJTBPOMTF'],
+  ['Counter Classics', 'special', 4, 'BTMFPOTJBFTPO'],
+  ['Red Velvet', 'match', 4, 'PTBPTJPTBPTFPF'],
+  ['Front Page News', 'vip', 2, 'TFVPBOFJTPMFB'],
   // 21–25 · four new two-tops along the lower aisle
-  ['Lucky Seven', 'Seven Seas', 'Seven Satellites', 'serve', 10, 'PFTBOTPJFPMBTJ'],
-  ['Three in a Row', 'Triple Wave', 'Triple Orbit', 'chain', 3, 'PPPTTTBBBFFFPPP'],
-  ['Drip Patrol', 'Splash Zone', 'Asteroid Alley', 'tidy', 4, 'TBOFJTPBMOTFJP'],
-  ['Team Colors', 'Reef Rainbow', 'Northern Lights', 'match', 4, 'PTBPTBPTBFPTBPF'],
-  ['Five Star Service', 'Paradise Found', 'Safe Passage', 'perfect', 0, 'PTFBOPTFBPTFOP'],
+  ['Lucky Seven', 'serve', 10, 'PFTBOTPJFPMBTJ'],
+  ['Three in a Row', 'chain', 3, 'PPPTTTBBBFFFPPP'],
+  ['Drip Patrol', 'tidy', 4, 'TBOFJTPBMOTFJP'],
+  ['Team Colors', 'match', 4, 'PTBPTBPTBFPTBPF'],
+  ['Five Star Service', 'perfect', 0, 'PTFBOPTFBPTFOP'],
   // 26–30 · final rush
-  ['Breakfast Club', 'Morning Surf', 'First Light', 'coffee', 7, 'FTPFBFTJPFTOFBP'],
-  ['Blue Plate Special', 'Festival Feast', 'Meteor Melts', 'special', 5, 'BPTFOJMTPFBOPTF'],
-  ['Parade Day', 'Regatta Day', 'Fleet Week', 'serve', 12, 'TPBOFJTPBFMOPFTJ'],
-  ['Neon Nights', 'Lantern Festival', 'Lights Out', 'match', 5, 'PTBPTBFPTBPTBFPF'],
-  ['The Golden Fork', 'Queen of the Cove', 'The Final Encore', 'vip', 2, 'PFVBTJOFTMBPTFJO'],
+  ['Breakfast Club', 'coffee', 7, 'FTPFBFTJPFTOFBP'],
+  ['Blue Plate Special', 'special', 5, 'BPTFOJMTPFBOPTF'],
+  ['Parade Day', 'serve', 12, 'TPBOFJTPBFMOPFTJ'],
+  ['Neon Nights', 'match', 5, 'PTBPTBFPTBPTBFPF'],
+  ['The Golden Fork', 'vip', 2, 'PFVBTJOFTMBPTFJO'],
 ];
 
 const palette: SeatColor[] = ['red', 'blue', 'green', 'yellow', 'purple'];
@@ -68,24 +67,22 @@ const challengeColors: Partial<Record<number, readonly number[]>> = {
 // floors, keeping the same palette, party order, arrival times and goals.
 const returnSwaps: Partial<Record<VenueId, Record<number, [number, number]>>> = {
   hustle_hash: { 27: [11, 12] },
-  lagoon_luau: { 27: [11, 12] },
-  moonbase_malt: { 10: [5, 6], 12: [7, 8] },
+  lagoon_luau: { 9: [6, 7], 14: [6, 9], 19: [5, 6], 27: [11, 12] },
+  moonbase_malt: { 9: [1, 2], 10: [5, 6], 12: [7, 8], 15: [7, 9], 19: [7, 9] },
   rusty_spur: { 10: [5, 6], 12: [7, 8], 28: [11, 12] },
-  hollywood: { 7: [8, 9], 18: [7, 8], 27: [7, 8], 28: [11, 12] },
+  frostbite: { 19: [4, 6] },
+  hollywood: { 7: [8, 9], 18: [7, 8], 19: [7, 9], 27: [7, 8], 28: [11, 12] },
 };
-const regulars: CustomerArchetypeId[][] = [
-  ['tilly', 'poppy', 'bruno'],
-  ['odo', 'marlowe', 'mopsy'],
-  ['gus', 'otto', 'nook'],
-];
+const regulars: CustomerArchetypeId[] = ['tilly', 'poppy', 'bruno'];
 
 export function extraShifts(venue: VenueConfig, vip: CustomerArchetypeId): LevelConfig[] {
   const v = venue.orderIndex;
   const itinerary = roadTrip[venue.id];
-  const plan: ShiftPlan[] = itinerary ?? services.map(([diner, lagoon, moon, goal, target, lineup]) =>
-    [[diner, lagoon, moon][v], goal, target, lineup]);
+  const plan = itinerary ?? dinerShifts;
+  // The first three open with five shifts written out by hand.
+  const first = 31 - plan.length;
   return plan.map(([title, goal, target, lineup], offset) => {
-    const n = offset + (itinerary ? 1 : 6);
+    const n = offset + first;
     const tableCount = tableCountForShift(n);
     // Keep return colors in reach with the smaller cast before Moonbase
     // opens, including when Kai occupies a booth for three courses.
@@ -114,8 +111,7 @@ export function extraShifts(venue: VenueConfig, vip: CustomerArchetypeId): Level
     let snackIndex = 0;
     for (const [i, code] of Array.from(lineup).entries()) {
       let archetype: CustomerArchetypeId = code === 'V' ? vip : guests[code as keyof typeof guests];
-      if (!itinerary && (code === 'O' || code === 'M')) archetype = regulars[v][(i + n) % 3];
-      if (!itinerary && v && code === 'B' && goal !== 'match') archetype = v === 1 ? 'dahlia' : 'otto';
+      if (!itinerary && (code === 'O' || code === 'M')) archetype = regulars[(i + n) % 3];
       const guest = CUSTOMER_ARCHETYPES[archetype];
       const partySize = code === 'B' && guest.allowedPartySizes.includes(4)
         ? (v && i % 2 && guest.allowedPartySizes.includes(6) ? 6 : 4) : 2;
@@ -126,9 +122,9 @@ export function extraShifts(venue: VenueConfig, vip: CustomerArchetypeId): Level
         // Pairs arrive together with a pause to post tickets. VIPs get a
         // full cooking interval before another order joins the kitchen.
         const stagger = goal === 'chain' ? (i % 3 === 0 ? 8 : -4) : (i % 2 ? -2 : 2);
-        // Coach arrivals, ski-lift groups and cinema intermissions have a
-        // different cadence, with a recovery gap after each small rush.
-        const rhythm = v === 3 ? [-3, -1, 4] : v === 4 ? [-3, 3] : [-2, -2, -1, 5];
+        // Ferries, shuttles, coaches, ski lifts and cinema intermissions each have
+        // their own cadence, with a recovery gap after each small rush.
+        const rhythm = [[], [-3, -2, 0, 5], [-3, 1, 2], [-3, -1, 4], [-3, 3], [-2, -2, -1, 5]][v];
         const beat = itinerary && goal !== 'chain' && goal !== 'match' ? rhythm[(i - 1) % rhythm.length] : stagger;
         time += interval + beat + (boss && i === 3 ? 13 : 0);
       }

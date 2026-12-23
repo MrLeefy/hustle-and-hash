@@ -63,6 +63,7 @@ interface SaveDataLike {
   styles?: { owned: string[]; worn: Record<string, string> };
   receipts?: Record<string, number>;
   daily?: { day: string; count: number };
+  weekly?: { week: string; best: number; prize: boolean };
   purse?: Record<string, [number, number]>;
   endlessRecords: Record<string, EndlessRecordLike>;
   settings: {
@@ -128,6 +129,17 @@ function dailyFrom(raw: unknown): SaveDataLike['daily'] {
   return count >= 1 && count <= 100000 ? { day: raw.day, count } : undefined;
 }
 
+function weeklyFrom(raw: unknown): SaveDataLike['weekly'] {
+  if (!isPlainObject(raw) || typeof raw.week !== 'string' || !/^20\d\d-W(0[1-9]|[1-4]\d|5[0-3])$/.test(raw.week)) return;
+  return { week: raw.week, best: toSafeInt(raw.best), prize: raw.prize === true };
+}
+
+function mergeWeekly(a: SaveDataLike['weekly'], b: SaveDataLike['weekly']): SaveDataLike['weekly'] {
+  if (!a || !b) return a ?? b;
+  if (a.week !== b.week) return a.week > b.week ? a : b;
+  return { week: a.week, best: Math.max(a.best, b.best), prize: a.prize || b.prize };
+}
+
 function stylesFrom(raw: unknown): SaveDataLike['styles'] {
   if (!isPlainObject(raw) || !Array.isArray(raw.owned) || !isPlainObject(raw.worn)) return;
   const known = (id: unknown): id is string => typeof id === 'string' && /^(hair|trail|wings|gown)_[a-z]{1,24}$/.test(id);
@@ -162,6 +174,7 @@ function validateSaveEnvelope(raw: unknown): SaveDataLike | null {
     styles: stylesFrom(raw.styles),
     receipts: receiptsFrom(raw.receipts),
     daily: dailyFrom(raw.daily),
+    weekly: weeklyFrom(raw.weekly),
     purse: purseFrom(raw.purse),
     coins: toSafeInt(raw.coins),
     totalStars: toSafeInt(raw.totalStars),
@@ -171,7 +184,7 @@ function validateSaveEnvelope(raw: unknown): SaveDataLike | null {
 
 function hasProgress(save: SaveDataLike): boolean {
   if (Object.keys(save.wardrobe?.ranks ?? {}).length || save.styles?.owned.length) return true;
-  if (Object.keys(save.receipts ?? {}).length || save.daily) return true;
+  if (Object.keys(save.receipts ?? {}).length || save.daily || save.weekly) return true;
   if (save.totalStars > 0) return true;
   if (save.coins !== STARTING_COINS) return true;
   if (save.ownedDecor.some(id => !STARTER_DECOR.has(id))) return true;
@@ -280,6 +293,7 @@ function mergeSavesServer(incoming: SaveDataLike, existing: SaveDataLike): SaveD
     purse: purseFrom(purse),
     receipts: { ...secondary.receipts, ...primary.receipts },
     daily: !a || !b ? a ?? b : a.count !== b.count ? (a.count > b.count ? a : b) : a.day >= b.day ? a : b,
+    weekly: mergeWeekly(primary.weekly, secondary.weekly),
     wardrobe: { look: (primary.wardrobe ?? secondary.wardrobe)?.look ?? {}, ranks },
     // A look that was paid for must survive an older game that never heard of it.
     styles: {

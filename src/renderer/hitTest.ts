@@ -1,9 +1,12 @@
 import { platePose } from './platePose';
 import { evaluateSeatingPreview } from '../engine/customers';
+import { fireLow, pianoReady } from '../engine/roomFeatures';
 import { boothPrompts, matchBadgeY, lineOffset, lineWidth } from './figureLayout';
 import {
   HUD_SAFE_TOP_Y,
   MIN_HITBOX_SIZE,
+  ROOM_FEATURES,
+  ROOM_FEATURE_SIZE,
   SPILL_HITBOX_RADIUS,
   STATION_HITBOX_SIZES,
   WORLD_HEIGHT,
@@ -369,6 +372,19 @@ export function getWorldInteractiveEntries(state: GameState): WorldHitEntry[] {
         tier: dishBin.tier,
         stackedCount: dishBin.stackedCount,
       },
+    });
+  }
+
+  // The piano or the fireplace, by the right-hand wall
+  const feature = state.roomFeature && ROOM_FEATURES[state.venueId]?.pos;
+  if (feature) {
+    const rect = makeSafeCenteredRect(feature.x, feature.y, ROOM_FEATURE_SIZE.width, ROOM_FEATURE_SIZE.height);
+    entries.push({
+      id: 'room_feature',
+      kind: 'room_feature',
+      rect,
+      worldPos: rectCenter(rect),
+      meta: { feature: state.roomFeature!.kind, ready: pianoReady(state) || fireLow(state) },
     });
   }
 

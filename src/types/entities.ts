@@ -253,6 +253,7 @@ export type WaitressQueuedActionType =
   | 'PICK_UP_MENU'
   | 'PICK_UP_SNACK'
   | 'SHIELD_ROCKET'
+  | 'STOKE_FIRE'
   | 'INTERACT_TABLE';
 
 /** Exact 6 carryable hand item variants (PROJECT.md § Interface Contracts #2). */
@@ -537,6 +538,21 @@ export interface HazardState {
   disabledStations: Partial<Record<BombableStationId, number>>;
 }
 
+export type RoomFeatureKind = 'tide' | 'piano' | 'fire' | 'spotlight';
+
+/** The location's own special feature. Times are on the shift's clock. */
+export interface RoomFeatureState {
+  kind: RoomFeatureKind;
+  /** Its own random stream. */
+  rng: number;
+  /** When the next one begins, or when it's ready to be used again. */
+  atSec: number;
+  /** When the one happening now ends. */
+  untilSec: number;
+  /** The booth in the spotlight. */
+  tableId?: string;
+}
+
 export interface ActionChainState {
   lastAction: ChainableActionType | null;
   /** 0 initially; 1..5 active multiplier (2+ displays combo banner). */
@@ -623,6 +639,15 @@ export interface DailyGift {
   /** The player's own calendar day, YYYY-MM-DD. */
   day: string;
   count: number;
+}
+
+/** This week's special. Only the latest week is kept. */
+export interface WeeklyRecord {
+  /** The player's own ISO week, YYYY-Www. */
+  week: string;
+  best: number;
+  /** Its coins have been paid. */
+  prize: boolean;
 }
 
 export interface ShiftOutfit extends OutfitSlots {

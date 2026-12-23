@@ -865,6 +865,22 @@ export function ingestGameEvents(
         break;
       }
 
+      case 'ROOM_FEATURE': {
+        if (ev.phase === 'ready') break;
+        if (ev.phase === 'bonus') {
+          spawnParticleBurst(pool, ev.pos.x, ev.pos.y - 10, 9, 'star', ['#FFE066', '#FF9FB6', '#FFFDF7'],
+            { speedMax: 130, gravity: 50, size: 7, life: .8 });
+          spawnPopup(pool, 'STAR SERVICE! +$' + ev.points, ev.pos.x, ev.pos.y - 52, '#FFE066', { bgColor: INK_PRIMARY, life: 1.3 });
+        } else if (ev.feature === 'piano') {
+          spawnPopup(pool, 'Hoedown! +♥', ev.pos.x - 30, ev.pos.y - 60, '#FFE066', { bgColor: INK_PRIMARY, life: 1.4 });
+          spawnShockwave(pool, ev.pos.x, ev.pos.y, '#FFB703', { endRadius: 120, lineWidth: 4, life: .7 });
+        } else if (ev.feature === 'fire') {
+          spawnParticleBurst(pool, ev.pos.x, ev.pos.y + 20, 8, 'spark', ['#FFB703', '#FF7A2F', '#FFE066'],
+            { speedMax: 90, gravity: -40, size: 5.5, life: .8 });
+        }
+        break;
+      }
+
       case 'ROCKET_WARNING': {
         spawnShockwave(pool, ev.pos.x, ev.pos.y, '#FF5722', {
           startRadius: 16,

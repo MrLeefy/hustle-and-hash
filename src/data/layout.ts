@@ -3,6 +3,7 @@ import type {
   Size,
   StationLayoutConfig,
   TableCapacity,
+  TableLayoutSlot,
   Vec2,
   VenueId,
   VenueLayoutConfig,
@@ -74,7 +75,12 @@ function cloneOffsets(offsets: readonly Vec2[]): Vec2[] {
   return offsets.map((pt) => ({ x: pt.x, y: pt.y }));
 }
 
-function createSharedStations(): StationLayoutConfig {
+// These two rooms keep the aisle to the upper right booth clear, so the dish
+// bin and the helper's dock stand lower down.
+const LOW_BIN: readonly VenueId[] = ['lagoon_luau', 'hollywood'];
+
+function createStations(venueId: VenueId): StationLayoutConfig {
+  const binY = LOW_BIN.includes(venueId) ? 546 : 450;
   return {
     orderWheelPos: { x: 340, y: 168 },
     orderWheelServicePos: { x: 340, y: 232 },
@@ -99,10 +105,10 @@ function createSharedStations(): StationLayoutConfig {
     jukeboxServicePos: { x: 250, y: 234 },
     podiumPos: { x: 186, y: 482 },
     podiumServicePos: { x: 250, y: 464 },
-    dishBinPos: { x: 1145, y: 450 },
-    dishBinServicePos: { x: 1076, y: 450 },
+    dishBinPos: { x: 1145, y: binY },
+    dishBinServicePos: { x: 1076, y: binY },
     // Off-floor perimeter dock strictly right of WALKABLE_FLOOR_BOUNDS (x2=1105); helpers emerge onto the floor from here.
-    helperDockPos: { x: 1145, y: 585 },
+    helperDockPos: { x: 1145, y: binY === 450 ? 585 : 646 },
     doorPos: { x: 45, y: 635 },
     queueSlots: [
       { x: 95, y: 260 },
@@ -117,242 +123,106 @@ function createSharedStations(): StationLayoutConfig {
   };
 }
 
-/**
- * Mathematically verified 1280x720 floor layouts for all 3 venues:
- * - Zero overlapping tables or stations
- * - >= 110px edge-to-edge walkable aisle clearance between every table pair and every (table, station) pair
- * - All tables strictly inside [260..1040, 230..640]
- * - All interactive hitboxes >= 56x56 and top >= 68
- */
-function fullServiceLayout(venueId: VenueId): VenueLayoutConfig {
+function booth(n: number, x: number, y: number, capacity: TableCapacity): TableLayoutSlot {
+  const size = capacity === 2 ? BOOTH_SIZE_2 : capacity === 4 ? BOOTH_SIZE_4 : BOOTH_SIZE_6;
+  const offsets = capacity === 2 ? SEAT_OFFSETS_2 : capacity === 4 ? SEAT_OFFSETS_4 : SEAT_OFFSETS_6;
   return {
-    venueId, worldWidth: WORLD_WIDTH, worldHeight: WORLD_HEIGHT, hudSafeTopY: HUD_SAFE_TOP_Y,
-    walkableBounds: { ...WALKABLE_FLOOR_BOUNDS }, stations: createSharedStations(),
-    tables: tablesForShift(venueId, 6),
+    id: 'table_' + n, tableNumber: n, capacity, pos: { x, y }, size: { ...size },
+    servicePos: { x, y: y < 440 ? y + 84 : y - 80 }, seatOffsets: cloneOffsets(offsets), initialColor: null,
   };
 }
 
-export const VENUE_LAYOUTS: Readonly<Record<VenueId, VenueLayoutConfig>> = {
-  hustle_hash: {
-    venueId: 'hustle_hash',
-    worldWidth: WORLD_WIDTH,
-    worldHeight: WORLD_HEIGHT,
-    hudSafeTopY: HUD_SAFE_TOP_Y,
-    walkableBounds: { ...WALKABLE_FLOOR_BOUNDS },
-    stations: createSharedStations(),
-    tables: [
-      {
-        id: 'table_1',
-        tableNumber: 1,
-        capacity: 2,
-        pos: { x: 485, y: 360 },
-        size: { ...BOOTH_SIZE_2 },
-        servicePos: { x: 485, y: 444 },
-        seatOffsets: cloneOffsets(SEAT_OFFSETS_2),
-        initialColor: null,
-      },
-      {
-        id: 'table_2',
-        tableNumber: 2,
-        capacity: 2,
-        pos: { x: 835, y: 360 },
-        size: { ...BOOTH_SIZE_2 },
-        servicePos: { x: 835, y: 444 },
-        seatOffsets: cloneOffsets(SEAT_OFFSETS_2),
-        initialColor: null,
-      },
-      {
-        id: 'table_3',
-        tableNumber: 3,
-        capacity: 4,
-        pos: { x: 485, y: 566 },
-        size: { ...BOOTH_SIZE_4 },
-        servicePos: { x: 485, y: 484 },
-        seatOffsets: cloneOffsets(SEAT_OFFSETS_4),
-        initialColor: null,
-      },
-      {
-        id: 'table_4',
-        tableNumber: 4,
-        capacity: 4,
-        pos: { x: 835, y: 566 },
-        size: { ...BOOTH_SIZE_4 },
-        servicePos: { x: 835, y: 484 },
-        seatOffsets: cloneOffsets(SEAT_OFFSETS_4),
-        initialColor: null,
-      },
-    ],
-  },
-  lagoon_luau: {
-    venueId: 'lagoon_luau',
-    worldWidth: WORLD_WIDTH,
-    worldHeight: WORLD_HEIGHT,
-    hudSafeTopY: HUD_SAFE_TOP_Y,
-    walkableBounds: { ...WALKABLE_FLOOR_BOUNDS },
-    stations: createSharedStations(),
-    tables: [
-      {
-        id: 'table_1',
-        tableNumber: 1,
-        capacity: 2,
-        pos: { x: 418, y: 360 },
-        size: { ...BOOTH_SIZE_2 },
-        servicePos: { x: 418, y: 444 },
-        seatOffsets: cloneOffsets(SEAT_OFFSETS_2),
-        initialColor: null,
-      },
-      {
-        id: 'table_2',
-        tableNumber: 2,
-        capacity: 2,
-        pos: { x: 660, y: 360 },
-        size: { ...BOOTH_SIZE_2 },
-        servicePos: { x: 660, y: 444 },
-        seatOffsets: cloneOffsets(SEAT_OFFSETS_2),
-        initialColor: null,
-      },
-      {
-        id: 'table_3',
-        tableNumber: 3,
-        capacity: 4,
-        pos: { x: 906, y: 360 },
-        size: { ...BOOTH_SIZE_4 },
-        servicePos: { x: 906, y: 444 },
-        seatOffsets: cloneOffsets(SEAT_OFFSETS_4),
-        initialColor: null,
-      },
-      {
-        id: 'table_4',
-        tableNumber: 4,
-        capacity: 4,
-        pos: { x: 510, y: 568 },
-        size: { ...BOOTH_SIZE_4 },
-        servicePos: { x: 510, y: 484 },
-        seatOffsets: cloneOffsets(SEAT_OFFSETS_4),
-        initialColor: null,
-      },
-      {
-        id: 'table_5',
-        tableNumber: 5,
-        capacity: 6,
-        pos: { x: 820, y: 568 },
-        size: { ...BOOTH_SIZE_6 },
-        servicePos: { x: 820, y: 484 },
-        seatOffsets: cloneOffsets(SEAT_OFFSETS_6),
-        initialColor: null,
-      },
-    ],
-  },
-  rusty_spur: fullServiceLayout('rusty_spur'),
-  frostbite: fullServiceLayout('frostbite'),
-  hollywood: fullServiceLayout('hollywood'),
-  moonbase_malt: {
-    venueId: 'moonbase_malt',
-    worldWidth: WORLD_WIDTH,
-    worldHeight: WORLD_HEIGHT,
-    hudSafeTopY: HUD_SAFE_TOP_Y,
-    walkableBounds: { ...WALKABLE_FLOOR_BOUNDS },
-    stations: createSharedStations(),
-    tables: [
-      {
-        id: 'table_1',
-        tableNumber: 1,
-        capacity: 2,
-        pos: { x: 418, y: 360 },
-        size: { ...BOOTH_SIZE_2 },
-        servicePos: { x: 418, y: 444 },
-        seatOffsets: cloneOffsets(SEAT_OFFSETS_2),
-        initialColor: null,
-      },
-      {
-        id: 'table_2',
-        tableNumber: 2,
-        capacity: 4,
-        pos: { x: 664, y: 360 },
-        size: { ...BOOTH_SIZE_4 },
-        servicePos: { x: 664, y: 444 },
-        seatOffsets: cloneOffsets(SEAT_OFFSETS_4),
-        initialColor: null,
-      },
-      {
-        id: 'table_3',
-        tableNumber: 3,
-        capacity: 2,
-        pos: { x: 910, y: 360 },
-        size: { ...BOOTH_SIZE_2 },
-        servicePos: { x: 910, y: 444 },
-        seatOffsets: cloneOffsets(SEAT_OFFSETS_2),
-        initialColor: null,
-      },
-      {
-        id: 'table_4',
-        tableNumber: 4,
-        capacity: 6,
-        pos: { x: 426, y: 568 },
-        size: { ...BOOTH_SIZE_6 },
-        servicePos: { x: 426, y: 484 },
-        seatOffsets: cloneOffsets(SEAT_OFFSETS_6),
-        initialColor: null,
-      },
-      {
-        id: 'table_5',
-        tableNumber: 5,
-        capacity: 4,
-        pos: { x: 672, y: 568 },
-        size: { ...BOOTH_SIZE_4 },
-        servicePos: { x: 672, y: 484 },
-        seatOffsets: cloneOffsets(SEAT_OFFSETS_4),
-        initialColor: null,
-      },
-      {
-        id: 'table_6',
-        tableNumber: 6,
-        capacity: 6,
-        pos: { x: 920, y: 568 },
-        size: { ...BOOTH_SIZE_6 },
-        servicePos: { x: 920, y: 484 },
-        seatOffsets: cloneOffsets(SEAT_OFFSETS_6),
-        initialColor: null,
-      },
-    ],
-  },
-} as const;
+type Floor = readonly (readonly [x: number, y: number, seats: TableCapacity])[];
 
-const fullServiceAisles = [
-  { x: 418, y: 462 }, { x: 660, y: 462 }, { x: 900, y: 462 },
-  { x: 539, y: 360 }, { x: 780, y: 360 }, { x: 539, y: 562 }, { x: 780, y: 562 },
-];
+// Every restaurant arranges its booths its own way, with 4, 5, 6 and 7 booths.
+// Each floor size seats the same groups everywhere, so only the walk differs.
+// Any two booths leave an aisle of 110px between them, across or down.
+const FLOORS: Readonly<Record<VenueId, readonly [Floor, Floor, Floor, Floor]>> = {
+  // Straight rows.
+  hustle_hash: [
+    [[485, 360, 2], [755, 360, 2], [485, 558, 4], [755, 558, 4]],
+    [[418, 360, 2], [660, 360, 2], [900, 360, 4], [530, 562, 4], [786, 562, 4]],
+    [[418, 360, 2], [660, 360, 4], [900, 360, 2], [418, 562, 4], [660, 562, 4], [900, 562, 4]],
+    [[426, 360, 4], [668, 360, 4], [910, 360, 4], [295, 560, 2], [513, 560, 2], [731, 560, 2], [949, 560, 2]],
+  ],
+  // Rows that rise and fall like a wave, with a clear run between them for the tide.
+  lagoon_luau: [
+    [[400, 356, 2], [655, 384, 4], [910, 356, 4], [655, 590, 6]],
+    [[400, 356, 2], [655, 386, 4], [910, 356, 2], [410, 566, 4], [900, 566, 6]],
+    [[400, 356, 2], [655, 388, 4], [910, 356, 2], [400, 566, 6], [655, 592, 4], [910, 566, 6]],
+    [[344, 388, 2], [562, 356, 2], [780, 388, 2], [998, 356, 2], [416, 592, 4], [668, 592, 4], [920, 592, 6]],
+  ],
+  // Booths in orbit around the middle of the room.
+  moonbase_malt: [
+    [[400, 366, 2], [700, 356, 4], [480, 584, 4], [780, 566, 6]],
+    [[530, 356, 2], [786, 356, 4], [400, 562, 4], [655, 590, 6], [910, 562, 2]],
+    [[400, 356, 2], [655, 394, 4], [910, 356, 2], [400, 558, 6], [655, 596, 4], [910, 558, 6]],
+    [[426, 358, 4], [668, 396, 6], [910, 358, 4], [295, 560, 2], [513, 598, 2], [731, 598, 2], [949, 560, 2]],
+  ],
+  // A trail that runs down across the room.
+  rusty_spur: [
+    [[380, 358, 2], [740, 358, 4], [560, 566, 4], [900, 576, 6]],
+    [[400, 356, 2], [650, 372, 4], [900, 388, 4], [490, 578, 6], [755, 596, 2]],
+    [[400, 356, 2], [650, 372, 4], [900, 388, 2], [400, 558, 6], [650, 574, 4], [900, 592, 6]],
+    [[426, 356, 4], [668, 372, 6], [910, 388, 4], [295, 558, 2], [513, 572, 2], [731, 586, 2], [949, 598, 2]],
+  ],
+  // The trail climbs the other way, up to the fireplace.
+  frostbite: [
+    [[800, 360, 6], [400, 578, 4], [650, 578, 2], [900, 578, 4]],
+    [[400, 394, 4], [650, 374, 2], [900, 358, 6], [525, 596, 2], [775, 578, 4]],
+    [[400, 392, 2], [650, 374, 2], [900, 358, 4], [400, 592, 6], [650, 576, 4], [900, 560, 6]],
+    [[404, 394, 4], [646, 376, 4], [894, 358, 6], [295, 598, 2], [513, 596, 2], [731, 578, 2], [949, 560, 2]],
+  ],
+  // Seats around a stage, with a broad aisle up the middle.
+  hollywood: [
+    [[400, 358, 2], [900, 358, 4], [400, 562, 4], [900, 562, 6]],
+    [[400, 358, 2], [900, 358, 2], [400, 566, 4], [650, 592, 6], [900, 566, 4]],
+    [[400, 358, 4], [650, 380, 2], [900, 358, 4], [400, 562, 6], [650, 592, 2], [900, 562, 6]],
+    [[344, 356, 2], [562, 380, 2], [780, 380, 2], [998, 356, 2], [416, 580, 4], [668, 594, 6], [920, 580, 4]],
+  ],
+};
+
+export function tablesForShift(venueId: VenueId, count: number): TableLayoutSlot[] {
+  const floors = FLOORS[venueId];
+  return floors[Math.max(0, Math.min(count - 4, floors.length - 1))].map(([x, y, seats], i) => booth(i + 1, x, y, seats));
+}
+
+function venueLayout(venueId: VenueId, tables: TableLayoutSlot[]): VenueLayoutConfig {
+  return {
+    venueId, worldWidth: WORLD_WIDTH, worldHeight: WORLD_HEIGHT, hudSafeTopY: HUD_SAFE_TOP_Y,
+    walkableBounds: { ...WALKABLE_FLOOR_BOUNDS }, stations: createStations(venueId), tables,
+  };
+}
+
+/** Each restaurant's own stations, and the floor its Endless shift uses. */
+export const VENUE_LAYOUTS: Readonly<Record<VenueId, VenueLayoutConfig>> = {
+  hustle_hash: venueLayout('hustle_hash', [
+    booth(1, 485, 360, 2), booth(2, 835, 360, 2), booth(3, 485, 566, 4), booth(4, 835, 566, 4),
+  ]),
+  lagoon_luau: venueLayout('lagoon_luau', tablesForShift('lagoon_luau', 5)),
+  moonbase_malt: venueLayout('moonbase_malt', tablesForShift('moonbase_malt', 6)),
+  rusty_spur: venueLayout('rusty_spur', tablesForShift('rusty_spur', 6)),
+  frostbite: venueLayout('frostbite', tablesForShift('frostbite', 6)),
+  hollywood: venueLayout('hollywood', tablesForShift('hollywood', 6)),
+};
+
+/** Where Dizzy waits for the first guests: in the open, never against a booth. */
+export function waitressStart(venueId: VenueId, count: number): Vec2 {
+  const { waitressStartPos } = VENUE_LAYOUTS[venueId].stations;
+  if (count < 5) return waitressStartPos;
+  return { ...waitressStartPos, x: 545 };
+}
+
+function besideBooths(venueId: VenueId): Vec2[] {
+  return VENUE_LAYOUTS[venueId].tables.flatMap(({ pos, size }) =>
+    [-1, 1].map(side => ({ x: pos.x + side * (size.width / 2 + 43), y: pos.y + 23 })));
+}
 
 export const SPILL_ANCHORS_BY_VENUE: Readonly<Record<VenueId, readonly Vec2[]>> = {
-  hustle_hash: [
-    { x: 485, y: 462 },
-    { x: 835, y: 462 },
-    { x: 660, y: 360 },
-    { x: 660, y: 566 },
-    { x: 660, y: 262 },
-    { x: 340, y: 462 },
-  ],
-  lagoon_luau: [
-    { x: 418, y: 462 },
-    { x: 660, y: 462 },
-    { x: 906, y: 462 },
-    { x: 539, y: 360 },
-    { x: 779, y: 360 },
-    { x: 660, y: 568 },
-  ],
-  rusty_spur: fullServiceAisles,
-  frostbite: fullServiceAisles,
-  hollywood: fullServiceAisles,
-  moonbase_malt: [
-    { x: 418, y: 462 },
-    { x: 664, y: 462 },
-    { x: 910, y: 462 },
-    { x: 537, y: 360 },
-    { x: 791, y: 360 },
-    { x: 552, y: 568 },
-    { x: 793, y: 568 },
-  ],
-} as const;
+  hustle_hash: besideBooths('hustle_hash'), lagoon_luau: besideBooths('lagoon_luau'),
+  moonbase_malt: besideBooths('moonbase_malt'), rusty_spur: besideBooths('rusty_spur'),
+  frostbite: besideBooths('frostbite'), hollywood: besideBooths('hollywood'),
+};
 
 export function getVenueLayout(venueId: VenueId): VenueLayoutConfig {
   return VENUE_LAYOUTS[venueId];
@@ -372,43 +242,4 @@ export function getMaxTableCapacity(venueId: VenueId): TableCapacity {
 /** Floor plans are selected per shift. Endless keeps the original venue table count. */
 export function tableCountForShift(shift: number): number {
   return shift <= 5 ? 4 : shift <= 10 ? 5 : shift <= 20 ? 6 : 7;
-}
-
-function booth(n: number, x: number, y: number, capacity: TableCapacity) {
-  const size = capacity === 2 ? BOOTH_SIZE_2 : capacity === 4 ? BOOTH_SIZE_4 : BOOTH_SIZE_6;
-  const offsets = capacity === 2 ? SEAT_OFFSETS_2 : capacity === 4 ? SEAT_OFFSETS_4 : SEAT_OFFSETS_6;
-  return {
-    id: 'table_' + n, tableNumber: n, capacity, pos: { x, y }, size: { ...size },
-    servicePos: { x, y: y === 360 ? 444 : 484 }, seatOffsets: cloneOffsets(offsets), initialColor: null,
-  };
-}
-
-export function tablesForShift(venueId: VenueId, count: number) {
-  const large = venueId === 'hustle_hash' ? 4 : 6;
-  // Base stations stay put. Close the gap between the booths first,
-  // then use the extra width for the new seats. Keep 110px for the aisles.
-  if (count === 7) {
-    return [
-      booth(1, 426, 360, 4), booth(2, 668, 360, large), booth(3, 910, 360, 4),
-      booth(4, 295, 560, 2), booth(5, 513, 560, 2), booth(6, 731, 560, 2), booth(7, 949, 560, 2),
-    ];
-  }
-  if (count === 6) {
-    return [
-      booth(1, 418, 360, 2), booth(2, 660, 360, 4), booth(3, 900, 360, 2),
-      booth(4, 418, 562, large), booth(5, 660, 562, 4), booth(6, 900, 562, large),
-    ];
-  }
-  if (count === 5) {
-    return [
-      booth(1, 418, 360, 2), booth(2, 660, 360, 2), booth(3, 900, 360, 4),
-      booth(4, 530, 562, 4), booth(5, 786, 562, large),
-    ];
-  }
-  if (count === 4) {
-    return venueId === 'hustle_hash'
-      ? [booth(1, 485, 360, 2), booth(2, 755, 360, 2), booth(3, 485, 558, 4), booth(4, 755, 558, 4)]
-      : [booth(1, 418, 360, 2), booth(2, 725, 360, 4), booth(3, 465, 562, 4), booth(4, 725, 562, 6)];
-  }
-  return VENUE_LAYOUTS[venueId].tables.slice(0, count);
 }

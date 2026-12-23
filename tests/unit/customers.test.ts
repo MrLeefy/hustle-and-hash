@@ -460,7 +460,7 @@ describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 20 
     expect(sGus.waitingQueueIds[1]).toBe(gus.id);
 
     sGus = dispatchAction(sGus, { type: 'SEAT_PARTY', partyId: gus.id, tableId: 'table_1' });
-    sGus = stepSimulation(sGus, 6.5); // Gus READY_TO_ORDER
+    sGus = stepSimulation(sGus, 8.5); // Gus READY_TO_ORDER
     sGus = dispatchAction(sGus, { type: 'TAP_TABLE', tableId: 'table_1' });
     // Step until Dizzy arrives & takes order
     for (let i = 0; i < 60 && sGus.parties.find((p) => p.id === gus.id)?.state === 'READY_TO_ORDER'; i++) {
@@ -476,7 +476,7 @@ describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 20 
       partyId: gus2.id,
       tableId: 'table_1',
     });
-    sGusFast = stepSimulation(sGusFast, 6.5);
+    sGusFast = stepSimulation(sGusFast, 8.5);
     sGusFast = dispatchAction(sGusFast, { type: 'TAP_TABLE', tableId: 'table_1' });
     for (let i = 0; i < 60 && sGusFast.parties.find((p) => p.id === gus2.id)?.state === 'READY_TO_ORDER'; i++) {
       sGusFast = stepSimulation(sGusFast, 0.05);
