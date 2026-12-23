@@ -1240,7 +1240,7 @@ export const ENDLESS_LEVELS = Object.fromEntries(VENUE_LIST.map(({ id }) => {
 export const EXTREME_LEVELS: readonly LevelConfig[] = LEVELS.map(level => ({
   ...level,
   id: 'extreme_' + level.id,
-  starThresholds: hardGoals(level.starThresholds),
+  starThresholds: hardGoals(level.starThresholds, VENUES[level.venueId].orderIndex),
   comicIntro: {
     speaker: 'waitress',
     headline: 'Watch every guest!',

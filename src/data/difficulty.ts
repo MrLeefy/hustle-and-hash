@@ -38,9 +38,10 @@ export function levelGoals(waves: LevelConfig['waves'], order: number, shift: nu
   return goalShares(order, shift).map(share => Math.round(par * share / 50) * 50) as Goals;
 }
 
-/** Hard wants a better evening for a win, and a little more for each star after it. */
-export function hardGoals([one, two, three]: Goals): Goals {
-  return [one + HARD_WIN * (three - one), two + .1 * (three - two), three * 1.01].map(goal => Math.ceil(goal / 50) * 50) as Goals;
+/** Hard wants a better evening for a win, and a little more for each star after it. The first
+ * location asks for more, since hearts drain slowest there. */
+export function hardGoals([one, two, three]: Goals, order: number): Goals {
+  return [one + HARD_WIN * (three - one), two + .1 * (three - two), three * (order ? 1.01 : 1.06)].map(goal => Math.ceil(goal / 50) * 50) as Goals;
 }
 
 // A faster grill helps little until Dizzy can keep up, and the other way round.

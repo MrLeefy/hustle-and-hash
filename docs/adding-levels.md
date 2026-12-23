@@ -48,4 +48,4 @@ Never change the id of a shift that players have finished. Their stars are store
 
 ## What the simulated players can't tell you
 
-They never get bored, misread the screen or enjoy a joke. They show that a shift can be won and how it compares with others, not that it is fun. `npm run balance` ends with a pass or fail for each line; with the default four runs a shift, treat a miss of two or three points as noise and rerun with `--seeds 10`.
+They never get bored, misread the screen or enjoy a joke. They show that a shift can be won and how it compares with others, not that it is fun. `npm run balance` ends with a pass or fail for each line; with the default four runs a shift, treat a miss of two or three points as noise and rerun with `--seeds 10`. The limits are for a whole location. With one or two shifts, look mainly at the wins, since some shifts are meant to be stingier with three stars.
