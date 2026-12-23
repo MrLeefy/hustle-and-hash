@@ -227,6 +227,9 @@ export function awardChainableAction(
   };
 }
 
+/** Every 6% of service gear adds 1% to tips. */
+const SERVICE_PER_TIP = 6;
+
 /**
  * Exact Heart Tip calculation including archetype multiplier, party size,
  * full-heart tip bonus (hearts >= maxHearts - 0.1), plush_booths upgrade, and hat tip perk.
@@ -242,7 +245,8 @@ export function computeHeartTip(
   const plushTipMult =
     getUpgradeTierEffect('plush_booths', upgrades.plush_booths).statDelta.tipMult ?? 1.0;
   const hatTipPct = outfit?.perks.tipBonusPct ?? hatBonus(equippedHat, pairedHat, 'tipBonusPct');
-  const hatTipMult = 1 + hatTipPct / 100;
+  // Good service earns a little more too.
+  const hatTipMult = 1 + (hatTipPct + (outfit?.perks.serviceSpeedPct ?? 0) / SERVICE_PER_TIP) / 100;
 
   const rawHeartTip =
     Math.max(0, party.hearts) * HEART_TIP_POINTS_PER_HEART * cfg.tipMultiplier * party.size;

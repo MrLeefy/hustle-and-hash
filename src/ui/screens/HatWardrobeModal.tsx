@@ -166,7 +166,7 @@ export function HatWardrobeModal({
               <p role={storeMessage ? 'status' : undefined} data-news={storeMessage ? true : undefined}>{storeMessage ? storeMessage :
                 isStyleSlot(slot) ? 'Just for looks. They go over your outfit, and you keep its bonuses.' :
                 slot === 'hat' ? 'Wear one hat. Pair another for half its bonus.' :
-                slot === 'uniform' ? 'Better service means Dizzy hands things over faster, and guests order and eat sooner.' :
+                slot === 'uniform' ? 'Better service means guests order and eat sooner, and tip a little more.' :
                 'Scroll to try things on. Story stars and coins buy higher ranks.'}</p>
               {looks.map(item => {
                 const owned = !!save.styles?.owned.includes(item.id);
