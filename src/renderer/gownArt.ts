@@ -1,4 +1,5 @@
 import type { StyleId } from '../types';
+import { glowDot } from './glow';
 
 type Context = CanvasRenderingContext2D;
 export type GownView = 'front' | 'side' | 'back';
@@ -208,6 +209,24 @@ export function record(ctx: Context, x: number, y: number, r: number, turn: numb
 
 export const hasFullSkirt = (id: StyleId | undefined) => !!id && !!skirts[id];
 
+/** The grandest gowns light the air around the hem. */
+const gownLight: Partial<Record<StyleId, readonly [floor: string, ...motes: string[]]>> = {
+  gown_gold: ['#ffc02e', '#ffd75e', '#fff3b0'], gown_galaxy: ['#8a4dff', '#8cf4ff', '#ff8be0'], gown_headliner: ['#22e8dc', '#5ff5ea', '#ff8f5c'],
+  gown_sweetheart: ['#ff6f98', '#ff9ab8', '#ffe3ea'], gown_moonlight: ['#a9c2ff', '#ffffff', '#cfdcff'], gown_peacock: ['#1fd6a8', '#5be3b4', '#ffd15c'],
+};
+
+/** Lights circle the skirt. Half are drawn before it and half after, so they pass behind her. */
+function orbit(ctx: Context, colors: readonly string[], time: number, middle: number, front: boolean) {
+  for (let i = 0; i < 7; i++) {
+    const turn = time * .8 + i * Math.PI * 2 / 7, near = Math.sin(turn);
+    if ((near >= 0) !== front) continue;
+    const x = middle + Math.cos(turn) * 27, y = HEM - 9 + near * 6 - 7 * (.5 + .5 * Math.sin(time * 1.3 + i * 2.4));
+    const strength = .5 + .5 * Math.sin(time * 3 + i * 1.9);
+    glowDot(ctx, x, y, 5.2 + near, colors[i % colors.length], .35 + .5 * strength);
+    spark(ctx, x, y, 1.4 + 1.7 * strength);
+  }
+}
+
 /** Drawn over the costume, before her arms. The feet are at 0. */
 export function drawSkirt(ctx: Context, id: StyleId | undefined, time: number, phase: number, moving: boolean, view: GownView) {
   const look = id && skirts[id];
@@ -235,6 +254,15 @@ export function drawSkirt(ctx: Context, id: StyleId | undefined, time: number, p
       for (let i = 8; i >= 0; i--) ctx.lineTo(...at(1, i / 8));
       ctx.closePath();
     };
+    const light = gownLight[id];
+    if (light) {
+      ctx.save();
+      ctx.translate(middle, HEM + 3);
+      ctx.scale(1, .5);
+      glowDot(ctx, 0, 0, 40, light[0], .36 + .08 * Math.sin(time * 1.9));
+      ctx.restore();
+      orbit(ctx, light.slice(1), time, middle, false);
+    }
     const cloth = ctx.createLinearGradient(0, WAIST, 0, HEM + 2);
     look.cloth.forEach((color, i) => cloth.addColorStop(i / 2, color));
     outline();
@@ -285,6 +313,7 @@ export function drawSkirt(ctx: Context, id: StyleId | undefined, time: number, p
         spark(ctx, ...at(u, v), Math.max(0, Math.sin(time * 2.4 + i * 1.8)) ** 3 * 4.6);
       }
     }
+    if (light) orbit(ctx, light.slice(1), time, middle, true);
   } finally { ctx.restore(); }
 }
 

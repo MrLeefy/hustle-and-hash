@@ -2684,12 +2684,12 @@ export function drawSeatedPartyMembers(
       try {
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
-        if (isBroad(guest, index) && guest.state !== 'READY_TO_ORDER') {
-          // Keep a wide sleeve inside the seat back, unless the guest is waving.
+        if (isBroad(guest, index)) {
+          // Keep a wide sleeve inside the seat back.
           const back = table.pos.x - dir * benchReach(table);
           ctx.beginPath();
-          ctx.rect(shoulderX - 90, seatY - 150, 180, 132);
-          ctx.rect(Math.min(back, back + dir * 180), seatY - 18, 180, 90);
+          ctx.rect(shoulderX - 90, seatY - 150, 180, 118);
+          ctx.rect(Math.min(back, back + dir * 180), seatY - 32, 180, 104);
           ctx.clip();
         }
         ctx.translate(shoulderX, seatY + 47 * FIGURE_SCALE);

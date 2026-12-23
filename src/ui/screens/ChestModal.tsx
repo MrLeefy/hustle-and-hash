@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   CHEST_COINS, CHEST_LOOKS, CHEST_WINS, chestLooks, chestOdds, chestStatus, localDay, ownsStyle, RARITIES, RARITY_NAMES, readPrize,
   type ChestPrize,
 } from '../../data';
-import type { SaveData, StyleId } from '../../types';
+import { OPENING_SEC, TIER_LIGHT, type ChestTier } from '../../renderer/chestArt';
+import type { SaveData, SoundEffectId, StyleId } from '../../types';
+import { ChestShow, type ChestPhase } from '../components/ChestShow';
 import { Coin } from '../components/Coin';
 import { WardrobePreview } from '../components/WardrobePreview';
 import { dialogFocus } from '../helpers/dialogFocus';
@@ -12,38 +14,16 @@ import '../styles/wardrobe.css';
 import '../styles/store.css';
 import '../styles/chest.css';
 
-const OPENING_MS = 1300;
-
-function ChestArt() {
-  return (
-    <svg className="chest-art" viewBox="0 0 220 190" aria-hidden="true" stroke="#37142b" strokeWidth="6" strokeLinejoin="round">
-      <ellipse cx="110" cy="172" rx="92" ry="12" fill="#37142b55" stroke="none" />
-      <path className="chest-glow" d="M32 92 4 14 78 52 110 0l32 52 74-38-28 78z" fill="#fff3a8" stroke="none" />
-      <path d="M24 88h172v66q0 14-14 14H38q-14 0-14-14z" fill="#13918f" />
-      <path d="M27 128h166v26q0 11-11 11H38q-11 0-11-11z" fill="#0b6c74" stroke="none" />
-      <path d="M52 91v74M168 91v74" stroke="#ffbe51" strokeWidth="13" />
-      <path d="M24 88h172v66q0 14-14 14H38q-14 0-14-14z" fill="none" />
-      <g className="chest-lid">
-        <path d="M18 92V72q0-46 50-46h84q50 0 50 46v20z" fill="#e8475c" />
-        <path d="M32 66q4-28 36-28h40" fill="none" stroke="#ff9ba4" strokeWidth="7" strokeLinecap="round" />
-        <path d="M52 89V30M168 89V30" stroke="#ffbe51" strokeWidth="13" />
-        <path d="M18 92V72q0-46 50-46h84q50 0 50 46v20z" fill="none" />
-        <path d="m110 74 8 16 18 2-13 13 3 18-16-9-16 9 3-18-13-13 18-2z" fill="#ffd75e" strokeWidth="5" />
-      </g>
-    </svg>
-  );
-}
-
-export function ChestModal({ save, videoReady, videoNote, onOpen, onWatch, onReveal, onWear, onClose }: {
+export function ChestModal({ save, videoReady, videoNote, onOpen, onWatch, onSound, onWear, onClose }: {
   save: SaveData; videoReady: boolean; videoNote?: string | null;
   /** Picks the prize and stores it. The opening only shows what is already safe. */
   onOpen: () => ChestPrize | undefined;
   onWatch: (day: string) => void;
-  onReveal: () => void;
+  onSound: (cue: SoundEffectId, step?: number) => void;
   onWear: (id: StyleId) => void; onClose: () => void;
 }) {
   const [prize, setPrize] = useState<ChestPrize>();
-  const [phase, setPhase] = useState<'closed' | 'opening' | 'open'>('closed');
+  const [phase, setPhase] = useState<ChestPhase>('closed');
   const [inside, setInside] = useState(false);
   const busy = useRef(false);
   const action = useRef<HTMLButtonElement>(null);
@@ -52,6 +32,7 @@ export function ChestModal({ save, videoReady, videoNote, onOpen, onWatch, onRev
   const today = localDay();
   const last = readPrize(status.last);
   const look = prize?.look;
+  const tier: ChestTier = look?.rarity ?? 'coins';
   const { equippedHat, outfit } = useMemo(() => fitting(save, look?.id ?? null), [save, look]);
   const worn = !!look && save.styles?.worn[look.slot] === look.id;
 
@@ -68,12 +49,18 @@ export function ChestModal({ save, videoReady, videoNote, onOpen, onWatch, onRev
     // The button that was pressed has gone. Keep the keyboard on the next one.
     action.current?.focus({ preventScroll: true });
     if (phase === 'opening') {
-      const timer = window.setTimeout(() => setPhase('open'), OPENING_MS);
-      return () => window.clearTimeout(timer);
+      const ms = OPENING_SEC[tier] * 1000;
+      const timers = [
+        // A knock for each hop, then a fanfare as the lid flies back.
+        ...[.3, .5, .66].map((at, i) => window.setTimeout(() => onSound('dish_serve_clink', i + 1), at * (ms - 500) + 180)),
+        window.setTimeout(() => onSound(look ? 'combo_fanfare' : 'cash_register', 1 + RARITIES.findIndex(r => r === tier)), ms - 800),
+        window.setTimeout(() => setPhase('open'), ms),
+      ];
+      return () => timers.forEach(timer => window.clearTimeout(timer));
     }
     if (phase === 'open') {
       busy.current = false;
-      onReveal();
+      onSound('star_unlock', tier === 'legendary' ? 3 : tier === 'epic' || tier === 'rare' ? 2 : 1);
     }
   // Runs once for each step of the opening.
   }, [phase]);
@@ -94,19 +81,22 @@ export function ChestModal({ save, videoReady, videoNote, onOpen, onWatch, onRev
   return (
     <div className="modal-backdrop modal-backdrop-top" onClick={phase === 'opening' ? () => setPhase('open') : onClose}>
       <section className="modal-panel dressing-room chest-room" ref={dialogFocus} role="dialog" aria-modal="true"
-        aria-labelledby="chest-heading" data-testid="modal-chest" data-phase={phase} onClick={e => e.stopPropagation()}>
+        aria-labelledby="chest-heading" data-testid="modal-chest" data-phase={phase} data-prize={tier}
+        style={{ '--tier': TIER_LIGHT[tier][0], '--tier-pale': TIER_LIGHT[tier][1] } as CSSProperties} onClick={e => e.stopPropagation()}>
         <header className="dress-header">
           <h2 id="chest-heading">Dress-Up Chest</h2>
           <span className="bank-pill" data-testid="chest-coins"><Coin /> {(save.coins - (phase === 'opening' && prize?.coins || 0)).toLocaleString()}</span>
           <button type="button" className="btn-enamel btn-cherry" aria-label="Close chest" data-testid="btn-close-chest" onClick={onClose}>×</button>
         </header>
-        <div className="dress-stage">
+        <div className="dress-stage" onClick={phase === 'opening' ? () => setPhase('open') : undefined}>
+          <ChestShow phase={phase} tier={tier} ready={status.ready > 0} />
           <div className="dress-mirror">
             <div className="dress-platform">
-              {phase === 'open' && prize
-                ? look ? <WardrobePreview hat={equippedHat} outfit={outfit} facing="down" />
-                  : <div className="chest-coins" aria-hidden="true">{Array.from({ length: 7 }, (_, i) => <Coin key={i} />)}</div>
-                : <ChestArt />}
+              {phase === 'open' && prize && <>
+                <i className="chest-rays" aria-hidden="true" />
+                {look ? <WardrobePreview hat={equippedHat} outfit={outfit} facing="down" />
+                  : <div className="chest-coins" aria-hidden="true">{Array.from({ length: 7 }, (_, i) => <Coin key={i} />)}</div>}
+              </>}
             </div>
           </div>
 

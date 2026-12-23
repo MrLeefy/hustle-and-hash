@@ -625,6 +625,13 @@ function arm(ctx: Context, pose: Pose, suit: Costume, side: number, behind = fal
     palm = side < 0 ? pose.mop.upper : pose.mop.lower;
   } else if (writing) {
     palm = [12 + Math.sin(time * 19) * 8, -50];
+  } else if (wave && seated) {
+    // The bench back is right behind them, so a guest signals on the table side.
+    // A big guest reaches further forward to clear their own shoulder.
+    const broad = pose.cell === 10;
+    elbow = [x + (broad ? 16 : 10), cuff[1] + (broad ? 5 : 7)];
+    const turn = (broad ? .85 : .3) + Math.sin(time * 9) * .2;
+    palm = [elbow[0] + Math.sin(turn) * 10.5, elbow[1] - Math.cos(turn) * 10.5];
   } else if (wave || raised) {
     elbow = [x + side * 9.5, cuff[1] + 1];
     const turn = .39 + Math.sin(time * 9) * .28;
@@ -647,9 +654,10 @@ function arm(ctx: Context, pose: Pose, suit: Costume, side: number, behind = fal
       palm = [9 + 14 * extend + 3.5 * bend, -39 + (height + 39) * extend - 6 * bend - 10 * lift];
     }
   } else if (seated) {
-    elbow = behind ? [9, -41] : [x + side * 6, cuff[1] + 10];
+    // The near hand rests in the lap, clear of the bench back.
+    elbow = behind ? [9, -41] : reads ? [x + side * 6, cuff[1] + 10] : [x + 1, cuff[1] + 11];
     palm = reads ? [side < 0 ? -12 : 15, -42 + Math.sin(time * 4)]
-      : behind ? [5, -44 + sway] : [side * 12, -34 + sway * 2];
+      : behind ? [5, -44 + sway] : [3, -35 + sway * .8];
   } else if (moving && pose.side) {
     // Side stride: the forward hand rises toward the chest while the
     // trailing elbow bends behind the waist, counter to the nearer foot.
@@ -851,7 +859,7 @@ function body(ctx: Context, pose: Pose, head: (behind: boolean) => void) {
     drawTorso(ctx, suit, !!seated && skirt);
     drawSkirt(ctx, style?.gown, time, phase, moving, pose.back ? 'back' : pose.side ? 'side' : 'front');
     if (cape && pose.back) drawCape(ctx, cape, time, phase, moving, false);
-    if (style?.wings && pose.back) drawWings(ctx, style.wings, time, moving, false);
+    if (style?.wings && pose.back) drawWings(ctx, style.wings, time, moving, false, .5);
     if (pose.back) {
       ctx.save();
       try {
@@ -861,10 +869,13 @@ function body(ctx: Context, pose: Pose, head: (behind: boolean) => void) {
     } else drawNeck(ctx, pose.skin, cell, !!dizzy && !!pose.side);
     overApron?.();
     if (!farHidden) arm(ctx, pose, suit, 1);
-    arm(ctx, pose, suit, -1);
+    // A hand raised for service passes in front of the chin.
+    const signals = seated && pose.party?.state === 'READY_TO_ORDER';
+    if (!signals) arm(ctx, pose, suit, -1);
     // Chin and hair always overlap the neckline, including on the
     // highest point of a stride. Menus stay low enough to see the face.
     head(false);
+    if (signals) arm(ctx, pose, suit, -1);
     if (pose.meal && pose.nearGrip) dine(ctx, pose, pose.meal, pose.nearGrip, pose.supportGrip);
     if (pose.menuGrips) {
       const open = Math.min(1, (pose.party?.stateTimer ?? 1) / .24);

@@ -1016,7 +1016,7 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
             playUiSfx('door_chime', { volumeScale: 0.7 });
             return readPrize(chestStatus(saveRef.current).last);
           }}
-          onReveal={() => playUiSfx('star_unlock')}
+          onSound={(cue, step) => playUiSfx(cue, { comboStep: step })}
           onWear={id => {
             if (commitSave(wearStyle(saveRef.current, styleItem(id)!.slot, id, () => new Date().toISOString()))) playUiSfx('seat_pop');
           }}

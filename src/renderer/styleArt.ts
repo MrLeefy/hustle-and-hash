@@ -1,4 +1,5 @@
 import { createLayerCanvas, onLayerReset } from './canvasLayers';
+import { glowDot, halo, HALO_REACH } from './glow';
 import { onHatBand } from './hatBand';
 import { trailPiece } from './trailArt';
 import { paintNewWing } from './wingArt';
@@ -240,8 +241,60 @@ function wing(id: WingsId) {
   return image;
 }
 
-/** Same frame as a cape: the figure's feet are at 0 and it faces right in profile. */
-export function drawWings(ctx: Context, id: WingsId, time: number, moving: boolean, side: boolean) {
+/** The light each pair gives off. The plainer pairs have none, so a glow still means something. */
+const wingLight: Partial<Record<WingsId, readonly [color: string, strength: number]>> = {
+  wings_angel: ['#ffd76a', .6], wings_butterfly: ['#ff9a2e', .55], wings_dragon: ['#1fe08f', .55], wings_frost: ['#4fd2ff', .8],
+  wings_bat: ['#a044ff', .85], wings_fairy: ['#ff6fe6', .8], wings_phoenix: ['#ff5a14', .95], wings_headliner: ['#22e8dc', .9],
+};
+
+let sheet: HTMLCanvasElement | undefined;
+onLayerReset(() => { sheet = undefined; });
+/** Every few seconds a band of light slides across the wing, and only the wing. */
+function sheen(ctx: Context, image: HTMLCanvasElement, time: number, strength: number) {
+  const at = (time % 4.6) / .8;
+  if (at > 1) return;
+  if (!sheet) {
+    sheet = createLayerCanvas();
+    sheet.width = WING.width * 3;
+    sheet.height = WING.height * 3;
+  }
+  const target = sheet.getContext('2d');
+  if (!target) return;
+  const { width, height } = sheet;
+  target.globalCompositeOperation = 'source-over';
+  target.clearRect(0, 0, width, height);
+  const x = (at * 1.9 - .5) * width, band = target.createLinearGradient(x - 26, 0, x + 26, 26);
+  band.addColorStop(0, '#ffffff00');
+  band.addColorStop(.5, '#ffffff');
+  band.addColorStop(1, '#ffffff00');
+  target.fillStyle = band;
+  target.fillRect(0, 0, width, height);
+  target.globalCompositeOperation = 'destination-in';
+  target.drawImage(image, 0, 0, width, height);
+  const before = ctx.globalAlpha;
+  ctx.globalAlpha = before * strength * Math.sin(at * Math.PI);
+  ctx.drawImage(sheet, WING.x, WING.y, WING.width, WING.height);
+  ctx.globalAlpha = before;
+}
+
+/** Small lights that leave the wing and fade. Each runs its own loop, so nothing has to be remembered. */
+function motes(ctx: Context, time: number, side: number, { count, rate, colors, size, rise, from = 14, reach = 28, top = -34, tall = 34 }: {
+  count: number; rate: number; colors: readonly string[]; size: number;
+  /** How far one travels up. Less than 0 falls. */
+  rise: number; from?: number; reach?: number; top?: number; tall?: number;
+}) {
+  for (let k = 0; k < count; k++) {
+    const clock = time * rate + k / count + side * .37, p = clock - Math.floor(clock), turn = Math.floor(clock) * 7 + k + side * 31;
+    const x = from + scatter(turn) * reach + Math.sin(time * 2 + k * 2.1) * 2.4, y = top + scatter(turn + 200) * tall - rise * p;
+    const fade = Math.min(1, p * 5) * (1 - p), color = colors[(k + turn) % colors.length];
+    glowDot(ctx, x, y, size * 3, color, fade * .8);
+    glowDot(ctx, x, y, size * 1.1, '#ffffff', fade);
+  }
+}
+
+/** Same frame as a cape: the figure's feet are at 0 and it faces right in profile.
+ * From behind the light falls on her dress, so it is turned down. */
+export function drawWings(ctx: Context, id: WingsId, time: number, moving: boolean, side: boolean, glowing = 1) {
   const image = wing(id);
   if (!image) return;
   const quick = id === 'wings_bee' ? 21 : id === 'wings_fairy' ? 8 : id === 'wings_butterfly' ? 5 : 3.1;
@@ -258,8 +311,30 @@ export function drawWings(ctx: Context, id: WingsId, time: number, moving: boole
       ctx.scale(pose.flip * spread * pose.size, pose.size);
       ctx.rotate(pose.turn - beat * .07);
       if (side && !i) ctx.globalAlpha *= .82;
+      const light = wingLight[id];
+      const glow = light && halo(id, image, light[0]);
+      if (light && glow) {
+        const flicker = id === 'wings_phoenix' ? .1 * Math.sin(time * 11) + .06 * Math.sin(time * 17.3) : 0;
+        const pad = WING.width * HALO_REACH, before = ctx.globalAlpha;
+        ctx.globalAlpha = before * glowing * Math.max(0, Math.min(1, light[1] * (.82 + .18 * Math.sin(time * 2.1 + i * .4) + flicker)));
+        ctx.drawImage(glow, WING.x - pad, WING.y - pad, WING.width + pad * 2, WING.height + pad * 2);
+        ctx.globalAlpha = before;
+      }
       ctx.drawImage(image, WING.x, WING.y, WING.width, WING.height);
-      if (id === 'wings_fairy') {
+      if (light) sheen(ctx, image, time + i * .12, .62);
+      if (id === 'wings_angel') {
+        motes(ctx, time, i, { count: 4, rate: .28, colors: ['#ffe9a8', '#ffffff'], size: 1.7, rise: -26 });
+        twinkle(ctx, 34, -40, time * 2 + i * 2, 5);
+      } else if (id === 'wings_butterfly') {
+        motes(ctx, time, i, { count: 4, rate: .36, colors: ['#ffb13d', '#ff7a2a'], size: 1.6, rise: 14 });
+        twinkle(ctx, 40, -34, time * 2.4 + i, 5);
+        twinkle(ctx, 28, 18, time * 2.4 + i + 2.6, 4.2);
+      } else if (id === 'wings_dragon') {
+        motes(ctx, time, i, { count: 5, rate: .5, colors: ['#5dffb4', '#c8ff5a'], size: 1.5, rise: 22 });
+      } else if (id === 'wings_leaf') {
+        twinkle(ctx, 32, -30, time * 1.8 + i * 2, 4);
+      } else if (id === 'wings_fairy') {
+        motes(ctx, time, i, { count: 7, rate: .42, colors: ['#ff9be4', '#8ee9ff', '#fff08a'], size: 1.7, rise: -30 });
         twinkle(ctx, 37, -36, time * 3 + i, 4.4);
         twinkle(ctx, 25, 21, time * 3 + i + 2, 3.6);
       } else if (id === 'wings_frost') {
@@ -273,12 +348,14 @@ export function drawWings(ctx: Context, id: WingsId, time: number, moving: boole
           ctx.fill();
         }
       } else if (id === 'wings_bat') {
+        motes(ctx, time, i, { count: 5, rate: .34, colors: ['#b56bff', '#ff7ae0'], size: 1.8, rise: 20 });
         twinkle(ctx, 40, -32, time * 2.2 + i, 5, '#ffd9ff');
         twinkle(ctx, 34, -4, time * 2.2 + i + 2.2, 4.4, '#ffd9ff');
       } else if (id === 'wings_headliner') {
         // A bright spot runs around each tube.
         for (const [k, [x, y]] of ([[31, -40], [44, -20], [33, 8], [14, -28]] as const).entries()) twinkle(ctx, x, y, time * 3.4 - k * 1.1 + i * 3.1, 6);
       } else if (id === 'wings_phoenix') {
+        motes(ctx, time, i, { count: 7, rate: .7, colors: ['#ff7a1e', '#ffc23d'], size: 1.9, rise: 30 });
         for (let k = 0; k < 4; k++) {
           const p = (time * .8 + k * .27 + i * .13) % 1;
           ctx.globalAlpha = (1 - p) * .9;
@@ -303,6 +380,7 @@ function twinkle(ctx: Context, x: number, y: number, phase: number, size: number
   }
   ctx.fillStyle = color;
   ctx.fill();
+  glowDot(ctx, x, y, r * 1.5, '#ffffff', .55);
 }
 
 export function drawHairStars(ctx: Context, id: HairId, stars: readonly Point[], size: number, time: number) {
@@ -382,17 +460,28 @@ function ribbon(ctx: Context, steps: readonly TrailStep[], time: number, from: n
   ctx.fill();
 }
 
+/** The rarer trails light the floor a little. */
+const trailLight: Partial<Record<TrailId, string>> = {
+  trail_stars: '#ffc02e', trail_lightning: '#5cc8ff', trail_comet: '#ff8a2a', trail_headliner: '#2ee6dc', trail_butterflies: '#c58bff',
+};
+
 export function drawTrail(ctx: Context, id: TrailId, steps: readonly TrailStep[], time: number) {
   if (steps.length < 2) return;
   ctx.save();
   try {
     ctx.lineJoin = 'round';
     if (id === 'trail_rainbow') {
-      ctx.globalAlpha *= .92;
+      for (const [from, color] of [[-20, '#ff6f9a'], [2, '#6fb4ff']] as const) {
+        ctx.globalAlpha = .2;
+        ribbon(ctx, steps, time, from, from + 18, 3, color);
+      }
+      ctx.globalAlpha = .92;
       ['#ff4f6d', '#ff9a3d', '#ffe14f', '#54dc8c', '#4db7ff', '#a66bff'].forEach((color, i) =>
         ribbon(ctx, steps, time, -12 + i * 4, -7.6 + i * 4, 3, color));
     } else if (id === 'trail_comet') {
-      ctx.globalAlpha *= .8;
+      ctx.globalAlpha = .22;
+      ribbon(ctx, steps, time, -21, 21, 5, '#ff7a2a');
+      ctx.globalAlpha = .8;
       ribbon(ctx, steps, time, -13, 13, 5, '#ff5a2b');
       ribbon(ctx, steps, time, -9, 9, 5, '#ffab2e');
       ctx.globalAlpha = 1;
@@ -406,7 +495,9 @@ export function drawTrail(ctx: Context, id: TrailId, steps: readonly TrailStep[]
         ribbon(ctx, steps, time, from + 1.7, from + 3.3, 4, '#fffdf0');
       }
     } else if (id === 'trail_lightning') {
-      ctx.globalAlpha *= .85;
+      ctx.globalAlpha = .22;
+      ribbon(ctx, steps, time, -15, 15, 4, '#5cc8ff');
+      ctx.globalAlpha = .85;
       ribbon(ctx, steps, time, -7, 7, 4, '#2f7dff');
       ribbon(ctx, steps, time, -3.4, 3.4, 4, '#b8f6ff');
       ctx.globalAlpha = 1;
@@ -424,6 +515,8 @@ export function drawTrail(ctx: Context, id: TrailId, steps: readonly TrailStep[]
         ctx.translate(step.x + (a - .5) * (comet || rainbow ? 26 : 20) + Math.sin(time * 4 + step.n) * 2,
           step.y + (b - .5) * 12 - 4 - rise);
         ctx.globalAlpha *= unit((1 - age) * 1.7);
+        const light = trailLight[id];
+        if (light && step.n % 2 === 0) glowDot(ctx, 0, 0, 15, light, .6);
         ctx.strokeStyle = INK;
         ctx.lineWidth = 1.1;
         const size = (.7 + b * .5) * (1 - age * .35);
