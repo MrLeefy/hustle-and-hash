@@ -9,6 +9,7 @@ import { MAX_FRAME_DT, WORLD_HEIGHT, WORLD_WIDTH } from '../../data';
 import {
   consumeEvents,
   dispatchAction,
+  goalOutOfReach,
   stepSimulation,
 } from '../../engine';
 import {
@@ -49,11 +50,12 @@ import {
   FIRST_SERVICE,
   firstServiceHint,
   extractTutorialToastsFromEvents,
-  getShiftStartTutorial,
+  getShiftStartTutorials,
   type TutorialToastItem,
 } from '../helpers/tutorials';
 import { isAndroidApp } from '../../native/platform';
 import { GameHUD } from './GameHUD';
+import { GoalLostCard } from './GoalLostCard';
 import { PauseModal } from './PauseModal';
 import { ShiftResultModal } from './ShiftResultModal';
 import { TutorialToast } from './TutorialToast';
@@ -135,9 +137,11 @@ export function GameCanvas({
 
   const stateRef = useRef(run.initial.state);
   const [hudState, setHudState] = useState<GameState>(() => stateRef.current!);
+  const [playingOn, setPlayingOn] = useState(false);
   const [activeToast, setActiveToast] = useState<TutorialToastItem | null>(null);
   const [guiding, setGuiding] = useState(() => levelId === 'hustle_hash_1' &&
     !save.settings.seenTutorials.includes(FIRST_SERVICE));
+  const guidingRef = useRef(guiding);
   const guide = guiding ? firstServiceHint(hudState) : null;
   const guideTarget = useRef<string | undefined>(undefined);
   guideTarget.current = guide?.highlightTargetId;
@@ -230,12 +234,14 @@ export function GameCanvas({
   );
 
   const finishGuide = useCallback(() => {
+    guidingRef.current = false;
     setGuiding(false);
     if (!seenTutorialsRef.current.has(FIRST_SERVICE)) {
       seenTutorialsRef.current.add(FIRST_SERVICE);
       callbacksRef.current.onSeenTutorials([FIRST_SERVICE]);
     }
-  }, []);
+    enqueueToasts(getShiftStartTutorials(levelId, seenTutorialsRef.current));
+  }, [enqueueToasts, levelId]);
   useEffect(() => {
     if (guiding && !guide) finishGuide();
   }, [guiding, guide, finishGuide]);
@@ -290,7 +296,7 @@ export function GameCanvas({
         rendererRef.current?.pushEvents(events);
         audio.handleGameEvents(events);
       }
-      const newToasts = extractTutorialToastsFromEvents(events, state, seenTutorialsRef.current);
+      const newToasts = extractTutorialToastsFromEvents(events, state, seenTutorialsRef.current, guidingRef.current);
       if (newToasts.length > 0) {
         enqueueToasts(newToasts);
       }
@@ -350,12 +356,9 @@ export function GameCanvas({
     if (current) {
       audio.setVenue?.(current.venueId);
       syncBgmPhase(current);
-      const introToast = getShiftStartTutorial(levelId, seenTutorialsRef.current);
-      if (introToast && levelId !== 'hustle_hash_1') {
-        enqueueToasts([introToast]);
-      }
+      if (!guidingRef.current) enqueueToasts(getShiftStartTutorials(levelId, seenTutorialsRef.current));
       if (current.hazards.powerOutageActive) {
-        const blackoutToasts = extractTutorialToastsFromEvents([], current, seenTutorialsRef.current);
+        const blackoutToasts = extractTutorialToastsFromEvents([], current, seenTutorialsRef.current, guidingRef.current);
         enqueueToasts(blackoutToasts);
       }
     }
@@ -855,6 +858,8 @@ export function GameCanvas({
   const isTerminal =
     (hudState.status === 'won' || hudState.status === 'lost') && hudState.result !== null;
 
+  const offerRestart = playable && !playingOn && goalOutOfReach(hudState);
+
   return (
     <section className="gameplay-screen" data-outage={hudState.hazards.powerOutageActive} data-zoomed={zoom > 1} data-testid="screen-gameplay">
       <canvas
@@ -912,7 +917,8 @@ export function GameCanvas({
         onToggleBgm={onToggleBgm}
       />
 
-      {!isTerminal && hudState.status !== 'paused' && (
+      {offerRestart && <GoalLostCard onRestart={onRestartShift} onKeepPlaying={() => setPlayingOn(true)} />}
+      {!isTerminal && hudState.status !== 'paused' && !offerRestart && (
         <TutorialToast toast={guide ?? activeToast} onDismiss={guide ? finishGuide : dismissCurrentToast} />
       )}
 

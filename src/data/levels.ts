@@ -161,7 +161,7 @@ const OPENING_SHIFTS: readonly LevelConfig[] = [
     isVipBossShift: false,
     tableCount: 4,
     shiftDurationSec: 74,
-    starThresholds: [1600, 3400, 5400],
+    starThresholds: [1600, 3400, 4900],
     objective: {
       type: 'serve_parties',
       target: 6,
@@ -191,10 +191,9 @@ const OPENING_SHIFTS: readonly LevelConfig[] = [
       line: 'Lord Blackout opened Grub-Mart next door — seat guests at booths, drop tickets on my wheel, and carry hot plates straight out to tables!',
       highlightArchetype: 'poppy',
     },
+    // Shown once the step-by-step guide is done.
     tutorialTips: [
-      'Drag waiting guests onto a booth (or tap a party, then tap a booth) to seat them.',
-      'Tap booths with raised hands to take orders, then tap Chef Bram’s Order Wheel.',
-      'Grab hot plates off the pass and carry them to the booth with the same number!',
+      'Hearts running low in line? Tap the jukebox to cheer everyone up.',
     ],
   },
   {
@@ -206,7 +205,7 @@ const OPENING_SHIFTS: readonly LevelConfig[] = [
     isVipBossShift: false,
     tableCount: 4,
     shiftDurationSec: 88,
-    starThresholds: [2400, 4800, 7400],
+    starThresholds: [2400, 4800, 6700],
     objective: {
       type: 'color_matches',
       target: 3,
@@ -240,7 +239,7 @@ const OPENING_SHIFTS: readonly LevelConfig[] = [
     },
     tutorialTips: [
       'Seating guests on matching booth colors awards a Color Bonus and restores +1 heart!',
-      'Double-tap a finished table to collect the check and clear dishes back-to-back.',
+      'No match free? Guests can wait in line. Watch their hearts and seat them when their color opens.',
     ],
   },
   {
@@ -252,7 +251,7 @@ const OPENING_SHIFTS: readonly LevelConfig[] = [
     isVipBossShift: false,
     tableCount: 4,
     shiftDurationSec: 96,
-    starThresholds: [2600, 5200, 8000],
+    starThresholds: [2600, 5200, 7200],
     objective: {
       type: 'serve_coffees',
       target: 4,
@@ -299,7 +298,7 @@ const OPENING_SHIFTS: readonly LevelConfig[] = [
     isVipBossShift: false,
     tableCount: 4,
     shiftDurationSec: 104,
-    starThresholds: [2900, 5800, 8800],
+    starThresholds: [2900, 5700, 7800],
     objective: {
       type: 'clean_spills',
       target: 2,
@@ -442,8 +441,8 @@ const OPENING_SHIFTS: readonly LevelConfig[] = [
     starThresholds: [3700, 7400, 11400],
     objective: {
       type: 'color_matches',
-      target: 5,
-      label: 'Score 5 Color-Match booth seatings',
+      target: 4,
+      label: 'Score 4 Color-Match booth seatings',
     },
     allowedColors: ['blue', 'green', 'purple'],
     featuredArchetypes: ['poppy', 'odo', 'marlowe', 'fizz', 'mopsy'],
@@ -593,8 +592,8 @@ const OPENING_SHIFTS: readonly LevelConfig[] = [
     starThresholds: [4600, 9200, 14000],
     objective: {
       type: 'satisfy_vip',
-      target: 2,
-      label: 'Satisfy VIP Lola Starling with 2+ hearts',
+      target: 1,
+      label: 'Satisfy VIP Lola Starling with 1+ heart',
       vipArchetype: 'vip_lola',
     },
     allowedColors: ['red', 'blue', 'green', 'yellow', 'purple'],
@@ -703,8 +702,8 @@ const OPENING_SHIFTS: readonly LevelConfig[] = [
     starThresholds: [4800, 9600, 14600],
     objective: {
       type: 'color_matches',
-      target: 6,
-      label: 'Score 6 Color-Match booth seatings',
+      target: 5,
+      label: 'Score 5 Color-Match booth seatings',
     },
     allowedColors: ['red', 'blue', 'green'],
     featuredArchetypes: ['poppy', 'gus', 'otto', 'nook', 'dahlia', 'marlowe'],
@@ -801,8 +800,8 @@ const OPENING_SHIFTS: readonly LevelConfig[] = [
     starThresholds: [5000, 10200, 15400],
     objective: {
       type: 'color_matches',
-      target: 6,
-      label: 'Score 6 Color-Match booth seatings in the dark',
+      target: 5,
+      label: 'Score 5 Color-Match booth seatings in the dark',
     },
     allowedColors: ['red', 'blue', 'yellow'],
     featuredArchetypes: [
@@ -862,8 +861,8 @@ const OPENING_SHIFTS: readonly LevelConfig[] = [
     starThresholds: [5800, 11600, 17400],
     objective: {
       type: 'satisfy_vip',
-      target: 2,
-      label: 'Satisfy VIP Baron Von Crumb with 2+ hearts',
+      target: 1,
+      label: 'Satisfy VIP Baron Von Crumb with 1+ heart',
       vipArchetype: 'vip_baron_crumb',
     },
     allowedColors: ['red', 'blue', 'green', 'yellow', 'purple'],
@@ -938,7 +937,7 @@ function openingShift(level: LevelConfig, venue: VenueConfig): LevelConfig {
   return {
     ...level, globalShiftIndex, waves, featuredArchetypes: [...new Set(waves.map(w => w.archetype))],
     shiftDurationSec: waves[waves.length - 1].delaySec + 13,
-    starThresholds: [count * 350, count * 550, count * 745],
+    starThresholds: [count * 350, count * 580, count * 830],
   };
 }
 
@@ -1241,6 +1240,8 @@ export const ENDLESS_LEVELS = Object.fromEntries(VENUE_LIST.map(({ id }) => {
 export const EXTREME_LEVELS: readonly LevelConfig[] = LEVELS.map(level => ({
   ...level,
   id: 'extreme_' + level.id,
+  // Hard asks a little more for two and three stars, and the same to win.
+  starThresholds: level.starThresholds.map((goal, i) => i ? Math.round(goal * 1.05 / 50) * 50 : goal) as [number, number, number],
   comicIntro: {
     speaker: 'waitress',
     headline: 'Watch every guest!',

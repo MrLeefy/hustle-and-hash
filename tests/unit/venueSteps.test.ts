@@ -25,8 +25,14 @@ describe('each location is a small step up', () => {
     }
   });
 
-  it('leaves the opening of Moonbase and Endless as they were', () => {
-    expect(lineLoss('moonbase_malt_10', 'moonbase_malt')).toBeCloseTo(lineLoss('hustle_hash_10', 'hustle_hash'));
+  it('lets guests wait longer while Lagoon and Moonbase are new', () => {
+    for (const id of ['lagoon_luau', 'moonbase_malt'] as VenueId[]) {
+      expect(lineLoss(id + '_10', id)).toBeLessThan(lineLoss('hustle_hash_10', 'hustle_hash'));
+      expect(lineLoss(id + '_11', id)).toBeGreaterThanOrEqual(lineLoss('hustle_hash_11', 'hustle_hash'));
+    }
+  });
+
+  it('leaves Endless without a step', () => {
     expect(lineLoss('endless_hollywood', 'hollywood')).toBeCloseTo(lineLoss('endless_hustle_hash', 'hustle_hash'));
   });
 

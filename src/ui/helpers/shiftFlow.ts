@@ -10,6 +10,7 @@ import {
   VENUE_UNLOCK_MIN_STARS,
   VENUES,
 } from '../../data';
+import { groupsLeft } from '../../engine';
 import type {
   BgmPhase,
   BoostId,
@@ -262,21 +263,11 @@ export function resolveNextCareerLevel(
 }
 
 /**
- * Formats seconds into M:SS (clamped >= 0).
- */
-export function formatMMSS(totalSeconds: number): string {
-  const safeSec = Math.max(0, Math.ceil(Number.isFinite(totalSeconds) ? totalSeconds : 0));
-  const mins = Math.floor(safeSec / 60);
-  const secs = safeSec % 60;
-  return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
-}
-
-/**
- * Formats the gameplay HUD clock for Career (remaining + LAST CALL) and Endless (wave + elapsed).
+ * Career shifts end when everyone has been served, so they count groups. Endless shows the wave and time.
  */
 export function formatClockDisplay(
-  state: Pick<GameState, 'mode' | 'status' | 'elapsedSec' | 'shiftDurationSec' | 'endlessWave'>,
-): { text: string; isLastCall: boolean } {
+  state: Pick<GameState, 'mode' | 'status' | 'elapsedSec' | 'endlessWave' | 'parties' | 'totalPlannedParties' | 'nextWaveIndex'>,
+): { text: string; short?: string; isLastCall: boolean } {
   if (state.mode === 'endless') {
     const elapsedFloor = Math.max(0, Math.floor(state.elapsedSec));
     const mins = Math.floor(elapsedFloor / 60);
@@ -287,17 +278,11 @@ export function formatClockDisplay(
     };
   }
 
-  if (state.status === 'last_call') {
-    return {
-      text: 'LAST CALL',
-      isLastCall: true,
-    };
-  }
-
-  const remaining = Math.max(0, state.shiftDurationSec - state.elapsedSec);
+  const left = groupsLeft(state);
   return {
-    text: formatMMSS(remaining),
-    isLastCall: false,
+    text: left + (left === 1 ? ' group left' : ' groups left'),
+    short: left + ' left',
+    isLastCall: state.status === 'last_call',
   };
 }
 

@@ -26,9 +26,12 @@ import {
   MAX_WALKOUTS,
   UPGRADE_LIST,
   VENUE_LAYOUTS,
+  arrivalPace,
   getEndlessById,
   getLevelById,
   guestVenueIndex,
+  openingCookSpeed,
+  starGoals,
 } from '../data';
 import { TIMER_EPS, allocateId, normalizeSeed } from './rng';
 import {
@@ -142,6 +145,7 @@ export function cloneGameState(state: GameState): GameState {
     nextEntitySeq: state.nextEntitySeq,
     elapsedSec: state.elapsedSec,
     shiftDurationSec: state.shiftDurationSec,
+    arrivalPace: state.arrivalPace,
     speedMultiplier: state.speedMultiplier,
     score: state.score,
     breakdown: { ...state.breakdown },
@@ -314,6 +318,7 @@ export function createInitialState(params: CreateInitialStateParams): GameState 
     upgrades.pass_heat_lamp = 0;
   }
   const decor = { ...params.decor };
+  const pace = careerLevel ? arrivalPace(careerLevel, upgrades) : 1;
 
   // Deduplicate & cap pre-shift boosts to MAX_PRE_SHIFT_BOOSTS (3)
   const uniqueBoosts: BoostId[] = [];
@@ -322,6 +327,9 @@ export function createInitialState(params: CreateInitialStateParams): GameState 
       uniqueBoosts.push(b);
     }
   }
+
+  const kitchen = createInitialKitchenState(venueId, upgrades, uniqueBoosts, params.equippedHat, params.pairedHat, outfit);
+  if (careerLevel) kitchen.cookSpeedMultiplier *= openingCookSpeed(careerLevel);
 
   const hazardTimers = getInitialHazardTimers({
     enableSpills: cfg.enableSpills,
@@ -340,11 +348,12 @@ export function createInitialState(params: CreateInitialStateParams): GameState 
     rngState: seed,
     nextEntitySeq: 1,
     elapsedSec: 0,
-    shiftDurationSec: careerLevel ? careerLevel.shiftDurationSec : 0,
+    shiftDurationSec: careerLevel ? careerLevel.shiftDurationSec / pace : 0,
+    arrivalPace: pace,
     speedMultiplier: 1,
     score: 0,
     breakdown: createEmptyScoreBreakdown(),
-    starThresholds: [cfg.starThresholds[0], cfg.starThresholds[1], cfg.starThresholds[2]],
+    starThresholds: careerLevel ? starGoals(careerLevel, upgrades) : [...cfg.starThresholds],
     starsEarned: 0,
     walkouts: 0,
     maxWalkouts: MAX_WALKOUTS,
@@ -366,7 +375,7 @@ export function createInitialState(params: CreateInitialStateParams): GameState 
     tables: createInitialTables(venueId, cfg.tableCount, cfg),
     parties: [],
     waitingQueueIds: [],
-    kitchen: createInitialKitchenState(venueId, upgrades, uniqueBoosts, params.equippedHat, params.pairedHat, outfit),
+    kitchen,
     stations: createInitialStationsState(venueId, upgrades, mode, cfg),
     hazards: createInitialHazards({
       venueId,

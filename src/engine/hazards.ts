@@ -32,6 +32,8 @@ import {
   PAPARAZZI_SPAWN_INTERVAL_SEC,
   PAPARAZZI_TAPS_TO_SHOO,
   ROCKET_SHIELD_DURATION_SEC,
+  OPENING_HAZARD_EXTRA_SEC,
+  OPENING_SHIFTS_EASED,
   ROCKET_WARNING_DURATION_SEC,
   SPILL_HITBOX_RADIUS,
   SPILL_STINK_DELAY_SEC,
@@ -411,6 +413,15 @@ function findRocketEligibleTables(state: GameState): {
   return { priority, fallback };
 }
 
+/** A location's first ten shifts teach its hazards, so they come slower and one at a time. */
+function isOpening(state: GameState): boolean {
+  return (getLevelById(state.levelId)?.shiftNumber ?? Infinity) <= OPENING_SHIFTS_EASED;
+}
+
+function openingExtraSec(state: GameState): number {
+  return isOpening(state) ? OPENING_HAZARD_EXTRA_SEC : 0;
+}
+
 export function spawnRocketWarning(
   state: GameState,
   tableId?: string,
@@ -438,12 +449,13 @@ export function spawnRocketWarning(
     y: Math.max(HUD_SAFE_TOP_Y + 32, table.pos.y - 36),
   };
 
+  const duration = ROCKET_WARNING_DURATION_SEC + openingExtraSec(state);
   const warning: RocketWarningHazard = {
     id: allocateId(state, 'rocket'),
     tableId: table.id,
     pos,
-    timeRemaining: ROCKET_WARNING_DURATION_SEC,
-    totalDuration: ROCKET_WARNING_DURATION_SEC,
+    timeRemaining: duration,
+    totalDuration: duration,
     shieldedBy: 'none',
   };
 
@@ -585,7 +597,7 @@ export function spawnPaparazziForVip(
     targetPartyId: vipParty.id,
     pos,
     tapsRemaining: PAPARAZZI_TAPS_TO_SHOO,
-    flashTimer: PAPARAZZI_APPROACH_DURATION_SEC,
+    flashTimer: PAPARAZZI_APPROACH_DURATION_SEC + openingExtraSec(state),
   };
 
   state.hazards.paparazzi.push(papa);
@@ -1163,7 +1175,7 @@ export function stepHazards(
         state.stations.helper.kind === 'divert_o' &&
         state.stations.helper.owned;
       const allowDoubleBlast =
-        cfg.shiftNumber >= 3 ||
+        cfg.shiftNumber > OPENING_SHIFTS_EASED ||
         (state.mode === 'endless' && state.endlessWave >= 2) ||
         divertOwned;
       if (allowDoubleBlast) {
@@ -1263,17 +1275,18 @@ export function stepHazards(
     ) {
       continue;
     }
+    const interval = PAPARAZZI_SPAWN_INTERVAL_SEC * (isOpening(state) ? 2 : 1);
     const prevBucket = Math.floor(
-      (Math.max(0, prevElapsedSec - party.spawnedAtSec) + TIMER_EPS) / PAPARAZZI_SPAWN_INTERVAL_SEC,
+      (Math.max(0, prevElapsedSec - party.spawnedAtSec) + TIMER_EPS) / interval,
     );
     const currBucket = Math.floor(
-      (Math.max(0, state.elapsedSec - party.spawnedAtSec) + TIMER_EPS) / PAPARAZZI_SPAWN_INTERVAL_SEC,
+      (Math.max(0, state.elapsedSec - party.spawnedAtSec) + TIMER_EPS) / interval,
     );
     if (currBucket > prevBucket) {
       const existingCount = state.hazards.paparazzi.filter(
         (p) => p.targetPartyId === party.id,
       ).length;
-      if (existingCount < MAX_PAPARAZZI_PER_VIP) {
+      if (existingCount < (isOpening(state) ? 1 : MAX_PAPARAZZI_PER_VIP)) {
         spawnPaparazziForVip(state, party);
       }
     }
@@ -1304,7 +1317,7 @@ export function stepHazards(
     papa.flashTimer -= dt;
     if (papa.flashTimer <= TIMER_EPS) {
       hooks.applyPartyHeartDelta(state, lola, -PAPARAZZI_HEART_PENALTY);
-      papa.flashTimer = PAPARAZZI_APPROACH_DURATION_SEC;
+      papa.flashTimer = PAPARAZZI_APPROACH_DURATION_SEC + openingExtraSec(state);
       if (state.status !== 'active' && state.status !== 'last_call') {
         return;
       }

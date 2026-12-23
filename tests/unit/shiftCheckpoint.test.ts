@@ -69,6 +69,12 @@ describe('Unfinished shifts', () => {
     expect(loadShift(store)?.state.elapsedSec).toBe(0);
   });
 
+  it.each([0, -1, 99, null])('drops invalid arrival pace %s so guests still come', arrivalPace => {
+    const store = testStore();
+    store.setItem(SHIFT_KEY, JSON.stringify({ state: { ...game(), arrivalPace } }));
+    expect(loadShift(store)!.state.arrivalPace).toBeUndefined();
+  });
+
   it.each([0, -1, 3, null])('repairs invalid speed %s before simulating a saved shift', speedMultiplier => {
     const store = testStore();
     const original = game();

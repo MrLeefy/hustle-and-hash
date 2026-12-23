@@ -25,27 +25,34 @@ const SPECIAL_ARCHETYPES: ReadonlySet<CustomerArchetypeId> = new Set<CustomerArc
   'vip_baron_crumb',
 ]);
 
-/**
- * Returns an initial authored shift tutorial toast if the shift defines `tutorialTips`
- * and its key has not been seen yet.
- */
-export function getShiftStartTutorial(
+/** Every written tip for this shift that the player hasn't seen, in order. */
+export function getShiftStartTutorials(
   levelId: string,
   seenKeys: ReadonlySet<string>,
-): TutorialToastItem | null {
-  const level = getLevelById(levelId);
-  if (!level || !level.tutorialTips || level.tutorialTips.length === 0) {
-    return null;
+): TutorialToastItem[] {
+  // The first key has no number, so tips already seen stay seen.
+  return (getLevelById(levelId)?.tutorialTips ?? [])
+    .map((body, i) => ({ key: `shift_intro_${levelId}` + (i ? '_' + (i + 1) : ''), title: 'Tip:', body }))
+    .filter(tip => !seenKeys.has(tip.key));
+}
+
+/** Points out a booth worth waiting for the first time a group's color is taken. */
+export function waitForColorTip(state: GameState): TutorialToastItem | null {
+  if (state.levelId === 'hustle_hash_1') return null;
+  for (const id of state.waitingQueueIds) {
+    const party = state.parties.find(p => p.id === id);
+    if (party?.state !== 'WAITING_IN_LINE' || party.hearts < 1.7) continue;
+    if (state.tables.some(t => evaluateSeatingPreview(state, id, t.id).colorBonus)) continue;
+    const booth = state.tables.find(t => t.occupiedByPartyId && t.capacity >= party.size &&
+      t.tableColors[0] === party.seatColors[0]);
+    if (booth) return {
+      key: 'mech_wait_color',
+      title: 'Worth the wait!',
+      body: `Booth #${booth.tableNumber} matches a group in line. Let them wait until it’s free for bonus points and a heart.`,
+      highlightTargetId: booth.id,
+    };
   }
-  const key = `shift_intro_${level.id}`;
-  if (seenKeys.has(key)) {
-    return null;
-  }
-  return {
-    key,
-    title: 'Tip:',
-    body: level.tutorialTips[0],
-  };
+  return null;
 }
 
 /**
@@ -56,6 +63,7 @@ export function extractTutorialToastsFromEvents(
   events: readonly GameEvent[],
   state: GameState,
   seenKeys: ReadonlySet<string>,
+  guiding = false,
 ): TutorialToastItem[] {
   const items: TutorialToastItem[] = [];
   const emittedThisBatch = new Set<string>();
@@ -72,6 +80,18 @@ export function extractTutorialToastsFromEvents(
       title: 'Blackout Shift!',
       body: 'Match the shapes (◆ ● ▲ ★ ■) on outfits and booths to keep your color chain!',
     });
+  }
+
+  if (!guiding) {
+    const check = state.parties.find(p => p.state === 'READY_FOR_CHECK' && p.assignedTableId);
+    if (check) pushIfNew({
+      key: 'mech_double_tap',
+      title: 'Save a trip!',
+      body: 'Double-tap $ to collect the check and clear the plates in one go.',
+      highlightTargetId: check.assignedTableId!,
+    });
+    const wait = seenKeys.has('mech_wait_color') ? null : waitForColorTip(state);
+    if (wait) pushIfNew(wait);
   }
 
   for (const ev of events) {

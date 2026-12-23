@@ -1,3 +1,4 @@
+import '../styles/goals.css';
 import { Coin } from '../components/Coin';
 import { dialogFocus } from '../helpers/dialogFocus';
 import { patienceLossMultiplier } from '../../engine/patience';
@@ -11,6 +12,7 @@ import {
   HATS,
   shiftOutfit,
   perkText,
+  starGoals,
   MAX_PRE_SHIFT_BOOSTS,
   VENUES,
   getEndlessById,
@@ -126,7 +128,9 @@ export function PreShiftModal({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onBack, suppressEscape]);
 
-  const starThresholds = careerLevel?.starThresholds ?? endlessCfg?.starThresholds ?? [1200, 2600, 4200];
+  const starThresholds = careerLevel ? starGoals(careerLevel, save.upgradesByVenue[venueId])
+    : endlessCfg?.starThresholds ?? [1200, 2600, 4200];
+  const goalsRaised = careerLevel && starThresholds[2] > careerLevel.starThresholds[2];
   const goalText = careerLevel
     ? careerLevel.objective.label
     : 'Survive escalating waves (5 walkout lives)';
@@ -214,6 +218,7 @@ export function PreShiftModal({
                 <span>★2: ${starThresholds[1].toLocaleString()}</span>
                 <span>★3: ${starThresholds[2].toLocaleString()}</span>
               </div>
+              {goalsRaised && <div className="goals-raised" data-testid="goals-raised">★2 and ★3 are higher with your upgrades.</div>}
               <div style={{ marginTop: 6, fontSize: 11, fontWeight: 800, color: '#137277' }}>
                 🎩 {equippedHat.name}{save.pairedHat && save.pairedHat !== 'none' && ' + ' + HATS[save.pairedHat].name}
                 <div data-testid="shift-outfit-perks">{perkText(outfit.perks)}</div>

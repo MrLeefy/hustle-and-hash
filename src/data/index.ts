@@ -6,6 +6,7 @@ export * from './recipes';
 export * from './layout';
 export * from './upgrades';
 export * from './levels';
+export * from './difficulty';
 export * from './wardrobe';
 export * from './styles';
 export * from './products';

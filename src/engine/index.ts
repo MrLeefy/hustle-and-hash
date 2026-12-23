@@ -138,3 +138,5 @@ export {
   recordWalkoutForObjective,
   finalizeShift,
 } from './scoring';
+
+export { goalOutOfReach, groupsLeft } from './goals';

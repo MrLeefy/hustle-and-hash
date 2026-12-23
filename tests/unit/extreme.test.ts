@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hatBonus, HAT_LIST, DEFAULT_VENUE_DECOR, DEFAULT_VENUE_UPGRADES, EXTREME_LEVELS, LEVELS, SCORE_PER_COIN } from '../../src/data';
+import { HARD_PATIENCE_LOSS, hatBonus, HAT_LIST, DEFAULT_VENUE_DECOR, DEFAULT_VENUE_UPGRADES, EXTREME_LEVELS, LEVELS, SCORE_PER_COIN } from '../../src/data';
 import { activateJukebox, applyPartyHeartDelta, cloneGameState, createInitialState, dispatchAction,
   computeLineDecayRate, computeSeatedDecayRate, seatParty,
   cleanSpill, spawnSpillNearTable, dropTicketsOnOrderWheel, interactWithTable, pickUpCookedDish, stepSimulation } from '../../src/engine';
@@ -78,7 +78,7 @@ describe('Story and Extreme service', () => {
     guest.archetype = 'dahlia';
     guest.hearts = .04;
     const normal = computeLineDecayRate(s, p, guest);
-    expect(1.5 / normal).toBeGreaterThan(40);
+    expect(1.5 / normal).toBeGreaterThan(30);
     for (const table of s.tables) table.occupiedByPartyId = 'full';
     expect(computeLineDecayRate(s, p, guest)).toBeCloseTo(normal / 2);
     const t = s.tables[0];
@@ -109,7 +109,7 @@ describe('Story and Extreme service', () => {
         nearTableId: p.assignedTableId, claimedByHelper: false });
     }
     const wet = stepSimulation(s, 1);
-    expect(dry.parties[0].hearts - wet.parties[0].hearts).toBeCloseTo(.02 * factor, 5);
+    expect(dry.parties[0].hearts - wet.parties[0].hearts).toBeCloseTo(.02 * HARD_PATIENCE_LOSS * factor, 5);
   });
 
   it('offers a quick plate early, then finishes the same ticket only once', () => {

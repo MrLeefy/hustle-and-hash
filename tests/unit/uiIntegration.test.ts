@@ -50,7 +50,7 @@ import {
 } from '../../src/ui/helpers/shiftFlow';
 import {
   extractTutorialToastsFromEvents,
-  getShiftStartTutorial,
+  getShiftStartTutorials,
 } from '../../src/ui/helpers/tutorials';
 
 function makeFreshState(levelId = 'hustle_hash_1', seed = 12345): GameState {
@@ -663,16 +663,13 @@ describe('M5 UI Integration — Strictly Read-Only Debug Handle, Formatting & Tu
     expect(computeBgmPhase('gameplay', { ...state, status: 'won' })).toBe('menu');
     expect(computeBgmPhase('gameplay', { ...state, status: 'lost' })).toBe('menu');
 
-    expect(formatClockDisplay({ ...state, elapsedSec: 15, shiftDurationSec: 120 })).toEqual({
-      text: '1:45',
-      isLastCall: false,
-    });
-    expect(formatClockDisplay({ ...state, status: 'last_call' })).toEqual({
-      text: 'LAST CALL',
-      isLastCall: true,
-    });
+    const inside = state.parties.length;
+    expect(formatClockDisplay({ ...state, totalPlannedParties: 7, nextWaveIndex: 2 }))
+      .toEqual({ text: 5 + inside + ' groups left', short: 5 + inside + ' left', isLastCall: false });
+    expect(formatClockDisplay({ ...state, status: 'last_call', parties: [], totalPlannedParties: 7, nextWaveIndex: 6 }))
+      .toEqual({ text: '1 group left', short: '1 left', isLastCall: true });
     expect(
-      formatClockDisplay({ ...state, mode: 'endless', endlessWave: 3, elapsedSec: 65, shiftDurationSec: 0 }),
+      formatClockDisplay({ ...state, mode: 'endless', endlessWave: 3, elapsedSec: 65 }),
     ).toEqual({
       text: 'W3 · 1:05',
       isLastCall: false,
@@ -708,10 +705,10 @@ describe('M5 UI Integration — Strictly Read-Only Debug Handle, Formatting & Tu
 
     // Tutorial toast extraction & deduplication
     const seen = new Set<string>();
-    const intro = getShiftStartTutorial('hustle_hash_1', seen);
-    expect(intro).not.toBeNull();
-    seen.add(intro!.key);
-    expect(getShiftStartTutorial('hustle_hash_1', seen)).toBeNull();
+    const intro = getShiftStartTutorials('hustle_hash_2', seen);
+    expect(intro.map(tip => tip.key)).toEqual(['shift_intro_hustle_hash_2', 'shift_intro_hustle_hash_2_2']);
+    seen.add(intro[0].key);
+    expect(getShiftStartTutorials('hustle_hash_2', seen)).toEqual([intro[1]]);
 
     const events: GameEvent[] = [
       { type: 'PARTY_ARRIVED', partyId: 'p1', archetype: 'fizz', pos: { x: 95, y: 260 } },

@@ -1,0 +1,33 @@
+.hud-next-star {
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  opacity: .72;
+}
+.goals-raised {
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #8a4a00;
+}
+.goal-lost-card { pointer-events: auto; }
+.goal-lost-card .tutorial-toast-text { flex: 1; }
+.goal-lost-card .btn-enamel { flex: 0 0 auto; min-height: 44px; }
+@media (max-height: 460px) and (orientation: landscape) {
+  .hud-next-star { font-size: 10px; }
+  .goal-lost-card .tutorial-toast-text { font-size: 13px; }
+}
+@media (orientation: landscape) and (max-width: 735px), (orientation: portrait) and (max-width: 365px) {
+  .game-hud .hud-star-module { display: grid; grid-template-columns: auto auto; justify-content: center; align-items: center; gap: 1px 3px; }
+  .game-hud .hud-star-track { grid-column: 1 / -1; justify-self: center; }
+  .game-hud .hud-next-star { font-size: 9px; line-height: 1; }
+  .hud-clock .hud-full { display: none; }
+  .hud-clock .hud-compact { display: inline; }
+}
+/* The star bar still marks each goal on the smallest screens. */
+@media (orientation: landscape) and (max-width: 600px) {
+  .game-hud .hud-next-star { display: none; }
+  .game-hud .hud-star-module { display: flex; }
+  .game-hud .hud-group { gap: 1px; }
+  .game-hud .hud-pill.hud-clock { font-size: 11px; padding-inline: 3px; }
+}
