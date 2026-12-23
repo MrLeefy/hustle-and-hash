@@ -126,7 +126,7 @@ public final class DinerVideosPlugin extends Plugin {
             }
             UserMessagingPlatform.loadAndShowConsentFormIfRequired(getActivity(), problem -> {
                 if (consent.canRequestAds()) whenLoaded(() -> show(call));
-                else done(call, false);
+                else done(call, false, false);
             });
         });
     }
@@ -134,25 +134,25 @@ public final class DinerVideosPlugin extends Plugin {
     private void show(PluginCall call) {
         RewardedAd ad = available() ? RewardedAdPreloader.pollAd(UNIT) : null;
         if (ad == null) {
-            done(call, false);
+            done(call, false, false);
             return;
         }
         AtomicBoolean earned = new AtomicBoolean();
         ad.setAdEventCallback(new RewardedAdEventCallback() {
             @Override public void onAdDismissedFullScreenContent() {
                 // The reward can be reported a moment after the video closes.
-                main.postDelayed(() -> done(call, earned.get()), 300);
+                main.postDelayed(() -> done(call, earned.get(), true), 300);
             }
             @Override public void onAdFailedToShowFullScreenContent(FullScreenContentError error) {
-                main.post(() -> done(call, false));
+                main.post(() -> done(call, false, false));
             }
         });
         ad.show(getActivity(), reward -> earned.set(true));
     }
 
-    private void done(PluginCall call, boolean earned) {
+    private void done(PluginCall call, boolean earned, boolean shown) {
         watching = false;
-        call.resolve(new JSObject().put("earned", earned));
+        call.resolve(new JSObject().put("earned", earned).put("shown", shown));
     }
 
     @PluginMethod public void showPrivacyOptions(PluginCall call) {

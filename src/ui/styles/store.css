@@ -53,7 +53,26 @@
   border: 2px solid #a4532a;
   background: radial-gradient(circle at 46% 42%, #fff9e0, #ffd361 79%);
 }
-.store-bundle-buy { display: grid; gap: 6px; min-width: 116px; }
+.store-buy { display: grid; gap: 6px; min-width: 116px; }
+.store-offers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 10px; margin-bottom: 12px; }
+.store-offer {
+  display: grid;
+  grid-template-columns: clamp(56px, 9vw, 92px) minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: 18px;
+  border: 2px solid #854535;
+  background: linear-gradient(#fffef6, #ffeccb);
+  box-shadow: 0 3px #bf8465;
+}
+.store-offer canvas {
+  width: 100%;
+  border-radius: 50%;
+  border: 2px solid #a4532a;
+  background: radial-gradient(circle at 46% 42%, #fff9e0, #ffd361 79%);
+}
+.store-offer .store-buy { min-width: 96px; }
 .store-packs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 12px 0; }
 .store-packs section {
   display: grid;
@@ -100,7 +119,8 @@
 .gift-panel .btn-enamel { min-height: 46px; padding: 6px 18px; }
 @media (max-height: 500px) {
   .store-shelf { padding: 8px; }
-  .store-bundle { padding: 7px 10px; gap: 10px; }
+  .store-bundle, .store-offer { padding: 7px 10px; gap: 8px; }
+  .store-offers { margin-bottom: 8px; gap: 8px; }
   .store-packs { margin: 8px 0; }
   .store-packs section { padding: 5px 8px 7px; gap: 0; }
   .store-coins { font-size: 16px; min-height: 19px; }
@@ -127,5 +147,7 @@
   color: #37142b;
   font: 900 16px/1.2 var(--font-display);
 }
+
+.video-note { margin: 4px 0; font-size: 13px; font-weight: 750; line-height: 1.25; color: #62312a; text-align: center; }
 
 .title-icon .badge-dot { position: absolute; top: -2px; right: -2px; margin: 0; }

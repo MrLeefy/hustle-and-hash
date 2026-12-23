@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { DAILY_GIFTS, dailyGift, localDay } from '../../data';
+import { DAILY_GIFTS, dailyGift, localDay, videoCoins } from '../../data';
 import type { SaveData } from '../../types';
 import { Coin } from '../components/Coin';
 import { dialogFocus } from '../helpers/dialogFocus';
 import '../styles/store.css';
 
-export function DailyGiftModal({ save, videoReady, onCollect, onDouble, onClose }: {
-  save: SaveData; videoReady: boolean;
+export function DailyGiftModal({ save, videoReady, videoNote, onCollect, onDouble, onClose }: {
+  save: SaveData; videoReady: boolean; videoNote?: string | null;
   onCollect: () => void; onDouble: (coins: number) => Promise<boolean>; onClose: () => void;
 }) {
   const { ready, step, coins } = dailyGift(save, localDay());
@@ -36,15 +36,16 @@ export function DailyGiftModal({ save, videoReady, onCollect, onDouble, onClose 
             </li>
           ))}
         </ol>
+        {doubling === 'offer' && videoNote && <p className="video-note" role="status">{videoNote}</p>}
         <footer>
           {ready
             ? <button type="button" className="btn-enamel btn-green" data-testid="btn-collect-gift"
                 onClick={() => { onCollect(); setDoubling('offer'); }}>Collect {coins} <Coin /></button>
             : doubling === 'offer' && videoReady
               ? <button type="button" className="btn-enamel btn-gold" data-testid="btn-double-gift"
-                  onClick={async () => { setDoubling('watching'); setDoubling(await onDouble(coins) ? 'done' : 'offer'); }}>
-                  ▶ Watch a video for {coins} more</button>
-              : doubling === 'done' && <strong role="status">Doubled! +{coins} coins</strong>}
+                  onClick={async () => { setDoubling('watching'); setDoubling(await onDouble(videoCoins(coins)) ? 'done' : 'offer'); }}>
+                  ▶ Watch a video for +{videoCoins(coins)} coins</button>
+              : doubling === 'done' && <strong role="status">Thanks for watching! +{videoCoins(coins)} coins</strong>}
           <button type="button" className="btn-enamel btn-chrome" data-testid="btn-close-gift" onClick={onClose}>
             {ready ? 'Later' : 'Done'}</button>
         </footer>

@@ -857,10 +857,12 @@ export function seatParty(state: GameState, partyId: string, tableId: string): b
 // Dizzy Interactions With Customers & Tables
 // ============================================================================
 
-// Service uniforms affect hands-on work only. Chat, spill, and bin timers stay independent.
-function serviceTime(state: GameState) {
-  return .25 / (1 + (state.waitress.outfit?.perks.serviceSpeedPct ?? 0) / 100);
+// Service uniforms speed up hands-on work, and guests looked after quickly
+// choose and finish sooner. Chat, spill, and bin timers stay independent.
+function briskly(state: GameState, seconds: number) {
+  return seconds / (1 + (state.waitress.outfit?.perks.serviceSpeedPct ?? 0) / 100);
 }
+const serviceTime = (state: GameState) => briskly(state, .25);
 
 function applyGusChatDelayIfNeeded(state: GameState, party: CustomerParty): void {
   const arch = CUSTOMER_ARCHETYPES[party.archetype];
@@ -1030,7 +1032,7 @@ export function deliverDishToTable(
   party.orderedDishId = party.orderedDishId ?? dishId;
   party.state = 'EATING';
   party.stateTimer = 0;
-  party.stateDuration = arch.eatDurationSec;
+  party.stateDuration = briskly(state, arch.eatDurationSec);
   party.eatProgress = 0;
   party.sootheSparkleTimer = SOOTHE_SPARKLE_DURATION_SEC;
 
@@ -1224,7 +1226,7 @@ export function interactWithTable(
     if (!party.members) party.coursesRemaining = Math.max(0, party.coursesRemaining - 1);
     party.state = 'EATING';
     party.stateTimer = 0;
-    party.stateDuration = arch.eatDurationSec;
+    party.stateDuration = briskly(state, arch.eatDurationSec);
     party.eatProgress = 0;
     party.sootheSparkleTimer = SOOTHE_SPARKLE_DURATION_SEC;
 
@@ -1481,7 +1483,7 @@ export function stepCustomers(
             party.readProgress = 1;
           } else {
             party.state = 'READING_MENU';
-            party.stateDuration = arch.readDurationSec * (party.choseEarly ? EARLY_MENU_READ_SHARE : 1);
+            party.stateDuration = briskly(state, arch.readDurationSec * (party.choseEarly ? EARLY_MENU_READ_SHARE : 1));
             party.choseEarly = undefined;
             party.readProgress = 0;
           }

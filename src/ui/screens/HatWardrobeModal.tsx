@@ -2,7 +2,7 @@ import { Coin } from '../components/Coin';
 import { dialogFocus } from '../helpers/dialogFocus';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  LEVELS, ALL_CLOTHING, HAT_LIST, gearItem, gearRank, gearRarity, itemPerks, MAX_RANK, nextRank, perkText, prizeVenue, RARITY_NAMES,
+  LEVELS, ALL_CLOTHING, HAT_LIST, gearItem, gearRank, gearRarity, itemPerks, MAX_RANK, nextRank, onlyInMonth, onSaleNow, perkText, prizeVenue, RARITY_NAMES,
   shiftOutfit, styleItem, STYLES, VENUES, type Rarity,
 } from '../../data';
 import type { FacingDir, GearId, HatId, OutfitSlots, SaveData, StyleId, StyleSlot } from '../../types';
@@ -164,13 +164,16 @@ export function HatWardrobeModal({
             </nav>
             <div className="dress-list" key={slot} onScroll={e => browse(e.currentTarget)}>
               <p role={storeMessage ? 'status' : undefined} data-news={storeMessage ? true : undefined}>{storeMessage ? storeMessage :
-                isStyleSlot(slot) ? 'Just for looks. They go over your outfit, and its bonuses still count.' :
-                slot === 'hat' ? 'Wear one hat. Pair another for half its perks.' :
-                'Scroll to try things on. Story stars unlock ranks. Pay with coins.'}</p>
+                isStyleSlot(slot) ? 'Just for looks. They go over your outfit, and you keep its bonuses.' :
+                slot === 'hat' ? 'Wear one hat. Pair another for half its bonus.' :
+                slot === 'uniform' ? 'Better service means guests order and eat sooner, and tip a little more.' :
+                'Scroll to try things on. Story stars and coins buy higher ranks.'}</p>
               {looks.map(item => {
                 const owned = !!save.styles?.owned.includes(item.id);
                 const worn = save.styles?.worn[item.slot] === item.id;
-                const price = prices?.[item.id];
+                const inSeason = onSaleNow(item.id);
+                const month = onlyInMonth(item.id);
+                const price = inSeason ? prices?.[item.id] : undefined;
                 const afford = !!item.costCoins && save.coins >= item.costCoins;
                 return (
                   <article key={item.id} className="dress-card" data-equipped={worn} data-owned={owned}
@@ -185,7 +188,8 @@ export function HatWardrobeModal({
                       <h3>{item.name}</h3>
                       <span>{item.blurb}</span>
                       {(owned || !item.costCoins) && <div className="dress-rank">
-                        <b>{worn ? 'Wearing' : owned ? 'Owned' : onBuyProduct ? 'Yours to keep' : 'Sold in the Android app'}</b>
+                        <b>{worn ? 'Wearing' : owned ? 'Owned' : month ? inSeason ? `Sold in ${month}, every year` : `Back every ${month}`
+                          : onBuyProduct ? 'Yours to keep' : 'Sold in the Android app'}</b>
                       </div>}
                     </div>
                     <div className="dress-actions" onClick={e => e.stopPropagation()}>
@@ -199,7 +203,7 @@ export function HatWardrobeModal({
                           else if (item.costCoins) onChangeStyle(item.id, 'buy');
                           else onBuyProduct?.(item.id);
                         }}>
-                        {worn ? 'Remove' : owned ? 'Wear' : item.costCoins ? 'Buy · ' + item.costCoins : price ?? 'Android'}
+                        {worn ? 'Remove' : owned ? 'Wear' : item.costCoins ? 'Buy · ' + item.costCoins.toLocaleString() : !inSeason ? month : price ?? (onBuyProduct ? 'Not on sale' : 'Android')}
                       </button>
                     </div>
                   </article>

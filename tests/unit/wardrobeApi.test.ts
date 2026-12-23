@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { PUT } from '../../api/save';
 import { mergeSaveData } from '../../src/cloud/mergeSave';
-import { noteCoins } from '../../src/data';
+import { noteCoins, RECEIPT_COINS } from '../../src/data';
 import { createDefaultSaveData } from '../../src/storage/persistence';
 import type { SaveData } from '../../src/types';
 
@@ -62,4 +62,19 @@ it('the server adds up coins from two devices exactly like the game does', async
   expect(db.profile?.coins).toBe(750);
   expect(db.profile?.purse).toEqual(mergeSaveData(phone, tablet).purse);
   expect(mergeSaveData(phone, tablet).coins).toBe(750);
+});
+
+it('the server keeps a receipt for every amount the game can sell, and merges the starter pack once', async () => {
+  vi.stubEnv('CLERK_SECRET_KEY', 'test');
+  vi.stubEnv('DATABASE_URL', 'test');
+  const receipts = Object.fromEntries(RECEIPT_COINS.map((coins, i) => ['r' + i, coins]));
+  const phone: SaveData = { ...createDefaultSaveData(), coins: 5, receipts, styles: { owned: ['wings_angel'], worn: {} },
+    updatedAtIso: '2026-05-01T00:00:00.000Z' };
+  const tablet: SaveData = { ...createDefaultSaveData(), coins: 40, receipts: {}, updatedAtIso: '2026-05-02T00:00:00.000Z' };
+  await sync(phone);
+  await sync(tablet);
+  await sync(phone);
+  const merged = mergeSaveData(phone, tablet);
+  expect(db.profile).toMatchObject({ coins: merged.coins, receipts, styles: { owned: ['wings_angel'] } });
+  expect(merged.coins).toBe(40 + RECEIPT_COINS.reduce((sum, coins) => sum + coins, 0));
 });

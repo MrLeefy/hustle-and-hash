@@ -5,7 +5,7 @@ import {
   itemPerks, nextRank, shiftOutfit,
 } from '../../src/data';
 import {
-  awardChainableAction, awardColorMatch, cloneGameState, computeLineDecayRate, createInitialState,
+  awardChainableAction, awardColorMatch, cloneGameState, computeHeartTip, computeLineDecayRate, createInitialState,
   dispatchAction, interactWithTable, stepSimulation,
 } from '../../src/engine';
 import { SLIP_SECONDS, stepFooting } from '../../src/engine/guestWalk';
@@ -133,6 +133,23 @@ describe('Shift outfit', () => {
     expect(copy.waitress.outfit?.perks).not.toBe(s.waitress.outfit?.perks);
     const restored = loadShift({ getItem: () => JSON.stringify({ state: s }), setItem() {}, removeItem() {} });
     expect(restored?.state.waitress.outfit).toEqual(s.waitress.outfit);
+  });
+
+  it('service gear helps seated guests choose sooner and tip a little more', () => {
+    const reading = (wardrobe?: Wardrobe) => {
+      let s = stepSimulation(wardrobe ? shift(wardrobe) : shift(), 4);
+      const { id } = s.parties[0];
+      const table = s.tables.find(item => item.capacity >= s.parties[0].size)!;
+      s = dispatchAction(s, { type: 'SEAT_PARTY', partyId: id, tableId: table.id });
+      for (let i = 0; i < 200 && s.parties[0].state !== 'READING_MENU'; i++) s = stepSimulation(s, .05);
+      expect(s.parties[0]).toMatchObject({ id, state: 'READING_MENU' });
+      return s.parties[0].stateDuration;
+    };
+    expect(reading({ look: { uniform: 'bluebell' }, ranks: { bluebell: 5 } })).toBeCloseTo(reading() / 1.2);
+    const s = stepSimulation(shift({ look: { uniform: 'lemon' }, ranks: { lemon: 5 } }), 4);
+    const tip = (outfit?: typeof s.waitress.outfit) => computeHeartTip({ ...s.parties[0], hearts: 5, size: 4 }, s.upgrades, 'none', undefined, outfit);
+    expect(tip(s.waitress.outfit) / tip()).toBeCloseTo(1.06, 2);
+    expect(tip(s.waitress.outfit)).toBeGreaterThan(tip());
   });
 
   it('recovers faster in wet shoes and slips again only after leaving and re-entering', () => {

@@ -15,47 +15,76 @@ export interface StyleItem {
   rarity: Rarity;
   /** Coins earned by playing. Legendary looks are sold in the store instead. */
   costCoins?: number;
+  /** On sale during its own month each year, and never in the collection. */
+  monthOnly?: boolean;
 }
 
 // Looks never change how a shift plays. They go over the outfit a player has
 // earned, so its bonuses keep working and nobody can buy an advantage.
 const coins = { common: 150, uncommon: 400, rare: 900, epic: 2000 } as const;
-function look(rarity: keyof typeof coins, slot: StyleSlot, id: StyleId, name: string, blurb: string): StyleItem {
-  return { id, slot, name, blurb, rarity, costCoins: coins[rarity] };
+/** Showpieces cost more than their tier usually does. They are goals for weeks of play. */
+function look(rarity: keyof typeof coins, slot: StyleSlot, id: StyleId, name: string, blurb: string, costCoins: number = coins[rarity]): StyleItem {
+  return { id, slot, name, blurb, rarity, costCoins };
 }
 function legend(slot: StyleSlot, id: StyleId, name: string, blurb: string): StyleItem {
   return { id, slot, name, blurb, rarity: 'legendary' };
 }
+/** Sold only in its own month. See monthly.ts for the calendar. */
+const monthly = (...item: Parameters<typeof legend>): StyleItem => ({ ...legend(...item), monthOnly: true });
 
 export const STYLES: readonly StyleItem[] = [
   look('common', 'hair', 'hair_cocoa', 'Hot Cocoa', 'Warm brown twin buns'),
+  look('common', 'hair', 'hair_ginger', 'Ginger Snap', 'Spicy copper red'),
   look('uncommon', 'hair', 'hair_honey', 'Honey Drizzle', 'Golden blonde twin buns'),
   look('uncommon', 'hair', 'hair_cherry', 'Cherry Pop', 'Bright cherry red'),
+  look('uncommon', 'hair', 'hair_blueberry', 'Blueberry Pie', 'Deep berry blue'),
   look('rare', 'hair', 'hair_bubblegum', 'Bubblegum', 'Glossy candy pink'),
+  look('rare', 'hair', 'hair_peach', 'Peach Melba', 'Peach with raspberry tips', 4000),
+  look('rare', 'hair', 'hair_licorice', 'Licorice Twist', 'Jet black with red tips', 8000),
   look('epic', 'hair', 'hair_mermaid', 'Mermaid Mint', 'Sea green with a silver shine'),
-  legend('hair', 'hair_sunset', 'Sunset Sorbet', 'Pink melts into gold'),
-  legend('hair', 'hair_galaxy', 'Stardust', 'Midnight hair full of twinkling stars'),
+  look('epic', 'hair', 'hair_neapolitan', 'Neapolitan', 'Chocolate, strawberry and vanilla', 24000),
+  look('epic', 'hair', 'hair_aurora', 'Northern Lights', 'Green and violet ribbons of light', 42000),
+  legend('hair', 'hair_sunset', 'Sunset Sorbet', 'Sunset stripes that shimmer'),
+  legend('hair', 'hair_galaxy', 'Stardust', 'A nebula full of twinkling stars'),
 
   look('common', 'trail', 'trail_bubbles', 'Soda Bubbles', 'Fizz follows every step'),
+  look('common', 'trail', 'trail_sprinkles', 'Sprinkles', 'Every color in the jar'),
   look('uncommon', 'trail', 'trail_petals', 'Petal Parade', 'Scatters cherry blossom'),
+  look('uncommon', 'trail', 'trail_notes', 'Jukebox Hero', 'Leaves a tune behind her'),
   look('rare', 'trail', 'trail_hearts', 'Heart Throb', 'Leaves little hearts behind'),
+  look('rare', 'trail', 'trail_snow', 'Snow Flurry', 'Big lazy snowflakes', 5000),
   look('epic', 'trail', 'trail_stars', 'Star Struck', 'A shower of gold stars'),
-  legend('trail', 'trail_rainbow', 'Rainbow Ribbon', 'Skates on a ribbon of rainbow'),
+  look('epic', 'trail', 'trail_butterflies', 'Flutter By', 'Butterflies take off behind her', 26000),
+  look('epic', 'trail', 'trail_lightning', 'Live Wire', 'Crackles with every step', 40000),
+  monthly('trail', 'trail_fireworks', 'Grand Finale', 'Fireworks burst in her wake'),
+  legend('trail', 'trail_rainbow', 'Rainbow Rush', 'Skates on a stream of rainbow'),
   legend('trail', 'trail_comet', 'Comet Tail', 'Blazes across the floor'),
 
   look('rare', 'wings', 'wings_bee', 'Busy Bee', 'Tiny wings, quick feet'),
+  look('rare', 'wings', 'wings_leaf', 'Fresh Mint', 'A pair of garden leaves', 8000),
   look('epic', 'wings', 'wings_angel', 'Cloud Nine', 'Soft feathered wings'),
+  look('epic', 'wings', 'wings_butterfly', 'Monarch', 'Stained glass butterfly wings', 34000),
+  look('epic', 'wings', 'wings_dragon', 'Jade Dragon', 'Small dragon, big attitude', 50000),
+  monthly('wings', 'wings_frost', 'Snow Queen', 'Wings of carved ice'),
+  monthly('wings', 'wings_bat', 'Midnight Flight', 'Velvet bat wings with a violet glow'),
   legend('wings', 'wings_fairy', 'Pixie Glow', 'Shimmering fairy wings'),
   legend('wings', 'wings_phoenix', 'Phoenix', 'Wings of living flame'),
 
+  look('rare', 'gown', 'gown_strawberry', 'Strawberry Patch', 'Ripe red with golden seeds', 5000),
+  look('rare', 'gown', 'gown_candy', 'Candy Stripe', 'Sweet shop pink and white', 9000),
   look('epic', 'gown', 'gown_emerald', 'Emerald Sundae', 'Jewel green with gold trim'),
-  legend('gown', 'gown_galaxy', 'Galaxy Gown', 'A night sky from collar to hem'),
-  legend('gown', 'gown_gold', 'Golden Gala', 'Solid gold glamour'),
+  look('epic', 'gown', 'gown_peacock', 'Peacock', 'A fan of bright feathers', 36000),
+  look('epic', 'gown', 'gown_moonlight', 'Moonlight Pearl', 'Silver silk and rows of pearls', 50000),
+  monthly('gown', 'gown_sweetheart', 'Sweetheart Ball', 'Hearts, lace and a rose hem'),
+  legend('gown', 'gown_galaxy', 'Galaxy Gown', 'A spinning galaxy across the skirt'),
+  legend('gown', 'gown_gold', 'Golden Gala', 'Pleated gold with a ruby sash'),
 ];
 
 const byId = new Map<string, StyleItem>(STYLES.map(item => [item.id, item]));
 export const styleItem = (id: string) => byId.get(id);
 export const LEGENDARY_STYLES: readonly StyleItem[] = STYLES.filter(item => item.rarity === 'legendary');
+/** Sold all year, alone or together. */
+export const COLLECTION_STYLES: readonly StyleItem[] = LEGENDARY_STYLES.filter(item => !item.monthOnly);
 
 // Earned gear keeps its price. The tier says how hard it is to get.
 export function gearRarity(id: GearId): Rarity {

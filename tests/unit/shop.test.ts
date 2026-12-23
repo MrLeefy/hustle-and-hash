@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { mergeSaveData, areSavesEquivalent } from '../../src/cloud/mergeSave';
-import { buyStyle, grantStyles, LEGENDARY_STYLES, RARITIES, STYLES, wearStyle } from '../../src/data/styles';
-import { COIN_PACKS, deliverPurchases, keepPurchases, LEGENDARY_BUNDLE, PRODUCT_IDS, receiptKey } from '../../src/data/products';
+import { buyStyle, COLLECTION_STYLES, grantStyles, LEGENDARY_STYLES, RARITIES, STYLES, wearStyle } from '../../src/data/styles';
+import {
+  cleanReceipts, COIN_PACKS, collectionSaving, deliverPurchases, hasStarterPack, keepPurchases, LEGENDARY_BUNDLE, offersStarterPack,
+  PRODUCT_IDS, RECEIPT_COINS, receiptKey, STARTER_PACK,
+} from '../../src/data/products';
+import { MONTHLY_LOOKS, monthlyLook, onlyInMonth, onSaleNow } from '../../src/data/monthly';
+import { ENDLESS_FULL_COINS, ENDLESS_MAX_COINS, endlessCoins, VIDEO_MAX_COINS, videoCoins } from '../../src/data/payouts';
 import { collectDaily, DAILY_GIFTS, dailyGift, localDay } from '../../src/data/daily';
 import { shiftOutfit } from '../../src/data/wardrobe';
 import { createDefaultSaveData, sanitizeSaveData } from '../../src/storage/persistence';
@@ -16,7 +21,7 @@ describe('Looks and their tiers', () => {
     expect(new Set(STYLES.map(item => item.rarity))).toEqual(new Set(RARITIES));
     for (const item of STYLES) expect(!!item.costCoins).toBe(item.rarity !== 'legendary');
     expect(new Set(STYLES.map(item => item.id)).size).toBe(STYLES.length);
-    expect(PRODUCT_IDS).toHaveLength(LEGENDARY_STYLES.length + COIN_PACKS.length + 1);
+    expect(PRODUCT_IDS).toHaveLength(LEGENDARY_STYLES.length + COIN_PACKS.length + 2);
     // Play product IDs: lowercase letters, digits, underscores and full stops.
     for (const id of PRODUCT_IDS) expect(id).toMatch(/^[a-z0-9][a-z0-9_.]*$/);
   });
@@ -70,7 +75,8 @@ describe('Purchases', () => {
 
   it('gives the whole collection or one look, and ignores products it does not know', () => {
     const all = deliverPurchases(save(0), [{ id: LEGENDARY_BUNDLE, token: 'x' }], at(2));
-    expect(all.styles?.owned).toEqual(LEGENDARY_STYLES.map(item => item.id));
+    expect(all.styles?.owned).toEqual(COLLECTION_STYLES.map(item => item.id));
+    expect(COLLECTION_STYLES).toHaveLength(8);
     expect(deliverPurchases(save(0), [{ id: 'gown_gold', token: 'x' }], at(2)).styles?.owned).toEqual(['gown_gold']);
     const start = save(0);
     expect(deliverPurchases(start, [{ id: 'hair_cocoa', token: 'x' }, { id: 'unknown', token: 'y' }], at(2))).toBe(start);
@@ -104,10 +110,87 @@ describe('Purchases', () => {
     expect(deliverPurchases(fresh, [coins], at(5)).coins).toBe(fresh.coins);
   });
 
+  it('delivers the starter pack once, keeps it through a restart and a merge, and offers it only while it is new', () => {
+    const start = save(10);
+    const pack = { id: STARTER_PACK.id, token: 'starter' };
+    expect(offersStarterPack(start)).toBe(true);
+    const bought = deliverPurchases(start, [pack], at(2));
+    expect(bought.coins).toBe(10 + STARTER_PACK.coins);
+    expect(bought.styles?.owned).toEqual([STARTER_PACK.look]);
+    // Google lists a kept product forever, so every launch delivers it again.
+    expect(deliverPurchases(bought, [pack], at(3))).toBe(bought);
+    expect(offersStarterPack(bought)).toBe(false);
+    expect(offersStarterPack(grantStyles(start, [STARTER_PACK.look], at(2)))).toBe(false);
+    const spent = { ...bought, coins: 300, updatedAtIso: at(4)() };
+    const fresh = keepPurchases(createDefaultSaveData(), spent, at(5));
+    expect([fresh.coins, fresh.styles?.owned, hasStarterPack(fresh)]).toEqual([300, [STARTER_PACK.look], true]);
+    expect(deliverPurchases(fresh, [pack], at(6))).toBe(fresh);
+    const other = { ...save(50, 7), receipts: { [receiptKey('z')]: 1000 } };
+    for (const merged of [mergeSaveData(bought, other), mergeSaveData(other, bought)]) {
+      expect(merged.coins).toBe(50 + STARTER_PACK.coins);
+      expect(merged.styles?.owned).toEqual([STARTER_PACK.look]);
+      expect(deliverPurchases(merged, [pack], at(8))).toBe(merged);
+    }
+  });
+
+  it('accepts every amount ever sold, including the old large pack, and nothing else', () => {
+    for (const pack of [...COIN_PACKS, STARTER_PACK]) expect(RECEIPT_COINS).toContain(pack.coins);
+    expect(cleanReceipts({ ra: 8000, rb: 10000, rc: 1200, rd: 9999 })).toEqual({ ra: 8000, rb: 10000, rc: 1200 });
+    const old = { ...save(5), receipts: { ra: 8000 } };
+    expect(mergeSaveData(old, { ...save(7, 9), receipts: { rb: 1000 } }).coins).toBe(7 + 8000);
+  });
+
+  it('claims a saving only when the prices prove one for this player', () => {
+    const usd = (dollars: number) => ({ micros: dollars * 1e6, currency: 'USD' });
+    const amounts = { ...Object.fromEntries(COLLECTION_STYLES.map(item => [item.id, usd(3)])), [LEGENDARY_BUNDLE]: usd(15) };
+    expect(collectionSaving(save(0), amounts)).toBe(37);
+    const most = grantStyles(save(0), COLLECTION_STYLES.slice(0, 4).map(item => item.id), at(2));
+    expect(collectionSaving(most, amounts)).toBe(0);
+    expect(collectionSaving(save(0), { ...amounts, gown_gold: { micros: 3e6, currency: 'EUR' } })).toBe(0);
+    const { gown_gold: _, ...gap } = amounts as Record<string, ReturnType<typeof usd>>;
+    expect(collectionSaving(save(0), gap)).toBe(0);
+    expect(collectionSaving(save(0), {})).toBe(0);
+  });
+
   it('gives different tokens different short keys', () => {
     const keys = new Set(Array.from({ length: 20000 }, (_, i) => receiptKey('token.' + i)));
     expect(keys.size).toBe(20000);
     for (const key of keys) expect(key).toMatch(/^r[a-z0-9]{1,12}$/);
+  });
+});
+
+describe('Monthly looks', () => {
+  it('features one legendary look every month and repeats the same year', () => {
+    expect(MONTHLY_LOOKS).toHaveLength(12);
+    expect(new Set(MONTHLY_LOOKS).size).toBe(12);
+    for (let month = 0; month < 12; month++) {
+      const { item } = monthlyLook(new Date(2027, month, 15));
+      expect(item.rarity).toBe('legendary');
+      expect(monthlyLook(new Date(2031, month, 1)).item).toBe(item);
+      expect(PRODUCT_IDS).toContain(item.id);
+    }
+    const seasonal = LEGENDARY_STYLES.filter(item => item.monthOnly);
+    expect(seasonal.length).toBeGreaterThanOrEqual(3);
+    for (const { id } of seasonal) expect(MONTHLY_LOOKS).toContain(id);
+  });
+
+  it('sells a monthly look only in its month, and the others all year', () => {
+    expect(onlyInMonth('wings_frost')).toBe('December');
+    expect(onSaleNow('wings_frost', new Date(2026, 11, 31))).toBe(true);
+    expect(onSaleNow('wings_frost', new Date(2027, 0, 1))).toBe(false);
+    expect(onlyInMonth('gown_gold')).toBeUndefined();
+    expect(onSaleNow('gown_gold', new Date(2027, 0, 1))).toBe(true);
+    // A payment that clears after the month ends still arrives.
+    expect(deliverPurchases(save(0), [{ id: 'wings_frost', token: 'late' }], at(2)).styles?.owned).toEqual(['wings_frost']);
+  });
+});
+
+describe('Payouts', () => {
+  it('pays Endless in full, then half, then stops, and caps what a video adds', () => {
+    expect(endlessCoins(ENDLESS_FULL_COINS)).toBe(ENDLESS_FULL_COINS);
+    expect(endlessCoins(ENDLESS_FULL_COINS + 101)).toBe(ENDLESS_FULL_COINS + 50);
+    expect(endlessCoins(1e6)).toBe(ENDLESS_MAX_COINS);
+    expect([videoCoins(80), videoCoins(5000)]).toEqual([80, VIDEO_MAX_COINS]);
   });
 });
 

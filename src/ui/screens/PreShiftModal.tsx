@@ -38,6 +38,7 @@ export interface PreShiftModalProps {
   /** Earned by watching a video. Covers the priciest boost picked. */
   freeBoost?: boolean;
   onWatchForBoost?: () => void;
+  videoNote?: string | null;
   suppressEscape?: boolean;
   onChangeBoosts: (next: BoostId[], opts?: { silent?: boolean }) => void;
   onStartShift: () => void;
@@ -67,6 +68,7 @@ export function PreShiftModal({
   selectedBoosts,
   freeBoost = false,
   onWatchForBoost,
+  videoNote,
   suppressEscape = false,
   onChangeBoosts,
   onStartShift,
@@ -265,6 +267,7 @@ export function PreShiftModal({
               <button type="button" className="btn-enamel btn-gold btn-sm watch-boost" data-testid="btn-free-boost"
                 onClick={onWatchForBoost}>▶ Watch a video for one free boost</button>
             )}
+            {videoNote && !freeBoost && <p className="video-note" role="status">{videoNote}</p>}
             <div className="boost-grid">
               {BOOST_LIST.map((boost) => {
                 const isSelected = selectedBoosts.includes(boost.id);

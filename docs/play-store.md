@@ -29,26 +29,55 @@ In Play Console: **Monetize with Play > Products > One-time products**. IDs must
 |---|---|---|---|
 | `coins_1000` | Tip Jar: 1,000 coins | $0.99 | Used up |
 | `coins_3500` | Full Till: 3,500 coins | $2.99 | Used up |
-| `coins_8000` | Diner Safe: 8,000 coins | $5.99 | Used up |
+| `coins_10000` | Diner Safe: 10,000 coins | $5.99 | Used up |
+| `starter_pack` | Starter Pack: 1,200 coins and the Cloud Nine wings | $1.99 | Kept |
 | `hair_sunset` | Sunset Sorbet hair | $2.99 | Kept |
 | `hair_galaxy` | Stardust hair | $2.99 | Kept |
-| `trail_rainbow` | Rainbow Ribbon trail | $2.99 | Kept |
+| `trail_rainbow` | Rainbow Rush trail | $2.99 | Kept |
 | `trail_comet` | Comet Tail trail | $2.99 | Kept |
 | `wings_fairy` | Pixie Glow wings | $3.99 | Kept |
 | `wings_phoenix` | Phoenix wings | $3.99 | Kept |
 | `gown_galaxy` | Galaxy Gown | $3.99 | Kept |
 | `gown_gold` | Golden Gala gown | $3.99 | Kept |
-| `legendary_collection` | The whole legendary collection | $14.99 | Kept |
+| `gown_sweetheart` | Sweetheart Ball gown (February) | $3.99 | Kept |
+| `trail_fireworks` | Grand Finale trail (July) | $2.99 | Kept |
+| `wings_bat` | Midnight Flight wings (October) | $3.99 | Kept |
+| `wings_frost` | Snow Queen wings (December) | $3.99 | Kept |
+| `legendary_collection` | The 8-look legendary collection | $14.99 | Kept |
 
 Leave multi-quantity off. The game delivers one of each product per purchase.
+
+**Starter pack.** "Kept" is what makes it one per player, because Google will not sell a kept product to the same account twice. The game stops offering it once it is bought, or once the player owns the Cloud Nine wings. The wings cost 2,000 coins in the game, so nothing in the pack is out of reach for someone who never pays. Describe it in Play Console exactly as in the table.
+
+**The collection** is the eight legendary looks sold all year, and none of the monthly ones. The game works out "X% less than buying them one at a time" from your live prices and what the player already owns. It says nothing when there is no saving, so never write a saving into the product description.
+
+**Coin packs.** If a pack's amount ever changes, give it a new product ID and add the new amount to `RECEIPT_COINS` in both `src/data/products.ts` and `api/save.ts`. Never remove an old amount. Put the server live first, or cloud saves lose the receipt.
+
+### Monthly looks
+
+One look is featured each month, the same every year. Four are sold only in their own month: they come back every year, and stay with the player for good once bought. The store says both. The other months feature a look that is sold all year.
+
+| Month | Look | Month | Look |
+|---|---|---|---|
+| January | Stardust | July | **Grand Finale** |
+| February | **Sweetheart Ball** | August | Phoenix |
+| March | Pixie Glow | September | Comet Tail |
+| April | Rainbow Rush | October | **Midnight Flight** |
+| May | Golden Gala | November | Galaxy Gown |
+| June | Sunset Sorbet | December | **Snow Queen** |
+
+Bold looks are sold only that month. Keep all four products active all year in Play Console, or a slow payment or a restore could fail. The game decides when to show them, using the date on the player's phone.
+
+To add one: draw it, list it in `src/data/styles.ts` with `monthly()`, put its ID in its month in `src/data/monthly.ts`, and create the product. Don't move a look to another month once it has been sold with a promise to return.
 
 Google keeps about 15% in the US, UK and Europe with the [2026 fees](https://developer.android.com/blog/posts/expanded-billing-choice-and-lower-fees-on-google-play): 10% on your first $1 million a year, plus 5% for Play Billing.
 
 ## Rules the game follows
 
 - Everything on sale says what it is. Nothing is random, so Google's [loot box rules](https://support.google.com/googleplay/android-developer/answer/9858738?hl=en) don't apply. Keep it that way, or the odds must be shown.
-- Legendary looks change nothing about play.
-- Videos only start from a button that names the reward. There are at most 8 a day.
+- Looks change nothing about play. Legendary ones are sold for money. All the others are bought with coins, and the grandest cost up to 50,000 as goals for months of play.
+- There are no countdowns, crossed-out prices or "only today" messages.
+- Videos only start from a button that names the reward. There are at most 8 a day, and one adds at most 300 coins. The button shows the exact number.
 - Google's consent form appears the first time a player asks for a video, not at launch.
 - Ads use Google's teen privacy treatment, a PG rating limit and no location collection. Looser settings may earn more. Take advice on the law before changing them.
 - Starting over never removes something a player paid for.
@@ -128,9 +157,11 @@ Add your Google account as a [license tester](https://support.google.com/googlep
 
 - [ ] Buy coins. They arrive once. Close and reopen the game: still once.
 - [ ] Buy a legendary look. It goes straight on. Uninstall, reinstall, and it comes back.
+- [ ] Buy the starter pack. The coins and wings arrive once, and the offer is gone after a restart and after reinstalling.
+- [ ] Check that the collection's saving matches your prices.
 - [ ] Use the slow test card, approve it later, and check the item arrives.
 - [ ] Turn on airplane mode in the middle of a purchase, then reopen the game.
-- [ ] Watch a video to the end, then close one early. Only the first pays.
+- [ ] Watch a video to the end, then close one early. Only the first pays, and the second says why.
 - [ ] Sign in, delete the account, and check you can sign in again as a new player.
 - [ ] Play a full shift on the cheapest phone you can borrow. Check speed, heat, sound and text size.
 - [ ] Take a call in the middle of a shift, then carry on.
@@ -140,7 +171,7 @@ Add your Google account as a [license tester](https://support.google.com/googlep
 1. **Ask happy players for a rating** right after a three-star shift, with Google's own review prompt. Ratings strongly affect whether people install.
 2. **Record a 30-second gameplay video.** Google says games need one to appear in some parts of the store.
 3. **Watch the closed test closely.** See where testers stop playing and fix that before spending anything on advertising.
-4. **Add new looks every few weeks,** such as Halloween or winter sets. The item system makes them cheap to add.
+4. **Fill the other eight months** with looks of their own. See Monthly looks above.
 5. **Translate the listing first,** then the game. Spanish and Brazilian Portuguese are good starting points.
 6. **Check purchases on the server** with Google's developer API. Today the phone is trusted, so someone with a modified phone could fake a purchase. It affects their own single-player game only, but costs you sales.
 7. **Vibration and an Endless leaderboard.**

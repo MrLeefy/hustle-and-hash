@@ -118,7 +118,8 @@ public final class DinerStorePlugin extends Plugin implements PurchasesUpdatedLi
                 if (offer == null) continue;
                 products.put(details.getProductId(), details);
                 // Google formats this for the player's own country and currency.
-                list.put(new JSObject().put("id", details.getProductId()).put("price", offer.getFormattedPrice()));
+                list.put(new JSObject().put("id", details.getProductId()).put("price", offer.getFormattedPrice())
+                    .put("micros", offer.getPriceAmountMicros()).put("currency", offer.getPriceCurrencyCode()));
             }
             call.resolve(new JSObject().put("products", list));
         })));

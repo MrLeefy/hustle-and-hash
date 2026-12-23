@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { deliverPurchases, isConsumable, localDay, PRODUCT_IDS } from '../../data';
+import { deliverPurchases, hasStarterPack, isConsumable, localDay, PRODUCT_IDS, STARTER_PACK, styleItem, type Amount } from '../../data';
 import { hasStore, hasVideos, playStore, videos } from '../../native/store';
 import type { SaveData } from '../../types';
 
 /** Enough to be generous. A cap keeps the game about the diner, not the videos. */
 export const VIDEOS_A_DAY = 8;
+/** Google Play is asked for this many products at a time. */
+const PRODUCTS_AT_ONCE = 20;
 const VIDEO_KEY = 'diner_videos_v1';
 
 function videosToday(): number {
@@ -18,6 +20,8 @@ export interface Store {
   /** Google Play answered with real prices. */
   open: boolean;
   prices: Readonly<Record<string, string>>;
+  /** The same prices as numbers, for comparing them. */
+  amounts: Readonly<Record<string, Amount>>;
   busy: boolean;
   message: string | null;
   /** Resolves true once the purchase is delivered and stored. */
@@ -27,6 +31,8 @@ export interface Store {
   /** A video is loaded and today's limit is not used up. */
   videoReady: boolean;
   watch: () => Promise<boolean>;
+  /** Why there is no video to watch, or why the last one paid nothing. */
+  videoNote: string | null;
   privacyOptions?: () => void;
 }
 
@@ -45,10 +51,13 @@ export function useStore({ current, commit, stored, owned }: {
   const [prices, setPrices] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [amounts, setAmounts] = useState<Record<string, Amount>>({});
   const [videoReady, setVideoReady] = useState(false);
+  const [videoNote, setVideoNote] = useState<string | null>(null);
   const [privacy, setPrivacy] = useState(false);
   const act = useRef({ current, commit, stored, owned });
   act.current = { current, commit, stored, owned };
+  const watching = useRef(false);
   const settling = useRef<Promise<boolean> | null>(null);
 
   const settle = useCallback(async () => {
@@ -62,7 +71,9 @@ export function useStore({ current, commit, stored, owned }: {
       if (!(next === before ? act.current.stored() : act.current.commit(next))) return false;
       if (next !== before) {
         const coins = next.coins - before.coins;
-        act.current.owned(coins ? '+' + coins.toLocaleString() + ' coins added. Thank you!' : 'It’s in your wardrobe. Thank you!');
+        const starter = hasStarterPack(next) && !hasStarterPack(before);
+        act.current.owned(!coins ? 'It’s in your wardrobe. Thank you!' : '+' + coins.toLocaleString() + ' coins' +
+          (starter ? ' and ' + styleItem(STARTER_PACK.look)!.name : '') + ' added. Thank you!');
       }
       for (const { id, token, acknowledged } of purchases) {
         const consume = isConsumable(id);
@@ -76,8 +87,12 @@ export function useStore({ current, commit, stored, owned }: {
 
   const connect = useCallback(async () => {
     try {
-      const { products } = await playStore.getProducts({ ids: [...PRODUCT_IDS] });
+      const products = [];
+      for (let i = 0; i < PRODUCT_IDS.length; i += PRODUCTS_AT_ONCE) {
+        products.push(...(await playStore.getProducts({ ids: PRODUCT_IDS.slice(i, i + PRODUCTS_AT_ONCE) })).products);
+      }
       setPrices(Object.fromEntries(products.map(product => [product.id, product.price])));
+      setAmounts(Object.fromEntries(products.flatMap(({ id, micros, currency }) => micros && currency ? [[id, { micros, currency }]] : [])));
       await settle();
     } catch { /* Offline, or no Play Store. The shop stays closed and play goes on. */ }
   }, [settle]);
@@ -85,9 +100,15 @@ export function useStore({ current, commit, stored, owned }: {
   const prepareVideo = useCallback(async () => {
     try {
       const { ready, privacyOptions } = await videos.prepare();
-      setVideoReady(ready && videosToday() < VIDEOS_A_DAY);
+      const spent = videosToday() >= VIDEOS_A_DAY;
+      setVideoReady(ready && !spent);
+      // Why the last one failed matters more than whether another is ready.
+      setVideoNote(note => spent ? 'That’s every video for today. More tomorrow!' : note ?? (ready ? null : 'No video to watch right now.'));
       setPrivacy(privacyOptions);
-    } catch { setVideoReady(false); }
+    } catch {
+      setVideoReady(false);
+      setVideoNote('No video to watch right now.');
+    }
   }, []);
 
   useEffect(() => {
@@ -95,7 +116,10 @@ export function useStore({ current, commit, stored, owned }: {
     const wake = () => {
       if (document.hidden) return;
       if (hasStore) void connect();
-      if (hasVideos) void prepareVideo();
+      if (hasVideos && !watching.current) {
+        setVideoNote(null);
+        void prepareVideo();
+      }
     };
     wake();
     const listener = hasStore ? playStore.addListener('purchasesChanged', () => { void settle().catch(() => {}); }) : undefined;
@@ -132,26 +156,30 @@ export function useStore({ current, commit, stored, owned }: {
       .finally(() => setBusy(false));
   }, [busy, settle]);
 
-  const watching = useRef(false);
   const watch = useCallback(async () => {
     if (watching.current || videosToday() >= VIDEOS_A_DAY) return false;
     watching.current = true;
     setVideoReady(false);
+    setVideoNote(null);
     try {
-      const { earned } = await videos.watch();
+      const { earned, shown } = await videos.watch();
+      if (!earned) setVideoNote(shown === false ? 'The video didn’t load, so nothing was added.' : 'The video stopped early, so nothing was added.');
       if (earned) {
         try { localStorage.setItem(VIDEO_KEY, JSON.stringify({ day: localDay(), count: videosToday() + 1 })); } catch { /* full */ }
       }
       return earned;
-    } catch { return false; } finally {
+    } catch {
+      setVideoNote('The video didn’t load, so nothing was added.');
+      return false;
+    } finally {
       watching.current = false;
       void prepareVideo();
     }
   }, [prepareVideo]);
 
   return useMemo(() => ({
-    open: Object.keys(prices).length > 0, prices, busy, message, buy, restore,
-    clearMessage: () => setMessage(null), videoReady, watch,
+    open: Object.keys(prices).length > 0, prices, amounts, busy, message, buy, restore,
+    clearMessage: () => setMessage(null), videoReady, watch, videoNote,
     privacyOptions: privacy ? () => { void videos.showPrivacyOptions().catch(() => {}); } : undefined,
-  }), [prices, busy, message, buy, restore, videoReady, watch, privacy]);
+  }), [prices, amounts, busy, message, buy, restore, videoReady, watch, videoNote, privacy]);
 }

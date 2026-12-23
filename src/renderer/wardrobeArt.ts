@@ -23,7 +23,12 @@ const fabric: Record<Uniform, [RGB, RGB]> = {
   marquee: [[51, 32, 62], [255, 196, 66]],
   gown_emerald: [[4, 128, 82], [255, 196, 66]],
   gown_galaxy: [[8, 24, 86], [120, 232, 255]],
-  gown_gold: [[255, 172, 10], [255, 252, 232]],
+  gown_gold: [[255, 188, 34], [214, 28, 66]],
+  gown_strawberry: [[222, 26, 48], [62, 158, 70]],
+  gown_candy: [[255, 120, 168], [72, 200, 190]],
+  gown_peacock: [[6, 112, 124], [255, 196, 66]],
+  gown_moonlight: [[150, 170, 220], [92, 110, 178]],
+  gown_sweetheart: [[224, 44, 92], [255, 246, 240]],
 };
 
 const soles: Record<Shoes, RGB> = {
@@ -68,14 +73,18 @@ export function tailorUniform(paint: Context, id: Uniform) {
         id === 'snowdrop' ? (Math.min(dx, dy) < .05 || Math.abs(dx-dy) < .045) && dx + dy < .32 :
         id === 'marquee' ? Math.abs(dx + dy - .23) < .065 :
         id === 'gown_emerald' ? v > .6 && Math.abs(dx + dy - .3) < .05 :
-        id === 'gown_gold' ? Math.abs(Math.sin(a * 21 + v * 5)) > .93 :
+        id === 'gown_gold' || id === 'gown_moonlight' ? Math.hypot(dx, dy) < .09 :
+        id === 'gown_strawberry' ? Math.hypot(dx * 1.7, dy) < .17 :
+        id === 'gown_candy' ? Math.abs(Math.sin(a * 24)) > .72 :
+        id === 'gown_sweetheart' ? Math.hypot(dx, dy) < .13 :
+        id === 'gown_peacock' ? Math.abs(Math.hypot(dx, dy) - .2) < .06 :
         id === 'gown_galaxy' ? (Math.sin(Math.floor(x / n * 96) * 12.9 + Math.floor(y / n * 96) * 78.2) * 43758.5 % 1 + 1) % 1 > .965 :
         dx + dy < .18;
       const light = .19 + (r * .96 - 36) / 118;
       // Nebula clouds drift from collar to hem on the galaxy gown.
       const cloud = id === 'gown_galaxy' ? .5 + .5 * Math.sin(a * 7 + Math.sin(v * 8) * 1.6) : 0;
       const dyed: RGB = cloud ? [cloth[0] + 218 * cloud ** 2, cloth[1] + 24 * cloud, cloth[2] + 82 * cloud] : cloth;
-      const inTrim = id === 'midnight' || id === 'marquee' || id === 'stardust' || id === 'gown_emerald';
+      const inTrim = id === 'midnight' || id === 'marquee' || id === 'stardust' || id === 'gown_emerald' || id === 'gown_peacock';
       dye(d, i, motif && r > 92 ? (inTrim ? trim : [255,241,189]) : dyed, light);
     }
   }

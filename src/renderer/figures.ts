@@ -5,7 +5,8 @@ import type { DizzyMotion } from './dizzyMotion';
 import type { OutfitSlots } from '../types';
 import { type DizzyReaction, dizzyExpression, drawDizzyExpression } from './dizzyFace';
 import { drawCape, tailorShoes, shoeTrim } from './wardrobeArt';
-import { drawGownShine, drawWings } from './styleArt';
+import { drawSkirt } from './gownArt';
+import { drawWings } from './styleArt';
 import { slipDuration } from '../engine/guestWalk';
 import { dizzyRestArm, fitArm, mopStroke } from './armPose';
 import { costume, drawTorso, rollSleeve, type Costume } from './costumes';
@@ -848,7 +849,7 @@ function body(ctx: Context, pose: Pose, head: (behind: boolean) => void) {
     const overApron = farHidden ? arm(ctx, pose, suit, 1, true) : undefined;
     if (!dizzy) head(true);
     drawTorso(ctx, suit, !!seated && skirt);
-    if (style?.gown === 'gown_galaxy' || style?.gown === 'gown_gold') drawGownShine(ctx, time);
+    drawSkirt(ctx, style?.gown, time, phase, moving, pose.back ? 'back' : pose.side ? 'side' : 'front');
     if (cape && pose.back) drawCape(ctx, cape, time, phase, moving, false);
     if (style?.wings && pose.back) drawWings(ctx, style.wings, time, moving, false);
     if (pose.back) {

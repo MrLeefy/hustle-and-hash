@@ -24,6 +24,7 @@ import {
   CHAINABLE_ACTIONS,
   COLOR_MATCH_BASE_POINTS,
   CUSTOMER_ARCHETYPES,
+  endlessCoins,
   ENDLESS_LEVELS,
   hatBonus,
   HAZARD_INTERRUPT_BONUS_POINTS,
@@ -226,6 +227,9 @@ export function awardChainableAction(
   };
 }
 
+/** Every 6% of service gear adds 1% to tips. */
+const SERVICE_PER_TIP = 6;
+
 /**
  * Exact Heart Tip calculation including archetype multiplier, party size,
  * full-heart tip bonus (hearts >= maxHearts - 0.1), plush_booths upgrade, and hat tip perk.
@@ -241,7 +245,8 @@ export function computeHeartTip(
   const plushTipMult =
     getUpgradeTierEffect('plush_booths', upgrades.plush_booths).statDelta.tipMult ?? 1.0;
   const hatTipPct = outfit?.perks.tipBonusPct ?? hatBonus(equippedHat, pairedHat, 'tipBonusPct');
-  const hatTipMult = 1 + hatTipPct / 100;
+  // Good service earns a little more too.
+  const hatTipMult = 1 + (hatTipPct + (outfit?.perks.serviceSpeedPct ?? 0) / SERVICE_PER_TIP) / 100;
 
   const rawHeartTip =
     Math.max(0, party.hearts) * HEART_TIP_POINTS_PER_HEART * cfg.tipMultiplier * party.size;
@@ -576,7 +581,8 @@ export function finalizeShift(
   state.starsEarned = starsEarned;
 
   const multiplier = state.levelId.startsWith('extreme_') ? 1.5 : 1;
-  const coinsFromTips = Math.floor(state.score * multiplier / SCORE_PER_COIN);
+  const tips = Math.floor(state.score * multiplier / SCORE_PER_COIN);
+  const coinsFromTips = state.mode === 'endless' ? endlessCoins(tips) : tips;
   const coinsFromStarBonus =
     starsEarned === 3 ? STAR_3_BONUS_COINS : starsEarned === 2 ? STAR_2_BONUS_COINS : 0;
   const totalCoinsEarned = coinsFromTips + coinsFromStarBonus;
