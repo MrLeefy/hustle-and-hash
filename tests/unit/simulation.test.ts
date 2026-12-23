@@ -427,6 +427,7 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
       'pathfinding.ts',
       'patience.ts',
       'rng.ts',
+      'roomFeatures.ts',
       'scoring.ts',
       'simulation.ts',
     ]);

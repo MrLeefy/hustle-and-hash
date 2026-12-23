@@ -154,8 +154,8 @@ const FLOORS: Readonly<Record<VenueId, readonly [Floor, Floor, Floor, Floor]>> =
   ],
   // Booths in orbit around the middle of the room.
   moonbase_malt: [
-    [[530, 358, 2], [780, 358, 4], [400, 562, 4], [910, 562, 6]],
-    [[400, 356, 2], [910, 356, 4], [655, 462, 6], [400, 566, 4], [910, 566, 2]],
+    [[400, 366, 2], [700, 356, 4], [480, 584, 4], [780, 566, 6]],
+    [[530, 356, 2], [786, 356, 4], [400, 562, 4], [655, 590, 6], [910, 562, 2]],
     [[400, 356, 2], [655, 394, 4], [910, 356, 2], [400, 558, 6], [655, 596, 4], [910, 558, 6]],
     [[426, 358, 4], [668, 396, 6], [910, 358, 4], [295, 560, 2], [513, 598, 2], [731, 598, 2], [949, 560, 2]],
   ],
@@ -210,7 +210,7 @@ export const VENUE_LAYOUTS: Readonly<Record<VenueId, VenueLayoutConfig>> = {
 export function waitressStart(venueId: VenueId, count: number): Vec2 {
   const { waitressStartPos } = VENUE_LAYOUTS[venueId].stations;
   if (count < 5) return waitressStartPos;
-  return venueId === 'moonbase_malt' && count === 5 ? { x: 520, y: 464 } : { ...waitressStartPos, x: 545 };
+  return { ...waitressStartPos, x: 545 };
 }
 
 function besideBooths(venueId: VenueId): Vec2[] {
