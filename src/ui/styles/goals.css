@@ -94,3 +94,9 @@
   .receipt-panel .receipt-opened { padding-block: 0; }
   .receipt-panel .receipt-opened .btn-enamel { margin-block: 1px 3px; }
 }
+/* Tips are read while playing, so they get the biggest small text. */
+@media (max-height: 460px) and (orientation: landscape) {
+  .gameplay-screen .tutorial-toast-text { font-size: 13.5px; line-height: 1.15; }
+  .map-screen :is(.venue-tab-meta, .map-venue-heading p, .level-card-goal, .level-card-foot, .vip-tag) { font-size: 12px; }
+  .clipboard-panel :is(.preshift-box-label, .boost-desc) { font-size: 12px; }
+}

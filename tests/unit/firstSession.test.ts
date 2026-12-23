@@ -47,6 +47,13 @@ it('puts useful news on the receipt', () => {
   expect(play(boss.after, 5, 1, 4000).note).not.toMatch(/Hard Mode/);
 });
 
+it('says what to try after a missed goal', () => {
+  const lost = (levelId: string) => receiptNote({ levelId, mode: 'career', won: false, failReason: 'objective_failed', score: 9000, objectiveLabel: 'x' } as ShiftResult, [1, 2, 3]);
+  expect(lost('hustle_hash_5')).toMatch(/coffee/);
+  expect(lost('hustle_hash_8')).toMatch(/wait in line/);
+  expect(lost('hustle_hash_4')).toMatch(/not finished: x/);
+});
+
 it('names one upgrade to save for, and a useful one once it is in reach', () => {
   const save = { ...createDefaultSaveData(), coins: 100 };
   expect(suggestUpgrade(save, 'hustle_hash')).toMatchObject({ affordable: false, cost: 300 });

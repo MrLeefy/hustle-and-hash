@@ -419,8 +419,11 @@ export function receiptNote(result: ShiftResult, goals: readonly number[], gains
   if (result.failReason === 'score_too_low' && goals[0] > result.score) {
     return 'Just ' + money(goals[0] - result.score) + ' short. Match booth colors and repeat an action for bonus points.';
   }
-  if (result.failReason === 'objective_failed' && getLevelById(result.levelId)?.objective.type === 'satisfy_vip') {
-    return 'Your VIP left short on hearts. Bring coffee to the booth while they wait to win some back.';
+  if (result.failReason === 'objective_failed') {
+    // Say what to try, rather than repeat the goal.
+    const goal = getLevelById(result.levelId)?.objective.type;
+    if (goal === 'satisfy_vip') return 'Your VIP left short on hearts. Bring coffee to the booth while they wait to win some back.';
+    if (goal === 'color_matches') return 'Need more color matches. Let a group wait in line until a booth in their color is free.';
   }
   return formatReceiptStatus(result).subtext;
 }
