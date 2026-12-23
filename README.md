@@ -4,7 +4,7 @@
 
 **Dizzys Diner** is an original table-service diner management game. Play as Dizzy, a speedy waitress with twin buns: seat guests, take orders, hand tickets to Chef Bram, carry hot plates straight to the tables, bus and reset booths, build action chains and color-match combos, upgrade your diner, and survive three themed venues (Dizzys Diner, Lagoon Luau Lounge, Moonbase Malt Shop) plus an endless mode. Watch out for Baron Von Crumb, the grand finale boss.
 
-Everything (art, audio, characters) is procedural and original. It is drawn with Canvas2D, and the sound is synthesized with Web Audio.
+Canvas2D draws the game from illustrated picture sheets in `public/art`, with extra shapes and motion added in code. The sound is synthesized with Web Audio.
 
 Built with Vite, React, TypeScript and Canvas2D.
 

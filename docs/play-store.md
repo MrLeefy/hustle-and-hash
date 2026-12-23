@@ -56,6 +56,14 @@ Google keeps about 15% in the US, UK and Europe with the [2026 fees](https://dev
 
 ## Make the upload key
 
+The easy way is one script. It asks you to pick a password, then makes both files for you:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\make-upload-key.ps1
+```
+
+Or do it by hand:
+
 Do this yourself and keep the password in a password manager. From the project folder, in PowerShell:
 
 ```powershell
