@@ -2586,10 +2586,11 @@ canvas {
 .gameplay-screen[data-zoomed=true] .game-canvas { cursor: grab; }
 .gameplay-screen[data-zoomed=true] .game-canvas:active { cursor: grabbing; }
 .gameplay-screen[data-outage=true] .room-camera { filter: grayscale(1); }
-@media (orientation: landscape) and (max-height: 480px) {
+@media (orientation: landscape) {
   /* Beside the counter, where only the plants are. The helper's dock is at the bottom. */
-  .room-camera { flex-direction: column; right: max(9px, env(safe-area-inset-right)); top: 50px; bottom: auto; }
+  .room-camera { flex-direction: column; right: max(9px, env(safe-area-inset-right)); top: 66px; bottom: auto; }
 }
+@media (orientation: landscape) and (max-height: 480px) { .room-camera { top: 50px; } }
 
 @media (orientation: portrait) {
   .gameplay-screen {

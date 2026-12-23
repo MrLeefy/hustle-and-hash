@@ -19,7 +19,10 @@ Welcome to Dizzys Diner, where the coffee is hot, the booths are full and everyb
 Take Dizzy from a sleepy little diner to a road trip of six wild restaurants. Seat your guests, take their orders, carry hot plates, pour coffee, clear tables and keep everyone smiling before their patience runs out. Line up your moves, build a chain and watch the tips roll in.
 
 SIX PLACES TO RUN
-Start at the diner, then head for the beach, the saloon, the snow lodge, a Hollywood studio and a malt shop on the moon. Every stop has its own look, its own menu and its own trouble.
+Start at the diner, then head for the beach, the saloon, the snow lodge, a Hollywood studio and a malt shop on the moon. Every stop has its own look, menu and floor plan. Watch the tide roll in at the beach, play the saloon piano, stoke the lodge fire and serve the table in the Hollywood spotlight.
+
+A NEW SPECIAL EVERY WEEK
+One week everybody wants coffee. The next, the lights go out. Play the weekly special for a bonus and beat your best score.
 
 GUESTS WITH PERSONALITY
 Some read slowly. Some talk your ear off. Some spill everything. Learn who's who and seat them where they're happiest.

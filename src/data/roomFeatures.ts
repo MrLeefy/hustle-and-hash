@@ -13,8 +13,8 @@ export interface RoomFeature {
 // rockets, which are hazards.
 export const ROOM_FEATURES: Partial<Record<VenueId, RoomFeature>> = {
   lagoon_luau: { kind: 'tide', fromShift: 4 },
-  rusty_spur: { kind: 'piano', fromShift: 3, pos: { x: 1168, y: 318 } },
-  frostbite: { kind: 'fire', fromShift: 3, pos: { x: 1168, y: 318 }, servicePos: { x: 1080, y: 330 } },
+  rusty_spur: { kind: 'piano', fromShift: 3, pos: { x: 1150, y: 318 } },
+  frostbite: { kind: 'fire', fromShift: 3, pos: { x: 1150, y: 318 }, servicePos: { x: 1080, y: 330 } },
   hollywood: { kind: 'spotlight', fromShift: 4 },
 };
 
