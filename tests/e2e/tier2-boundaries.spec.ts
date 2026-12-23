@@ -258,9 +258,9 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
   test('T2-05 5th walkout triggers immediate mid-shift fail receipt', async ({ page }) => {
     test.setTimeout(90_000);
     const telemetry = attachTelemetry(page);
-    await seedProfile(page, { ...ALL_VENUES_PATCH, unlockLevels: ['lagoon_luau_21'] }, { seed: 2005 });
-    // lagoon_luau_21 reaches 5 hands-free line walkouts at ~111s sim-time (~75s wall-clock at 1.5x)
-    await launchLevel(page, 'lagoon_luau_21', { speed15x: true });
+    await seedProfile(page, { ...ALL_VENUES_PATCH, unlockLevels: ['rusty_spur_27'] }, { seed: 2005 });
+    // rusty_spur_27 reaches 5 hands-free line walkouts at ~103s sim-time (~69s wall-clock at 1.5x)
+    await launchLevel(page, 'rusty_spur_27', { speed15x: true });
 
     const lostSnap = await waitForSnapshot(
       page,
@@ -274,8 +274,8 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     expect(lostSnap.status).toBe('lost');
     expect(lostSnap.walkouts).toBe(5);
     // Check a narrow window, well before the shift ends.
-    expect(lostSnap.elapsedSec).toBeGreaterThan(110);
-    expect(lostSnap.elapsedSec).toBeLessThan(111.5);
+    expect(lostSnap.elapsedSec).toBeGreaterThan(102.5);
+    expect(lostSnap.elapsedSec).toBeLessThan(104);
     expect(lostSnap.result?.won).toBe(false);
     expect(lostSnap.result?.failReason).toBe('too_many_walkouts');
     expect(lostSnap.result?.starsEarned).toBe(0);
