@@ -41,7 +41,6 @@ describe('star goals grow with upgrades', () => {
       const hard = getLevelById('extreme_' + level.id)!;
       expect(hard.starThresholds[0]).toBe(level.starThresholds[0]);
       expect(hard.starThresholds[2]).toBeGreaterThan(level.starThresholds[2]);
-      expect(arrivalPace(hard, full)).toBeGreaterThan(arrivalPace(level, full));
     }
   });
 

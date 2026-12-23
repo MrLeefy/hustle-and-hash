@@ -27,7 +27,7 @@ export function starGoals(level: Shift & Pick<LevelConfig, 'starThresholds'>, ow
 /** Guests come a little sooner once the kitchen and Dizzy can both keep up. */
 export function arrivalPace(level: Shift, owned: VenueUpgrades): number {
   if (isMastery(level)) return 1;
-  return 1 + (isHard(level) ? .08 : .04) * serviceTier(owned);
+  return 1 + .04 * serviceTier(owned);
 }
 
 /** How much faster hearts drain on Hard, on top of losing the group with its first empty meter. */
