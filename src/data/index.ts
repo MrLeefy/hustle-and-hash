@@ -11,4 +11,5 @@ export * from './styles';
 export * from './products';
 export * from './purse';
 export * from './daily';
+export * from './weekly';
 export * from './roomFeatures';

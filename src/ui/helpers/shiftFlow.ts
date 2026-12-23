@@ -28,6 +28,7 @@ export function campaignFor(levelId: string): Campaign {
 }
 
 export function modeLabel(levelId: string) {
+  if (levelId.startsWith('weekly_')) return 'Weekly Special';
   return levelId.startsWith('endless_') ? 'Endless' : campaignFor(levelId);
 }
 

@@ -1,4 +1,4 @@
-import { getEndlessById, getLevelById, guestVenueIndex, BOOST_LIST, CUSTOMER_ARCHETYPES, SEAT_COLORS, VENUE_LAYOUTS, VENUES } from '../data';
+import { getEndlessById, getLevelById, guestsThrough, BOOST_LIST, CUSTOMER_ARCHETYPES, SEAT_COLORS, VENUE_LAYOUTS, VENUES } from '../data';
 import { buildDebugSnapshot, cloneGameState, dispatchAction, stepSimulation, validRoomFeature } from '../engine';
 import { forgetProfile, profileSuffix } from '../native/profiles';
 import { SAVE_STORAGE_KEY } from './persistence';
@@ -116,7 +116,7 @@ export function loadShift(store = localStore(), unlockedVenues?: readonly VenueI
 
     // Older checkpoints predate guest unlocks. Preserve guests already in
     // the room and use the player's earned restaurants for future arrivals.
-    const through = guestVenueIndex(state.venueId, unlockedVenues);
+    const through = guestsThrough(state.mode === 'career' ? getLevelById(state.levelId)! : {}, state.venueId, unlockedVenues);
     if (!Number.isInteger(state.guestVenueIndex) || state.guestVenueIndex < VENUES[state.venueId].orderIndex ||
         (unlockedVenues && state.guestVenueIndex > through)) state.guestVenueIndex = through;
 

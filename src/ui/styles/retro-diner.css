@@ -2859,7 +2859,7 @@ canvas {
 .career-switch {
   display: flex;
   margin-inline: auto;
-  width: min(100%, 566px);
+  width: min(100%, 720px);
   padding: 3px;
   border: 2px solid #321320;
   border-radius: 28px;
@@ -2880,6 +2880,10 @@ canvas {
   font-weight: 900;
   cursor: pointer;
 }
+.career-switch .weekly-entry { margin-left: 5px; color: #4a1d2c; background: linear-gradient(#ffe08a, #f5b73c); }
+.career-switch .weekly-entry small { color: #6d2a22; }
+.career-switch .weekly-entry:disabled { background: #2b3b53; }
+.career-switch .weekly-entry:disabled small { color: #ffda7e; }
 .career-switch button[aria-pressed=true]::before { content: '✓ '; color: #fff2ae; }
 .career-switch button[aria-pressed=true] {
   background: linear-gradient(#19bcbc, #05616d);

@@ -30,6 +30,9 @@ import {
   CAREER_LEVELS,
   MASTERY_PRIZES,
   cleanDaily,
+  cleanWeekly,
+  finishWeekly,
+  weeklyShift,
   cleanPurse,
   cleanReceipts,
   cleanStyles,
@@ -276,6 +279,7 @@ function cloneSaveData(data: SaveData): SaveData {
     styles: cleanStyles(data.styles),
     receipts: cleanReceipts(data.receipts),
     daily: cleanDaily(data.daily),
+    weekly: cleanWeekly(data.weekly),
     purse: cleanPurse(data.purse),
     endlessRecords,
     settings: {
@@ -654,6 +658,7 @@ export function sanitizeSaveData(raw: unknown, now: () => string = defaultNowIso
     styles: cleanStyles(raw.styles),
     receipts: cleanReceipts(raw.receipts),
     daily: cleanDaily(raw.daily),
+    weekly: cleanWeekly(raw.weekly),
     purse: cleanPurse(raw.purse),
     endlessRecords,
     settings,
@@ -704,6 +709,15 @@ function recordShiftResultInternal(
       bestPartiesServed: Math.max(sanitizeNonNegativeSafeInt(prev.bestPartiesServed), partiesServed),
     };
     next.coins = safeAddInt(next.coins, coinsDelta);
+    next.updatedAtIso = now();
+    return next;
+  }
+
+  if (typeof levelId === 'string' && weeklyShift(levelId)) {
+    const { weekly, coins } = finishWeekly(data, levelId, sanitizeNonNegativeSafeInt(result.score), result.won === true);
+    const next = cloneSaveData(data);
+    next.weekly = weekly;
+    next.coins = safeAddInt(next.coins, sanitizeNonNegativeSafeInt(result.totalCoinsEarned) + coins);
     next.updatedAtIso = now();
     return next;
   }

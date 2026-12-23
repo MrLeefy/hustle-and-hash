@@ -29,7 +29,7 @@ import {
   VENUE_LAYOUTS,
   getEndlessById,
   getLevelById,
-  guestVenueIndex,
+  guestsThrough,
   waitressStart,
 } from '../data';
 import { TIMER_EPS, allocateId, normalizeSeed } from './rng';
@@ -323,6 +323,8 @@ export function createInitialState(params: CreateInitialStateParams): GameState 
     }
   }
 
+  for (const b of careerLevel?.weekly?.boosts ?? []) if (!uniqueBoosts.includes(b)) uniqueBoosts.push(b);
+
   const hazardTimers = getInitialHazardTimers({
     enableSpills: cfg.enableSpills,
     spillIntervalSec: cfg.spillIntervalSec,
@@ -330,10 +332,13 @@ export function createInitialState(params: CreateInitialStateParams): GameState 
     rocketIntervalSec: cfg.rocketIntervalSec,
   });
 
+  const waitress = createInitialWaitressState(startPos, upgrades, uniqueBoosts, params.equippedHat, params.pairedHat, outfit);
+  waitress.speed *= careerLevel?.weekly?.speed ?? 1;
+
   return {
     levelId: cfg.id,
     venueId,
-    guestVenueIndex: guestVenueIndex(venueId, params.unlockedVenues),
+    guestVenueIndex: guestsThrough(careerLevel ?? {}, venueId, params.unlockedVenues),
     mode,
     status: 'active',
     seed,
@@ -362,7 +367,7 @@ export function createInitialState(params: CreateInitialStateParams): GameState 
       endless: endlessLevel,
     }),
     selectedPartyId: null,
-    waitress: createInitialWaitressState(startPos, upgrades, uniqueBoosts, params.equippedHat, params.pairedHat, outfit),
+    waitress,
     tables: createInitialTables(venueId, cfg.tableCount, cfg),
     parties: [],
     waitingQueueIds: [],

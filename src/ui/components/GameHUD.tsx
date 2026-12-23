@@ -51,7 +51,7 @@ export function GameHUD({
   const venue = VENUES[state.venueId];
   const careerLevel = state.mode === 'career' ? getLevelById(state.levelId) : undefined;
   const mode = modeLabel(state.levelId);
-  const shortShift = careerLevel ? mode + ' · S' + careerLevel.shiftNumber : 'Endless';
+  const shortShift = careerLevel?.weekly ? 'Weekly' : careerLevel ? mode + ' · S' + careerLevel.shiftNumber : 'Endless';
   const shiftLabel = shortShift + ' · ' + venue.name;
 
   const [star1, star2, star3] = state.starThresholds;

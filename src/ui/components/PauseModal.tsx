@@ -46,7 +46,7 @@ export function PauseModal({
       >
         <div className="modal-header">
           <h2 id="pause-heading" className="modal-title">
-            Paused · {modeLabel(state.levelId)} Mode
+            Paused · {modeLabel(state.levelId)}{state.levelId.startsWith('weekly_') ? '' : ' Mode'}
           </h2>
           {showFloor && (
             <button

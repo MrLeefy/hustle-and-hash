@@ -637,6 +637,15 @@ export interface DailyGift {
   count: number;
 }
 
+/** This week's special. Only the latest week is kept. */
+export interface WeeklyRecord {
+  /** The player's own ISO week, YYYY-Www. */
+  week: string;
+  best: number;
+  /** Its coins have been paid. */
+  prize: boolean;
+}
+
 export interface ShiftOutfit extends OutfitSlots {
   perks: OutfitPerks;
   style?: WornStyles;

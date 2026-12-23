@@ -63,3 +63,17 @@ it('the server adds up coins from two devices exactly like the game does', async
   expect(db.profile?.purse).toEqual(mergeSaveData(phone, tablet).purse);
   expect(mergeSaveData(phone, tablet).coins).toBe(750);
 });
+
+it('the server keeps the newest week and its best score exactly like the game does', async () => {
+  vi.stubEnv('CLERK_SECRET_KEY', 'test');
+  vi.stubEnv('DATABASE_URL', 'test');
+  const start: SaveData = { ...createDefaultSaveData(), coins: 500 };
+  const phone = { ...start, updatedAtIso: '2026-12-22T00:00:00.000Z', weekly: { week: '2026-W52', best: 5000, prize: true } };
+  const tablet = { ...start, updatedAtIso: '2026-12-23T00:00:00.000Z', weekly: { week: '2026-W52', best: 7000, prize: false } };
+  await sync(phone);
+  await sync(tablet);
+  expect(db.profile?.weekly).toEqual({ week: '2026-W52', best: 7000, prize: true });
+  expect(db.profile?.weekly).toEqual(mergeSaveData(phone, tablet).weekly);
+  await sync({ ...phone, weekly: { week: '2026-W53', best: 10, prize: false } });
+  expect(db.profile?.weekly).toEqual({ week: '2026-W53', best: 10, prize: false });
+});

@@ -15,6 +15,7 @@ import { isAndroidApp } from '../native/platform';
 import { invalidateCanvasLayers } from '../renderer/canvasLayers';
 import {
   addCoins, buyStyle, collectDaily, DECORS, deviceId, ENDLESS_LEVELS, getEndlessById, getLevelById, keepPurchases, localDay, noteCoins, styleItem, wearStyle,
+  WEEKLY_AFTER, WEEKLY_COINS, weeklySeed, weeklyShift, weeklyUpgrades,
   type Campaign,
 } from '../data';
 import { createDefaultSaveData, persistence, sanitizeSaveData, SAVE_STORAGE_KEY } from '../storage';
@@ -37,7 +38,7 @@ import { GameCanvas } from './components/GameCanvas';
 import { HowToPlayModal } from './components/HowToPlayModal';
 import { CloudSyncProvider, useCloudSync } from '../cloud/CloudSyncContext';
 import { areSavesEquivalent } from '../cloud/mergeSave';
-import { resolveShiftSeed } from './helpers/seed';
+import { parseSeedFromSearch, resolveShiftSeed } from './helpers/seed';
 import {
   createPreShiftLaunchLatch,
   createShiftRecorder,
@@ -86,17 +87,20 @@ function getVenueIdForLevelId(levelId: string): VenueId {
 }
 
 function canStartShift(save: SaveData, levelId: string): boolean {
+  if (weeklyShift(levelId)) return save.levels[WEEKLY_AFTER].completed;
   const endless = getEndlessById(levelId);
   return endless ? isVenueUnlocked(save, endless.venueId) : !!save.levels[levelId]?.unlocked;
 }
 
 function newShift(instanceId: number, levelId: string, save: SaveData, boosts: BoostId[]): ActiveShiftSession {
   const venue = getVenueIdForLevelId(levelId);
+  const weekly = !!weeklyShift(levelId);
   const { state } = consumeEvents(createInitialState({
     levelId,
     unlockedVenues: save.unlockedVenues,
-    seed: resolveShiftSeed(window.location.search, instanceId),
-    upgrades: save.upgradesByVenue[venue],
+    seed: weekly ? parseSeedFromSearch(window.location.search, () => weeklySeed(levelId)).seed
+      : resolveShiftSeed(window.location.search, instanceId),
+    upgrades: weekly ? weeklyUpgrades(save.upgradesByVenue[venue]) : save.upgradesByVenue[venue],
     decor: save.decorByVenue[venue],
     activeBoosts: boosts,
     equippedHat: save.equippedHat,
@@ -545,7 +549,8 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
     setSelectedBoosts([]);
     setShopVenueId(null);
     setShowHats(false);
-    setSelectedVenueId(getVenueIdForLevelId(preShiftLevelId));
+    // The weekly special can visit a location that isn't open yet. The map stays put.
+    if (!weeklyShift(preShiftLevelId)) setSelectedVenueId(getVenueIdForLevelId(preShiftLevelId));
     setActiveShift(session);
     setScreen('gameplay');
   }, [commitSave, freeBoost, playUiSfx, preShiftLevelId, saveRef, selectedBoosts]);
@@ -568,7 +573,7 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
     }
     const { levelId } = checkpoint.state;
     setCampaign(campaignFor(levelId));
-    setSelectedVenueId(checkpoint.state.venueId);
+    if (!weeklyShift(levelId)) setSelectedVenueId(checkpoint.state.venueId);
     setActiveShift({ instanceId: ++shiftCounterRef.current, levelId, run: beginShift(checkpoint) });
     setScreen('gameplay');
   }, [saveRef]);
@@ -587,6 +592,10 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
         saveToDevice,
       );
       if (recorded.recorded && recorded.nextSave !== saveRef.current) {
+        const [had, has] = [saveRef.current.weekly, recorded.nextSave.weekly];
+        if (weeklyShift(result.levelId) && has?.prize && !(had?.week === has.week && had.prize)) {
+          setThanks('You finished the weekly special! ' + WEEKLY_COINS + ' coins added.');
+        }
         saveRef.current = recorded.nextSave;
         setSave(recorded.nextSave);
         cloudSync.pushSave(recorded.nextSave, { immediate: true });

@@ -1,5 +1,6 @@
 import { extraShifts } from './chapters';
 import { masteryShift } from './mastery';
+import { weeklyShift } from './weekly';
 import type {
   CustomerArchetypeId,
   EndlessVenueConfig,
@@ -952,6 +953,11 @@ export function guestVenueIndex(venue: VenueId, unlocked: readonly VenueId[] = [
   return unlocked.reduce((last, id) => Math.max(last, VENUES[id].orderIndex), VENUES[venue].orderIndex);
 }
 
+/** A weekly special seats the same guests for everyone, wherever they have got to. */
+export function guestsThrough(level: { weekly?: unknown }, venue: VenueId, unlocked?: readonly VenueId[]): number {
+  return level.weekly ? VENUE_LIST.length - 1 : guestVenueIndex(venue, unlocked);
+}
+
 export function guestUnlocked(id: CustomerArchetypeId, through: number): boolean {
   return VENUES[CUSTOMER_ARCHETYPES[id].debutVenue].orderIndex <= through;
 }
@@ -1065,7 +1071,7 @@ export const LEVELS: readonly LevelConfig[] = VENUE_LIST.flatMap(venue => {
 // Keep each visitor's planned slot. Until their venue opens, serve the
 // original party, including both seat colors in place of a solo surfer.
 export function guestSchedule(level: LevelConfig, through: number): Pick<LevelConfig, 'waves' | 'featuredArchetypes'> {
-  if (level.featuredArchetypes.every(id => guestUnlocked(id, through))) return level;
+  if (level.weekly || level.featuredArchetypes.every(id => guestUnlocked(id, through))) return level;
   const original = authoredWaves.get(level.id.replace(/^(extreme|mastery)_/, ''))!;
   const waves = level.waves.map((wave, i) => guestUnlocked(wave.archetype, through) ? wave :
     {...original[i], delaySec:wave.delaySec,
@@ -1262,7 +1268,7 @@ export const ENDLESS_BY_ID: Readonly<Record<string, EndlessVenueConfig>> = Objec
 );
 
 export function getLevelById(id: string): LevelConfig | undefined {
-  return Object.hasOwn(LEVEL_BY_ID, id) ? LEVEL_BY_ID[id] : undefined;
+  return Object.hasOwn(LEVEL_BY_ID, id) ? LEVEL_BY_ID[id] : weeklyShift(id);
 }
 
 export function getEndlessById(id: string): EndlessVenueConfig | undefined {
