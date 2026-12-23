@@ -333,6 +333,12 @@ function spawnParticleBurst(
 }
 
 const HEART_GAIN = '+♥';
+/** How far a popup swells as it appears. */
+const POPUP_BOUNCE = .2;
+
+export function popupWidth(text: string): number {
+  return Math.max(66, text.length * 9.6 + 18);
+}
 
 function spawnPopup(
   pool: EffectsPool,
@@ -356,7 +362,9 @@ function spawnPopup(
   }
   victim.active = true;
   victim.text = text;
-  victim.x = clamp(safeNum(x, WORLD_WIDTH / 2), 68, WORLD_WIDTH - 68);
+  // A long message by the door needs more room than a short one.
+  const reach = Math.max(68, popupWidth(text) / 2 * (opts?.scale ?? 1) * (1 + POPUP_BOUNCE) + 4);
+  victim.x = clamp(safeNum(x, WORLD_WIDTH / 2), reach, WORLD_WIDTH - reach);
   victim.y = clamp(safeNum(y, WORLD_HEIGHT / 2), HUD_SAFE_TOP_Y + 24, WORLD_HEIGHT - 24);
   victim.vy = -44;
   victim.color = color;
@@ -2225,7 +2233,7 @@ export function drawEffectsPool(
       try {
         ctx.globalAlpha = alpha;
         ctx.translate(pop.x, pop.y);
-        const bounce = pop.scale * (1 + .2 * Math.sin(Math.min(1,(pop.maxLife-pop.life)/.23)*Math.PI));
+        const bounce = pop.scale * (1 + POPUP_BOUNCE * Math.sin(Math.min(1,(pop.maxLife-pop.life)/.23)*Math.PI));
         ctx.scale(bounce,bounce);
         ctx.font = 'italic 900 16px sans-serif';
         ctx.textAlign = 'center';
@@ -2256,7 +2264,7 @@ export function drawEffectsPool(
           ctx.arc(4, -5.5, 2.1, 0, Math.PI * 2);
           ctx.fill();
         } else if (pop.bgColor) {
-          const pillW = Math.max(66, pop.text.length * 9.6 + 18);
+          const pillW = popupWidth(pop.text);
           drawInkedRoundedRect(ctx, -pillW / 2, -12, pillW, 24, 10, {
             fill: pop.bgColor,
             stroke: INK_PRIMARY,

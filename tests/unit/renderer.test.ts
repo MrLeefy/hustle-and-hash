@@ -4,7 +4,7 @@ import { TaskFeedback, plannedStops } from '../../src/renderer/taskFeedback';
 import * as art from '../../src/renderer/art';
 import * as palette from '../../src/renderer/palette';
 import { describe, expect, it, vi } from 'vitest';
-import { createEffectsPool, ingestGameEvents } from '../../src/renderer/effectsRenderer';
+import { createEffectsPool, ingestGameEvents, popupWidth } from '../../src/renderer/effectsRenderer';
 import { drawBoothComposite, drawPodiumStation } from '../../src/renderer/layoutRenderer';
 import {
   CUSTOMER_ARCHETYPES,
@@ -1438,6 +1438,22 @@ describe('CanvasRenderer &  Art Modules — Exhaustive Mock-Canvas2D Verificatio
     ]);
     expect(pool.popups.filter(p => p.active).map(p => p.text)).toEqual(['+♥', '+♥']);
     expect(pool.particles.some(p => p.active)).toBe(false);
+  });
+
+  it('keeps the whole walkout message on screen, at the door and at either edge', () => {
+    const doors = Object.values(VENUE_LAYOUTS).map(layout => layout.stations.doorPos.x);
+    for (const reason of ['jinx_escaped', 'angry'] as const) {
+      for (const x of [...doors, 0, 1280]) {
+        const pool = createEffectsPool();
+        ingestGameEvents(pool, [{
+          type: 'PARTY_WALKOUT', partyId: 'p1', archetype: 'jinx', reason, pos: { x, y: 635 }, penalty: -150, walkoutCount: 1,
+        }]);
+        const message = pool.popups.find(p => p.active && p.text.endsWith('-$150'))!;
+        const half = popupWidth(message.text) / 2 * message.scale * 1.2; // At its largest, as it appears.
+        expect(message.x - half, `${reason} at ${x}`).toBeGreaterThanOrEqual(0);
+        expect(message.x + half, `${reason} at ${x}`).toBeLessThanOrEqual(1280);
+      }
+    }
   });
 
   it('handles ALL 34 GameEvent variants and enforces hard pool caps under 1,200-event burst stress', () => {
