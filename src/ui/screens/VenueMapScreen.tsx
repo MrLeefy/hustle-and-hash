@@ -1,6 +1,7 @@
 import { Coin } from '../components/Coin';
 import { useEffect, useState } from 'react';
 import {
+  comebackGoal,
   CUSTOMER_ARCHETYPES,
   ENDLESS_LEVELS,
   CAMPAIGNS,
@@ -10,6 +11,7 @@ import {
   VENUES,
   VENUE_VIP_ARCHETYPE,
   isoWeek,
+  lossesOn,
   weeklyId,
   weeklyShift,
 } from '../../data';
@@ -260,6 +262,8 @@ export function VenueMapScreen({
                 ? 'Beat Story ' + lvl.shiftNumber
                 : idx > 0 ? `Complete Shift ${idx}` : 'Unlock Venue';
 
+              // The same goal the shift will ask for, eased after a few losses.
+              const goal = comebackGoal(lvl, lossesOn(prog)).label;
               return (
                 <button
                   key={lvl.id}
@@ -271,7 +275,7 @@ export function VenueMapScreen({
                   data-completed={String(prog.completed)}
                   data-stars={prog.bestStars}
                   disabled={!prog.unlocked}
-                  title={prog.unlocked ? `${lvl.title} — ${lvl.objective.label}` : prevShiftLabel}
+                  title={prog.unlocked ? `${lvl.title} — ${goal}` : prevShiftLabel}
                   onClick={() => onSelectLevel(lvl.id)}
                 >
                   <div className="level-card-head">
@@ -281,7 +285,7 @@ export function VenueMapScreen({
                   </div>
 
                   <div className="level-card-title">{lvl.title}</div>
-                  <div className="level-card-goal">{lvl.objective.label}
+                  <div className="level-card-goal">{goal}
                     {lvl.mastery && <small className="challenge-rule">{lvl.mastery.rules}</small>}
                   </div>
 

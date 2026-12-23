@@ -423,6 +423,7 @@ export function receiptNote(result: ShiftResult, goals: readonly number[], gains
     // Say what to try, rather than repeat the goal.
     const goal = getLevelById(result.levelId)?.objective.type;
     if (goal === 'satisfy_vip') return 'Your VIP left short on hearts. Bring coffee to the booth while they wait to win some back.';
+    if (goal === 'action_chain') return 'Let a few checks ($) build up, then collect them one after another with nothing in between.';
     if (goal === 'color_matches') return 'Need more color matches. Let a group wait in line until a booth in their color is free.';
   }
   return formatReceiptStatus(result).subtext;

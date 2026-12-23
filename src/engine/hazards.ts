@@ -1056,6 +1056,9 @@ function stepHelperBot(state: GameState, dt: number, hooks: HazardStepHooks): vo
 // Master Hazard Per-Substep Pipeline
 // ============================================================================
 
+/** Seconds between messes a cleanup goal still needs once the last guests are in. */
+const LAST_CALL_SPILL_SEC = 4;
+
 function getHazardScheduleConfig(state: GameState): {
   enableSpills: boolean;
   spillIntervalSec: number;
@@ -1107,8 +1110,16 @@ export function stepHazards(
   }
 
   // 2. Periodic Spills spawning (active shifts only)
+  // A cleanup goal always gets the messes it asks for: a faster shift brings them
+  // sooner, and any still missing at last call come while guests are finishing.
+  const goal = state.objective;
+  const cleanup = state.mode === 'career' && goal.type === 'clean_spills';
+  const short = cleanup && goal.current + state.hazards.spills.length < goal.target;
+  const spillGap = state.status === 'last_call' ? LAST_CALL_SPILL_SEC
+    : cfg.spillIntervalSec / (cleanup ? state.arrivalPace ?? 1 : 1);
+  if (short && state.status === 'last_call') state.nextSpillAtSec = Math.min(state.nextSpillAtSec, state.elapsedSec + LAST_CALL_SPILL_SEC);
   if (
-    state.status === 'active' &&
+    (state.status === 'active' || short) &&
     cfg.enableSpills &&
     cfg.spillIntervalSec > 0 &&
     state.nextSpillAtSec > 0 &&
@@ -1117,7 +1128,7 @@ export function stepHazards(
     // If the dining room is between seatings, wait without building up
     // overdue spills. Keep cleanup goals possible even on a slow start.
     const spawned = state.hazards.spills.length < MAX_CONCURRENT_SPILLS && spillFromGuest(state);
-    state.nextSpillAtSec = state.elapsedSec + (spawned ? cfg.spillIntervalSec : 2);
+    state.nextSpillAtSec = state.elapsedSec + (spawned ? spillGap : 2);
   }
 
   // 3. Spill aging & 6s stink heart drain
