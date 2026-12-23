@@ -3113,13 +3113,16 @@ export function renderStorefrontBackdrop(
   const splash = artwork('splash');
   if (splash && ctx.drawImage) {
     const portrait = width / height < .95;
-    const h = portrait ? Math.min(height * .79, width * 1.3) : Math.max(height,width * .55);
-    const w = Math.max(h * 16 / 9, width);
+    // Her tray ends at 88% of the painting. On a wide phone keep all of it in
+    // view, instead of filling the width and cutting the food off.
+    const h = portrait ? Math.min(height * .79, width * 1.3)
+      : Math.min(height * 1.11, Math.max(height, width * .55));
+    const w = portrait ? Math.max(h * 16 / 9, width) : h * 16 / 9;
     ctx.save();
     try {
       ctx.fillStyle = '#12203a';
       ctx.fillRect(0, 0, width, height);
-      ctx.translate((width - w) * (portrait ? .978 : .89), 0);
+      ctx.translate((width - w) * (w < width ? 1 : portrait ? .978 : .89), 0);
       ctx.scale(w / 1280, h / 720);
       // Gently push in toward the tray, keeping the lights, street scenery
       // and steam registered with the painting. The UI stays still.
@@ -3128,6 +3131,13 @@ export function renderStorefrontBackdrop(
       ctx.translate(965 * (1 - dolly) + Math.sin(timeSec * .48) * 4,
         292 * (1 - dolly) + Math.sin(timeSec * .96) * 1.6);
       ctx.scale(dolly, dolly);
+      if (w < width) {
+        // The booths and wall carry on behind the logo, mirrored at the edge.
+        ctx.save();
+        ctx.scale(-1, 1);
+        ctx.drawImage(splash, 0, 0, 1280, 720);
+        ctx.restore();
+      }
       ctx.drawImage(splash, 0, 0, 1280, 720);
       streetScene(ctx, 438, 352, 263, timeSec);
       for (const [x, y, phase] of [[506,100,0],[633,166,1],[709,209,2],[1224,65,3]]) {
