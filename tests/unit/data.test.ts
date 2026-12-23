@@ -970,6 +970,45 @@ describe('4. Floor Geometry, Hitboxes & >= 110px Aisle Proofs', () => {
   }
 });
 
+describe('4b. Every floor size at every location', () => {
+  const venues = Object.keys(VENUE_LAYOUTS) as VenueId[];
+  const at = (id: string, p: { x: number; y: number }, size: { width: number; height: number }) =>
+    makeCenteredBox(id, 'station', p.x, p.y, size.width, size.height);
+
+  it.each(venues.flatMap(v => [4, 5, 6, 7].map(n => [v, n] as const)))('leaves clear lanes in %s with %i booths', (venueId, count) => {
+    const s = VENUE_LAYOUTS[venueId].stations;
+    const booths = tablesForShift(venueId, count);
+    expect(booths.map(t => t.tableNumber)).toEqual(booths.map((_, i) => i + 1));
+    const boxes = booths.map(t => at(t.id, t.pos, t.size));
+    const wall = [
+      at('wheel', s.orderWheelPos, STATION_HITBOX_SIZES.orderWheel), at('coffee', s.coffeePos, STATION_HITBOX_SIZES.coffeeStation),
+      at('snack', s.snackPos, STATION_HITBOX_SIZES.snackStation), at('bin', s.dishBinPos, STATION_HITBOX_SIZES.dishBin),
+      at('dock', s.helperDockPos, STATION_HITBOX_SIZES.helperDock),
+      ...s.passSlotPositions.map((p, i) => at('pass_' + i, p, STATION_HITBOX_SIZES.passSlot)),
+    ];
+    boxes.forEach((box, i) => {
+      for (const other of boxes.slice(i + 1)) {
+        const { gapX, gapY } = boxEdgeGaps(box, other);
+        expect(Math.max(gapX, gapY), box.id + ' and ' + other.id).toBeGreaterThanOrEqual(MIN_AISLE_CLEARANCE);
+      }
+      for (const other of wall) {
+        const { gapX, gapY } = boxEdgeGaps(box, other);
+        expect(Math.max(gapX, gapY), box.id + ' and ' + other.id).toBeGreaterThanOrEqual(108);
+      }
+      // Dizzy passes between the carpet and the first booth, and below the last row.
+      expect(box.x1).toBeGreaterThanOrEqual(241);
+      expect(box.y2).toBeLessThanOrEqual(DINING_FLOOR_BOUNDS.y + DINING_FLOOR_BOUNDS.height);
+    });
+  });
+
+  it('gives each location its own arrangement at every size', () => {
+    for (const n of [4, 5, 6, 7]) {
+      const plans = venues.map(v => JSON.stringify(tablesForShift(v, n).map(t => t.pos)));
+      expect(new Set(plans).size).toBe(venues.length);
+    }
+  });
+});
+
 // ============================================================================
 // Suite 5: Upgrades, Decor, Boosts & Dizzy Hats
 // ============================================================================

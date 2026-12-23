@@ -29,6 +29,7 @@ import {
   getEndlessById,
   getLevelById,
   guestVenueIndex,
+  waitressStart,
 } from '../data';
 import { TIMER_EPS, allocateId, normalizeSeed } from './rng';
 import {
@@ -300,12 +301,7 @@ export function createInitialState(params: CreateInitialStateParams): GameState 
   const mode = careerLevel ? 'career' : 'endless';
   const cfg = (careerLevel ?? endlessLevel)!;
   const venueId = cfg.venueId;
-  const layout = VENUE_LAYOUTS[venueId];
-
-  // Keep Dizzy in the aisle between the three upper booths on bigger floors.
-  const startPos = careerLevel && cfg.tableCount >= 5
-    ? { ...layout.stations.waitressStartPos, x: 545 }
-    : layout.stations.waitressStartPos;
+  const startPos = waitressStart(venueId, careerLevel ? cfg.tableCount : 4);
   const seed = normalizeSeed(params.seed);
   const outfit = shiftOutfit(params);
   const upgrades = sanitizeVenueUpgrades(params.upgrades, venueId);
