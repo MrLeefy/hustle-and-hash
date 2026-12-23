@@ -32,10 +32,10 @@ test('the weekly special starts from the map and can be continued', async ({ pag
   await expect(page.getByTestId('pre-shift-goal')).toContainText('150 coins');
   await page.getByTestId('btn-start-shift').click();
   await waitForDebugHandle(page);
-  expect((await getSnapshot(page)).levelId).toBe('weekly_2026-W53');
+  expect((await getSnapshot(page)).levelId).toBe('weekly_2026-W53_1');
   await page.reload();
   await page.getByTestId('btn-continue-shift').click();
   await waitForDebugHandle(page);
-  expect((await getSnapshot(page)).levelId).toBe('weekly_2026-W53');
+  expect((await getSnapshot(page)).levelId).toBe('weekly_2026-W53_1');
   assertZeroRuntimeErrors(telemetry);
 });

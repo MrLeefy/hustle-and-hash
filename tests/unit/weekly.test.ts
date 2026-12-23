@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CUSTOMER_ARCHETYPES, DEFAULT_VENUE_DECOR, DEFAULT_VENUE_UPGRADES, getLevelById, isoWeek, mergeWeekly,
-  STARTING_COINS, tablesForShift, WEEKLY_COINS, WEEKLY_TWISTS, weeklyId, weeklySeed, weeklyUpgrades,
+  STARTING_COINS, tablesForShift, VENUE_LIST, WEEKLY_COINS, WEEKLY_TWISTS, weeklyId, weeklySeed, weeklyUpgrades,
 } from '../../src/data';
 import { areSavesEquivalent, hasPlayerProgress, mergeSaveData } from '../../src/cloud/mergeSave';
 import { consumeEvents, createInitialState, dispatchAction, stepSimulation } from '../../src/engine';
@@ -9,8 +9,9 @@ import { createDefaultSaveData, persistence, sanitizeSaveData } from '../../src/
 import { beginShift, loadShift } from '../../src/storage/shiftCheckpoint';
 import type { ShiftResult } from '../../src/types';
 
+const ALL = VENUE_LIST.map(v => v.id);
 const at = '2026-12-22T12:00:00.000Z';
-const weeks = Array.from({ length: 120 }, (_, i) => weeklyId(new Date(2026, 11, 21 + i * 7)));
+const weeks = Array.from({ length: 120 }, (_, i) => weeklyId(ALL, new Date(2026, 11, 21 + i * 7)));
 const game = (levelId: string, unlockedVenues?: ['hustle_hash']) => consumeEvents(createInitialState({
   levelId, seed: weeklySeed(levelId), unlockedVenues, upgrades: weeklyUpgrades({ ...DEFAULT_VENUE_UPGRADES }),
   decor: { ...DEFAULT_VENUE_DECOR.hustle_hash }, activeBoosts: [], equippedHat: 'none',
@@ -25,7 +26,7 @@ describe('The weekly special', () => {
     expect(isoWeek(new Date(2027, 0, 3, 23, 59))).toBe('2026-W53');
     expect(isoWeek(new Date(2027, 0, 4))).toBe('2027-W01');
     expect(isoWeek(new Date(2024, 11, 30))).toBe('2025-W01');
-    for (const id of ['weekly_', 'weekly_2027-W53', 'weekly_2027-W00', 'weekly_x']) expect(getLevelById(id)).toBeUndefined();
+    for (const id of ['weekly_', 'weekly_2027-W53_1', 'weekly_2027-W00_1', 'weekly_2027-W10', 'weekly_2027-W10_6', 'weekly_x']) expect(getLevelById(id)).toBeUndefined();
   });
 
   it('has a proper shift for every week, with each twist in turn', () => {
@@ -46,7 +47,7 @@ describe('The weekly special', () => {
     }
   });
 
-  it('deals the same guests and seats wherever a player has got to', () => {
+  it('stays the same when another location opens during the shift', () => {
     const id = weeks[2];
     expect(game(id, ['hustle_hash'])).toEqual(game(id));
   });

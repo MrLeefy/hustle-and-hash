@@ -267,8 +267,8 @@ export interface LevelObjectiveConfig {
 }
 
 export interface LevelConfig {
-  /** A weekly special: one twist, the same for every player. */
-  weekly?: { rules: string; speed: number; boosts: readonly BoostId[] };
+  /** A weekly special: one twist, with guests from locations up to `through`. */
+  weekly?: { through: number; rules: string; speed: number; boosts: readonly BoostId[] };
   /** Optional challenge rules. They never modify the underlying Story shift. */
   mastery?: {
     halfPatience: boolean;

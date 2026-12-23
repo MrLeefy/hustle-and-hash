@@ -201,7 +201,7 @@ export function PreShiftModal({
               <div className="preshift-box-label">{venue.name} · Goal &amp; Hazards</div>
               <div className="preshift-goal-text">{goalText}</div>
               {spotlight && <p className="shift-advice">{comicIntro.line}</p>}
-              {weekly && !(save.weekly?.prize && levelId.endsWith(save.weekly.week)) &&
+              {weekly && !(save.weekly?.prize && levelId.includes(save.weekly.week)) &&
                 <p className="shift-advice">Your first win this week brings {WEEKLY_COINS} coins.</p>}
               <div style={{ marginTop: 4, fontSize: 11, fontWeight: 700, color: '#5c4134' }}>
                 Tables: {careerLevel?.tableCount ?? endlessCfg?.tableCount ?? 4} · Fail at 5 Walkouts

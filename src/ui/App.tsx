@@ -15,7 +15,7 @@ import { isAndroidApp } from '../native/platform';
 import { invalidateCanvasLayers } from '../renderer/canvasLayers';
 import {
   addCoins, buyStyle, collectDaily, DECORS, deviceId, ENDLESS_LEVELS, getEndlessById, getLevelById, keepPurchases, localDay, noteCoins, styleItem, wearStyle,
-  WEEKLY_AFTER, WEEKLY_COINS, weeklySeed, weeklyShift, weeklyUpgrades,
+  WEEKLY_AFTER, WEEKLY_COINS, weeklySeed, weeklyShift, weeklyStage, weeklyUpgrades,
   type Campaign,
 } from '../data';
 import { createDefaultSaveData, persistence, sanitizeSaveData, SAVE_STORAGE_KEY } from '../storage';
@@ -87,7 +87,8 @@ function getVenueIdForLevelId(levelId: string): VenueId {
 }
 
 function canStartShift(save: SaveData, levelId: string): boolean {
-  if (weeklyShift(levelId)) return save.levels[WEEKLY_AFTER].completed;
+  const weekly = weeklyShift(levelId)?.weekly;
+  if (weekly) return save.levels[WEEKLY_AFTER].completed && weekly.through <= weeklyStage(save.unlockedVenues);
   const endless = getEndlessById(levelId);
   return endless ? isVenueUnlocked(save, endless.venueId) : !!save.levels[levelId]?.unlocked;
 }
@@ -549,7 +550,7 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
     setSelectedBoosts([]);
     setShopVenueId(null);
     setShowHats(false);
-    // The weekly special can visit a location that isn't open yet. The map stays put.
+    // The weekly special moves around. The map stays where the player left it.
     if (!weeklyShift(preShiftLevelId)) setSelectedVenueId(getVenueIdForLevelId(preShiftLevelId));
     setActiveShift(session);
     setScreen('gameplay');

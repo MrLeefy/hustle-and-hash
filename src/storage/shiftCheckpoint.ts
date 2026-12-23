@@ -116,8 +116,9 @@ export function loadShift(store = localStore(), unlockedVenues?: readonly VenueI
 
     // Older checkpoints predate guest unlocks. Preserve guests already in
     // the room and use the player's earned restaurants for future arrivals.
-    const through = guestsThrough(state.mode === 'career' ? getLevelById(state.levelId)! : {}, state.venueId, unlockedVenues);
-    if (!Number.isInteger(state.guestVenueIndex) || state.guestVenueIndex < VENUES[state.venueId].orderIndex ||
+    const level = state.mode === 'career' ? getLevelById(state.levelId)! : {};
+    const through = guestsThrough(level, state.venueId, unlockedVenues);
+    if ('weekly' in level || !Number.isInteger(state.guestVenueIndex) || state.guestVenueIndex < VENUES[state.venueId].orderIndex ||
         (unlockedVenues && state.guestVenueIndex > through)) state.guestVenueIndex = through;
 
     // Some of the stations have moved since older checkpoints were saved.

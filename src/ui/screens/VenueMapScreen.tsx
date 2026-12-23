@@ -66,7 +66,8 @@ export function VenueMapScreen({
 
   const activeVenue = VENUES[selectedVenueId];
   const canPlayExtreme = save.levels.hustle_hash_5.completed;
-  const weekly = weeklyShift(weeklyId());
+  const thisWeek = weeklyId(save.unlockedVenues);
+  const weekly = weeklyShift(thisWeek);
   const weeklyRecord = save.weekly?.week === isoWeek() ? save.weekly : undefined;
   const extreme = campaign === 'Hard';
   const mastery = campaign === 'Mastery';
@@ -170,7 +171,7 @@ export function VenueMapScreen({
             Mastery <small>Win uniforms</small>
           </button>
           <button type="button" className="weekly-entry" data-testid="btn-weekly" disabled={!canPlayExtreme}
-            onClick={() => onSelectLevel(weeklyId())}>
+            onClick={() => onSelectLevel(thisWeek)}>
             {weekly?.title} <small>{!canPlayExtreme ? 'Beat Diner Shift 5'
               : weeklyRecord ? 'Weekly · Best $' + weeklyRecord.best.toLocaleString() : 'Weekly special'}</small>
           </button>

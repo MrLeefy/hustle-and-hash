@@ -1,6 +1,7 @@
-import type { BoostId, CustomerArchetypeId, LevelConfig, SaveData, SeatColor, VenueUpgrades, WaveSpawnEntry, WeeklyRecord } from '../types';
+import type { BoostId, CustomerArchetypeId, LevelConfig, SaveData, SeatColor, VenueId, VenueUpgrades, WaveSpawnEntry, WeeklyRecord } from '../types';
 import { CUSTOMER_ARCHETYPES } from './customers';
-import { VENUE_LIST, VENUES } from './levels';
+import { tablesForShift } from './layout';
+import { guestUnlocked, VENUE_LIST } from './levels';
 import { DEFAULT_VENUE_UPGRADES, UPGRADE_LIST } from './upgrades';
 
 export const WEEKLY_COINS = 150;
@@ -39,7 +40,7 @@ interface Twist {
   gapSec: number;
   /** The score for three stars. */
   stars: number;
-  /** Everyone is this guest, or else a mix from the whole town. */
+  /** Everyone is this guest, or else a mix of the guests the player has met. */
   only?: CustomerArchetypeId;
   mix?: readonly CustomerArchetypeId[];
   size?: (i: number) => number;
@@ -51,7 +52,9 @@ interface Twist {
   boosts?: readonly BoostId[];
 }
 
-const EVERYONE: readonly CustomerArchetypeId[] = ['poppy', 'tilly', 'bruno', 'odo', 'gus', 'nook', 'marlowe', 'otto'];
+const EVERYONE: readonly CustomerArchetypeId[] = [
+  'poppy', 'tilly', 'bruno', 'frankie', 'odo', 'gus', 'nook', 'marlowe', 'otto', 'leilani', 'wyatt', 'freya', 'roxie',
+];
 const serve = (target: number) => ({ type: 'serve_parties', target, label: 'Serve ' + target + ' dining parties' }) as const;
 
 const TWISTS: readonly Twist[] = [
@@ -71,28 +74,42 @@ const TWISTS: readonly Twist[] = [
 ];
 export const WEEKLY_TWISTS = TWISTS.map(t => t.title);
 
+const TABLES = 6;
 const COLORS: readonly SeatColor[] = ['red', 'blue', 'green', 'yellow', 'purple'];
 const built = new Map<string, LevelConfig>();
 
-/** The same shift for everybody, worked out from its week alone. */
+/** How many locations past the first are open. Guests and rooms stay within them. */
+export function weeklyStage(unlocked: readonly VenueId[]): number {
+  const locked = VENUE_LIST.findIndex(v => !unlocked.includes(v.id));
+  return locked < 0 ? VENUE_LIST.length - 1 : Math.max(0, locked - 1);
+}
+
+/** The same shift for everybody with the same locations open. Its id holds the
+ * week and those locations, so opening another one can't change it halfway. */
 export function weeklyShift(id: string): LevelConfig | undefined {
-  if (!id.startsWith('weekly_')) return undefined;
   const known = built.get(id);
   if (known) return known;
-  const week = weekNumber(id.slice(7));
-  if (week === null) return undefined;
-  const twist = TWISTS[week % TWISTS.length];
+  const parts = /^weekly_(.{8})_([0-5])$/.exec(id);
+  const week = parts && weekNumber(parts[1]);
+  if (!parts || week === null) return undefined;
+  const through = +parts[2];
+  const open = VENUE_LIST.slice(0, through + 1);
+  const works = (t: Twist) => (!t.dessert || open.some(v => v.hasSnackStation)) && (!t.only || guestUnlocked(t.only, through));
+  // A twist that can't run yet makes way for one from another month.
+  const twist = [0, 4, 1, 2, 3, 5, 6, 7].map(n => TWISTS[(week + n) % TWISTS.length]).find(works)!;
+  const rooms = twist.dessert ? open.filter(v => v.hasSnackStation) : open;
   // Move on a location each week, and one more each time round the list.
-  let venue = VENUE_LIST[(week + Math.floor(week / TWISTS.length)) % VENUE_LIST.length];
-  if (twist.dessert && !venue.hasSnackStation) venue = VENUES.lagoon_luau;
-  const cast = twist.only ? [twist.only] : twist.mix ?? EVERYONE;
+  const venue = rooms[(week + Math.floor(week / TWISTS.length)) % rooms.length];
+  const cast = twist.only ? [twist.only] : (twist.mix ?? EVERYONE).filter(guest => guestUnlocked(guest, through));
+  const step = cast.length % 3 ? 3 : 1;
+  const biggest = Math.max(...tablesForShift(venue.id, TABLES).map(t => t.capacity));
   let time = 2;
   const waves = Array.from({ length: twist.guests }, (_, i): WaveSpawnEntry => {
     if (i) time += twist.pairs ? (i % 2 ? 1 : twist.gapSec * 2 - 1) : twist.gapSec + (i % 2 ? -1.5 : 1.5);
-    const archetype = cast[(i * 3 + week) % cast.length];
+    const archetype = cast[(i * step + week) % cast.length];
     const { allowedPartySizes } = CUSTOMER_ARCHETYPES[archetype];
-    const wanted = twist.size?.(i) ?? (i % 4 === 2 ? 4 : 2);
-    const partySize = allowedPartySizes.includes(wanted as never) ? wanted : allowedPartySizes.includes(4) && wanted > 4 ? 4 : 2;
+    const wanted = Math.min(biggest, twist.size?.(i) ?? (i % 4 === 2 ? 4 : 2));
+    const partySize = Math.max(...allowedPartySizes.filter(size => size <= wanted));
     const color = COLORS[(i + Math.floor(i / 5) + (twist.colors ? 0 : week)) % (twist.colors ?? COLORS.length)];
     return {
       delaySec: time, archetype, partySize, colors: Array<SeatColor>(partySize).fill(color),
@@ -100,7 +117,7 @@ export function weeklyShift(id: string): LevelConfig | undefined {
     } as WaveSpawnEntry;
   });
   const level: LevelConfig = {
-    id, venueId: venue.id, shiftNumber: 10, globalShiftIndex: 0, title: twist.title, tableCount: 6,
+    id, venueId: venue.id, shiftNumber: 10, globalShiftIndex: 0, title: twist.title, tableCount: TABLES,
     isVipBossShift: false, shiftDurationSec: time + 13,
     starThresholds: [twist.stars * .4, twist.stars * .75, twist.stars],
     objective: twist.goal, allowedColors: COLORS.slice(0, twist.colors ?? COLORS.length),
@@ -109,16 +126,17 @@ export function weeklyShift(id: string): LevelConfig | undefined {
     enableRocketBlasts: venue.hasRocketBlasts, rocketIntervalSec: venue.hasRocketBlasts ? 30 : 0,
     enableSnackOrders: venue.hasSnackStation, isPowerOutageShift: !!twist.lightsOut, jukeboxUnlockedByDefault: true,
     comicIntro: { speaker: 'waitress', headline: twist.title, line: twist.rules },
-    weekly: { rules: twist.rules, speed: twist.speed ?? 1, boosts: twist.boosts ?? [] },
+    weekly: { through, rules: twist.rules, speed: twist.speed ?? 1, boosts: twist.boosts ?? [] },
   };
   built.set(id, level);
   return level;
 }
 
-export const weeklyId = (date = new Date()) => 'weekly_' + isoWeek(date);
-export const weeklySeed = (id: string) => 4099 + (weekNumber(id.slice(7)) ?? 0) * 31;
+export const weeklyId = (unlocked: readonly VenueId[], date = new Date()) => 'weekly_' + isoWeek(date) + '_' + weeklyStage(unlocked);
+export const weekOf = (id: string) => id.slice(7, 15);
+export const weeklySeed = (id: string) => 4099 + (weekNumber(weekOf(id)) ?? 0) * 31;
 
-/** Everyone gets at least a tuned-up kitchen, also where they haven't been yet. */
+/** Everyone gets at least a tuned-up kitchen. */
 export function weeklyUpgrades(own: VenueUpgrades): VenueUpgrades {
   return Object.fromEntries(UPGRADE_LIST.map(({ id }) =>
     [id, Math.max(own[id] ?? DEFAULT_VENUE_UPGRADES[id] ?? 0, id === 'venue_helper' ? 0 : 1)])) as unknown as VenueUpgrades;
@@ -138,7 +156,7 @@ export function mergeWeekly(a: WeeklyRecord | undefined, b: WeeklyRecord | undef
 
 /** The record after a finished weekly shift, and the coins its first win of the week brings. */
 export function finishWeekly(save: Pick<SaveData, 'weekly'>, levelId: string, score: number, won: boolean) {
-  const week = levelId.slice(7);
+  const week = weekOf(levelId);
   const old = save.weekly;
   // A shift held over from an earlier week doesn't disturb this week's record.
   if (old && old.week > week) return { weekly: old, coins: 0 };
