@@ -57,6 +57,8 @@ export interface SaveData {
   /** Coin packs already paid out, by receipt. */
   receipts?: Record<string, number>;
   daily?: DailyGift;
+  /** Coins earned and spent so far on each device. */
+  purse?: Record<string, [earned: number, spent: number]>;
   endlessRecords: Record<VenueId, EndlessRecord>;
   settings: UserSettings;
   updatedAtIso: string;

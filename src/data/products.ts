@@ -73,5 +73,8 @@ export function deliverPurchases(save: SaveData, purchases: readonly Purchase[],
 /** Starting over clears progress. It never takes back something paid for. */
 export function keepPurchases(fresh: SaveData, old: SaveData, now: () => string): SaveData {
   const paid = LEGENDARY_STYLES.filter(item => old.styles?.owned.includes(item.id)).map(item => item.id);
-  return grantStyles({ ...fresh, receipts: cleanReceipts(old.receipts) }, paid, now);
+  const receipts = cleanReceipts(old.receipts);
+  const bought = Object.values(receipts).reduce((sum, coins) => sum + coins, 0);
+  // Coins are spent from one balance, so what is left of it counts as bought first.
+  return grantStyles({ ...fresh, coins: fresh.coins + Math.min(old.coins, bought), receipts }, paid, now);
 }

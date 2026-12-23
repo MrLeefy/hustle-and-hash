@@ -281,3 +281,15 @@
   .dress-actions { grid-column:1/-1; max-width:none; }
   .dress-actions .btn-enamel { flex: 1; }
 }
+
+.reset-dialog { position: fixed; z-index: 80; }
+/* Payment news stays in sight wherever the list was scrolled to. */
+.dress-list > p[data-news] {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #fff6cf;
+  border: 2px solid #401429;
+}

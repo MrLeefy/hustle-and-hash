@@ -9,4 +9,5 @@ export * from './levels';
 export * from './wardrobe';
 export * from './styles';
 export * from './products';
+export * from './purse';
 export * from './daily';

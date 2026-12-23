@@ -18,7 +18,7 @@ async function resetCareer(page: Page) {
   await openGame(page);
   await goToVenueMap(page);
   await page.getByRole('button', { name: 'Reset Save' }).click();
-  await page.getByRole('button', { name: 'Click Again to Wipe Save!' }).click();
+  await page.getByTestId('btn-erase-save').click();
 }
 
 test('Two activations of one displayed price only buy that tier @interruptions', async ({ page }) => {
@@ -38,6 +38,8 @@ test('Two activations of one displayed price only buy that tier @interruptions',
   expect(first.upgradesByVenue.hustle_hash.coffee_machine).toBe(1);
   expect(first.coins).toBe(coins - tiers[1].costCoins);
   await expect(buy).toContainText(String(tiers[2].costCoins));
+  // A second tap this fast would be a double tap, not a decision.
+  await page.waitForTimeout(500);
   await buy.click();
   const second = (await readPersistedSave(page))!;
   expect(second.upgradesByVenue.hustle_hash.coffee_machine).toBe(2);

@@ -52,6 +52,7 @@ import {
   getShiftStartTutorial,
   type TutorialToastItem,
 } from '../helpers/tutorials';
+import { isAndroidApp } from '../../native/platform';
 import { GameHUD } from './GameHUD';
 import { PauseModal } from './PauseModal';
 import { ShiftResultModal } from './ShiftResultModal';
@@ -424,6 +425,8 @@ export function GameCanvas({
 
     const handleBlur = () => {
       saveProgress();
+      // On a phone this is the notification shade or a call. Hold the shift.
+      if (isAndroidApp) pauseForInterruption();
       clearDragState();
       hoveredTargetRef.current = null;
     };

@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { PUT } from '../../api/save';
 import { mergeSaveData } from '../../src/cloud/mergeSave';
+import { noteCoins } from '../../src/data';
 import { createDefaultSaveData } from '../../src/storage/persistence';
 import type { SaveData } from '../../src/types';
 
@@ -47,4 +48,18 @@ it('cloud writes preserve the strongest ranks, newest outfit and old app compati
   expect(db.profile?.wardrobe).toEqual(expected);
   await sync({ ...first, updatedAtIso: '2026-05-03T00:00:00.000Z', wardrobe: undefined });
   expect(db.profile?.wardrobe).toEqual(expected);
+});
+
+it('the server adds up coins from two devices exactly like the game does', async () => {
+  vi.stubEnv('CLERK_SECRET_KEY', 'test');
+  vi.stubEnv('DATABASE_URL', 'test');
+  const start: SaveData = { ...createDefaultSaveData(), coins: 500, updatedAtIso: '2026-05-01T00:00:00.000Z' };
+  const phone = noteCoins(start, { ...start, coins: 350, updatedAtIso: '2026-05-04T00:00:00.000Z' }, 'dphone');
+  const tablet = noteCoins(start, { ...start, coins: 900, updatedAtIso: '2026-05-02T00:00:00.000Z' }, 'dtablet');
+  await sync(phone);
+  await sync(tablet);
+  await sync(phone);
+  expect(db.profile?.coins).toBe(750);
+  expect(db.profile?.purse).toEqual(mergeSaveData(phone, tablet).purse);
+  expect(mergeSaveData(phone, tablet).coins).toBe(750);
 });

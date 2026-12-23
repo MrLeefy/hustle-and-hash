@@ -163,7 +163,7 @@ export function HatWardrobeModal({
               ))}
             </nav>
             <div className="dress-list" key={slot} onScroll={e => browse(e.currentTarget)}>
-              <p role={storeMessage ? 'status' : undefined}>{storeMessage ? storeMessage :
+              <p role={storeMessage ? 'status' : undefined} data-news={storeMessage ? true : undefined}>{storeMessage ? storeMessage :
                 isStyleSlot(slot) ? 'Just for looks. They go over your outfit, and its bonuses still count.' :
                 slot === 'hat' ? 'Wear one hat. Pair another for half its perks.' :
                 'Scroll to try things on. Story stars unlock ranks. Pay with coins.'}</p>
@@ -193,7 +193,8 @@ export function HatWardrobeModal({
                         className={'btn-enamel ' + (worn ? 'btn-chrome' : owned ? 'btn-teal' : 'btn-green')}
                         disabled={!owned && (item.costCoins ? !afford : !price || buying)}
                         onClick={() => {
-                          show(null);
+                          // Keep modelling a look while Google Play asks for payment.
+                          if (owned || item.costCoins) show(null);
                           if (owned) onChangeStyle(item.id, worn ? 'remove' : 'wear');
                           else if (item.costCoins) onChangeStyle(item.id, 'buy');
                           else onBuyProduct?.(item.id);

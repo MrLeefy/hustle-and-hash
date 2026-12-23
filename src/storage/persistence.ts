@@ -30,6 +30,7 @@ import {
   CAREER_LEVELS,
   MASTERY_PRIZES,
   cleanDaily,
+  cleanPurse,
   cleanReceipts,
   cleanStyles,
   cleanWardrobe,
@@ -275,6 +276,7 @@ function cloneSaveData(data: SaveData): SaveData {
     styles: cleanStyles(data.styles),
     receipts: cleanReceipts(data.receipts),
     daily: cleanDaily(data.daily),
+    purse: cleanPurse(data.purse),
     endlessRecords,
     settings: {
       sfxMuted: data.settings.sfxMuted,
@@ -456,6 +458,7 @@ export function createDefaultSaveData(nowIso?: string): SaveData {
     wardrobe: { look: {}, ranks: {} },
     styles: { owned: [], worn: {} },
     receipts: {},
+    purse: {},
     endlessRecords,
     settings: {
       sfxMuted: false,
@@ -651,6 +654,7 @@ export function sanitizeSaveData(raw: unknown, now: () => string = defaultNowIso
     styles: cleanStyles(raw.styles),
     receipts: cleanReceipts(raw.receipts),
     daily: cleanDaily(raw.daily),
+    purse: cleanPurse(raw.purse),
     endlessRecords,
     settings,
     updatedAtIso,
@@ -1032,6 +1036,8 @@ export function createPersistenceApi(options?: CreatePersistenceOptions): Persis
       try {
         parsed = JSON.parse(raw);
       } catch {
+        // Keep the unreadable copy. The next save would otherwise replace it for good.
+        try { storage.setItem(storageKey + '_damaged', raw); } catch { /* No room. */ }
         return createDefaultSaveData(now());
       }
 

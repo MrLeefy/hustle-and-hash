@@ -12,6 +12,8 @@ import {
 } from '../../data';
 import type { SaveData, VenueId } from '../../types';
 import { CloudAccountChip } from '../components/CloudAccountChip';
+import { dialogFocus } from '../helpers/dialogFocus';
+import '../styles/wardrobe.css';
 import {
   canAffordAnyVenueUpgrade,
   getVenueUnlockHint,
@@ -50,8 +52,13 @@ export function VenueMapScreen({
 
   useEffect(() => {
     if (!confirmReset) return;
-    const timer = window.setTimeout(() => setConfirmReset(false), 4000);
-    return () => window.clearTimeout(timer);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      setConfirmReset(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, [confirmReset]);
 
   const activeVenue = VENUES[selectedVenueId];
@@ -79,11 +86,7 @@ export function VenueMapScreen({
   const vipArchetype = CUSTOMER_ARCHETYPES[VENUE_VIP_ARCHETYPE[selectedVenueId]];
   const canAffordUpgrade = canAffordAnyVenueUpgrade(save, selectedVenueId);
 
-  const handleResetClick = () => {
-    if (!confirmReset) {
-      setConfirmReset(true);
-      return;
-    }
+  const handleReset = () => {
     setConfirmReset(false);
     setRange(null);
     onModeChange('Story');
@@ -328,14 +331,31 @@ export function VenueMapScreen({
 
             <button
               type="button"
-              className={`btn-enamel btn-sm ${confirmReset ? 'btn-cherry' : 'btn-chrome'}`}
-              onClick={handleResetClick}
+              className="btn-enamel btn-sm btn-chrome"
+              onClick={() => setConfirmReset(true)}
             >
-              {confirmReset ? 'Click Again to Wipe Save!' : 'Reset Save'}
+              Reset Save
             </button>
           </div>
         </div>
       </div>
+
+      {confirmReset && (
+        <div className="dress-dialog reset-dialog" onClick={() => setConfirmReset(false)}>
+          <section ref={dialogFocus} role="dialog" aria-modal="true" aria-labelledby="reset-heading"
+            data-testid="modal-reset" onClick={e => e.stopPropagation()}>
+            <h3 id="reset-heading">Start all over?</h3>
+            <p>This erases your {save.totalStars} ★, {save.coins.toLocaleString()} coins, upgrades and outfits.
+              It cannot be undone. Anything you bought with real money stays.</p>
+            <footer>
+              <button type="button" className="btn-enamel btn-teal" data-testid="btn-keep-save"
+                onClick={() => setConfirmReset(false)}>Keep my diner</button>
+              <button type="button" className="btn-enamel btn-cherry" data-testid="btn-erase-save"
+                onClick={handleReset}>Erase it all</button>
+            </footer>
+          </section>
+        </div>
+      )}
     </section>
   );
 }

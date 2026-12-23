@@ -14,7 +14,7 @@ import { getAudioController } from '../audio';
 import { isAndroidApp } from '../native/platform';
 import { invalidateCanvasLayers } from '../renderer/canvasLayers';
 import {
-  addCoins, buyStyle, collectDaily, DECORS, ENDLESS_LEVELS, getEndlessById, getLevelById, keepPurchases, localDay, styleItem, wearStyle,
+  addCoins, buyStyle, collectDaily, DECORS, deviceId, ENDLESS_LEVELS, getEndlessById, getLevelById, keepPurchases, localDay, noteCoins, styleItem, wearStyle,
   type Campaign,
 } from '../data';
 import { createDefaultSaveData, persistence, sanitizeSaveData, SAVE_STORAGE_KEY } from '../storage';
@@ -63,6 +63,8 @@ import {
   writeInstallGateDismissed,
 } from '../pwa/installGate';
 import { getInstallSnapshot, promptInstall, subscribeInstall } from '../pwa/installManager';
+import { panelOpen, pressEscape } from './helpers/androidBack';
+import { createTapGuard } from './helpers/calmTaps';
 import { UpgradeShopModal } from './screens/UpgradeShopModal';
 import { VenueMapScreen } from './screens/VenueMapScreen';
 
@@ -72,6 +74,7 @@ interface ActiveShiftSession {
   readonly run: ShiftRun;
 }
 
+const FREE_BOOST_KEY = 'diner_free_boost_v1';
 const PlayUpdateNotice = lazy(() => import('./components/PlayUpdateNotice'));
 
 function getVenueIdForLevelId(levelId: string): VenueId {
@@ -270,7 +273,22 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
   const [showStore, setShowStore] = useState(false);
   const [showGift, setShowGift] = useState(false);
   const [thanks, setThanks] = useState<string | null>(null);
-  const [freeBoost, setFreeBoost] = useState(false);
+  // A video already watched must still pay after the game closes.
+  const [freeBoost, keepFreeBoost] = useState(() => {
+    try { return localStorage.getItem(FREE_BOOST_KEY) === '1'; } catch { return false; }
+  });
+  const setFreeBoost = useCallback((free: boolean) => {
+    keepFreeBoost(free);
+    try {
+      if (free) localStorage.setItem(FREE_BOOST_KEY, '1');
+      else localStorage.removeItem(FREE_BOOST_KEY);
+    } catch { /* It still counts until the game closes. */ }
+  }, []);
+  useEffect(() => {
+    if (!thanks || screen === 'gameplay') return;
+    const timer = window.setTimeout(() => setThanks(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [screen, thanks]);
   const [activeShift, setActiveShift] = useState<ActiveShiftSession | null>(null);
 
   const [canContinue, setCanContinue] = useState(() => !!loadShift());
@@ -335,9 +353,11 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
   }, [activeShift, preShiftLevelId, save, screen]);
 
   const stored = useRef(true);
+  const taps = useRef(createTapGuard()).current;
   const commitSave = useCallback(
     (next: SaveData, opts?: { forceOverwrite?: boolean; immediate?: boolean }): boolean => {
       if (next === saveRef.current) return false;
+      next = noteCoins(saveRef.current, next, deviceId());
       saveRef.current = next;
       stored.current = saveToDevice(next);
       setSave(next);
@@ -563,7 +583,7 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
         instanceId,
         saveRef.current,
         result,
-        persistence.recordShiftResult,
+        (before, ended) => noteCoins(before, persistence.recordShiftResult(before, ended), deviceId()),
         saveToDevice,
       );
       if (recorded.recorded && recorded.nextSave !== saveRef.current) {
@@ -604,10 +624,12 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
 
   const handleBuyUpgrade = useCallback(
     (venueId: VenueId, upgradeId: UpgradeId, displayedTier: number) => {
+      if (taps.tooSoon(upgradeId)) return;
       // Two activations before the next render must only pay for the advertised tier.
       if ((saveRef.current.upgradesByVenue[venueId][upgradeId] ?? 0) !== displayedTier) return;
       const next = persistence.purchaseUpgrade(saveRef.current, venueId, upgradeId);
       if (commitSave(next)) {
+        taps.bought(upgradeId);
         playUiSfx('cash_register');
       } else {
         playUiSfx('angry_steam_buzz', { volumeScale: 0.6 });
@@ -656,6 +678,7 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
       }
       const equipped = persistence.equipHat(bought, hatId);
       commitSave(equipped);
+      taps.bought(hatId);
       playUiSfx('cash_register');
     },
     [commitSave, playUiSfx],
@@ -663,6 +686,7 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
 
   const handleEquipHat = useCallback(
     (hatId: HatId) => {
+      if (taps.tooSoon(hatId)) return;
       const next = persistence.equipHat(saveRef.current, hatId);
       if (commitSave(next)) {
         playUiSfx('seat_pop', { volumeScale: 0.65 });
@@ -670,6 +694,21 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
     },
     [commitSave, playUiSfx],
   );
+
+  // The Android Back button asks here first. False lets the phone leave the game.
+  useEffect(() => {
+    window.dinerBack = () => {
+      const ended = screen === 'gameplay' && activeShift?.run.finished;
+      if (ended && !shopVenueId) handleQuitToMap();
+      else if (screen === 'gameplay' || panelOpen()) pressEscape();
+      else if (screen === 'map') {
+        playUiSfx('seat_pop', { volumeScale: 0.65 });
+        setScreen('title');
+      } else return false;
+      return true;
+    };
+    return () => { delete window.dinerBack; };
+  }, [activeShift, handleQuitToMap, playUiSfx, screen, shopVenueId]);
 
   return (
     <>
@@ -836,17 +875,25 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
           } : undefined}
           onOpenStore={store.open ? openStore : undefined}
           onChangeStyle={(id, action) => {
+            if (taps.tooSoon(id)) return;
             const iso = () => new Date().toISOString();
             const item = styleItem(id)!;
             const next = action === 'buy' ? buyStyle(saveRef.current, id, iso)
               : wearStyle(saveRef.current, item.slot, action === 'wear' ? id : undefined, iso);
-            if (commitSave(next)) playUiSfx(action === 'buy' ? 'cash_register' : 'seat_pop');
+            if (!commitSave(next)) return;
+            if (action === 'buy') taps.bought(id);
+            playUiSfx(action === 'buy' ? 'cash_register' : 'seat_pop');
           }}
           onBuyHat={handleBuyHat}
           onEquipHat={handleEquipHat}
           onChangeGear={(id, action, rank) => {
+            // Ranking up already asks first.
+            if (action !== 'upgrade' && taps.tooSoon(id)) return;
             const next = persistence.updateWardrobe(saveRef.current, id, action, rank);
-            if (commitSave(next)) playUiSfx(action === 'buy' || action === 'upgrade' ? 'cash_register' : 'seat_pop');
+            if (!commitSave(next)) return;
+            const paid = action === 'buy' || action === 'upgrade';
+            if (paid) taps.bought(id);
+            playUiSfx(paid ? 'cash_register' : 'seat_pop');
           }}
           onPairHat={hatId => {
             if (commitSave(persistence.pairHat(saveRef.current, hatId))) playUiSfx('seat_pop');

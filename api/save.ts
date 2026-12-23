@@ -61,6 +61,7 @@ interface SaveDataLike {
   styles?: { owned: string[]; worn: Record<string, string> };
   receipts?: Record<string, number>;
   daily?: { day: string; count: number };
+  purse?: Record<string, [number, number]>;
   endlessRecords: Record<string, EndlessRecordLike>;
   settings: {
     sfxMuted: boolean;
@@ -111,6 +112,14 @@ function receiptsFrom(raw: unknown): SaveDataLike['receipts'] {
     .sort(([a], [b]) => a < b ? -1 : 1).slice(0, 500));
 }
 
+function purseFrom(raw: unknown): SaveDataLike['purse'] {
+  if (!isPlainObject(raw)) return;
+  return Object.fromEntries(Object.entries(raw).filter((entry): entry is [string, [number, number]] =>
+    /^d[a-z0-9]{1,12}$/.test(entry[0]) && Array.isArray(entry[1]) && entry[1].length === 2 &&
+      entry[1].every(n => Number.isSafeInteger(n) && n >= 0))
+    .sort(([a], [b]) => a < b ? -1 : 1).slice(0, 50));
+}
+
 function dailyFrom(raw: unknown): SaveDataLike['daily'] {
   if (!isPlainObject(raw) || typeof raw.day !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(raw.day)) return;
   const count = toSafeInt(raw.count);
@@ -151,6 +160,7 @@ function validateSaveEnvelope(raw: unknown): SaveDataLike | null {
     styles: stylesFrom(raw.styles),
     receipts: receiptsFrom(raw.receipts),
     daily: dailyFrom(raw.daily),
+    purse: purseFrom(raw.purse),
     coins: toSafeInt(raw.coins),
     totalStars: toSafeInt(raw.totalStars),
     updatedAtIso,
@@ -253,10 +263,19 @@ function mergeSavesServer(incoming: SaveDataLike, existing: SaveDataLike): SaveD
   // A save from before receipts cannot say what its balance already includes.
   const paid = primary.receipts
     ? Object.entries(secondary.receipts ?? {}).filter(([key]) => !Object.hasOwn(primary.receipts!, key)) : [];
+  // Each device counts its own earning and spending. Add what the newest save has not seen.
+  const purse = { ...secondary.purse, ...primary.purse };
+  let played = 0;
+  for (const [id, [earned, spent]] of Object.entries(secondary.purse ?? {})) {
+    const [e, s] = primary.purse?.[id] ?? [0, 0];
+    purse[id] = [Math.max(e, earned), Math.max(s, spent)];
+    if (primary.purse) played += purse[id][0] - e - (purse[id][1] - s);
+  }
   const [a, b] = [primary.daily, secondary.daily];
   return {
     ...primary,
-    coins: primary.coins + paid.reduce((sum, [, coins]) => sum + coins, 0),
+    coins: Math.max(0, primary.coins + played + paid.reduce((sum, [, coins]) => sum + coins, 0)),
+    purse: purseFrom(purse),
     receipts: { ...secondary.receipts, ...primary.receipts },
     daily: !a || !b ? a ?? b : a.count !== b.count ? (a.count > b.count ? a : b) : a.day >= b.day ? a : b,
     wardrobe: { look: (primary.wardrobe ?? secondary.wardrobe)?.look ?? {}, ranks },

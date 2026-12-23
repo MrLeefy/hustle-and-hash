@@ -5,10 +5,12 @@ import {
   DEFAULT_VENUE_UPGRADES,
   CAREER_LEVELS,
   cleanDaily,
+  cleanPurse,
   cleanReceipts,
   cleanStyles,
   cleanWardrobe,
   mergeDaily,
+  mergePurses,
   mergeReceipts,
   mergeStyles,
   mergeWardrobes,
@@ -77,15 +79,15 @@ function parseIsoMs(iso: string): number {
  */
 export function areSavesEquivalent(a: SaveData, b: SaveData): boolean {
   const strip = (s: SaveData) => ({ ...s, wardrobe: cleanWardrobe(s.wardrobe, s.unlockedHats), styles: cleanStyles(s.styles),
-    receipts: cleanReceipts(s.receipts), daily: cleanDaily(s.daily), updatedAtIso: '' });
+    receipts: cleanReceipts(s.receipts), daily: cleanDaily(s.daily), purse: cleanPurse(s.purse), updatedAtIso: '' });
   return JSON.stringify(strip(a)) === JSON.stringify(strip(b));
 }
 
 /**
  * Merges a local device save with a cloud save from Neon Postgres.
  * - If one side has zero player progress (e.g. brand-new phone), takes the other side verbatim.
- * - If both sides have progress (e.g. played offline on two phones), keeps the newer timestamp's
- *   coin balance, equipped cosmetics, and settings while monotonically preserving the highest
+ * - If both sides have progress (e.g. played offline on two phones), starts from the newer
+ *   save's coins, adds what only the other device earned or spent, and keeps its equipped cosmetics, and settings while monotonically preserving the highest
  *   stars, scores, upgrade tiers, endless records, unlocked venues, owned decor, and unlocked hats.
  */
 export function mergeSaveData(
@@ -158,9 +160,11 @@ export function mergeSaveData(
   );
 
   const paid = mergeReceipts((primary === local ? localRaw : remoteRaw).receipts, secondary.receipts);
+  const played = mergePurses((primary === local ? localRaw : remoteRaw).purse, secondary.purse);
   const mergedCandidate: SaveData = {
     schemaVersion: primary.schemaVersion,
-    coins: primary.coins + paid.coins,
+    coins: Math.max(0, primary.coins + paid.coins + played.coins),
+    purse: played.purse,
     receipts: paid.receipts,
     daily: mergeDaily(primary.daily, secondary.daily),
     totalStars: primary.totalStars,
