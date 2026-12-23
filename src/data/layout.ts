@@ -80,7 +80,7 @@ function cloneOffsets(offsets: readonly Vec2[]): Vec2[] {
 const LOW_BIN: readonly VenueId[] = ['lagoon_luau', 'hollywood'];
 
 function createStations(venueId: VenueId): StationLayoutConfig {
-  const binY = LOW_BIN.includes(venueId) ? 546 : 450;
+  const binY = LOW_BIN.includes(venueId) ? 540 : 450;
   return {
     orderWheelPos: { x: 340, y: 168 },
     orderWheelServicePos: { x: 340, y: 232 },
@@ -108,7 +108,7 @@ function createStations(venueId: VenueId): StationLayoutConfig {
     dishBinPos: { x: 1145, y: binY },
     dishBinServicePos: { x: 1076, y: binY },
     // Off-floor perimeter dock strictly right of WALKABLE_FLOOR_BOUNDS (x2=1105); helpers emerge onto the floor from here.
-    helperDockPos: { x: 1145, y: binY === 450 ? 585 : 646 },
+    helperDockPos: { x: 1145, y: binY === 450 ? 585 : 628 },
     doorPos: { x: 45, y: 635 },
     queueSlots: [
       { x: 95, y: 260 },
