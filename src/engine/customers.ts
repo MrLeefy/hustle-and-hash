@@ -63,6 +63,7 @@ import { startDeparture, startSeating, updateWalk } from './guestWalk';
 import { computeLineDecayRate, computeSeatedDecayRate, EXTREME_SEATING_FLOOR } from './patience';
 import { assembleParty, recordMeals } from './extreme';
 import { cleanupOrphanedKitchenOrders } from './kitchen';
+import { serveInSpotlight } from './roomFeatures';
 
 export { computeLineDecayRate, computeSeatedDecayRate };
 export const PARTY_ARRIVE_SPEED_PX = 380;
@@ -966,6 +967,7 @@ function takeTableOrder(state: GameState, table: TableState, party: CustomerPart
 
   applyPartyHeartDelta(state, party, ORDER_TAKEN_HEART_RELIEF);
   const award = awardChainableAction(state, 'TAKE_ORDER');
+  serveInSpotlight(state, table);
 
   state.waitress.animState = 'scribble';
   state.waitress.taskTimer = Math.max(state.waitress.taskTimer, serviceTime(state));
@@ -1036,6 +1038,7 @@ export function deliverDishToTable(
 
   if (!party.members) applyPartyHeartDelta(state, party, FOOD_DELIVERED_HEART_RELIEF);
   const award = awardChainableAction(state, 'DELIVER_FOOD');
+  serveInSpotlight(state, table);
 
   state.pendingEvents.push({
     type: 'DISH_SERVED',
@@ -1141,6 +1144,7 @@ export function interactWithTable(
   // 3. Check Ready -> PICK_UP_CHECK (hand-free!), plus optional double-tap CLEAR_DISHES
   if (party.state === 'READY_FOR_CHECK') {
     const award = awardCheckCollected(state, party);
+    serveInSpotlight(state, table);
     state.partiesServed += 1;
     recordPartyServedForObjective(state, party);
 
@@ -1230,6 +1234,7 @@ export function interactWithTable(
 
     applyPartyHeartDelta(state, party, arch.coffeeSootheBonus);
     const award = awardChainableAction(state, 'DELIVER_DRINK_OR_DESSERT');
+    serveInSpotlight(state, table);
     recordCoffeeServedForObjective(state);
 
     state.waitress.animState = 'serve';
@@ -1261,6 +1266,7 @@ export function interactWithTable(
 
       applyPartyHeartDelta(state, party, FOOD_DELIVERED_HEART_RELIEF);
       const award = awardChainableAction(state, 'DELIVER_DRINK_OR_DESSERT');
+      serveInSpotlight(state, table);
       recordSnackServedForObjective(state);
 
       state.waitress.animState = 'serve';

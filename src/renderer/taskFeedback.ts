@@ -1,4 +1,4 @@
-import { WORLD_HEIGHT, WORLD_WIDTH } from '../data';
+import { ROOM_FEATURES, WORLD_HEIGHT, WORLD_WIDTH } from '../data';
 import type { GameState, QueuedAction, Vec2, ViewportTransform } from '../types';
 import { glint } from './art';
 import { boothFooterY, lineOffset } from './figureLayout';
@@ -38,6 +38,7 @@ function target(state: GameState, stop: Stop, scale: number) {
     case 'PICK_UP_SNACK': return below(stations.snack.pos);
     case 'PICK_UP_MENU': return below(stations.podium.pos);
     case 'ACTIVATE_JUKEBOX': return below(stations.jukebox.pos, 48);
+    case 'STOKE_FIRE': return below(ROOM_FEATURES[state.venueId]?.pos, 60);
     case 'DROP_DISH_BIN': return below(stations.dishBin.pos);
     case 'CLEAN_SPILL': return below(hazards.spills.find(s => s.id === id)?.pos, 30);
     case 'SHIELD_ROCKET': return below(hazards.rocketWarnings.find(r => r.id === id)?.pos, -52);

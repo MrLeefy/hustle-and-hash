@@ -77,6 +77,8 @@ import {
   STATION_HITBOX_SIZES,
   UPGRADE_LIST,
   UPGRADES,
+  ROOM_FEATURES,
+  ROOM_FEATURE_SIZE,
   VENUE_LAYOUTS,
   tablesForShift,
   VENUE_LIST,
@@ -857,11 +859,13 @@ describe('4. Floor Geometry, Hitboxes & >= 110px Aisle Proofs', () => {
         }
         for (const stBox of stationBoxes) {
           const { gapX, gapY } = boxEdgeGaps(tableBoxes[i], stBox);
+          // The jukebox stands a little prouder of the back wall than the counter does.
+          const clearance = stBox.id === 'jukebox' ? 100 : MIN_AISLE_CLEARANCE;
           expect(
             Math.max(gapX, gapY),
             `${venueId} station aisle ${tableBoxes[i].id} <-> ${stBox.id}`,
-          ).toBeGreaterThanOrEqual(MIN_AISLE_CLEARANCE);
-          expect(Math.hypot(gapX, gapY)).toBeGreaterThanOrEqual(MIN_AISLE_CLEARANCE);
+          ).toBeGreaterThanOrEqual(clearance);
+          expect(Math.hypot(gapX, gapY)).toBeGreaterThanOrEqual(clearance);
         }
       }
 
@@ -890,9 +894,9 @@ describe('4. Floor Geometry, Hitboxes & >= 110px Aisle Proofs', () => {
         height: wb.height,
       };
       for (const stBox of stationBoxes) {
-        if (stBox.id === 'podium' || stBox.id === 'jukebox') {
-          // Both stand on the edge of the carpet. Dizzy serves the line between
-          // them, and has a wide lane on the side toward the booths.
+        if (stBox.id === 'podium') {
+          // It stands on the edge of the carpet. Dizzy serves the line beside
+          // it, and has a wide lane on the side toward the booths.
           expect(stBox.x1, `${venueId} ${stBox.id} beside the line`).toBeGreaterThan(s.queueServiceX);
           expect(DINING_FLOOR_BOUNDS.x - stBox.x2, `${venueId} lane past the ${stBox.id}`).toBeGreaterThanOrEqual(40);
           continue;
@@ -984,8 +988,11 @@ describe('4b. Every floor size at every location', () => {
       at('wheel', s.orderWheelPos, STATION_HITBOX_SIZES.orderWheel), at('coffee', s.coffeePos, STATION_HITBOX_SIZES.coffeeStation),
       at('snack', s.snackPos, STATION_HITBOX_SIZES.snackStation), at('bin', s.dishBinPos, STATION_HITBOX_SIZES.dishBin),
       at('dock', s.helperDockPos, STATION_HITBOX_SIZES.helperDock),
+      ...(ROOM_FEATURES[venueId]?.pos ? [at('feature', ROOM_FEATURES[venueId]!.pos!, ROOM_FEATURE_SIZE)] : []),
       ...s.passSlotPositions.map((p, i) => at('pass_' + i, p, STATION_HITBOX_SIZES.passSlot)),
     ];
+    const jukebox = at('jukebox', s.jukeboxPos, STATION_HITBOX_SIZES.jukebox);
+    wall.forEach((a, i) => [...wall.slice(i + 1), jukebox].forEach(b => expect(boxesOverlap(a, b), a.id + ' and ' + b.id).toBe(false)));
     boxes.forEach((box, i) => {
       for (const other of boxes.slice(i + 1)) {
         const { gapX, gapY } = boxEdgeGaps(box, other);

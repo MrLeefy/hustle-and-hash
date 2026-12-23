@@ -25,6 +25,7 @@ import {
   MAX_PRE_SHIFT_BOOSTS,
   MAX_WALKOUTS,
   UPGRADE_LIST,
+  ROOM_FEATURES,
   VENUE_LAYOUTS,
   getEndlessById,
   getLevelById,
@@ -78,6 +79,8 @@ import {
   pruneInvalidWaitressTasks,
   stepWaitress,
 } from './pathfinding';
+
+import { createRoomFeature, fireLow, playPiano, stepRoomFeature } from './roomFeatures';
 
 // ============================================================================
 // Fast Typed Structural Clone (Strict Immutability Without JSON/structuredClone)
@@ -250,6 +253,7 @@ export function cloneGameState(state: GameState): GameState {
       powerOutageActive: state.hazards.powerOutageActive,
       disabledStations: { ...state.hazards.disabledStations },
     },
+    roomFeature: state.roomFeature && { ...state.roomFeature },
     actionChain: { ...state.actionChain },
     colorChain: {
       ...state.colorChain,
@@ -368,6 +372,7 @@ export function createInitialState(params: CreateInitialStateParams): GameState 
       venueId,
       isPowerOutageShift: careerLevel ? careerLevel.isPowerOutageShift : false,
     }),
+    roomFeature: createRoomFeature(venueId, careerLevel?.shiftNumber ?? null, seed),
     actionChain: createInitialActionChain(),
     colorChain: createInitialColorChain(),
     upgrades,
@@ -767,6 +772,18 @@ export function dispatchAction(state: GameState, action: GameAction): GameState 
       return next;
     }
 
+    case 'TAP_ROOM_FEATURE': {
+      const spot = ROOM_FEATURES[next.venueId];
+      if (spot?.kind === 'piano') playPiano(next, pruneWaitressQueueTarget);
+      if (spot?.servicePos && fireLow(next) &&
+          ![next.waitress.currentTask, ...next.waitress.queue].some(q => q?.actionType === 'STOKE_FIRE')) {
+        enqueueWaitressTask(next, {
+          id: allocateId(next, 'act'), actionType: 'STOKE_FIRE', targetId: 'room_feature', targetPos: cloneVec2(spot.servicePos),
+        });
+      }
+      return next;
+    }
+
     case 'TAP_SNACK_STATION': {
       const snack = next.stations.snack;
       if (!snack.unlocked) {
@@ -1027,6 +1044,8 @@ export function stepSimulation(state: GameState, dtSec: number): GameState {
     if (next.status !== 'active' && next.status !== 'last_call') {
       break;
     }
+
+    stepRoomFeature(next, dt, pruneWaitressQueueTarget);
 
     // Phase 6: Customer 13-State FSM, Patience Decay & Walkouts
     stepCustomers(next, dt, pruneWaitressQueueTarget);

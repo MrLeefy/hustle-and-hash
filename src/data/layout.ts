@@ -98,11 +98,11 @@ function createStations(venueId: VenueId): StationLayoutConfig {
     coffeeServicePos: { x: 920, y: 234 },
     snackPos: { x: 1020, y: 172 },
     snackServicePos: { x: 1020, y: 234 },
-    // Both stand on the edge of the carpet. The jukebox is between the first two places in
-    // line. The menu stand is below it, between the third and fourth places, at the
-    // mouth of the aisle that runs between the two rows of booths.
-    jukeboxPos: { x: 186, y: 307 },
-    jukeboxServicePos: { x: 250, y: 307 },
+    // The jukebox stands against the back wall, between the line and the order wheel.
+    jukeboxPos: { x: 250, y: 180 },
+    jukeboxServicePos: { x: 250, y: 234 },
+    // The menu stand is on the edge of the carpet, between the third and fourth places in
+    // line, at the mouth of the aisle that runs between the two rows of booths.
     podiumPos: { x: 186, y: 482 },
     podiumServicePos: { x: 250, y: 464 },
     dishBinPos: { x: 1145, y: binY },
@@ -154,7 +154,7 @@ const FLOORS: Readonly<Record<VenueId, readonly [Floor, Floor, Floor, Floor]>> =
   ],
   // Booths in orbit around the middle of the room.
   moonbase_malt: [
-    [[655, 356, 2], [400, 462, 4], [910, 462, 4], [655, 590, 6]],
+    [[530, 358, 2], [780, 358, 4], [400, 562, 4], [910, 562, 6]],
     [[400, 356, 2], [910, 356, 4], [655, 462, 6], [400, 566, 4], [910, 566, 2]],
     [[400, 356, 2], [655, 394, 4], [910, 356, 2], [400, 558, 6], [655, 596, 4], [910, 558, 6]],
     [[426, 358, 4], [668, 396, 6], [910, 358, 4], [295, 560, 2], [513, 598, 2], [731, 598, 2], [949, 560, 2]],

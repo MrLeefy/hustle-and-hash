@@ -26,6 +26,8 @@ import type {
   PassSlotState,
   QueuedAction,
   RocketWarningHazard,
+  RoomFeatureKind,
+  RoomFeatureState,
   SeatColor,
   SpillHazard,
   StationStates,
@@ -126,6 +128,7 @@ export type GameAction =
   | { type: 'TAP_PAPARAZZI'; paparazziId: string }
   | { type: 'TAP_BOSS_ATTACK'; attackId: string }
   | { type: 'TAP_ROCKET_WARNING'; rocketId: string }
+  | { type: 'TAP_ROOM_FEATURE' }
   | { type: 'CANCEL_QUEUE_INDEX'; index: number }
   | { type: 'CLEAR_QUEUE' }
   | { type: 'SET_PAUSED'; paused: boolean }
@@ -248,6 +251,14 @@ export type GameEvent =
   | { type: 'JINX_CAUGHT'; partyId: string; pos: Vec2; points: number; tipCoins: number }
   | { type: 'SPILL_SPAWNED'; spillId: string; kind?: SpillHazard['kind']; pos: Vec2 }
   | { type: 'SPILL_CLEANED'; spillId: string; pos: Vec2; byHelper: boolean; points: number }
+  | {
+      type: 'ROOM_FEATURE';
+      feature: RoomFeatureKind;
+      phase: 'ready' | 'start' | 'bonus';
+      pos: Vec2;
+      tableId?: string;
+      points?: number;
+    }
   | { type: 'ROCKET_WARNING'; rocketId: string; tableId: string; pos: Vec2 }
   | {
       type: 'ROCKET_SHIELDED';
@@ -364,6 +375,8 @@ export interface GameState {
   kitchen: KitchenState;
   stations: StationStates;
   hazards: HazardState;
+  /** Missing where the location has none, and in checkpoints from before there were any. */
+  roomFeature?: RoomFeatureState;
   actionChain: ActionChainState;
   colorChain: ColorChainState;
   upgrades: VenueUpgrades;
@@ -395,7 +408,8 @@ export type InteractiveBoundKind =
   | 'jinx_escaping'
   | 'paparazzi'
   | 'boss_attack'
-  | 'rocket_warning';
+  | 'rocket_warning'
+  | 'room_feature';
 
 export interface InteractiveBound {
   id: string;

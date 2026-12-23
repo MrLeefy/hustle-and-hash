@@ -1,5 +1,5 @@
 import { getEndlessById, getLevelById, guestVenueIndex, BOOST_LIST, CUSTOMER_ARCHETYPES, SEAT_COLORS, VENUE_LAYOUTS, VENUES } from '../data';
-import { buildDebugSnapshot, cloneGameState, dispatchAction, stepSimulation } from '../engine';
+import { buildDebugSnapshot, cloneGameState, dispatchAction, stepSimulation, validRoomFeature } from '../engine';
 import { forgetProfile, profileSuffix } from '../native/profiles';
 import { SAVE_STORAGE_KEY } from './persistence';
 import type { RoomCamera } from '../renderer/camera';
@@ -110,6 +110,7 @@ export function loadShift(store = localStore(), unlockedVenues?: readonly VenueI
         !Number.isFinite(state.elapsedSec) || state.elapsedSec < 0 ||
         !Number.isFinite(state.score) || !Number.isInteger(state.rngState) ||
         state.tables.length < 4 || state.tables.length > 7 || !validFloor(state) || !validKitchen(state.kitchen) ||
+        !validRoomFeature(state) ||
         state.activeBoosts.some(id => !BOOST_LIST.some(boost => boost.id === id)) ||
         state.waitress.maxHands !== (state.activeBoosts.includes('carry_four') ? 4 : 2)) return null;
 
@@ -131,9 +132,12 @@ export function loadShift(store = localStore(), unlockedVenues?: readonly VenueI
       helper.dockPos = { ...helperDockPos };
     }
     for (const task of [state.waitress.currentTask, ...state.waitress.queue]) {
-      if (task?.actionType === 'DROP_DISH_BIN') task.targetPos = { ...dishBinServicePos };
+      const moved = task?.actionType === 'DROP_DISH_BIN' ? dishBinServicePos
+        : task?.actionType === 'ACTIVATE_JUKEBOX' ? jukeboxServicePos : null;
+      if (!task || !moved) continue;
+      task.targetPos = { ...moved };
+      if (task === state.waitress.currentTask) state.waitress.waypoints = [];
     }
-    if (state.waitress.currentTask?.actionType === 'DROP_DISH_BIN') state.waitress.waypoints = [];
 
     // Exercise the engine's nested state readers on a disposable copy. A bad
     // or incompatible checkpoint must never prevent booting the main menu.

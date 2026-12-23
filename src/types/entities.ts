@@ -253,6 +253,7 @@ export type WaitressQueuedActionType =
   | 'PICK_UP_MENU'
   | 'PICK_UP_SNACK'
   | 'SHIELD_ROCKET'
+  | 'STOKE_FIRE'
   | 'INTERACT_TABLE';
 
 /** Exact 6 carryable hand item variants (PROJECT.md § Interface Contracts #2). */
@@ -535,6 +536,21 @@ export interface HazardState {
   powerOutageActive: boolean;
   /** Active station-bomb disable durations in seconds, keyed by station ID. */
   disabledStations: Partial<Record<BombableStationId, number>>;
+}
+
+export type RoomFeatureKind = 'tide' | 'piano' | 'fire' | 'spotlight';
+
+/** The location's own special feature. Times are on the shift's clock. */
+export interface RoomFeatureState {
+  kind: RoomFeatureKind;
+  /** Its own random stream. */
+  rng: number;
+  /** When the next one begins, or when it's ready to be used again. */
+  atSec: number;
+  /** When the one happening now ends. */
+  untilSec: number;
+  /** The booth in the spotlight. */
+  tableId?: string;
 }
 
 export interface ActionChainState {

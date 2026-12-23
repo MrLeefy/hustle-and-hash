@@ -1,5 +1,6 @@
 // Dizzy movement, inventory, action queue and task execution.
 
+import { floorSpeed, stokeFire } from './roomFeatures';
 import type {
   BoostId,
   CarryItem,
@@ -693,6 +694,13 @@ function executeArrivedTask(state: GameState, task: QueuedAction): void {
     case 'SHIELD_ROCKET':
       shieldRocketWarning(state, task.targetId, false, pruneWaitressQueueTarget);
       break;
+
+    case 'STOKE_FIRE':
+      stokeFire(state);
+      state.waitress.facing = 'right';
+      state.waitress.animState = 'serve';
+      state.waitress.taskTimer = Math.max(state.waitress.taskTimer, .4);
+      break;
   }
 }
 
@@ -834,7 +842,7 @@ export function stepWaitress(state: GameState, dt: number): void {
     assignCurrentTaskWithPath(state, waitress.currentTask);
   }
 
-  const speed = waitress.speed;
+  const speed = waitress.speed * floorSpeed(state);
   let budget = speed * dt;
   let lastDir: Vec2 = { x: 0, y: 0 };
 

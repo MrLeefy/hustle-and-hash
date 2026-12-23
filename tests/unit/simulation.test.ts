@@ -730,6 +730,7 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
       JINX_CAUGHT: ['cash_register'],
       SPILL_SPAWNED: [],
       SPILL_CLEANED: ['podium_soothe'],
+      ROOM_FEATURE: [],
       ROCKET_WARNING: ['angry_steam_buzz'],
       ROCKET_SHIELDED: ['color_chain_pop'],
       ROCKET_HIT: ['walkout_trombone'],
