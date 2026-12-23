@@ -12,7 +12,7 @@ What is finished, what only the owner can do, and what to type into each form. C
 1. **Open a [Play Console developer account](https://play.google.com/console/signup).** It costs $25 once and needs ID. A *personal* account made after November 13, 2023 must run a [closed test with at least 12 testers for 14 days in a row](https://support.google.com/googleplay/android-developer/answer/14151465?hl=en) before launch. An *organization* account skips that, but needs a registered business and a D-U-N-S number. Start finding testers now. This is the longest wait.
 2. **Set up a payments profile** in Play Console, or nothing can be sold.
 3. **Move sign-in to production.** Google sign-in still uses Clerk's development mode, which is for testing. Clerk's production mode needs a domain you own. Follow [clerk-production.md](clerk-production.md). You can also launch without sign-in and add it in an update.
-4. **Put the new server code live** before anyone installs the new app. The server that is live today drops the new looks and purchases from cloud saves, and cannot delete accounts.
+4. **Put the new server code live** before anyone installs the new app. The server that is live today drops the new looks, purchases and chests from cloud saves, and cannot delete accounts.
 5. **Make an upload key** and build (see below).
 6. **Create the app** in Play Console with the ID `com.mrleefy.dizzysdiner`. The ID can never change after the first upload, so be sure of it.
 7. **Add the products** from the table below, then activate each one.
@@ -74,14 +74,24 @@ Google keeps about 15% in the US, UK and Europe with the [2026 fees](https://dev
 
 ## Rules the game follows
 
-- Everything on sale says what it is. Nothing is random, so Google's [loot box rules](https://support.google.com/googleplay/android-developer/answer/9858738?hl=en) don't apply. Keep it that way, or the odds must be shown.
-- Looks change nothing about play. Legendary ones are sold for money. All the others are bought with coins, and the grandest cost up to 50,000 as goals for months of play.
+- Everything on sale says what it is. Nothing on sale is random.
+- **Chests hold random prizes and are never sold,** for money or for coins, because coins can be bought. The same goes for keys, extra chests and better odds. Google's [loot box rules](https://support.google.com/googleplay/android-developer/answer/9858738?hl=en) cover random items from a purchase. The game shows the odds anyway. If a chest is ever sold, those rules apply, and so do loot box laws in some countries.
+- Looks change nothing about play. Legendary ones sold all year can be bought with money or found in chests. Monthly ones are only sold in their month. All the others are bought with coins, and the grandest cost up to 50,000 as goals for months of play.
 - There are no countdowns, crossed-out prices or "only today" messages.
-- Videos only start from a button that names the reward. There are at most 8 a day, and one adds at most 300 coins. The button shows the exact number.
+- Videos only start from a button that names the reward. There are at most 8 a day, and one adds at most 300 coins. The button shows the exact number. One a day can bring a chest instead.
 - Google's consent form appears the first time a player asks for a video, not at launch.
 - Ads use Google's teen privacy treatment, a PG rating limit and no location collection. Looser settings may earn more. Take advice on the law before changing them.
 - Starting over never removes something a player paid for.
 - Purchases are delivered from Google's own list. One cut off by a bad connection arrives at the next launch.
+
+### How chests work
+
+- Every 5 won shifts bring a chest. An Endless run that reaches its goal counts as a win. One more a day can come from a video, inside the 8-a-day limit.
+- The odds in a new player's chest: common 20%, uncommon 18%, rare 15%, epic 6%, legendary 1%, 300 coins 40%. Each look in a tier is equally likely. A tier with nothing left gives its share to coins. The chest screen shows the player's real odds, worked out by the same code that picks the prize.
+- The first legendary look comes by the 40th chest at the latest, and each one after that within 25 more. The screen counts down the chests. Nothing a player buys moves that count or raises the chance of a better tier.
+- Never a look the player owns, never a monthly look, and never one that costs 24,000 coins or more.
+- Google's [rules for reward videos](https://support.google.com/admob/answer/7313578?hl=en) allow a random reward if the odds and every possible prize are easy to see first, and players know whether they could get nothing. The video button sits beside the odds, "See every look" lists the prizes, and a chest is never empty. Keep those together.
+- The rules are in `src/data/chest.ts`. `api/save.ts` has its own copy of how two devices add up, so change both.
 
 ## Make the upload key
 
@@ -129,7 +139,7 @@ These match the code as it stands. You are the one who confirms them to Google.
 
 **Target audience:** 13–15, 16–17 and 18+. The art is colorful, so Google may ask whether the listing could appeal to children. Answer honestly. Google can [ask for changes](https://support.google.com/googleplay/android-developer/answer/9867159?hl=en) if it thinks the listing is aimed at under-13s. Choosing under-13 ages would bring in the [Families rules](https://support.google.com/googleplay/android-developer/answer/9893335?hl=en) and different ad settings.
 
-**Content rating questionnaire:** a game. Slapstick mischief with no injuries, blood, fear, nudity, swearing, drugs or gambling. Players cannot talk to each other. It has digital purchases, with no random items. It does not share a player's location with other players.
+**Content rating questionnaire:** a game. Slapstick mischief with no injuries, blood, fear, nudity, swearing, drugs or gambling. Players cannot talk to each other. It has digital purchases. If a question asks about random items, read whether it means *bought* ones. Nothing random can be bought, with money or with coins that money can buy. If it asks whether the game has random rewards at all, the answer is yes: chests earned by playing or by watching a video, with the odds shown. It does not share a player's location with other players.
 
 **Data safety**
 
@@ -162,6 +172,8 @@ Add your Google account as a [license tester](https://support.google.com/googlep
 - [ ] Use the slow test card, approve it later, and check the item arrives.
 - [ ] Turn on airplane mode in the middle of a purchase, then reopen the game.
 - [ ] Watch a video to the end, then close one early. Only the first pays, and the second says why.
+- [ ] Close the app from the recent apps list right after a video says the reward is earned. Reopen the game: the reward arrives, once.
+- [ ] Watch a video for a chest, open it, and wear the prize. Close the game while a chest is opening: the prize is in the wardrobe.
 - [ ] Sign in, delete the account, and check you can sign in again as a new player.
 - [ ] Play a full shift on the cheapest phone you can borrow. Check speed, heat, sound and text size.
 - [ ] Take a call in the middle of a shift, then carry on.

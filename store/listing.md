@@ -35,7 +35,7 @@ Hats, uniforms, shoes and capes give Dizzy small bonuses you can rank up. Hair c
 
 FAIR BY DESIGN
 • No forced ads. Ever. Videos only play when you choose one for a reward.
-• No loot boxes. You always see exactly what you're getting.
+• Nothing random for sale. You always see exactly what you're buying. Chests of outfits are earned by playing and are never sold.
 • Every shift can be played and won without paying.
 • A daily gift that never punishes you for missing a day.
 • Play offline. Sign in only if you want your career on another device.
