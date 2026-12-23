@@ -15,12 +15,15 @@ export interface StyleItem {
   rarity: Rarity;
   /** Coins earned by playing. Legendary looks come from chests, or the store. */
   costCoins?: number;
+  /** Part of the Headliner set, sold only as a set. Worn, it adds this percent of a shift's coins. */
+  tipPct?: number;
   /** On sale during its own month each year, and never in the collection. */
   monthOnly?: boolean;
 }
 
-// Looks never change how a shift plays. They go over the outfit a player has
-// earned, so its bonuses keep working and nobody can buy an advantage.
+// Looks never change how a shift plays, its score or its stars. They go over the
+// outfit a player has earned, so its bonuses keep working. The Headliner set
+// adds coins, but only after a shift is scored. See tips.ts.
 const coins = { common: 150, uncommon: 400, rare: 900, epic: 2000 } as const;
 /** Showpieces cost more than their tier usually does. They are goals for weeks of play. */
 function look(rarity: keyof typeof coins, slot: StyleSlot, id: StyleId, name: string, blurb: string, costCoins: number = coins[rarity]): StyleItem {
@@ -31,6 +34,8 @@ function legend(slot: StyleSlot, id: StyleId, name: string, blurb: string): Styl
 }
 /** Sold only in its own month. See monthly.ts for the calendar. */
 const monthly = (...item: Parameters<typeof legend>): StyleItem => ({ ...legend(...item), monthOnly: true });
+
+const headliner = (tipPct: number, ...item: Parameters<typeof legend>): StyleItem => ({ ...legend(...item), tipPct });
 
 export const STYLES: readonly StyleItem[] = [
   look('common', 'hair', 'hair_cocoa', 'Hot Cocoa', 'Warm brown twin buns'),
@@ -46,6 +51,7 @@ export const STYLES: readonly StyleItem[] = [
   look('epic', 'hair', 'hair_aurora', 'Northern Lights', 'Green and violet ribbons of light', 42000),
   legend('hair', 'hair_sunset', 'Sunset Sorbet', 'Sunset stripes that shimmer'),
   legend('hair', 'hair_galaxy', 'Stardust', 'A nebula full of twinkling stars'),
+  headliner(5, 'hair', 'hair_headliner', 'Platinum Hit', 'Platinum waves with neon coral tips'),
 
   look('common', 'trail', 'trail_bubbles', 'Soda Bubbles', 'Fizz follows every step'),
   look('common', 'trail', 'trail_sprinkles', 'Sprinkles', 'Every color in the jar'),
@@ -59,6 +65,7 @@ export const STYLES: readonly StyleItem[] = [
   monthly('trail', 'trail_fireworks', 'Grand Finale', 'Fireworks burst in her wake'),
   legend('trail', 'trail_rainbow', 'Rainbow Rush', 'Skates on a stream of rainbow'),
   legend('trail', 'trail_comet', 'Comet Tail', 'Blazes across the floor'),
+  headliner(5, 'trail', 'trail_headliner', 'On the Record', 'Spinning records on ribbons of neon'),
 
   look('rare', 'wings', 'wings_bee', 'Busy Bee', 'Tiny wings, quick feet'),
   look('rare', 'wings', 'wings_leaf', 'Fresh Mint', 'A pair of garden leaves', 8000),
@@ -69,6 +76,7 @@ export const STYLES: readonly StyleItem[] = [
   monthly('wings', 'wings_bat', 'Midnight Flight', 'Velvet bat wings with a violet glow'),
   legend('wings', 'wings_fairy', 'Pixie Glow', 'Shimmering fairy wings'),
   legend('wings', 'wings_phoenix', 'Phoenix', 'Wings of living flame'),
+  headliner(5, 'wings', 'wings_headliner', 'Neon Encore', 'Jukebox arches that glow in the dark'),
 
   look('rare', 'gown', 'gown_strawberry', 'Strawberry Patch', 'Ripe red with golden seeds', 5000),
   look('rare', 'gown', 'gown_candy', 'Candy Stripe', 'Sweet shop pink and white', 9000),
@@ -78,11 +86,16 @@ export const STYLES: readonly StyleItem[] = [
   monthly('gown', 'gown_sweetheart', 'Sweetheart Ball', 'Hearts, lace and a rose hem'),
   legend('gown', 'gown_galaxy', 'Galaxy Gown', 'A spinning galaxy across the skirt'),
   legend('gown', 'gown_gold', 'Golden Gala', 'Pleated gold with a ruby sash'),
+  headliner(10, 'gown', 'gown_headliner', 'Center Stage', 'A black vinyl skirt with a hit record on it'),
 ];
 
 const byId = new Map<string, StyleItem>(STYLES.map(item => [item.id, item]));
 export const styleItem = (id: string) => byId.get(id);
-export const LEGENDARY_STYLES: readonly StyleItem[] = STYLES.filter(item => item.rarity === 'legendary');
+/** The four matching pieces, sold together and nowhere else. */
+export const SET_STYLES: readonly StyleItem[] = (['gown', 'wings', 'hair', 'trail'] as const)
+  .map(slot => STYLES.find(item => item.slot === slot && item.tipPct)!);
+/** Legendary looks sold one at a time. */
+export const LEGENDARY_STYLES: readonly StyleItem[] = STYLES.filter(item => item.rarity === 'legendary' && !item.tipPct);
 /** Sold all year, alone or together. */
 export const COLLECTION_STYLES: readonly StyleItem[] = LEGENDARY_STYLES.filter(item => !item.monthOnly);
 
@@ -138,6 +151,13 @@ export function wearStyle(save: SaveData, slot: StyleSlot, id: StyleId | undefin
   if (id) Object.assign(worn, { [slot]: id });
   else delete worn[slot];
   return { ...save, styles: { owned: styles.owned, worn }, updatedAtIso: now() };
+}
+
+/** Adds the whole Headliner set and puts it on. */
+export function wearSet(save: SaveData, now: () => string): SaveData {
+  const next = grantStyles(save, SET_STYLES.map(item => item.id), now);
+  const styles = cleanStyles(next.styles);
+  return { ...next, styles: { ...styles, worn: { ...styles.worn, ...Object.fromEntries(SET_STYLES.map(item => [item.slot, item.id])) } } };
 }
 
 /** Adds looks the store says are paid for. Safe to repeat on every launch. */

@@ -57,6 +57,8 @@ export interface SaveData {
   /** Coin packs already paid out, by receipt. */
   receipts?: Record<string, number>;
   chests?: Chests;
+  /** Bought once: every shift pays its coins twice. */
+  tips2x?: boolean;
   daily?: DailyGift;
   weekly?: WeeklyRecord;
   /** Coins earned and spent so far on each device. */

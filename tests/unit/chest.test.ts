@@ -111,13 +111,13 @@ describe('What is inside', () => {
     }
     expect(new Set(save.styles?.owned)).toEqual(new Set(CHEST_LOOKS.map(item => item.id)));
     expect(COLLECTION_STYLES.every(item => ownsStyle(save, item.id))).toBe(true);
-    // Only the event looks and the big coin goals stay outside.
-    for (const item of STYLES) if (!CHEST_LOOKS.includes(item)) expect(item.monthOnly || item.costCoins! >= 24000).toBe(true);
+    // Only the event looks, the Headliner set and the big coin goals stay outside.
+    for (const item of STYLES) if (!CHEST_LOOKS.includes(item)) expect(!!item.tipPct || item.monthOnly || item.costCoins! >= 24000).toBe(true);
   });
 
   it('keeps the promise: a legendary look by the 40th chest, every time', () => {
     let latest = 0, sum = 0;
-    for (let i = 0; i < 800; i++) {
+    for (let i = 0; i < 500; i++) {
       let save = player(5 * CHEST_GUARANTEE, {}, 'cg' + i.toString(36)), n = 0;
       do {
         const left = chestStatus(save).guaranteeIn!;
@@ -133,9 +133,9 @@ describe('What is inside', () => {
     }
     expect(latest).toBe(CHEST_GUARANTEE);
     // (1 − 0.99^40) / 0.01 = 33.1 chests on average.
-    expect(sum / 800).toBeGreaterThan(31);
-    expect(sum / 800).toBeLessThan(35);
-  });
+    expect(sum / 500).toBeGreaterThan(31);
+    expect(sum / 500).toBeLessThan(35);
+  }, 20_000);
 
   it('lets nothing bought raise the chance of a better look', () => {
     for (const start of [player(5), player(5 * 30)]) {

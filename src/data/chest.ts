@@ -18,7 +18,7 @@ export type ChestTier = Rarity | 'coins';
 export const CHEST_ODDS: Readonly<Record<ChestTier, number>> = {
   common: 20, uncommon: 18, rare: 15, epic: 6, legendary: 1, coins: 40,
 };
-export const CHEST_LOOKS: readonly StyleItem[] = STYLES.filter(item => !item.monthOnly && (item.costCoins ?? 0) <= CHEST_MAX_COST);
+export const CHEST_LOOKS: readonly StyleItem[] = STYLES.filter(item => !item.monthOnly && !item.tipPct && (item.costCoins ?? 0) <= CHEST_MAX_COST);
 
 // Looks from a newer version of the game still count, so nothing here checks the catalog.
 const PRIZE = /^([1-9]\d{0,3}):((?:hair|trail|wings|gown)_[a-z]{1,24}|[1-9]\d{0,2})$/;

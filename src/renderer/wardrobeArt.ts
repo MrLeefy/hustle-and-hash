@@ -29,6 +29,7 @@ const fabric: Record<Uniform, [RGB, RGB]> = {
   gown_peacock: [[6, 112, 124], [255, 196, 66]],
   gown_moonlight: [[150, 170, 220], [92, 110, 178]],
   gown_sweetheart: [[224, 44, 92], [255, 246, 240]],
+  gown_headliner: [[46, 36, 60], [255, 112, 62]],
 };
 
 const soles: Record<Shoes, RGB> = {
@@ -77,6 +78,7 @@ export function tailorUniform(paint: Context, id: Uniform) {
         id === 'gown_strawberry' ? Math.hypot(dx * 1.7, dy) < .17 :
         id === 'gown_candy' ? Math.abs(Math.sin(a * 24)) > .72 :
         id === 'gown_sweetheart' ? Math.hypot(dx, dy) < .13 :
+        id === 'gown_headliner' ? Math.abs(dx - .25) < .045 :
         id === 'gown_peacock' ? Math.abs(Math.hypot(dx, dy) - .2) < .06 :
         id === 'gown_galaxy' ? (Math.sin(Math.floor(x / n * 96) * 12.9 + Math.floor(y / n * 96) * 78.2) * 43758.5 % 1 + 1) % 1 > .965 :
         dx + dy < .18;
@@ -84,7 +86,7 @@ export function tailorUniform(paint: Context, id: Uniform) {
       // Nebula clouds drift from collar to hem on the galaxy gown.
       const cloud = id === 'gown_galaxy' ? .5 + .5 * Math.sin(a * 7 + Math.sin(v * 8) * 1.6) : 0;
       const dyed: RGB = cloud ? [cloth[0] + 218 * cloud ** 2, cloth[1] + 24 * cloud, cloth[2] + 82 * cloud] : cloth;
-      const inTrim = id === 'midnight' || id === 'marquee' || id === 'stardust' || id === 'gown_emerald' || id === 'gown_peacock';
+      const inTrim = id === 'midnight' || id === 'marquee' || id === 'stardust' || id === 'gown_emerald' || id === 'gown_peacock' || id === 'gown_headliner';
       dye(d, i, motif && r > 92 ? (inTrim ? trim : [255,241,189]) : dyed, light);
     }
   }

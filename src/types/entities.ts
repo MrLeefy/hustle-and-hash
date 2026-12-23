@@ -616,13 +616,13 @@ export interface OutfitPerks {
 /** Looks drawn over the outfit. They never carry a bonus. */
 export type StyleSlot = 'hair' | 'trail' | 'wings' | 'gown';
 export type HairId = 'hair_cocoa' | 'hair_honey' | 'hair_cherry' | 'hair_bubblegum' | 'hair_mermaid' | 'hair_sunset' | 'hair_galaxy'
-  | 'hair_ginger' | 'hair_blueberry' | 'hair_peach' | 'hair_licorice' | 'hair_neapolitan' | 'hair_aurora';
+  | 'hair_ginger' | 'hair_blueberry' | 'hair_peach' | 'hair_licorice' | 'hair_neapolitan' | 'hair_aurora' | 'hair_headliner';
 export type TrailId = 'trail_bubbles' | 'trail_petals' | 'trail_hearts' | 'trail_stars' | 'trail_rainbow' | 'trail_comet'
-  | 'trail_sprinkles' | 'trail_notes' | 'trail_snow' | 'trail_butterflies' | 'trail_lightning' | 'trail_fireworks';
+  | 'trail_sprinkles' | 'trail_notes' | 'trail_snow' | 'trail_butterflies' | 'trail_lightning' | 'trail_fireworks' | 'trail_headliner';
 export type WingsId = 'wings_bee' | 'wings_angel' | 'wings_fairy' | 'wings_phoenix'
-  | 'wings_leaf' | 'wings_butterfly' | 'wings_dragon' | 'wings_frost' | 'wings_bat';
+  | 'wings_leaf' | 'wings_butterfly' | 'wings_dragon' | 'wings_frost' | 'wings_bat' | 'wings_headliner';
 export type GownId = 'gown_emerald' | 'gown_galaxy' | 'gown_gold'
-  | 'gown_strawberry' | 'gown_candy' | 'gown_peacock' | 'gown_moonlight' | 'gown_sweetheart';
+  | 'gown_strawberry' | 'gown_candy' | 'gown_peacock' | 'gown_moonlight' | 'gown_sweetheart' | 'gown_headliner';
 export type StyleId = HairId | TrailId | WingsId | GownId;
 export interface WornStyles {
   hair?: HairId;

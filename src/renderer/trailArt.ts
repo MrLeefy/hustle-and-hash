@@ -1,3 +1,4 @@
+import { record } from './gownArt';
 import type { TrailId } from '../types';
 
 type Context = CanvasRenderingContext2D;
@@ -131,6 +132,11 @@ function burst(ctx: Context, { n, a, age }: Speck) {
   ctx.fill();
 }
 
+function disc(ctx: Context, { size, time, a, n }: Speck) {
+  ctx.rotate((a - .5) * .6);
+  record(ctx, 0, 0, 7.4 * size, time * 3 + n, .8);
+}
+
 const pieces: Partial<Record<TrailId, { every: number; rise: number; draw: (ctx: Context, speck: Speck) => void }>> = {
   trail_sprinkles: { every: 1, rise: 3, draw: sprinkle },
   trail_notes: { every: 2, rise: 24, draw: note },
@@ -138,5 +144,6 @@ const pieces: Partial<Record<TrailId, { every: number; rise: number; draw: (ctx:
   trail_butterflies: { every: 2, rise: 30, draw: flutter },
   trail_lightning: { every: 1, rise: 0, draw: bolt },
   trail_fireworks: { every: 4, rise: 34, draw: burst },
+  trail_headliner: { every: 3, rise: 12, draw: disc },
 };
 export const trailPiece = (id: TrailId) => pieces[id];

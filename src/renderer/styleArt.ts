@@ -40,6 +40,7 @@ const dyes: Record<HairId, readonly Ramp[]> = {
     [[116, 22, 140], [214, 72, 226], [255, 200, 250]]],
   hair_sunset: [[[112, 22, 140], [206, 48, 176], [255, 176, 226]], [[226, 26, 92], [255, 84, 112], [255, 206, 190]],
     [[244, 104, 10], [255, 156, 40], [255, 232, 160]], [[250, 184, 24], [255, 224, 84], [255, 255, 214]]],
+  hair_headliner: [[[132, 138, 170], [214, 220, 238], [255, 255, 255]], [[176, 184, 212], [240, 240, 248], [255, 255, 255]], [[222, 44, 34], [255, 104, 66], [255, 214, 184]]],
   hair_galaxy: [[[8, 16, 74], [20, 92, 226], [140, 236, 255]], [[72, 14, 140], [150, 60, 246], [226, 190, 255]],
     [[176, 12, 122], [255, 74, 178], [255, 208, 240]]],
 };
@@ -50,6 +51,7 @@ function flow(id: HairId, x: number, y: number) {
   if (id === 'hair_galaxy') return .5 + .5 * Math.sin(x * 13 + Math.sin(y * 11) * 1.7);
   if (id === 'hair_aurora') return (.5 + .5 * Math.sin(x * 15 + Math.sin(y * 9) * 2.2)) ** 1.3;
   if (id === 'hair_sunset') return unit((y - .19) / .44 + Math.sin(x * 26 + y * 16) * .1);
+  if (id === 'hair_headliner') return unit((y - .3) / .3) ** 1.3;
   if (id === 'hair_neapolitan') return unit((y - .27) / .33);
   if (id === 'hair_licorice') return unit((y - .4) / .2);
   return unit((y - .3) / .42);
@@ -86,7 +88,7 @@ export function dyedHead(key: string, id: HairId, paint: (target: Context) => bo
   const pixels = target.getImageData(0, 0, HEAD_TILE, HEAD_TILE);
   const d = pixels.data;
   const ramps = dyes[id];
-  const starry = id === 'hair_galaxy' || id === 'hair_sunset' || id === 'hair_aurora';
+  const starry = id === 'hair_galaxy' || id === 'hair_sunset' || id === 'hair_aurora' || id === 'hair_headliner';
   const strands: number[] = [];
   for (let i = 0; i < d.length; i += 4) {
     if (d[i + 3] < 12) continue;
@@ -273,6 +275,9 @@ export function drawWings(ctx: Context, id: WingsId, time: number, moving: boole
       } else if (id === 'wings_bat') {
         twinkle(ctx, 40, -32, time * 2.2 + i, 5, '#ffd9ff');
         twinkle(ctx, 34, -4, time * 2.2 + i + 2.2, 4.4, '#ffd9ff');
+      } else if (id === 'wings_headliner') {
+        // A bright spot runs around each tube.
+        for (const [k, [x, y]] of ([[31, -40], [44, -20], [33, 8], [14, -28]] as const).entries()) twinkle(ctx, x, y, time * 3.4 - k * 1.1 + i * 3.1, 6);
       } else if (id === 'wings_phoenix') {
         for (let k = 0; k < 4; k++) {
           const p = (time * .8 + k * .27 + i * .13) % 1;
@@ -392,6 +397,14 @@ export function drawTrail(ctx: Context, id: TrailId, steps: readonly TrailStep[]
       ribbon(ctx, steps, time, -9, 9, 5, '#ffab2e');
       ctx.globalAlpha = 1;
       ribbon(ctx, steps, time, -4.5, 4.5, 5, '#fff3b0');
+    } else if (id === 'trail_headliner') {
+      for (const [from, color] of [[-11, '#ff5a36'], [6, '#1fd8d0']] as const) {
+        ctx.globalAlpha = .35;
+        ribbon(ctx, steps, time, from - 2, from + 7, 4, color);
+        ctx.globalAlpha = 1;
+        ribbon(ctx, steps, time, from, from + 5, 4, color);
+        ribbon(ctx, steps, time, from + 1.7, from + 3.3, 4, '#fffdf0');
+      }
     } else if (id === 'trail_lightning') {
       ctx.globalAlpha *= .85;
       ribbon(ctx, steps, time, -7, 7, 4, '#2f7dff');

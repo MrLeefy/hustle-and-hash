@@ -5,6 +5,7 @@ import {
   cleanReceipts, COIN_PACKS, collectionSaving, deliverPurchases, hasStarterPack, keepPurchases, LEGENDARY_BUNDLE, offersStarterPack,
   PRODUCT_IDS, RECEIPT_COINS, receiptKey, STARTER_PACK,
 } from '../../src/data/products';
+import { TIP_PRODUCTS } from '../../src/data/tips';
 import { MONTHLY_LOOKS, monthlyLook, onlyInMonth, onSaleNow } from '../../src/data/monthly';
 import { ENDLESS_FULL_COINS, ENDLESS_MAX_COINS, endlessCoins, VIDEO_MAX_COINS, videoCoins } from '../../src/data/payouts';
 import { collectDaily, DAILY_GIFTS, dailyGift, localDay } from '../../src/data/daily';
@@ -21,7 +22,7 @@ describe('Looks and their tiers', () => {
     expect(new Set(STYLES.map(item => item.rarity))).toEqual(new Set(RARITIES));
     for (const item of STYLES) expect(!!item.costCoins).toBe(item.rarity !== 'legendary');
     expect(new Set(STYLES.map(item => item.id)).size).toBe(STYLES.length);
-    expect(PRODUCT_IDS).toHaveLength(LEGENDARY_STYLES.length + COIN_PACKS.length + 2);
+    expect(PRODUCT_IDS).toHaveLength(LEGENDARY_STYLES.length + COIN_PACKS.length + 2 + TIP_PRODUCTS.length);
     // Play product IDs: lowercase letters, digits, underscores and full stops.
     for (const id of PRODUCT_IDS) expect(id).toMatch(/^[a-z0-9][a-z0-9_.]*$/);
   });

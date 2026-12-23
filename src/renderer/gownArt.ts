@@ -19,6 +19,7 @@ const skirts: Partial<Record<StyleId, Skirt>> = {
   gown_sweetheart: { cloth: ['#d42455', '#ff6f98', '#ffc3d3'], fold: '#a6143f', glow: '#ffe3ea', trim: '#fffaf5', sash: '#fffaf5', gem: '#e01c4c' },
   gown_peacock: { cloth: ['#075d73', '#0a8f8c', '#12b58d'], fold: '#063f5c', glow: '#5be3b4', trim: '#ffd15c', sash: '#ffd15c', gem: '#2f5fe0' },
   gown_moonlight: { cloth: ['#93a7d6', '#dbe5fb', '#ffffff'], fold: '#7488bf', glow: '#ffffff', trim: '#fffdf4', sash: '#5d6fb0', gem: '#eaf2ff' },
+  gown_headliner: { cloth: ['#1a1424', '#2c2240', '#3b2a55'], fold: '#07050c', glow: '#8f86b8', trim: '#5ff5ea', sash: '#ff6a3d', gem: '#5ff5ea' },
 };
 
 const WAIST = -41.5, HEM = -13.5;
@@ -122,6 +123,24 @@ function pattern(ctx: Context, id: StyleId, at: (u: number, v: number) => [numbe
     }
     return;
   }
+  if (id === 'gown_headliner') {
+    record(ctx, ...at(-.04, .6), 12.4, time);
+    // Two neon tubes run down each side, like the lights on a jukebox.
+    for (const [u, tube, glow] of [[-.8, '#ff6a3d', '#ff8f5c'], [-.62, '#5ff5ea', '#1fc9c4'], [.6, '#5ff5ea', '#1fc9c4'], [.78, '#ff6a3d', '#ff8f5c']] as const) {
+      const hum = .8 + .2 * Math.sin(time * 3 + u * 9);
+      for (const [color, width, alpha] of [[glow, 5, .3 * hum], [tube, 2.3, 1], ['#fffdf4', .8, hum]] as const) {
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.beginPath();
+        ctx.moveTo(...at(u * .9, .08));
+        ctx.quadraticCurveTo(...at(u, .5), ...at(u, .9));
+        ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 1;
+    return;
+  }
   // Swags of pearls or lace, one below the other.
   const love = id === 'gown_sweetheart';
   const rows = love ? [.3, .66] : [.3, .56, .82];
@@ -150,6 +169,41 @@ function pattern(ctx: Context, id: StyleId, at: (u: number, v: number) => [numbe
       heart(ctx, x, y + .4, 2.3, '#d3133f');
     }
   }
+}
+
+/** A record with turning shine and a bright label. */
+export function record(ctx: Context, x: number, y: number, r: number, turn: number, tilt = .92) {
+  ctx.save();
+  try {
+    ctx.translate(x, y);
+    ctx.scale(1, tilt);
+    dot(ctx, 0, 0, r + .9, '#5ff5ea');
+    dot(ctx, 0, 0, r, '#0c0912');
+    ctx.strokeStyle = '#5b5075';
+    ctx.lineWidth = r * .035;
+    for (const ring of [.92, .82, .72, .62, .52]) {
+      ctx.beginPath();
+      ctx.arc(0, 0, r * ring, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#ffffff';
+    for (const side of [0, Math.PI]) {
+      const a = side + .7 + Math.sin(turn * 1.4) * .5;
+      ctx.globalAlpha = .34;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, r * .95, a - .24, a + .24);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    dot(ctx, 0, 0, r * .4, '#ff6a3d');
+    dot(ctx, 0, 0, r * .27, '#ffd15c');
+    ctx.rotate(turn * 2);
+    ctx.fillStyle = '#c3163f';
+    ctx.fillRect(-r * .2, -r * .05, r * .13, r * .1);
+    ctx.fillRect(r * .07, -r * .05, r * .13, r * .1);
+    dot(ctx, 0, 0, r * .06, '#321320');
+  } finally { ctx.restore(); }
 }
 
 export const hasFullSkirt = (id: StyleId | undefined) => !!id && !!skirts[id];

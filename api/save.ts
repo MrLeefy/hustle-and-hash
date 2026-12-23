@@ -63,6 +63,7 @@ interface SaveDataLike {
   styles?: { owned: string[]; worn: Record<string, string> };
   receipts?: Record<string, number>;
   chests?: { seed: string; wins: Record<string, number>; days: string[]; prizes: string[] };
+  tips2x?: boolean;
   daily?: { day: string; count: number };
   weekly?: { week: string; best: number; prize: boolean };
   purse?: Record<string, [number, number]>;
@@ -208,6 +209,7 @@ function validateSaveEnvelope(raw: unknown): SaveDataLike | null {
     styles: stylesFrom(raw.styles),
     receipts: receiptsFrom(raw.receipts),
     chests: chestsFrom(raw.chests),
+    tips2x: raw.tips2x === true || undefined,
     daily: dailyFrom(raw.daily),
     weekly: weeklyFrom(raw.weekly),
     purse: purseFrom(raw.purse),
@@ -219,7 +221,7 @@ function validateSaveEnvelope(raw: unknown): SaveDataLike | null {
 
 function hasProgress(save: SaveDataLike): boolean {
   if (Object.keys(save.wardrobe?.ranks ?? {}).length || save.styles?.owned.length) return true;
-  if (Object.keys(save.receipts ?? {}).length || save.daily || save.weekly) return true;
+  if (save.tips2x || Object.keys(save.receipts ?? {}).length || save.daily || save.weekly) return true;
   if (Object.keys(save.chests?.wins ?? {}).length || save.chests?.days.length || save.chests?.prizes.length) return true;
   if (save.totalStars > 0) return true;
   if (save.coins !== STARTING_COINS) return true;
@@ -330,6 +332,8 @@ function mergeSavesServer(incoming: SaveDataLike, existing: SaveDataLike): SaveD
     purse: purseFrom(purse),
     receipts: { ...secondary.receipts, ...primary.receipts },
     chests: opened.chests,
+    // Paid for once and kept, even if an older game never heard of it.
+    tips2x: primary.tips2x || secondary.tips2x,
     daily: !a || !b ? a ?? b : a.count !== b.count ? (a.count > b.count ? a : b) : a.day >= b.day ? a : b,
     weekly: mergeWeekly(primary.weekly, secondary.weekly),
     wardrobe: { look: (primary.wardrobe ?? secondary.wardrobe)?.look ?? {}, ranks },

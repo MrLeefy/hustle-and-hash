@@ -1,9 +1,9 @@
-import { getEndlessById, getLevelById, guestsThrough, BOOST_LIST, CUSTOMER_ARCHETYPES, SEAT_COLORS, VENUE_LAYOUTS, VENUES } from '../data';
+import { getEndlessById, getLevelById, guestsThrough, BOOST_LIST, cleanTipLooks, CUSTOMER_ARCHETYPES, SEAT_COLORS, VENUE_LAYOUTS, VENUES } from '../data';
 import { buildDebugSnapshot, cloneGameState, dispatchAction, stepSimulation, validRoomFeature } from '../engine';
 import { forgetProfile, profileSuffix } from '../native/profiles';
 import { SAVE_STORAGE_KEY } from './persistence';
 import type { RoomCamera } from '../renderer/camera';
-import type { GameState, PartyState, Vec2, VenueId } from '../types';
+import type { GameState, PartyState, StyleId, Vec2, VenueId } from '../types';
 
 // A live shift belongs to this installation. It should never replace the
 // player's career save or enter the cloud merge as a new purchase.
@@ -30,6 +30,8 @@ export interface RoomViews {
 export interface ShiftCheckpoint {
   state: GameState;
   views?: RoomViews;
+  /** Worn pieces that add coins, as they were when the shift started. */
+  tipLooks?: StyleId[];
 }
 
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -102,7 +104,7 @@ export function loadShift(store = localStore(), unlockedVenues?: readonly VenueI
   try {
     const raw = store?.getItem(SHIFT_KEY);
     if (!raw) return null;
-    const { state, views }: ShiftCheckpoint = JSON.parse(raw);
+    const { state, views, tipLooks }: ShiftCheckpoint = JSON.parse(raw);
     const config = state.mode === 'career' ? getLevelById(state.levelId) : getEndlessById(state.levelId);
     if (!config || config.venueId !== state.venueId || state.result ||
         (state.mode !== 'career' && state.mode !== 'endless') ||
@@ -154,6 +156,7 @@ export function loadShift(store = localStore(), unlockedVenues?: readonly VenueI
       state: ready,
       // Older checkpoints also hold a view for an upright phone.
       views: views && validView(views.landscape) ? { landscape: views.landscape } : undefined,
+      tipLooks: cleanTipLooks(tipLooks),
     };
   } catch {
     return null;
@@ -194,7 +197,7 @@ export function beginShift(initial: ShiftCheckpoint, store = localStore()) {
   function write(state: GameState, views?: RoomViews) {
     if (!store || state.result || !ownsShift()) return false;
     try {
-      const next = JSON.stringify({ writer, state, views });
+      const next = JSON.stringify({ writer, state, views, tipLooks: initial.tipLooks });
       if (lastWrite !== next) store.setItem(SHIFT_KEY, next);
       lastWrite = next;
       return true;

@@ -121,12 +121,37 @@ function frost(ctx: Context) {
   shape(ctx, 'M-2 -8L5 -7L8 -1L4 6L-3 5Z', '#eafcff', 1.3, '#1d3b78');
 }
 
+// Glass tubes bend around each other the way they do on an old jukebox.
+function jukebox(ctx: Context) {
+  shape(ctx, 'M0 3C-1 -20 12 -43 32 -45C49 -46 52 -26 45 -8C39 8 28 22 14 27C5 26 1 15 0 3Z', fade(ctx, [0, 20], [44, -40], '#0f0b18', '#2a1f40', '#4a3568'), 3.4);
+  shape(ctx, 'M0 3C-1 -20 12 -43 32 -45C49 -46 52 -26 45 -8C39 8 28 22 14 27C5 26 1 15 0 3Z', '#0000', 1.3, '#e8ecf6');
+  const tubes: [string, string, string][] = [
+    ['M3.5 5C2.500 -17 14 -38.500 31.500 -40.500C45 -41.500 47 -25 41 -9.500C35.500 5 26 18 14.500 22.500', '#ff5a36', '#ff8a5c'],
+    ['M7 5C6.500 -14 16.500 -32.500 31 -34.500C41 -35 41.500 -23 36.500 -10.500C32 2 24 13 15 17.500', '#ffc83d', '#ffe08a'],
+    ['M10.500 4.500C10.500 -11 19 -27 30.500 -28.500C37 -28.500 36.500 -20 32 -11C28 -1.500 22 8 15.500 12', '#ff4f9a', '#ff9cc8'],
+    ['M14 3.500C14.500 -8 21.500 -21 29.500 -22.500C33 -22 31.500 -16 27.500 -9.500C24 -3 20 3 16 6.500', '#3ff0e4', '#a6fff8'],
+  ];
+  for (const [path, tube, glow] of tubes) {
+    const line = new Path2D(path);
+    for (const [color, width, alpha] of [[glow, 6, .3], [tube, 3.300, 1], ['#fffef6', 1.100, .95]] as const) {
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.stroke(line);
+    }
+  }
+  ctx.globalAlpha = 1;
+  // Chrome caps hold the ends of every tube.
+  shape(ctx, 'M-1 2C4 5 11 7 18 5L19 9.500C11 11.500 4 10 -1 7Z', fade(ctx, [0, 2], [0, 11], '#ffffff', '#b6bfd4', '#6f7a96', '#e6ebf5'), 1.200);
+}
+
 /** One wing from the shoulder blade out to the right. False when it is drawn elsewhere. */
 export function paintNewWing(ctx: Context, id: WingsId): boolean {
   if (id === 'wings_leaf') leaf(ctx);
   else if (id === 'wings_butterfly') butterfly(ctx);
   else if (id === 'wings_dragon' || id === 'wings_bat') membrane(ctx, id);
   else if (id === 'wings_frost') frost(ctx);
+  else if (id === 'wings_headliner') jukebox(ctx);
   else return false;
   return true;
 }

@@ -1,5 +1,6 @@
 import type { SaveData, StyleId } from '../types';
-import { COLLECTION_STYLES, grantStyles, LEGENDARY_STYLES, ownsStyle } from './styles';
+import { COLLECTION_STYLES, grantStyles, LEGENDARY_STYLES, ownsStyle, SET_STYLES } from './styles';
+import { grantTips, TIP_PRODUCTS } from './tips';
 
 // Google Play product IDs. Prices live in Play Console, never in the game.
 // Every item says exactly what it is before anyone pays. Nothing is random.
@@ -14,7 +15,7 @@ export const LEGENDARY_BUNDLE = 'legendary_collection';
 
 /** A legendary look's product shares its own ID. */
 export const PRODUCT_IDS: readonly string[] = [
-  STARTER_PACK.id, LEGENDARY_BUNDLE, ...LEGENDARY_STYLES.map(item => item.id), ...COIN_PACKS.map(pack => pack.id),
+  STARTER_PACK.id, ...TIP_PRODUCTS, LEGENDARY_BUNDLE, ...LEGENDARY_STYLES.map(item => item.id), ...COIN_PACKS.map(pack => pack.id),
 ];
 
 /** A Google Play price as a number, in millionths of the currency. */
@@ -88,6 +89,8 @@ export function deliverPurchases(save: SaveData, purchases: readonly Purchase[],
       const receipts = cleanReceipts(next.receipts);
       if (Object.hasOwn(receipts, key)) continue;
       next = { ...next, coins: next.coins + pack.coins, receipts: { ...receipts, [key]: pack.coins }, updatedAtIso: now() };
+    } else if (TIP_PRODUCTS.includes(id)) {
+      next = grantTips(next, id, now);
     } else {
       const looks = (id === LEGENDARY_BUNDLE ? COLLECTION_STYLES : LEGENDARY_STYLES.filter(item => id === item.id)).map(item => item.id as StyleId);
       if (looks.length) next = grantStyles(next, looks, now);
@@ -99,9 +102,10 @@ export function deliverPurchases(save: SaveData, purchases: readonly Purchase[],
 /** Starting over clears progress. It never takes back something paid for. */
 export function keepPurchases(fresh: SaveData, old: SaveData, now: () => string): SaveData {
   const receipts = cleanReceipts(old.receipts);
-  const paid: StyleId[] = LEGENDARY_STYLES.filter(item => ownsStyle(old, item.id)).map(item => item.id);
+  const paid: StyleId[] = [...LEGENDARY_STYLES, ...SET_STYLES].filter(item => ownsStyle(old, item.id)).map(item => item.id);
   if (hasStarterPack({ receipts })) paid.push(STARTER_PACK.look);
   const bought = Object.values(receipts).reduce((sum, coins) => sum + coins, 0);
   // Coins are spent from one balance, so what is left of it counts as bought first.
-  return grantStyles({ ...fresh, coins: fresh.coins + Math.min(old.coins, bought), receipts }, paid, now);
+  return grantStyles({ ...fresh, coins: fresh.coins + Math.min(old.coins, bought), receipts,
+    ...(old.tips2x && { tips2x: true }) }, paid, now);
 }
