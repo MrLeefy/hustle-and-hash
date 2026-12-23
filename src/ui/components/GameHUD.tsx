@@ -1,3 +1,4 @@
+import '../styles/goals.css';
 import {
   SEAT_COLORS,
   SEAT_COLOR_TOKENS,
@@ -56,6 +57,7 @@ export function GameHUD({
 
   const [star1, star2, star3] = state.starThresholds;
   const maxThreshold = Math.max(1, star3);
+  const nextStar = state.starThresholds.findIndex(goal => state.score < goal);
   const fillPct = Math.max(0, Math.min(100, (state.score / maxThreshold) * 100));
   const star1Pct = Math.min(96, Math.max(12, (star1 / maxThreshold) * 100));
   const star2Pct = Math.min(96, Math.max(star1Pct + 8, (star2 / maxThreshold) * 100));
@@ -91,6 +93,11 @@ export function GameHUD({
             >
               ${state.score.toLocaleString()}
             </span>
+            {nextStar >= 0 && (
+              <span className="hud-next-star" data-testid="hud-next-star" aria-label={`Next star at ${state.starThresholds[nextStar]}`}>
+                / {state.starThresholds[nextStar].toLocaleString()}
+              </span>
+            )}
             <div className="hud-star-track" aria-label={`Stars earned: ${state.starsEarned} of 3`}>
               <div className="hud-star-fill" style={{ width: `${fillPct}%` }} />
               <span
@@ -180,7 +187,12 @@ export function GameHUD({
               className={`hud-pill hud-clock ${clockDisp.isLastCall ? 'hud-clock-lastcall' : ''}`}
               data-testid="hud-clock"
             >
-              {closing ? closingHint : clockDisp.text}
+              {closing ? closingHint : clockDisp.short ? (
+                <>
+                  <span className="hud-compact" aria-label={clockDisp.text}>{clockDisp.short}</span>
+                  <span className="hud-full">{clockDisp.text}</span>
+                </>
+              ) : clockDisp.text}
             </div>
           )}
         </div>

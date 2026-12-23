@@ -419,6 +419,7 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
     expect(files.sort()).toEqual([
       'customers.ts',
       'extreme.ts',
+      'goals.ts',
       'guestWalk.ts',
       'hazards.ts',
       'index.ts',

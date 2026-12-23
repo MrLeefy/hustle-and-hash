@@ -151,7 +151,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     const starsText = (await page.getByTestId('pre-shift-stars').textContent()) ?? '';
     expect(starsText.replace(/,/g, '')).toMatch(/1600/);
     expect(starsText.replace(/,/g, '')).toMatch(/3400/);
-    expect(starsText.replace(/,/g, '')).toMatch(/5400/);
+    expect(starsText.replace(/,/g, '')).toMatch(/4900/);
 
     await expect(page.getByTestId('btn-start-shift')).toBeVisible();
     await expect(page.getByTestId('btn-pre-shift-shop')).toBeVisible();
@@ -537,10 +537,10 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
   });
 
   test('T1-10 3-Heart Happiness Decay, 1-Heart Flash (<=1.0), Flaming Eyes (<=0.35) & Walkout', async ({ page }) => {
-    test.setTimeout(60_000);
+    test.setTimeout(100_000);
     const telemetry = attachTelemetry(page);
     await seedProfile(page, ALL_VENUES_PATCH, { seed: 1010 });
-    // moonbase_malt_3 starts with Wave 1 Tilly at t=2s (0.0475/s decay) and serve_snacks objective (won't end on 1 walkout)
+    // moonbase_malt_3 starts with Wave 1 Tilly at t=2s (0.0475/s decay, less early on) and serve_snacks objective (won't end on 1 walkout)
     await launchLevel(page, 'moonbase_malt_3', { speed15x: true });
 
     const walkoutHud = page.getByTestId('hud-walkouts');
@@ -567,20 +567,20 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     const flashingSnap = await waitForSnapshot(
       page,
       (s) => s.waitingParties.some((p) => p.id === tilly.id && p.isFlashing && p.hearts <= 1.0),
-      35_000,
+      55_000,
       150,
       'Tilly 1-heart flashing',
     );
-    // Two hearts at 0.0475 per second take 42.1 simulated seconds.
-    expect(flashingSnap.elapsedSec - arrived.elapsedSec).toBeGreaterThan(40);
-    expect(flashingSnap.elapsedSec - arrived.elapsedSec).toBeLessThan(44);
+    // Two hearts at 0.0475 per second take 42.1 simulated seconds, or 64.8 while Moonbase is new.
+    expect(flashingSnap.elapsedSec - arrived.elapsedSec).toBeGreaterThan(62);
+    expect(flashingSnap.elapsedSec - arrived.elapsedSec).toBeLessThan(67);
     expect(flashingSnap.waitingParties.find((p) => p.id === tilly.id)?.isFlashing).toBe(true);
 
     // Wait for <= 0.35 heart flaming eyes warning
     const flamingSnap = await waitForSnapshot(
       page,
       (s) => s.waitingParties.some((p) => p.id === tilly.id && p.hasFlamingEyes && p.hearts <= 0.35),
-      15_000,
+      22_000,
       100,
       'Tilly flaming eyes <= 0.35',
     );
@@ -590,7 +590,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     const walkedOut = await waitForSnapshot(
       page,
       (s) => s.walkouts >= 1,
-      12_000,
+      16_000,
       120,
       'Tilly walkout recorded',
     );

@@ -151,7 +151,7 @@ function addWaitingParty(
 
 describe('src/engine/kitchen — 100% Table-Side Chef Bram Kitchen, Zero-Burn Backpressure, Slingshot & Stations', () => {
   it('fits four full booth orders on the starter pass without collecting any early', () => {
-    let s = makeState('hustle_hash_1');
+    let s = makeState('hustle_hash_4');
     expect(s.kitchen.passSlots).toHaveLength(4);
     for (const table of s.tables) {
       const party = addSeatedParty(s, table.id, 'poppy', 'WAITING_FOR_FOOD');
@@ -167,7 +167,7 @@ describe('src/engine/kitchen — 100% Table-Side Chef Bram Kitchen, Zero-Burn Ba
   });
 
   it('keeps simultaneous dishes in their own lanes and plates one at a time', () => {
-    let s = makeState('hustle_hash_1');
+    let s = makeState('hustle_hash_4');
     for (const n of [1, 2]) {
       const tableId = 'table_' + n;
       const party = addSeatedParty(s, tableId, 'poppy', 'WAITING_FOR_FOOD');
@@ -188,7 +188,7 @@ describe('src/engine/kitchen — 100% Table-Side Chef Bram Kitchen, Zero-Burn Ba
   });
 
   it('carries food to a spare pad without letting Dizzy grab it mid-transfer', () => {
-    let s = makeState('hustle_hash_1');
+    let s = makeState('hustle_hash_4');
     const party = addSeatedParty(s, 'table_1', 'poppy', 'WAITING_FOR_FOOD');
     s.kitchen.orderWheel.push({ id: 'meal', tableId: 'table_1', partyId: party.id,
       tableNumber: 1, dishId: 'gs_cheeseburger', placedAtSec: 0 });
@@ -220,7 +220,7 @@ describe('src/engine/kitchen — 100% Table-Side Chef Bram Kitchen, Zero-Burn Ba
     { tier: 2, burners: 3, seconds: 9 },
     { tier: 3, burners: 4, seconds: 6 },
   ])('plates a burger in exactly $seconds seconds on the tier $tier grill', ({ tier, burners, seconds }) => {
-    let s = makeState('hustle_hash_1', { upgrades: { stove_grill: tier } });
+    let s = makeState('hustle_hash_4', { upgrades: { stove_grill: tier } });
     const party = addSeatedParty(s, 'table_1', 'poppy', 'WAITING_FOR_FOOD');
     s.kitchen.orderWheel.push({
       id: 'ticket_grill',
@@ -241,7 +241,7 @@ describe('src/engine/kitchen — 100% Table-Side Chef Bram Kitchen, Zero-Burn Ba
   });
 
   it('bulk-drops all held tickets onto Order Wheel (chain-safe), cooks on upgraded stoves with astro_helmet, and rejects wrong-table delivery', () => {
-    let s = makeState('hustle_hash_1', {
+    let s = makeState('hustle_hash_4', {
       upgrades: { stove_grill: 3, pass_heat_lamp: 2 },
       equippedHat: 'astro_helmet',
     });
@@ -298,7 +298,7 @@ describe('src/engine/kitchen — 100% Table-Side Chef Bram Kitchen, Zero-Burn Ba
   });
 
   it('implements zero-burn Kitchen Pass backpressure (holding_ready) that releases immediately when a slot opens', () => {
-    let s = makeState('hustle_hash_1');
+    let s = makeState('hustle_hash_4');
     expect(s.kitchen.maxPassSlots).toBe(4);
     addSeatedParty(s, 'table_1', 'bruno', 'WAITING_FOR_FOOD');
 
@@ -341,7 +341,7 @@ describe('src/engine/kitchen — 100% Table-Side Chef Bram Kitchen, Zero-Burn Ba
   });
 
   it('launches cooked dishes directly to booths with Order Slingshot boost (full delivery credit & chains)', () => {
-    let s = makeState('hustle_hash_1', { activeBoosts: ['order_slingshot'] });
+    let s = makeState('hustle_hash_4', { activeBoosts: ['order_slingshot'] });
     expect(s.kitchen.slingshotActive).toBe(true);
     const p1 = addSeatedParty(s, 'table_1', 'poppy', 'WAITING_FOR_FOOD');
     p1.hearts = 2.0;
@@ -375,7 +375,7 @@ describe('src/engine/kitchen — 100% Table-Side Chef Bram Kitchen, Zero-Burn Ba
   });
 
   it('cleans up orphaned orders across wheel, stove, pass, slingshot, and Dizzy hands on seated walkout', () => {
-    const s = makeState('hustle_hash_1');
+    const s = makeState('hustle_hash_4');
     const p1 = addSeatedParty(s, 'table_1', 'poppy', 'WAITING_FOR_FOOD');
     s.kitchen.orderWheel.push({
       id: 't_w',
@@ -415,7 +415,7 @@ describe('src/engine/kitchen — 100% Table-Side Chef Bram Kitchen, Zero-Burn Ba
 
   it('validates Coffee Machine, Host Podium, line-only Jukebox (+ Marlowe -0.5), Venue 2+ Snack Counter, and Station Bomb lock', () => {
     // 1. Coffee Machine & Host Podium upgrade tiers & timers
-    let s1 = makeState('hustle_hash_1', { upgrades: { coffee_machine: 3, host_podium: 2 } });
+    let s1 = makeState('hustle_hash_4', { upgrades: { coffee_machine: 3, host_podium: 2 } });
     expect(s1.stations.coffee.maxCups).toBe(3);
     expect(s1.stations.coffee.brewDuration).toBe(2.2);
     expect(s1.stations.podium.maxMenus).toBe(3);
@@ -632,7 +632,7 @@ describe('src/engine/kitchen — 100% Table-Side Chef Bram Kitchen, Zero-Burn Ba
 
   it('discards stale SlingshotProjectile, OrderWheelTicket, and holding_ready StoveSlotState when partyId mismatches newly seated WAITING_FOR_FOOD party', () => {
     // 1. Stale SlingshotProjectile for departed party_old must NOT deliver to new party_new at table_1
-    let sSling = makeState('hustle_hash_1', { activeBoosts: ['order_slingshot'] });
+    let sSling = makeState('hustle_hash_4', { activeBoosts: ['order_slingshot'] });
     sSling.nextWaveIndex = sSling.totalPlannedParties;
     const newPartySling = addSeatedParty(sSling, 'table_1', 'poppy', 'WAITING_FOR_FOOD');
     newPartySling.orderedDishId = 'gs_pie_slice';
@@ -654,7 +654,7 @@ describe('src/engine/kitchen — 100% Table-Side Chef Bram Kitchen, Zero-Burn Ba
     expect(sSling.parties.find((p) => p.id === newPartySling.id)?.state).toBe('WAITING_FOR_FOOD');
 
     // 2. Stale OrderWheelTicket for departed party must NOT start cooking for new party_new at table_1
-    let sWheel = makeState('hustle_hash_1');
+    let sWheel = makeState('hustle_hash_4');
     sWheel.nextWaveIndex = sWheel.totalPlannedParties;
     const newPartyWheel = addSeatedParty(sWheel, 'table_1', 'tilly', 'WAITING_FOR_FOOD');
     newPartyWheel.orderedDishId = 'gs_pancakes';
@@ -674,7 +674,7 @@ describe('src/engine/kitchen — 100% Table-Side Chef Bram Kitchen, Zero-Burn Ba
     expect(consumeEvents(sWheel).events.some((e) => e.type === 'COOK_STARTED')).toBe(false);
 
     // 3. Stale holding_ready StoveSlotState for departed party must clear cleanly without plating or slingshotting
-    let sStove = makeState('hustle_hash_1');
+    let sStove = makeState('hustle_hash_4');
     sStove.nextWaveIndex = sStove.totalPlannedParties;
     const newPartyStove = addSeatedParty(sStove, 'table_1', 'bruno', 'WAITING_FOR_FOOD');
     newPartyStove.orderedDishId = 'gs_pancakes';
@@ -698,7 +698,7 @@ describe('src/engine/kitchen — 100% Table-Side Chef Bram Kitchen, Zero-Burn Ba
 
   it('Dish Bin preserves valid ORDER_TICKET and COOKED_DISH for active WAITING_FOR_FOOD tables, while discarding orphaned ones', () => {
     // Subcase A: Valid ticket + valid dish preserved untouched
-    let sValid = makeState('hustle_hash_1');
+    let sValid = makeState('hustle_hash_4');
     sValid.nextWaveIndex = sValid.totalPlannedParties;
     addSeatedParty(sValid, 'table_1', 'poppy', 'WAITING_FOR_FOOD');
     addSeatedParty(sValid, 'table_2', 'tilly', 'WAITING_FOR_FOOD');
@@ -715,7 +715,7 @@ describe('src/engine/kitchen — 100% Table-Side Chef Bram Kitchen, Zero-Burn Ba
     expect(consumeEvents(sValid).events.some((e) => e.type === 'DISHES_BINNED')).toBe(false);
 
     // Subcase B: Orphaned ticket (empty table_1) + orphaned dish (table_2 already EATING) discarded cleanly
-    let sOrphan = makeState('hustle_hash_1');
+    let sOrphan = makeState('hustle_hash_4');
     sOrphan.nextWaveIndex = sOrphan.totalPlannedParties;
     addSeatedParty(sOrphan, 'table_2', 'tilly', 'EATING');
     sOrphan.waitress.pos = { ...sOrphan.stations.dishBin.servicePos };

@@ -129,6 +129,7 @@ export function loadShift(store = localStore(), unlockedVenues?: readonly VenueI
     // Never let a corrupt multiplier stall the clock or make the fixed-step
     // loop unbounded. Keep the rest of the run, including purchased boosts.
     if (state.speedMultiplier !== 1 && state.speedMultiplier !== 1.5) state.speedMultiplier = 1;
+    if (state.arrivalPace !== undefined && !(state.arrivalPace >= 1 && state.arrivalPace <= 2)) delete state.arrivalPace;
     const restored = cloneGameState(state);
     restored.pendingEvents = [];
     const ready = dispatchAction(restored, { type: 'SET_PAUSED', paused: false });

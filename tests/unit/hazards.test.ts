@@ -11,6 +11,7 @@ import {
   PAPARAZZI_APPROACH_DURATION_SEC,
   PAPARAZZI_HEART_PENALTY,
   PAPARAZZI_SPAWN_INTERVAL_SEC,
+  OPENING_HAZARD_EXTRA_SEC,
   ROCKET_WARNING_DURATION_SEC,
   SPILL_STINK_DELAY_SEC,
   SPILL_STINK_DRAIN_PER_SEC,
@@ -31,6 +32,10 @@ import {
   spawnVipBossAttack,
   stepSimulation,
 } from '../../src/engine';
+
+// These locations are in their first ten shifts, when rockets and photographers are slower.
+const OPENING_ROCKET_SEC = ROCKET_WARNING_DURATION_SEC + OPENING_HAZARD_EXTRA_SEC;
+const OPENING_PAPARAZZI_SEC = PAPARAZZI_APPROACH_DURATION_SEC + OPENING_HAZARD_EXTRA_SEC;
 
 function makeState(
   levelId: string,
@@ -377,8 +382,8 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     const w2 = spawnRocketWarning(sDiv, 'table_1')!;
     sDiv = dispatchAction(sDiv, { type: 'TAP_ROCKET_WARNING', rocketId: w1.id });
 
-    // Advance full 4.5s warning window — BOTH blasts shielded with zero hits!
-    sDiv = stepSimulation(sDiv, ROCKET_WARNING_DURATION_SEC + 0.2);
+    // Advance the full warning window — BOTH blasts shielded with zero hits!
+    sDiv = stepSimulation(sDiv, OPENING_ROCKET_SEC + 0.2);
     const divEvs = consumeEvents(sDiv).events;
     expect(divEvs.filter((e) => e.type === 'ROCKET_HIT')).toHaveLength(0);
     const shieldedEvs = divEvs.filter((e) => e.type === 'ROCKET_SHIELDED');
@@ -399,7 +404,7 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
 
     spawnRocketWarning(sHit, 'table_2');
     sHit = consumeEvents(sHit).state;
-    sHit = stepSimulation(sHit, ROCKET_WARNING_DURATION_SEC + 0.1);
+    sHit = stepSimulation(sHit, OPENING_ROCKET_SEC + 0.1);
     const hitEvs = consumeEvents(sHit).events;
 
     expect(hitEvs.some((e) => e.type === 'ROCKET_HIT' && e.tableId === 'table_2')).toBe(true);
@@ -418,8 +423,8 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     let s = makeState('lagoon_luau_5');
     const lola = seatPartyDirectly(s, 'table_1', 'vip_lola', 'EATING', 3.0);
 
-    // Advance 7.1s -> Paparazzi spawns automatically
-    s = stepSimulation(s, PAPARAZZI_SPAWN_INTERVAL_SEC + 0.1);
+    // Advance 14.1s -> Paparazzi spawns automatically
+    s = stepSimulation(s, PAPARAZZI_SPAWN_INTERVAL_SEC * 2 + 0.1);
     expect(s.hazards.paparazzi).toHaveLength(1);
     expect(consumeEvents(s).events.some((e) => e.type === 'PAPARAZZI_SPAWNED')).toBe(true);
 
@@ -445,11 +450,11 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     expect(s.waitress.currentTask?.id).toBe(waitressTaskId);
     expect(s.actionChain.streak).toBe(4);
 
-    // Unshooed Paparazzi flashes -0.5 heart after 5.0s
+    // Unshooed Paparazzi flashes -0.5 heart after 7.5s
     const p2 = spawnPaparazziForVip(s, s.parties.find((p) => p.id === lola.id)!)!;
     expect(p2).not.toBeNull();
     const heartsBefore = s.parties.find((p) => p.id === lola.id)!.hearts;
-    s = stepSimulation(s, PAPARAZZI_APPROACH_DURATION_SEC + 0.1);
+    s = stepSimulation(s, OPENING_PAPARAZZI_SEC + 0.1);
     expect(s.parties.find((p) => p.id === lola.id)!.hearts).toBeCloseTo(
       heartsBefore - PAPARAZZI_HEART_PENALTY,
       2,
@@ -706,7 +711,7 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     expect(s.stations.helper?.targetHazardId).toBe(otherWarningId);
 
     // Finish warning window -> BOTH blasts shielded with zero hits!
-    s = stepSimulation(s, ROCKET_WARNING_DURATION_SEC);
+    s = stepSimulation(s, OPENING_ROCKET_SEC);
     const evs = consumeEvents(s).events;
     expect(evs.filter((e) => e.type === 'ROCKET_HIT')).toHaveLength(0);
     const shielded = evs.filter((e) => e.type === 'ROCKET_SHIELDED');
@@ -788,7 +793,7 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
 
     spawnRocketWarning(s, 'table_1');
     spawnRocketWarning(s, 'table_2');
-    s = stepSimulation(s, ROCKET_WARNING_DURATION_SEC);
+    s = stepSimulation(s, OPENING_ROCKET_SEC);
 
     const margueriteAfter = s.parties.find((p) => p.id === marguerite.id)!;
     expect(margueriteAfter.state).toBe('READY_TO_ORDER');
@@ -799,7 +804,7 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     expect(doneAfter.coursesRemaining).toBe(1);
   });
 
-  it('fires exact-duration float64 hazard boundaries cleanly (6.0s spill stink, 4.5s rocket, 5.0s paparazzi, 4.5s boss attack)', () => {
+  it('fires exact-duration float64 hazard boundaries cleanly (6.0s spill stink, 7.0s rocket, 7.5s paparazzi, 4.5s boss attack)', () => {
     // 1. Spill stink exact 6.0s (bulk + 120 x 0.05s)
     const makeSpillState = (): GameState => {
       const s = makeState('hustle_hash_4');
@@ -822,7 +827,7 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     for (let i = 0; i < 120; i++) sSpillInc = stepSimulation(sSpillInc, 0.05);
     expect(sSpillInc.hazards.spills[0].isStinking).toBe(true);
 
-    // 2. Rocket warning exact 4.5s (bulk + 90 x 0.05s)
+    // 2. Rocket warning exact 7.0s (bulk + 140 x 0.05s)
     const makeRocketState = (): GameState => {
       const s = makeState('moonbase_malt_1');
       s.nextWaveIndex = s.totalPlannedParties;
@@ -833,15 +838,15 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
       return consumeEvents(s).state;
     };
     expect(
-      consumeEvents(stepSimulation(makeRocketState(), ROCKET_WARNING_DURATION_SEC)).events.some(
+      consumeEvents(stepSimulation(makeRocketState(), OPENING_ROCKET_SEC)).events.some(
         (e) => e.type === 'ROCKET_HIT',
       ),
     ).toBe(true);
     let sRockInc = makeRocketState();
-    for (let i = 0; i < 90; i++) sRockInc = stepSimulation(sRockInc, 0.05);
+    for (let i = 0; i < 140; i++) sRockInc = stepSimulation(sRockInc, 0.05);
     expect(consumeEvents(sRockInc).events.some((e) => e.type === 'ROCKET_HIT')).toBe(true);
 
-    // 3. Paparazzi flash exact 5.0s (bulk + 100 x 0.05s)
+    // 3. Paparazzi flash exact 7.5s (bulk + 150 x 0.05s)
     const makePapaState = (): GameState => {
       const s = makeState('lagoon_luau_5');
       s.nextWaveIndex = s.totalPlannedParties;
@@ -851,10 +856,10 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
       return s;
     };
     expect(
-      stepSimulation(makePapaState(), PAPARAZZI_APPROACH_DURATION_SEC).parties[0].hearts,
+      stepSimulation(makePapaState(), OPENING_PAPARAZZI_SEC).parties[0].hearts,
     ).toBeCloseTo(3.0 - PAPARAZZI_HEART_PENALTY, 2);
     let sPapaInc = makePapaState();
-    for (let i = 0; i < 100; i++) sPapaInc = stepSimulation(sPapaInc, 0.05);
+    for (let i = 0; i < 150; i++) sPapaInc = stepSimulation(sPapaInc, 0.05);
     expect(sPapaInc.parties[0].hearts).toBeCloseTo(3.0 - PAPARAZZI_HEART_PENALTY, 2);
 
     // 4. Boss attack exact 4.5s (bulk + 90 x 0.05s)
@@ -910,7 +915,7 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     expect(sGus.waitress.queue.map((q) => q.actionType)).toEqual(['DROP_ORDER_WHEEL', 'SHIELD_ROCKET']);
 
     // The ticket must post first, then Dizzy reaches the nearest side of the booth.
-    sGus = stepSimulation(sGus, ROCKET_WARNING_DURATION_SEC + 0.5);
+    sGus = stepSimulation(sGus, OPENING_ROCKET_SEC + 0.5);
     const gusEvs = consumeEvents(sGus).events;
     expect(gusEvs.some((e) => e.type === 'ROCKET_SHIELDED' && e.tableId === 'table_3' && !e.byHelper)).toBe(true);
     expect(gusEvs.some((e) => e.type === 'ROCKET_HIT')).toBe(false);
@@ -947,7 +952,7 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     expect(sCross.waitress.queue).toMatchObject([{ actionType: 'SHIELD_ROCKET', targetId: wCross.id }]);
 
     // Reach both stations before the rocket lands.
-    sCross = stepSimulation(sCross, ROCKET_WARNING_DURATION_SEC + 0.5);
+    sCross = stepSimulation(sCross, OPENING_ROCKET_SEC + 0.5);
     const crossEvs = consumeEvents(sCross).events;
     expect(crossEvs.some((e) => e.type === 'ROCKET_SHIELDED' && e.tableId === 'table_3' && !e.byHelper)).toBe(true);
     expect(crossEvs.some((e) => e.type === 'ROCKET_HIT')).toBe(false);
@@ -1173,7 +1178,7 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     fizzEat.coursesRemaining = 1; // Eating Coffee #1, 1 more coffee remaining after
     const wEat = spawnRocketWarning(sEat)!;
     expect(wEat.tableId).toBe('table_1');
-    sEat = stepSimulation(sEat, ROCKET_WARNING_DURATION_SEC + 0.1);
+    sEat = stepSimulation(sEat, OPENING_ROCKET_SEC + 0.1);
     const fizzEatAfter = sEat.parties.find((p) => p.id === fizzEat.id)!;
     expect(fizzEatAfter.state).toBe('READY_TO_ORDER');
     expect(fizzEatAfter.coursesRemaining).toBe(2);
@@ -1187,7 +1192,7 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     fizzChk.coursesRemaining = 0;
     const wChk = spawnRocketWarning(sCheck)!;
     expect(wChk.tableId).toBe('table_1');
-    sCheck = stepSimulation(sCheck, ROCKET_WARNING_DURATION_SEC + 0.1);
+    sCheck = stepSimulation(sCheck, OPENING_ROCKET_SEC + 0.1);
     const fizzChkAfter = sCheck.parties.find((p) => p.id === fizzChk.id)!;
     expect(fizzChkAfter.state).toBe('READY_TO_ORDER');
     expect(fizzChkAfter.coursesRemaining).toBe(1);

@@ -337,6 +337,8 @@ export interface GameState {
   nextEntitySeq: number;
   elapsedSec: number;
   shiftDurationSec: number;
+  /** How fast guests arrive. Older saved shifts have none and use the planned times. */
+  arrivalPace?: number;
   speedMultiplier: 1 | 1.5;
   score: number;
   breakdown: ScoreBreakdown;

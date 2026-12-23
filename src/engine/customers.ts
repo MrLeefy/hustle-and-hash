@@ -544,7 +544,7 @@ export function stepWaveSpawner(state: GameState): void {
     if (!level) return;
 
     while (state.nextWaveIndex < level.waves.length) {
-      if (state.elapsedSec + TIMER_EPS < level.waves[state.nextWaveIndex].delaySec) {
+      if (state.elapsedSec + TIMER_EPS < level.waves[state.nextWaveIndex].delaySec / (state.arrivalPace ?? 1)) {
         break;
       }
       if (state.waitingQueueIds.length >= MAX_QUEUE_SLOTS) {
