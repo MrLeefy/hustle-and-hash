@@ -141,12 +141,12 @@ export const MARLOWE_JUKEBOX_HEART_PENALTY = 0.5;
 export const TABLE_SIZE_MISMATCH_HEART_PENALTY = 1.0;
 export const TABLE_SIZE_MISMATCH_DECAY_MULT = 1.4;
 
-export const ROCKET_WARNING_DURATION_SEC = 4.5;
+export const ROCKET_WARNING_DURATION_SEC = 6;
 /** Extra time to deal with rockets and photographers on a location's first ten shifts. */
 export const OPENING_HAZARD_EXTRA_SEC = 2.5;
 export const ROCKET_SHIELD_DURATION_SEC = 0.5;
-export const PAPARAZZI_SPAWN_INTERVAL_SEC = 7.0;
-export const PAPARAZZI_APPROACH_DURATION_SEC = 5.0;
+export const PAPARAZZI_SPAWN_INTERVAL_SEC = 9;
+export const PAPARAZZI_APPROACH_DURATION_SEC = 7;
 export const PAPARAZZI_TAPS_TO_SHOO = 2;
 export const PAPARAZZI_HEART_PENALTY = 0.5;
 export const BOSS_ATTACK_FLIGHT_DURATION_SEC = 4.5;
@@ -235,7 +235,7 @@ export const BASE_COFFEE_BREW_SEC = 4.5;
 export const VENUE_BASE_COOK_TIME_SEC: Readonly<Record<VenueId, number>> = {
   hustle_hash: 16.5,
   lagoon_luau: 18,
-  moonbase_malt: 19.5,
+  moonbase_malt: 18.4,
   rusty_spur: 18.5,
   frostbite: 18.5,
   hollywood: 18.5,

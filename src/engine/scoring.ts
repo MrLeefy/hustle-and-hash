@@ -244,6 +244,7 @@ export function computeHeartTip(
   const cfg = CUSTOMER_ARCHETYPES[party.archetype];
   const plushTipMult =
     getUpgradeTierEffect('plush_booths', upgrades.plush_booths).statDelta.tipMult ?? 1.0;
+  const hotFood = getUpgradeTierEffect('pass_heat_lamp', upgrades.pass_heat_lamp).statDelta.tipMult ?? 1;
   const hatTipPct = outfit?.perks.tipBonusPct ?? hatBonus(equippedHat, pairedHat, 'tipBonusPct');
   // Good service earns a little more too.
   const hatTipMult = 1 + (hatTipPct + (outfit?.perks.serviceSpeedPct ?? 0) / SERVICE_PER_TIP) / 100;
@@ -253,7 +254,7 @@ export function computeHeartTip(
   const qualifiesFullHeart = party.hearts >= party.maxHearts - FULL_HEART_TIP_THRESHOLD_DELTA;
   const fullHeartBonus = qualifiesFullHeart ? cfg.fullHeartTipBonus : 0;
 
-  return Math.round((rawHeartTip + fullHeartBonus) * plushTipMult * hatTipMult);
+  return Math.round((rawHeartTip + fullHeartBonus) * plushTipMult * hotFood * hatTipMult);
 }
 
 // Shared by check preview and settlement. Specials pay once, regardless of

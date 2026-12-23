@@ -34,14 +34,15 @@ function patienceMultiplier(state: GameState, seated: boolean) {
   const hardLoss = state.levelId.startsWith('extreme_') ? HARD_PATIENCE_LOSS : 1;
   // Hard loses a whole group on one empty meter, so it takes half the step.
   const venue = 1 + (state.levelId.startsWith('extreme_') ? step / 2 : step);
-  return hardLoss * opening * venue * challenge * patienceLossMultiplier(gearPct, state.activeBoosts.includes('patient_people'),
+  return (state.comeback ?? 1) * hardLoss * opening * venue * challenge * patienceLossMultiplier(gearPct, state.activeBoosts.includes('patient_people'),
     seated ? state.upgrades.plush_booths : 0);
 }
 
 export function computeLineDecayRate(state: GameState, party: CustomerParty, member?: PartyMember): number {
   const arch = CUSTOMER_ARCHETYPES[member?.archetype ?? party.archetype];
   const base = arch.lineDecayPerSec / PATIENCE_DURATION_MULT;
-  let rate = base * patienceMultiplier(state, false);
+  const welcome = getUpgradeTierEffect('host_podium', state.upgrades.host_podium).statDelta.lineDecayMult ?? 1;
+  let rate = base * patienceMultiplier(state, false) * welcome;
   if (party.members) {
     rate *= EXTREME_LINE_MULT;
     // A dirty booth still needs Dizzy. Only ease the wait when every suitable

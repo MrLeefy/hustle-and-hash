@@ -97,8 +97,10 @@ function canStartShift(save: SaveData, levelId: string): boolean {
 function newShift(instanceId: number, levelId: string, save: SaveData, boosts: BoostId[]): ActiveShiftSession {
   const venue = getVenueIdForLevelId(levelId);
   const weekly = !!weeklyShift(levelId);
+  const past = save.levels[levelId];
   const { state } = consumeEvents(createInitialState({
     levelId,
+    losses: past && !past.completed ? past.timesPlayed : 0,
     unlockedVenues: save.unlockedVenues,
     seed: weekly ? parseSeedFromSearch(window.location.search, () => weeklySeed(levelId)).seed
       : resolveShiftSeed(window.location.search, instanceId),

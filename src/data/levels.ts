@@ -12,6 +12,7 @@ import type {
 } from '../types';
 import { VENUE_BASE_COOK_TIME_SEC, VENUE_EXTRA_GUESTS, VENUE_MESS_STEP, VENUE_UNLOCK_MIN_STARS } from './constants';
 import { MAIN_DISHES_BY_VENUE } from './recipes';
+import { hardGoals, levelGoals } from './difficulty';
 import { CUSTOMER_ARCHETYPES, locals, REGULAR_CUSTOMER_IDS } from './customers';
 
 function wave(
@@ -703,8 +704,8 @@ const OPENING_SHIFTS: readonly LevelConfig[] = [
     starThresholds: [4800, 9600, 14600],
     objective: {
       type: 'color_matches',
-      target: 5,
-      label: 'Score 5 Color-Match booth seatings',
+      target: 4,
+      label: 'Score 4 Color-Match booth seatings',
     },
     allowedColors: ['red', 'blue', 'green'],
     featuredArchetypes: ['poppy', 'gus', 'otto', 'nook', 'dahlia', 'marlowe'],
@@ -801,8 +802,8 @@ const OPENING_SHIFTS: readonly LevelConfig[] = [
     starThresholds: [5000, 10200, 15400],
     objective: {
       type: 'color_matches',
-      target: 5,
-      label: 'Score 5 Color-Match booth seatings in the dark',
+      target: 4,
+      label: 'Score 4 Color-Match booth seatings in the dark',
     },
     allowedColors: ['red', 'blue', 'yellow'],
     featuredArchetypes: [
@@ -1027,9 +1028,8 @@ function welcomeRegulars(level: LevelConfig, lastVisit: Map<CustomerArchetypeId,
 
 /** How many steps harder than the first location a shift is. Moonbase opens with
  * rockets, picky seating and the slowest grill, so its first ten add nothing. */
-export function venueStep(level: Pick<LevelConfig, 'venueId' | 'shiftNumber'>): number {
-  if (level.venueId === 'moonbase_malt' && level.shiftNumber <= 10) return 0;
-  return VENUES[level.venueId].orderIndex;
+export function venueStep(level: Pick<LevelConfig, 'venueId' | 'shiftNumber'>, order = VENUES[level.venueId].orderIndex): number {
+  return level.venueId === 'moonbase_malt' && level.shiftNumber <= 10 ? 0 : order;
 }
 
 /** Later locations bring a few more guests, so their shifts run a little longer. */
@@ -1064,7 +1064,10 @@ export const LEVELS: readonly LevelConfig[] = VENUE_LIST.flatMap(venue => {
     authoredWaves.set(level.id, level.waves);
     const shift = welcomeRegulars(level, lastVisit);
     for (const id of shift.featuredArchetypes) lastVisit.set(id, shift.shiftNumber);
-    return shift;
+    // The first five shifts of the game set their own goals. The rest follow from who comes to dinner.
+    if (!venue.orderIndex && shift.shiftNumber <= 5) return shift;
+    const { waves } = guestSchedule(shift, venue.orderIndex);
+    return { ...shift, starThresholds: levelGoals(waves, venue.orderIndex, shift.shiftNumber) };
   });
 });
 
@@ -1247,8 +1250,7 @@ export const ENDLESS_LEVELS = Object.fromEntries(VENUE_LIST.map(({ id }) => {
 export const EXTREME_LEVELS: readonly LevelConfig[] = LEVELS.map(level => ({
   ...level,
   id: 'extreme_' + level.id,
-  // Hard asks a little more for two and three stars, and the same to win.
-  starThresholds: level.starThresholds.map((goal, i) => i ? Math.round(goal * 1.05 / 50) * 50 : goal) as [number, number, number],
+  starThresholds: hardGoals(level.starThresholds),
   comicIntro: {
     speaker: 'waitress',
     headline: 'Watch every guest!',

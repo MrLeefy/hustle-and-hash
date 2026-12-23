@@ -28,6 +28,7 @@ import {
   ROOM_FEATURES,
   VENUE_LAYOUTS,
   arrivalPace,
+  comebackEase,
   getEndlessById,
   getLevelById,
   guestsThrough,
@@ -150,6 +151,7 @@ export function cloneGameState(state: GameState): GameState {
     elapsedSec: state.elapsedSec,
     shiftDurationSec: state.shiftDurationSec,
     arrivalPace: state.arrivalPace,
+    ...(state.comeback !== undefined && { comeback: state.comeback }),
     speedMultiplier: state.speedMultiplier,
     score: state.score,
     breakdown: { ...state.breakdown },
@@ -318,7 +320,8 @@ export function createInitialState(params: CreateInitialStateParams): GameState 
     upgrades.pass_heat_lamp = 0;
   }
   const decor = { ...params.decor };
-  const pace = careerLevel ? arrivalPace(careerLevel, upgrades) : 1;
+  const comeback = careerLevel ? comebackEase(careerLevel, params.losses) : 1;
+  const pace = careerLevel ? arrivalPace(careerLevel, upgrades, outfit.perks) : 1;
 
   // Deduplicate & cap pre-shift boosts to MAX_PRE_SHIFT_BOOSTS (3)
   const uniqueBoosts: BoostId[] = [];
@@ -354,6 +357,7 @@ export function createInitialState(params: CreateInitialStateParams): GameState 
     elapsedSec: 0,
     shiftDurationSec: careerLevel ? careerLevel.shiftDurationSec / pace : 0,
     arrivalPace: pace,
+    ...(comeback < 1 && { comeback }),
     speedMultiplier: 1,
     score: 0,
     breakdown: createEmptyScoreBreakdown(),

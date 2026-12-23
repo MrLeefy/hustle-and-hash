@@ -319,6 +319,8 @@ export interface CreateInitialStateParams {
   levelId: string;
   unlockedVenues?: readonly VenueId[];
   seed: number;
+  /** Times this shift has been lost without a win yet. */
+  losses?: number;
   upgrades: VenueUpgrades;
   decor: VenueDecorSelection;
   activeBoosts: BoostId[];
@@ -350,6 +352,8 @@ export interface GameState {
   shiftDurationSec: number;
   /** How fast guests arrive. Older saved shifts have none and use the planned times. */
   arrivalPace?: number;
+  /** Below 1, guests wait longer: help for a player who keeps losing this shift. */
+  comeback?: number;
   speedMultiplier: 1 | 1.5;
   score: number;
   breakdown: ScoreBreakdown;
