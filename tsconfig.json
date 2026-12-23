@@ -23,6 +23,7 @@
     "src",
     "api",
     "tests",
+    "scripts",
     "capacitor.config.ts",
     "vite.config.ts",
     "vitest.config.ts",

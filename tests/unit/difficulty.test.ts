@@ -46,11 +46,12 @@ describe('star goals grow with upgrades', () => {
 
   it('moves only for the upgrades that raise a score', () => {
     const level = getLevelById('hustle_hash_12')!;
-    for (const id of UPGRADE_LIST.map(u => u.id).filter(id => id !== 'plush_booths')) {
+    for (const id of UPGRADE_LIST.map(u => u.id).filter(id => id !== 'plush_booths' && id !== 'venue_helper')) {
       const owned = { ...none, [id]: full[id] };
       expect(starGoals(level, owned)).toEqual(level.starThresholds);
       expect(arrivalPace(level, owned)).toBe(1);
     }
+    expect(starGoals(level, { ...none, venue_helper: 1 })[2]).toBeGreaterThan(level.starThresholds[2]);
     // Clothes that earn points raise the goals a little. The rest leave them be.
     expect(starGoals(level, none, { speedBonusPct: 14, slipRecoveryPct: 40 })).toEqual(level.starThresholds);
     expect(starGoals(level, none, { tipBonusPct: 24 })[2]).toBeGreaterThan(level.starThresholds[2]);
@@ -125,7 +126,7 @@ describe('a shift lost again and again', () => {
   it('asks for one less from the fourth try, and stops once the shift is won', () => {
     const level = getLevelById('lagoon_luau_30')!, target = level.objective.target;
     expect(comebackGoal(level, 2)).toBe(level.objective);
-    expect(comebackGoal(level, 3)).toMatchObject({ target: target - 1, label: `Finish with ${target - 1}+ VIP hearts` });
+    expect(comebackGoal(level, 3)).toMatchObject({ target: target - 1, label: 'Finish with 1+ VIP heart' });
     expect(comebackGoal(getLevelById('hustle_hash_15')!, 9).target).toBe(0);
     expect(comebackGoal(getLevelById('extreme_lagoon_luau_30')!, 9).target).toBe(target);
     expect(start(level.id).objective.target).toBe(target);

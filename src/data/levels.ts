@@ -249,7 +249,7 @@ const OPENING_SHIFTS: readonly LevelConfig[] = [
     isVipBossShift: false,
     tableCount: 4,
     shiftDurationSec: 96,
-    starThresholds: [2600, 5200, 7200],
+    starThresholds: [2600, 5200, 6800],
     objective: {
       type: 'serve_coffees',
       target: 4,
@@ -292,7 +292,7 @@ const OPENING_SHIFTS: readonly LevelConfig[] = [
     isVipBossShift: false,
     tableCount: 4,
     shiftDurationSec: 104,
-    starThresholds: [2900, 5700, 7800],
+    starThresholds: [2900, 5700, 7600],
     objective: {
       type: 'clean_spills',
       target: 2,
@@ -336,11 +336,11 @@ const OPENING_SHIFTS: readonly LevelConfig[] = [
     isVipBossShift: true,
     tableCount: 4,
     shiftDurationSec: 112,
-    starThresholds: [3100, 4500, 5700],
+    starThresholds: [3100, 4500, 5500],
     objective: {
       type: 'satisfy_vip',
-      target: 2,
-      label: 'Satisfy VIP Marguerite with 2+ hearts',
+      target: 1,
+      label: 'Satisfy VIP Marguerite with 1+ heart',
       vipArchetype: 'vip_marguerite',
     },
     allowedColors: ['red', 'blue', 'green', 'yellow', 'purple'],

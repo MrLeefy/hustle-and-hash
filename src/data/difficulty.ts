@@ -26,9 +26,10 @@ export const TOP_STEP = 8;
 
 /** The share of par each star asks for, by location order (from 0) and shift. */
 export function goalShares(order: number, shift: number): Goals {
+  // By the second location most players have found their feet, so three stars ask a little more.
   // The sixth booth brings more guests before most players can keep up, so goals ease around shift 14.
-  const settling = .07 * Math.max(0, 1 - Math.abs(shift - 14) / 9);
-  const three = .87 + .005 * Math.min(order, TOP_STEP) - settling;
+  const settling = .06 * Math.max(0, 1 - Math.abs(shift - 14) / 9);
+  const three = (order ? .885 : .86) + .005 * Math.min(order, TOP_STEP) - settling;
   return [.42, .76 * three, three];
 }
 
@@ -45,21 +46,24 @@ export function hardGoals([one, two, three]: Goals): Goals {
 // A faster grill helps little until Dizzy can keep up, and the other way round.
 const serviceTier = (owned: VenueUpgrades) => Math.min(owned.stove_grill, owned.waitress_shoes);
 
-// Percent added to the two and three star goals, by tier. Booths raise tips on their own;
+// Percent added to the two and three star goals, by tier. Booths raise tips on their own, and the
+// helper saves Dizzy the mopping;
 // shoes only score much more once the booths pay well too. Set so no single buy costs stars.
-const BOOTH_GOAL = [0, 3, 6, 10];
+const BOOTH_GOAL = [0, 3, 7, 11];
 const SHOES_GOAL = [0, 2, 4, 5];
+const HELPER_GOAL = 3;
 
 // Clothes that earn points raise the same two goals, by well under what they add to the score.
 const outfitGoal = ({ tipBonusPct = 0, comboBonusPct = 0, colorBonusPct = 0, patienceDecayReductionPct = 0 }: OutfitPerks) =>
-  .3 * tipBonusPct + .04 * (comboBonusPct + colorBonusPct) + .12 * patienceDecayReductionPct;
+  .4 * tipBonusPct + .04 * (comboBonusPct + colorBonusPct) + .15 * patienceDecayReductionPct;
 
 /** The score for each star. The first never moves, so an upgrade can't make a shift harder to win. */
 export function starGoals(level: Shift & Pick<LevelConfig, 'starThresholds'>, owned: VenueUpgrades, perks: OutfitPerks = {}): Goals {
   const [one, two, three] = level.starThresholds;
   if (isFixed(level)) return [one, two, three];
   const booths = owned.plush_booths;
-  const pct = BOOTH_GOAL[booths] + SHOES_GOAL[Math.min(booths, owned.waitress_shoes)] + outfitGoal(perks);
+  const pct = BOOTH_GOAL[booths] + SHOES_GOAL[Math.min(booths, owned.waitress_shoes)] +
+    (owned.venue_helper ? HELPER_GOAL : 0) + outfitGoal(perks);
   if (!pct) return [one, two, three];
   const raise = (goal: number) => Math.round(goal * (1 + pct / 100) / 50) * 50;
   return [one, raise(two), raise(three)];
@@ -99,8 +103,9 @@ export const lossesOn = (record?: Pick<LevelProgress, 'completed' | 'timesPlayed
 /** From the fourth try a Story goal asks for one less, so a critic or a color can't stop anybody. */
 export function comebackGoal(level: Shift & Pick<LevelConfig, 'objective'>, losses = 0): LevelConfig['objective'] {
   const goal = level.objective;
-  if (losses < 3 || goal.target < 2 || comebackEase(level, losses) === 1) return goal;
-  return { ...goal, target: goal.target - 1, label: goal.label.replace(String(goal.target), String(goal.target - 1)) };
+  if (losses < 3 || goal.target < (goal.type === 'satisfy_vip' ? 2 : 3) || comebackEase(level, losses) === 1) return goal;
+  const label = goal.label.replace(String(goal.target), String(goal.target - 1));
+  return { ...goal, target: goal.target - 1, label: goal.target === 2 ? label.replace(/hearts$/, 'heart') : label };
 }
 
 /** Bram is quicker on the first three shifts, so a new player isn't left waiting. */
