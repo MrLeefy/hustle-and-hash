@@ -166,7 +166,7 @@ test('the website and an owner’s other videos', async ({ page, browser }) => {
 test('the pack goes straight on, is never sold twice, and comes back on a new phone', async ({ page }) => {
   await open(page, { coins: 25 });
   await page.getByTestId('btn-title-store').click();
-  await expect(page.getByTestId('store-buy-tips_2x')).toHaveText('$5.99');
+  await expect(page.getByTestId('store-buy-tips_2x')).toHaveText('$7.99');
   await expect(page.getByTestId('store-tips-set')).toContainText('sold only here');
   await expect(page.getByTestId('store-tips-set')).toContainText('+25% for all four');
   await expect(page.getByTestId('store-buy-vip_outfit')).toHaveCount(0);

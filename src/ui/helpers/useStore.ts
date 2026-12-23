@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { deliverPurchases, hasStarterPack, isConsumable, localDay, ownsSet, PRODUCT_IDS, STARTER_PACK, styleItem, type Amount, type VideoReward } from '../../data';
 import { hasStore, hasVideos, playStore, videos } from '../../native/store';
+import { count, note, reportError } from '../../reports/reports';
 import type { SaveData } from '../../types';
 
 /** Enough to be generous. A cap keeps the game about the diner, not the videos. */
@@ -178,11 +179,15 @@ export function useStore({ current, commit, stored, owned, payVideo }: {
     setBusy(true);
     setMessage(null);
     try {
+      note('buy ' + id);
       const { state } = await playStore.buy({ id });
+      count('buy', id + ':' + state);
       if (state === 'pending') setMessage('Google is waiting for the payment. It arrives here once that clears.');
       if (state === 'purchased') await settle();
       return state === 'purchased';
-    } catch {
+    } catch (error) {
+      count('buy', id + ':failed');
+      reportError('handled', error, 'buying ' + id);
       setMessage('That didn’t go through. If you were charged, it arrives next time you open the game.');
       return false;
     } finally { setBusy(false); }
@@ -205,10 +210,13 @@ export function useStore({ current, commit, stored, owned, payVideo }: {
     try {
       const id = 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
       const { earned, shown } = await videos.watch({ id, reward });
+      count('video', reward.split(':')[0] + ':' + (earned ? 'earned' : shown === false ? 'not_shown' : 'stopped'));
       if (!earned) setVideoNote(shown === false ? 'The video didn’t load, so nothing was added.' : 'The video stopped early, so nothing was added.');
       if (earned) settleVideo(id, reward);
       return earned;
-    } catch {
+    } catch (error) {
+      count('video', reward.split(':')[0] + ':failed');
+      reportError('handled', error, 'video for ' + reward);
       setVideoNote('The video didn’t load, so nothing was added.');
       return false;
     } finally {

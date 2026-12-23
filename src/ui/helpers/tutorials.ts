@@ -9,6 +9,8 @@ export interface TutorialToastItem {
   readonly title: string;
   readonly body: string;
   readonly highlightTargetId?: string;
+  /** Nothing to tap right now, so the guide carries on without showing a card. */
+  readonly quiet?: boolean;
 }
 
 const SPECIAL_ARCHETYPES: ReadonlySet<CustomerArchetypeId> = new Set<CustomerArchetypeId>([
@@ -195,12 +197,13 @@ export const FIRST_SERVICE = 'first_table_service';
 export function firstServiceHint(state: GameState): TutorialToastItem | null {
   const tip = (body: string, highlightTargetId?: string) =>
     ({ key: FIRST_SERVICE, title: '', body, highlightTargetId });
+  const wait: TutorialToastItem = { ...tip(''), quiet: true };
   const { hands, currentTask, queue } = state.waitress;
   const tasks = [currentTask, ...queue];
   const dirty = state.tables.find(t => t.cleanState === 'dirty');
   if (hands.some(i => i.kind === 'DIRTY_DISHES')) {
     return tasks.some(t => t?.actionType === 'DROP_DISH_BIN')
-      ? tip('Dizzy is clearing the dishes.')
+      ? wait
       : tip('Tap the blue dish bin.', 'dish_bin');
   }
   if (dirty) return tip('Tap the used plates to clear them.', dirty.id);
@@ -218,7 +221,7 @@ export function firstServiceHint(state: GameState): TutorialToastItem | null {
     return booth ? tip('Tap a booth for ' + size + '. Match colors for +1 ♥.', booth.id)
       : tip('Tap the floor to deselect.');
   }
-  if (tasks.some(t => t && t.actionType !== 'WALK_TO')) return tip('Dizzy is on her way.');
+  if (tasks.some(t => t && t.actionType !== 'WALK_TO')) return wait;
   const plate = hands.find(i => i.kind === 'COOKED_DISH');
   if (plate) {
     const t = state.tables.find(t => t.id === plate.tableId);

@@ -44,7 +44,7 @@ In Play Console: **Monetize with Play > Products > One-time products**. IDs must
 | `wings_bat` | Midnight Flight wings (October) | $3.99 | Kept |
 | `wings_frost` | Snow Queen wings (December) | $3.99 | Kept |
 | `legendary_collection` | The 8-look legendary collection | $14.99 | Kept |
-| `tips_2x` | 2x Tips: every shift pays its coins twice, for good | $5.99 | Kept |
+| `tips_2x` | 2x Tips: every shift pays its coins twice, for good | $7.99 | Kept |
 | `vip_pack` | 2x Tips and the 4-piece Headliner set | $9.99 | Kept |
 | `vip_outfit` | The 4-piece Headliner set (for players who already have 2x Tips) | $4.99 | Kept |
 
@@ -167,12 +167,16 @@ These match the code as it stands. You are the one who confirms them to Google.
 | Name, email, user ID, profile picture | Google sign-in | Yes | No | Optional | Account management, app functionality |
 | Game progress | Cloud save | Yes | No | Optional | App functionality |
 | Purchase history | Cloud save, when signed in | Yes | No | Optional | App functionality |
+| Crash logs and diagnostics | Our crash reports | Yes | No | Optional | Analytics (fixing problems) |
+| App interactions | Our play reports | Yes | No | Optional | Analytics (balancing shifts) |
 | Approximate location, from the IP address | AdMob | Yes | Yes | Required | Advertising, analytics, fraud prevention |
 | App interactions | AdMob | Yes | Yes | Required | Advertising, analytics, fraud prevention |
 | Crash logs and diagnostics | AdMob | Yes | Yes | Required | Advertising, analytics, fraud prevention |
 | Device or other IDs | AdMob | Yes | Yes | Required | Advertising, analytics, fraud prevention |
 
 The AdMob rows come from [Google's own disclosure page](https://developers.google.com/admob/android/next-gen/privacy/play-data-disclosure). Remove them if you launch without videos.
+
+The form asks about each kind of data once. Where our reports and AdMob both collect a kind, tick everything that applies to either, and answer Required and Shared because AdMob does.
 
 ## Check on a real phone before launch
 

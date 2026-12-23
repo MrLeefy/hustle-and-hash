@@ -18,6 +18,7 @@ import {
 import type { SaveData, VenueId } from '../../types';
 import { CloudAccountChip } from '../components/CloudAccountChip';
 import { dialogFocus } from '../helpers/dialogFocus';
+import { reportsOn, setReports } from '../../reports/reports';
 import '../styles/wardrobe.css';
 import {
   canAffordAnyVenueUpgrade,
@@ -55,6 +56,7 @@ export function VenueMapScreen({
 }: VenueMapScreenProps) {
   const [range, setRange] = useState<{ venue: VenueId; page: number } | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [reporting, setReporting] = useState(reportsOn);
 
   useEffect(() => {
     if (!confirmReset) return;
@@ -345,6 +347,17 @@ export function VenueMapScreen({
               {save.settings.colorblindPatterns
                 ? 'Colorblind Shapes ◆●▲★■: ON'
                 : 'Colorblind Shapes: OFF'}
+            </button>
+
+            <button
+              type="button"
+              className={`btn-enamel btn-sm ${reporting ? 'btn-green' : 'btn-chrome'}`}
+              data-testid="btn-reports"
+              aria-pressed={reporting}
+              title="Sends crashes and shift results, never who you are"
+              onClick={() => { setReports(!reporting); setReporting(!reporting); }}
+            >
+              Crash &amp; Play Reports: {reporting ? 'ON' : 'OFF'}
             </button>
 
             <button

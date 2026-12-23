@@ -931,7 +931,7 @@ export function GameCanvas({
 
       {offerRestart && <GoalLostCard onRestart={onRestartShift} onKeepPlaying={() => setPlayingOn(true)} />}
       {!isTerminal && hudState.status !== 'paused' && !offerRestart && (
-        <TutorialToast toast={guide ?? activeToast} onDismiss={guide ? finishGuide : dismissCurrentToast} />
+        <TutorialToast toast={guide?.quiet ? null : guide ?? activeToast} onDismiss={guide ? finishGuide : dismissCurrentToast} />
       )}
 
       {hudState.status === 'paused' && (

@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { getAudioController } from '../audio';
 import { isAndroidApp } from '../native/platform';
+import { setWhere, shiftEnded, shiftLeft, shiftStarted } from '../reports/reports';
 import { invalidateCanvasLayers } from '../renderer/canvasLayers';
 import {
   addCoins, addVideoChest, buyStyle, chestStatus, collectDaily, countWin, DECORS, deviceId, ENDLESS_LEVELS, getEndlessById, getLevelById, keepPurchases, localDay, lossesOn, noteCoins, openChest, readPrize, readVideoReward, shiftPayout, styleItem, tipLooks, tipOffers, TIPS_2X, wearStyle,
@@ -82,6 +83,8 @@ interface ActiveShiftSession {
 
 const FREE_BOOST_KEY = 'diner_free_boost_v1';
 const PlayUpdateNotice = lazy(() => import('./components/PlayUpdateNotice'));
+/** The owner's view of crashes and shift numbers. The server decides who may see it. */
+const HomeBase = lazy(() => import('./screens/HomeBase'));
 
 function getVenueIdForLevelId(levelId: string): VenueId {
   const career = getLevelById(levelId);
@@ -306,6 +309,19 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
     return () => window.clearTimeout(timer);
   }, [screen, thanks]);
   const [activeShift, setActiveShift] = useState<ActiveShiftSession | null>(null);
+  const [homeBase, setHomeBase] = useState(() => !isAndroidApp && window.location.hash === '#home-base');
+
+  // For crash reports: what was on screen, and how each shift went.
+  const place = screen === 'gameplay' && activeShift ? activeShift.levelId : preShiftLevelId ? 'before ' + preShiftLevelId
+    : showStore ? 'store' : showChest ? 'chest' : showGift ? 'gift' : showHats ? 'wardrobe' : shopVenueId ? 'upgrades' : screen;
+  useEffect(() => setWhere(place), [place]);
+  useEffect(() => {
+    if (!activeShift) return;
+    shiftStarted(activeShift.levelId);
+    return () => {
+      if (!activeShift.run.finished) shiftLeft(activeShift.levelId);
+    };
+  }, [activeShift]);
 
   const [gains, setGains] = useState<{ instanceId: number; gains: ShiftGains } | null>(null);
 
@@ -622,7 +638,10 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
         },
         saveToDevice,
       );
-      if (recorded.recorded) setPaid({ instanceId, payout });
+      if (recorded.recorded) {
+        setPaid({ instanceId, payout });
+        shiftEnded(result);
+      }
       refreshVideo();
       if (recorded.recorded && recorded.nextSave !== saveRef.current) {
         const [had, has] = [saveRef.current.weekly, recorded.nextSave.weekly];
@@ -1008,7 +1027,13 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
         <button type="button" className="store-thanks" role="status" data-testid="store-thanks" onClick={() => setThanks(null)}>{thanks}</button>
       )}
 
-      {upright && <TurnPhone save={save} playing={screen === 'gameplay' && !activeShift?.run.finished} />}
+      {homeBase && (
+        <Suspense fallback={null}>
+          <HomeBase onClose={() => { window.history.replaceState(null, '', window.location.pathname + window.location.search); setHomeBase(false); }} />
+        </Suspense>
+      )}
+
+      {upright && !homeBase && <TurnPhone save={save} playing={screen === 'gameplay' && !activeShift?.run.finished} />}
     </>
   );
 }

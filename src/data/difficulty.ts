@@ -41,7 +41,7 @@ export function levelGoals(waves: LevelConfig['waves'], order: number, shift: nu
 /** Hard wants a better evening for a win, and a little more for each star after it. The first
  * location asks for more, since hearts drain slowest there. */
 export function hardGoals([one, two, three]: Goals, order: number): Goals {
-  return [one + HARD_WIN * (three - one), two + .1 * (three - two), three * (order ? 1.01 : 1.06)].map(goal => Math.ceil(goal / 50) * 50) as Goals;
+  return [one + HARD_WIN * (three - one), two + .35 * (three - two), three * (order ? 1.01 : 1.06)].map(goal => Math.ceil(goal / 50) * 50) as Goals;
 }
 
 // A faster grill helps little until Dizzy can keep up, and the other way round.
@@ -75,16 +75,16 @@ const quickOutfit = ({ speedBonusPct = 0, serviceSpeedPct = 0 }: OutfitPerks) =>
   Math.min(.08, (speedBonusPct + serviceSpeedPct / 3) * .0025);
 
 /** Hard brings the same guests in a shorter evening, whatever the player owns. */
-export const HARD_PACE = 1.15;
+export const HARD_PACE = 1.3;
 
-/** Guests come a little sooner once the kitchen and Dizzy can both keep up. */
+/** Guests come a little sooner once the kitchen and Dizzy can both keep up, and more so on Hard. */
 export function arrivalPace(level: Shift, owned: VenueUpgrades, perks: OutfitPerks = {}): number {
   if (isFixed(level)) return 1;
-  return (isHard(level) ? HARD_PACE : 1) * (1 + .06 * serviceTier(owned) + quickOutfit(perks));
+  return (isHard(level) ? HARD_PACE : 1) * (1 + (isHard(level) ? .09 : .06) * serviceTier(owned) + quickOutfit(perks));
 }
 
 /** Hard asks for this share of the way from a win to three stars before it counts as a win. */
-export const HARD_WIN = .32;
+export const HARD_WIN = .45;
 /** How much faster hearts drain on Hard, on top of losing the group with its first empty meter. */
 export const HARD_PATIENCE_LOSS = 1.6;
 

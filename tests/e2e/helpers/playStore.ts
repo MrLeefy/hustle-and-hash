@@ -52,7 +52,7 @@ export async function usePlayStore(page: Page, options: { videos?: boolean; acco
           }
           if (method === 'getProducts') {
             return { products: payload.ids!.map(id => {
-              const dollars = ({ legendary_collection: 14.99, starter_pack: 1.99, coins_1000: .99, coins_10000: 5.99, tips_2x: 5.99, vip_pack: 9.99, vip_outfit: 4.99 } as Record<string, number>)[id] ?? 2.99;
+              const dollars = ({ legendary_collection: 14.99, starter_pack: 1.99, coins_1000: .99, coins_10000: 5.99, tips_2x: 7.99, vip_pack: 9.99, vip_outfit: 4.99 } as Record<string, number>)[id] ?? 2.99;
               return { id, price: '$' + dollars.toFixed(2), micros: Math.round(dollars * 1e6), currency: 'USD' };
             }) };
           }
