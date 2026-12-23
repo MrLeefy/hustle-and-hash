@@ -47,7 +47,7 @@ test('signed-in title keeps the controls clear of Dizzy @title', async ({ page }
       }
       const art = await page.locator('.title-backdrop-canvas').boundingBox();
       const controls = await page.locator('.title-topbar button:visible').all();
-      expect(controls.length).toBe(width === 568 ? 5 : 4);
+      expect(controls.length).toBe(width === 568 ? 6 : 5);
       for (const control of controls) {
         const rect = (await control.boundingBox())!;
         expect(rect.y + rect.height).toBeLessThanOrEqual(art!.y);

@@ -1,5 +1,5 @@
 import { Coin } from '../components/Coin';
-import { LEVELS } from '../../data';
+import { dailyGift, LEVELS, localDay } from '../../data';
 import { useEffect, useRef } from 'react';
 import { MAX_DPR } from '../../data';
 import { renderStorefrontBackdrop } from '../../renderer';
@@ -15,6 +15,9 @@ export interface TitleScreenProps {
   onStartEndless: () => void;
   onOpenWardrobe: () => void;
   onOpenHowToPlay: () => void;
+  onOpenGift: () => void;
+  /** Present only when Google Play has prices. */
+  onOpenStore?: () => void;
   onToggleSfx: () => void;
   onToggleBgm: () => void;
   /** Present only when the browser can show a native install prompt and the app is not installed. */
@@ -28,6 +31,8 @@ export function TitleScreen({
   onStartEndless,
   onOpenWardrobe,
   onOpenHowToPlay,
+  onOpenGift,
+  onOpenStore,
   onToggleSfx,
   onToggleBgm,
   onInstallApp,
@@ -87,6 +92,7 @@ export function TitleScreen({
   }, []);
 
   const { sfxMuted, bgmMuted } = save.settings;
+  const giftReady = dailyGift(save, localDay()).ready;
 
   return (
     <main className="title-screen" data-testid="screen-title">
@@ -99,6 +105,21 @@ export function TitleScreen({
           </svg>
           <span>Wardrobe</span>
         </button>
+        <button type="button" className="btn-enamel btn-sm btn-pill btn-gold title-icon" data-testid="btn-daily-gift"
+          aria-label={giftReady ? 'Daily gift ready' : 'Daily gift'} onClick={onOpenGift}>
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
+            strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M4 11h16v10H4zM2.5 7h19v4h-19zM12 7v14M12 7C7 7 6 2.6 8.8 2.6 11 2.6 12 7 12 7c0 0 1-4.4 3.2-4.4C18 2.6 17 7 12 7"/>
+          </svg>
+          {giftReady && <span className="badge-dot" aria-hidden="true" />}
+        </button>
+        {onOpenStore && <button type="button" className="btn-enamel btn-sm btn-pill btn-green title-icon"
+          data-testid="btn-title-store" aria-label="Open store" onClick={onOpenStore}>
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
+            strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M4 10v11h16V10M2.5 10 5 3h14l2.5 7a3.2 3.2 0 0 1-6.3 0 3.2 3.2 0 0 1-6.4 0 3.2 3.2 0 0 1-6.3 0M10 21v-6h4v6"/>
+          </svg>
+        </button>}
         {(save.totalStars > 0 || save.coins > 0) && (
           <div className="title-profile-chip" aria-label="Player progress">
             <span>★ {save.totalStars}/{LEVELS.length * 3}</span>

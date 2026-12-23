@@ -166,6 +166,9 @@ test('Keyboard focus stays in the active dialog and returns to its opener @stabi
   await page.keyboard.press('Tab');
   await expect(page.getByTestId('modal-how-to-play').getByTestId('copy-install-link')).toBeFocused();
   await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(page.getByTestId('modal-how-to-play').getByRole('link', { name: 'Terms' })).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(close).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(how).toBeFocused();

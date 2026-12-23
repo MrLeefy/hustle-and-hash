@@ -10,6 +10,7 @@ interface DinerAccount {
   getSession(): Promise<Player | { id?: never }>;
   signIn(): Promise<Player>;
   signOut(): Promise<void>;
+  deleteAccount(options: { id: string }): Promise<void>;
   sync(options: { id: string; write?: string }): Promise<{ save: SaveData | null; updatedAt: string | null }>;
 }
 
@@ -64,6 +65,11 @@ export function useAndroidAccount() {
     activate({});
   }, [activate]);
 
+  const eraseAccount = useCallback(async () => {
+    if (!player) throw new Error('No active player.');
+    await native.deleteAccount({ id: player.id });
+  }, [player]);
+
   const request = async (signal: AbortSignal, write?: PendingSave) => {
     if (!player || signal.aborted) throw new Error('No active player.');
     try {
@@ -77,6 +83,6 @@ export function useAndroidAccount() {
   return {
     isLoaded: loaded, userId: player?.id, userDisplayName: player?.name ?? null,
     userEmail: player?.email ?? null, userAvatarUrl: null, loginError,
-    signInWithGoogle, endAccount, request,
+    signInWithGoogle, endAccount, eraseAccount, request,
   };
 }

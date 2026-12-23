@@ -1,32 +1,59 @@
-import { useEffect, useRef } from 'react';
-import { gearItem } from '../../data';
+import { useCallback, useEffect, useRef } from 'react';
+import { gearItem, styleItem } from '../../data';
 import { hasFrontFit } from '../../renderer/frontHats';
 import { artwork, dizzyPortraitStyle, drawDizzyHead } from '../../renderer/art';
 import { drawWaitress } from '../../renderer/characterRenderer';
 import { costume, drawTorso } from '../../renderer/costumes';
 import { inkedParts } from '../../renderer/figures';
+import { drawTrail, drawWings, sampleTrail } from '../../renderer/styleArt';
 import { drawCape, shoeTrim } from '../../renderer/wardrobeArt';
-import type { FacingDir, GearId, HatId, ShiftOutfit } from '../../types';
+import type { FacingDir, GearId, GownId, HairId, HatId, ShiftOutfit, StyleId, TrailId, WingsId } from '../../types';
 
 type Context = CanvasRenderingContext2D;
 
+function drawDress(ctx: Context, id: GownId | ShiftOutfit['uniform']) {
+  const suit = costume(15, 'red', true, 0, id);
+  if (!suit) return false;
+  ctx.scale(1.42, 1.42);
+  ctx.translate(0, 42);
+  drawTorso(ctx, suit);
+  for (const sleeve of [suit.left, suit.right]) {
+    if (sleeve) ctx.drawImage(sleeve.image, -suit.width / 2, suit.top, suit.width, suit.height);
+  }
+  return true;
+}
+
+function styleIcon(ctx: Context, id: StyleId) {
+  const slot = styleItem(id)!.slot;
+  if (slot === 'gown') return drawDress(ctx, id as GownId);
+  if (slot === 'hair') {
+    if (!artwork('dizzy')) return false;
+    ctx.translate(0, 1);
+    drawDizzyHead(ctx, 'none', 2, 64, .7, id as HairId);
+  } else if (slot === 'wings') {
+    ctx.scale(.84, .84);
+    ctx.translate(0, 53);
+    drawWings(ctx, id as WingsId, .5, false, false);
+  } else {
+    ctx.scale(1.12, 1.12);
+    ctx.rotate(-.36);
+    drawTrail(ctx, id as TrailId, sampleTrail(.4, 58, { x: 25, y: 7 }), .4);
+  }
+  return true;
+}
+
 // Render a single view from the same art caches used during a shift.
-function icon(ctx: Context, id: GearId | 'none') {
-  const item = id === 'none' ? undefined : gearItem(id);
+function icon(ctx: Context, id: GearId | StyleId | 'none') {
   ctx.setTransform(2, 0, 0, 2, 80, 80);
   ctx.clearRect(-40, -40, 80, 80);
+  const style = styleItem(id);
+  if (style) return styleIcon(ctx, style.id);
+  const item = id === 'none' ? undefined : gearItem(id as GearId);
   if (!item || !('slot' in item)) {
     if (!artwork(id === 'none' ? 'dizzy' : 'wardrobe')) return false;
     drawDizzyHead(ctx, id as HatId, 2, 64, 0);
   } else if (item.slot === 'uniform') {
-    const suit = costume(15, 'red', true, 0, item.id);
-    if (!suit) return false;
-    ctx.scale(1.42, 1.42);
-    ctx.translate(0, 42);
-    drawTorso(ctx, suit);
-    for (const sleeve of [suit.left, suit.right]) {
-      if (sleeve) ctx.drawImage(sleeve.image, -suit.width / 2, suit.top, suit.width, suit.height);
-    }
+    return drawDress(ctx, item.id);
   } else if (item.slot === 'shoes') {
     const sheet = inkedParts(undefined, item.id);
     if (!sheet) return false;
@@ -48,7 +75,11 @@ function icon(ctx: Context, id: GearId | 'none') {
   return true;
 }
 
-export function WardrobeIcon({id}: {id: GearId | 'none'}) {
+export function WardrobeIcon({id}: {id: GearId | StyleId | 'none'}) {
+  return <ArtCanvas draw={useCallback((ctx: Context) => icon(ctx, id), [id])} />;
+}
+
+function ArtCanvas({ draw: paint }: { draw: (ctx: Context) => boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const ctx = ref.current?.getContext('2d');
@@ -58,22 +89,32 @@ export function WardrobeIcon({id}: {id: GearId | 'none'}) {
       ctx!.save();
       try {
         // Art can take many seconds on a phone connection. Keep waiting while the card is open.
-        if (!icon(ctx!, id)) retry = window.setTimeout(draw, 120);
+        if (!paint(ctx!)) retry = window.setTimeout(draw, 120);
       } finally { ctx!.restore(); }
     }
     draw();
     return () => window.clearTimeout(retry);
-  }, [id]);
+  }, [paint]);
   return <canvas aria-hidden="true" ref={ref} width={160} height={160} />;
 }
 
+function HeadIcon({ hat, hair }: { hat: HatId; hair?: HairId }) {
+  return <ArtCanvas draw={useCallback((ctx: Context) => {
+    if (!artwork(hat === 'none' ? 'dizzy' : 'wardrobe')) return false;
+    ctx.setTransform(2, 0, 0, 2, 80, 80);
+    ctx.clearRect(-40, -40, 80, 80);
+    drawDizzyHead(ctx, hat, 2, 64, 0, hair);
+    return true;
+  }, [hat, hair])} />;
+}
+
 // The fitted hats need the same composed head in the small UI portraits.
-export function DizzyPortrait({ hat, className }: { hat: HatId; className: string }) {
-  const fitted = hasFrontFit(hat);
+export function DizzyPortrait({ hat, hair, className }: { hat: HatId; hair?: HairId; className: string }) {
+  const fitted = hasFrontFit(hat) || hair;
   return (
     <i className={className} data-speaker="waitress" aria-hidden="true"
       style={fitted ? { backgroundImage: 'none' } : dizzyPortraitStyle(hat)}>
-      {fitted && <WardrobeIcon id={hat} />}
+      {fitted && <HeadIcon hat={hat} hair={hair} />}
     </i>
   );
 }
@@ -94,6 +135,15 @@ export function WardrobePreview({hat, outfit, facing}: {
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.clearRect(0, 0, 400, 500);
         ctx.setTransform(3.8, 0, 0, 3.8, 200, 394);
+        // She stands still in the mirror, so a sample trail curls in behind her.
+        const time = motion.matches ? .4 : ms / 1000;
+        const trail = outfit.style?.trail;
+        if (trail) {
+          ctx.save();
+          if (facing === 'left') ctx.scale(-1, 1);
+          drawTrail(ctx, trail, sampleTrail(time, 62, { x: 8, y: 12 }), time);
+          ctx.restore();
+        }
         drawWaitress(ctx, {
           pos: {x: 0, y: 0}, vel: {x: 0, y: 0}, speed: 0, animState: 'idle',
           facing, maxHands: 2, hands: [], queue: [], currentTask: null,

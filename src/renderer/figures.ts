@@ -5,6 +5,7 @@ import type { DizzyMotion } from './dizzyMotion';
 import type { OutfitSlots } from '../types';
 import { type DizzyReaction, dizzyExpression, drawDizzyExpression } from './dizzyFace';
 import { drawCape, tailorShoes, shoeTrim } from './wardrobeArt';
+import { drawGownShine, drawWings } from './styleArt';
 import { slipDuration } from '../engine/guestWalk';
 import { dizzyRestArm, fitArm, mopStroke } from './armPose';
 import { costume, drawTorso, rollSleeve, type Costume } from './costumes';
@@ -784,14 +785,16 @@ function body(ctx: Context, pose: Pose, head: (behind: boolean) => void) {
   const { dizzy, moving, seated, cell, phase, time } = pose;
   const skirt = dresses.has(cell);
   const crew = dizzy && artwork('crew') ? pose.back ? 1 : pose.side ? 2 : 0 : -1;
-  const suit = costume(cell, pose.color, skirt, crew, dizzy?.outfit?.uniform, pose.hula ? pose.skin : undefined);
+  const style = dizzy?.outfit?.style;
+  const suit = costume(cell, pose.color, skirt, crew, style?.gown ?? dizzy?.outfit?.uniform, pose.hula ? pose.skin : undefined);
   if (!suit) return;
   const cape = dizzy?.outfit?.cape;
-  if (cape && !pose.back) {
+  if ((cape || style?.wings) && !pose.back) {
     ctx.save();
     try {
       positionTorso(ctx, pose);
-      drawCape(ctx, cape, time, phase, moving, !!pose.side);
+      if (style?.wings) drawWings(ctx, style.wings, time, moving, !!pose.side);
+      if (cape) drawCape(ctx, cape, time, phase, moving, !!pose.side);
     } finally { ctx.restore(); }
   }
   if (!seated) {
@@ -845,7 +848,9 @@ function body(ctx: Context, pose: Pose, head: (behind: boolean) => void) {
     const overApron = farHidden ? arm(ctx, pose, suit, 1, true) : undefined;
     if (!dizzy) head(true);
     drawTorso(ctx, suit, !!seated && skirt);
+    if (style?.gown === 'gown_galaxy' || style?.gown === 'gown_gold') drawGownShine(ctx, time);
     if (cape && pose.back) drawCape(ctx, cape, time, phase, moving, false);
+    if (style?.wings && pose.back) drawWings(ctx, style.wings, time, moving, false);
     if (pose.back) {
       ctx.save();
       try {
@@ -1154,7 +1159,7 @@ export function dizzyFigure(
         ctx.rotate(tilt - (side ? .075 : 0));
         ctx.translate(-jawX, -jawY);
         if (head === 0) ctx.scale(-1, 1);
-        drawDizzyHead(ctx, hat, head, HEAD_SIZE, time);
+        drawDizzyHead(ctx, hat, head, HEAD_SIZE, time, dizzy.outfit?.style?.hair);
         if (head !== 3) drawDizzyExpression(ctx, hat, head, face, mouth);
       } finally { ctx.restore(); }
     });

@@ -1,5 +1,5 @@
 import type {
-  ClothingId, GearId, HatId, OutfitPerks, OutfitSlots, SaveData, ShiftOutfit, VenueId, Wardrobe,
+  ClothingId, GearId, HatId, OutfitPerks, OutfitSlots, SaveData, ShiftOutfit, Styles, VenueId, Wardrobe,
 } from '../types';
 import { HATS } from './upgrades';
 
@@ -114,8 +114,8 @@ export function itemPerks(id: GearId, rank: number, paired = false): OutfitPerks
   return Object.fromEntries(Object.entries(perk).map(([key, value]) => [key, value * scale]));
 }
 
-export function shiftOutfit({equippedHat, pairedHat, wardrobe}: {
-  equippedHat: HatId; pairedHat?: HatId; wardrobe?: Wardrobe;
+export function shiftOutfit({equippedHat, pairedHat, wardrobe, styles}: {
+  equippedHat: HatId; pairedHat?: HatId; wardrobe?: Wardrobe; styles?: Pick<Styles, 'worn'>;
 }): ShiftOutfit {
   const look = wardrobe?.look;
   const perks: OutfitPerks = {};
@@ -131,7 +131,8 @@ export function shiftOutfit({equippedHat, pairedHat, wardrobe}: {
   add(look?.uniform);
   add(look?.shoes);
   add(look?.cape);
-  return { ...look, perks };
+  const worn = styles?.worn;
+  return { ...look, perks, ...(worn && Object.keys(worn).length ? { style: { ...worn } } : {}) };
 }
 
 const labels: [keyof OutfitPerks, string][] = [

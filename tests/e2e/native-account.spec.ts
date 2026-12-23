@@ -9,7 +9,7 @@ async function android(page: Page) {
     if (!sessionStorage.getItem('remote-one')) {
       sessionStorage.setItem('remote-one', JSON.stringify({ ...save, coins: 742 }));
     }
-    const methods = ['getSession', 'signIn', 'signOut', 'sync'].map(name => ({ name, rtype: 'promise' }));
+    const methods = ['getSession', 'signIn', 'signOut', 'sync', 'deleteAccount'].map(name => ({ name, rtype: 'promise' }));
     Object.assign(window, {
       androidBridge: {},
       Capacitor: {
@@ -21,6 +21,12 @@ async function android(page: Page) {
             id = sessionStorage.getItem('choice') || 'one';
             if (id === 'cancel') throw { code: 'CANCELED' };
             sessionStorage.setItem('identity', id);
+          }
+          if (method === 'deleteAccount') {
+            if (id !== payload.id || sessionStorage.getItem('server-down')) throw { code: 'NETWORK' };
+            sessionStorage.removeItem('remote-' + id);
+            sessionStorage.removeItem('identity');
+            return;
           }
           if (method === 'sync') {
             if (!id || id !== payload.id || sessionStorage.getItem('expired')) throw { code: 'REAUTH' };
@@ -85,5 +91,36 @@ test('Cancel and revoked credentials leave local progress playable @native-auth'
   await page.evaluate(() => sessionStorage.removeItem('expired'));
   await signIn.click();
   await expect(account).toContainText('Synced');
+  assertZeroRuntimeErrors(telemetry);
+});
+
+test('Deleting an account asks first, survives a failed try, then clears the phone @native-auth', async ({ page }) => {
+  const telemetry = attachTelemetry(page);
+  await android(page);
+  await page.getByTestId('btn-google-signin-topbar').click();
+  const account = page.getByTestId('cloud-account-topbar');
+  await expect(account).toContainText('Synced');
+  const coins = () => page.evaluate(() => JSON.parse(localStorage.hustle_hash_save_v1 ?? '{}').coins);
+  await expect.poll(coins).toBe(742);
+
+  await account.click();
+  const panel = page.getByTestId('title-account-panel');
+  await page.getByTestId('btn-delete-account').click();
+  await expect(panel).toContainText('can’t be undone');
+  await panel.getByRole('button', { name: 'Keep it' }).click();
+  await page.getByTestId('btn-delete-account').click();
+  await page.evaluate(() => { sessionStorage['server-down'] = 'yes'; });
+  await page.getByTestId('btn-confirm-delete-account').click();
+  await expect(panel).toContainText('try again');
+  expect(await coins()).toBe(742);
+  expect(await page.evaluate(() => 'remote-one' in sessionStorage)).toBe(true);
+
+  // Keep the helper from planting a fresh cloud save on the next page load.
+  await page.evaluate(() => { sessionStorage.removeItem('server-down'); });
+  await page.addInitScript(() => { sessionStorage['remote-one'] ||= 'null'; });
+  await page.getByTestId('btn-confirm-delete-account').click();
+  await expect(page.getByTestId('btn-google-signin-topbar')).toBeVisible();
+  await expect.poll(coins).not.toBe(742);
+  expect(await page.evaluate(() => Object.keys(localStorage).filter(key => /account|profile|owner/i.test(key)))).toEqual([]);
   assertZeroRuntimeErrors(telemetry);
 });

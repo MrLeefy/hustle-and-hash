@@ -22,6 +22,7 @@ export function createSyncSession({ local, apply, request, synced }: SyncOptions
   let pending: PendingSave | undefined;
   let running: Promise<void> | undefined;
   let signingOut: Promise<void> | undefined;
+  let erasing = false;
 
   function queue(save: SaveData, forceOverwrite = false) {
     if (!signal.aborted) pending = { save, forceOverwrite: forceOverwrite || !!pending?.forceOverwrite };
@@ -48,7 +49,7 @@ export function createSyncSession({ local, apply, request, synced }: SyncOptions
         queue(merged);
       }
     }
-    while (pending && !signal.aborted) {
+    while (pending && !signal.aborted && !erasing) {
       const write = pending;
       // Keep the pending write on failure. The next sync retries the latest
       // snapshot, including edits made while waiting for this response.
@@ -66,7 +67,7 @@ export function createSyncSession({ local, apply, request, synced }: SyncOptions
   function pendingReset() { return pending?.forceOverwrite; }
 
   function sync() {
-    if (signal.aborted) return Promise.resolve();
+    if (signal.aborted || erasing) return Promise.resolve();
     running ??= transfer().finally(() => { running = undefined; });
     return running;
   }
@@ -79,6 +80,17 @@ export function createSyncSession({ local, apply, request, synced }: SyncOptions
       .finally(() => { signingOut = undefined; });
     return signingOut;
   }
+  // An upload still on its way could bring a career back after it was
+  // deleted. Let it land first, and start no other until this is settled.
+  async function erase(eraseAccount: () => Promise<void>) {
+    if (signal.aborted || erasing) return;
+    erasing = true;
+    try {
+      await running?.catch(() => {});
+      await eraseAccount();
+      controller.abort();
+    } finally { erasing = false; }
+  }
   const flush = () => pending || running ? sync() : Promise.resolve();
-  return { queue, sync, flush, signOut, close: () => controller.abort() };
+  return { queue, sync, flush, signOut, erase, close: () => controller.abort() };
 }

@@ -1,7 +1,8 @@
 // Retro diner Google Sign-In & Cloud Save status controls for Title Screen and Venue Map.
 
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useCloudSync } from '../../cloud/CloudSyncContext';
+import { legalSite } from '../../native/platform';
 
 export interface CloudAccountChipProps {
   variant: 'topbar' | 'strip';
@@ -33,6 +34,7 @@ function GoogleMark() {
 export function CloudAccountChip({ variant }: CloudAccountChipProps) {
   const cloud = useCloudSync();
   const panel = useRef<HTMLDialogElement>(null);
+  const [deleting, setDeleting] = useState<'ask' | 'busy' | 'failed' | null>(null);
 
   if (!cloud.available) {
     if (cloud.configured && cloud.status === 'offline') {
@@ -112,7 +114,7 @@ export function CloudAccountChip({ variant }: CloudAccountChipProps) {
           aria-label={`Cloud save, ${syncLabel}. Open account`}
           aria-haspopup="dialog"
           className={`btn-enamel btn-sm btn-pill account-toggle ${tone}`}
-          onClick={() => panel.current?.showModal()}
+          onClick={() => { setDeleting(null); panel.current?.showModal(); }}
         >
           {avatar || (
             <span aria-hidden="true" className="cloud-icon">
@@ -124,7 +126,7 @@ export function CloudAccountChip({ variant }: CloudAccountChipProps) {
             <path d="m1 1 5 5 5-5" fill="none" stroke="currentColor" strokeWidth="2" />
           </svg>
         </button>
-        <dialog ref={panel} aria-label="Cloud save" className="title-account-panel">
+        <dialog ref={panel} aria-label="Cloud save" className="title-account-panel" data-testid="title-account-panel">
           <form method="dialog">
             <strong>Cloud save</strong>
             <button className="btn-enamel btn-chrome btn-sm" aria-label="Close account">
@@ -135,6 +137,22 @@ export function CloudAccountChip({ variant }: CloudAccountChipProps) {
             {avatar}
             <b>{cloud.userDisplayName ?? 'Player'}</b>
           </div>
+          {deleting ? <>
+            <p role="status">{deleting === 'failed'
+              ? 'That didn’t finish. Check your connection and try again.'
+              : 'This permanently deletes your cloud save, your sign-in and this device’s career, coins included. It can’t be undone. Legendary looks can be restored from Google Play.'}</p>
+            <div className="account-actions">
+              <button type="button" className="btn-enamel btn-chrome" disabled={deleting === 'busy'}
+                onClick={() => setDeleting(null)}>Keep it</button>
+              <button type="button" className="btn-enamel btn-cherry" data-testid="btn-confirm-delete-account"
+                disabled={deleting === 'busy'}
+                onClick={async () => {
+                  setDeleting('busy');
+                  if (await cloud.deleteAccount()) window.location.replace('/');
+                  else setDeleting('failed');
+                }}>{deleting === 'busy' ? 'Deleting…' : 'Delete forever'}</button>
+            </div>
+          </> : <>
           <p role="status">{cloud.errorMessage ?? syncBadge}</p>
           <div className="account-actions">
             <button
@@ -155,6 +173,11 @@ export function CloudAccountChip({ variant }: CloudAccountChipProps) {
               Sign Out
             </button>
           </div>
+          <div className="account-legal">
+            <a href={legalSite + '/privacy.html'} target="_blank" rel="noreferrer">Privacy</a>
+            <button type="button" data-testid="btn-delete-account" onClick={() => setDeleting('ask')}>Delete account</button>
+          </div>
+          </>}
         </dialog>
       </>
     );

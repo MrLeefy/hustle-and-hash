@@ -4,7 +4,13 @@ import {
   DEFAULT_OWNED_DECOR,
   DEFAULT_VENUE_UPGRADES,
   CAREER_LEVELS,
+  cleanDaily,
+  cleanReceipts,
+  cleanStyles,
   cleanWardrobe,
+  mergeDaily,
+  mergeReceipts,
+  mergeStyles,
   mergeWardrobes,
   STARTING_COINS,
   UPGRADE_LIST,
@@ -27,7 +33,8 @@ import type {
  * mixing default coins or settings over an established cloud profile.
  */
 export function hasPlayerProgress(save: SaveData): boolean {
-  if (Object.keys(save.wardrobe?.ranks ?? {}).length) return true;
+  if (Object.keys(save.wardrobe?.ranks ?? {}).length || save.styles?.owned.length) return true;
+  if (Object.keys(save.receipts ?? {}).length || save.daily) return true;
   if (save.totalStars > 0) return true;
   if (save.coins !== STARTING_COINS) return true;
   if (save.unlockedVenues.length > 1) return true;
@@ -69,7 +76,8 @@ function parseIsoMs(iso: string): number {
  * Compares two SaveData objects ignoring updatedAtIso so cloud sync skips redundant writes.
  */
 export function areSavesEquivalent(a: SaveData, b: SaveData): boolean {
-  const strip = (s: SaveData) => ({ ...s, wardrobe: cleanWardrobe(s.wardrobe, s.unlockedHats), updatedAtIso: '' });
+  const strip = (s: SaveData) => ({ ...s, wardrobe: cleanWardrobe(s.wardrobe, s.unlockedHats), styles: cleanStyles(s.styles),
+    receipts: cleanReceipts(s.receipts), daily: cleanDaily(s.daily), updatedAtIso: '' });
   return JSON.stringify(strip(a)) === JSON.stringify(strip(b));
 }
 
@@ -149,9 +157,12 @@ export function mergeSaveData(
     new Set<string>([...primary.settings.seenTutorials, ...secondary.settings.seenTutorials]),
   );
 
+  const paid = mergeReceipts((primary === local ? localRaw : remoteRaw).receipts, secondary.receipts);
   const mergedCandidate: SaveData = {
     schemaVersion: primary.schemaVersion,
-    coins: primary.coins,
+    coins: primary.coins + paid.coins,
+    receipts: paid.receipts,
+    daily: mergeDaily(primary.daily, secondary.daily),
     totalStars: primary.totalStars,
     unlockedVenues,
     levels,
@@ -162,6 +173,7 @@ export function mergeSaveData(
     equippedHat: primary.equippedHat,
     pairedHat: primary.pairedHat ?? 'none',
     wardrobe: mergeWardrobes(primaryRawWardrobe, secondary.wardrobe),
+    styles: mergeStyles((primary === local ? localRaw : remoteRaw).styles, secondary.styles),
     endlessRecords,
     settings: {
       ...primary.settings,

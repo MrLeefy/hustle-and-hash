@@ -10,6 +10,7 @@ import type {
   CustomerArchetypeId,
   CustomerParty,
   Wardrobe,
+  Styles,
   ShiftOutfit,
   FacingDir,
   WaitressAnimState,
@@ -313,6 +314,7 @@ export interface CreateInitialStateParams {
   equippedHat: HatId;
   pairedHat?: HatId;
   wardrobe?: Wardrobe;
+  styles?: Styles;
 }
 
 export interface ConsumeEventsResult {

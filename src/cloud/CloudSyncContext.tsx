@@ -15,6 +15,7 @@ import {
   type ReactNode,
 } from 'react';
 import { sanitizeSaveData } from '../storage';
+import { eraseDeviceCareer } from '../storage/shiftCheckpoint';
 import type { SaveData } from '../types';
 import { getClerkPublishableKey, shouldEnableCloudAuth } from './authConfig';
 import { isAndroidApp } from '../native/platform';
@@ -38,6 +39,8 @@ export interface CloudSyncContextValue {
   errorMessage: string | null;
   signInWithGoogle: () => void;
   signOut: () => Promise<void>;
+  /** Erases the cloud save and the sign-in. Resolves false if it could not. */
+  deleteAccount: () => Promise<boolean>;
   pushSave: (save: SaveData, opts?: { forceOverwrite?: boolean; immediate?: boolean }) => void;
   syncNow: () => Promise<void>;
 }
@@ -58,6 +61,7 @@ const DEFAULT_CONTEXT: CloudSyncContextValue = {
   errorMessage: null,
   signInWithGoogle: NOOP,
   signOut: NOOP_ASYNC,
+  deleteAccount: async () => false,
   pushSave: NOOP,
   syncNow: NOOP_ASYNC,
 };
@@ -89,6 +93,8 @@ type Account = {
   loginError?: string | null;
   signInWithGoogle: () => void;
   endAccount: () => Promise<void>;
+  /** Asks the server to erase this player. The sign-in is gone once it resolves. */
+  eraseAccount: () => Promise<void>;
   request: (signal: AbortSignal, write?: PendingSave) => Promise<SaveApiResponse>;
 };
 
@@ -122,6 +128,11 @@ function ClerkSyncBridge(props: CloudSyncBridgeProps) {
     null;
 
   const endAccount = useCallback(() => clerk.signOut({ redirectUrl: '/' }), [clerk]);
+  const eraseAccount = useCallback(async () => {
+    const token = await getToken();
+    const response = await fetch('/api/save', { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } });
+    if (!response.ok) throw new Error('Delete failed (' + response.status + ').');
+  }, [getToken]);
   const request = async (signal: AbortSignal, write?: PendingSave) => {
     const token = await getToken();
     if (!token) throw new Error('Sign in again to sync your local save.');
@@ -136,12 +147,12 @@ function ClerkSyncBridge(props: CloudSyncBridgeProps) {
   return <SyncBridge {...props} account={{
     isLoaded, userId: isSignedIn ? userId : null, userDisplayName,
     userEmail: user?.primaryEmailAddress?.emailAddress ?? null, userAvatarUrl: user?.imageUrl ?? null,
-    signInWithGoogle, endAccount, request,
+    signInWithGoogle, endAccount, eraseAccount, request,
   }} />;
 }
 
 function SyncBridge({ getLocalSave, onApplyCloudSave, publish, account }: CloudSyncBridgeProps & { account: Account }) {
-  const { isLoaded, userId, userDisplayName, userEmail, userAvatarUrl, signInWithGoogle, endAccount, loginError } = account;
+  const { isLoaded, userId, userDisplayName, userEmail, userAvatarUrl, signInWithGoogle, endAccount, eraseAccount, loginError } = account;
   const isSignedIn = Boolean(userId);
   const [status, setStatus] = useState<CloudSyncStatus>('signed_out');
   const [lastSyncedIso, setLastSyncedIso] = useState<string | null>(null);
@@ -269,6 +280,23 @@ function SyncBridge({ getLocalSave, onApplyCloudSave, publish, account }: CloudS
     sessionRef.current = null;
   }, [endAccount]);
 
+  const deleteAccount = useCallback(async () => {
+    const session = sessionRef.current;
+    if (!session) return false;
+    try {
+      await session.erase(eraseAccount);
+      if (debounceTimerRef.current !== null) window.clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+      sessionRef.current = null;
+      eraseDeviceCareer();
+      // Android already dropped its session. Clerk's page still holds a dead one.
+      if (!hasNativeAccount) await endAccount().catch(NOOP);
+      return true;
+    } catch {
+      return false;
+    }
+  }, [endAccount, eraseAccount]);
+
   const value = useMemo<CloudSyncContextValue>(
     () => ({
       available: true,
@@ -283,6 +311,7 @@ function SyncBridge({ getLocalSave, onApplyCloudSave, publish, account }: CloudS
       errorMessage: loginError ?? errorMessage,
       signInWithGoogle,
       signOut,
+      deleteAccount,
       pushSave,
       syncNow: syncWithCloud,
     }),
@@ -298,6 +327,7 @@ function SyncBridge({ getLocalSave, onApplyCloudSave, publish, account }: CloudS
       errorMessage,
       signInWithGoogle,
       signOut,
+      deleteAccount,
       pushSave,
       syncWithCloud,
     ],

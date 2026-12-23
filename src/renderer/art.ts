@@ -1,5 +1,7 @@
 import { frontHat, hasFrontFit } from './frontHats';
-import type { CustomerArchetypeId, HatId, VenueId } from '../types';
+import { HEAD_SIZE } from './figureLayout';
+import { dyedHead, drawHairStars, HEAD_REACH } from './styleArt';
+import type { CustomerArchetypeId, HairId, HatId, VenueId } from '../types';
 
 export const portraits: Record<CustomerArchetypeId, number> = {
   poppy: 0, tilly: 1, bruno: 2, fizz: 3, jinx: 4, odo: 5,
@@ -149,7 +151,30 @@ export function dizzyPortraitStyle(hat: HatId) {
   };
 }
 
-export function drawDizzyHead(ctx: CanvasRenderingContext2D, hat: HatId, frame: number, size: number, time: number) {
+export function drawDizzyHead(ctx: CanvasRenderingContext2D, hat: HatId, frame: number, size: number, time: number, hair?: HairId) {
+  if (hair) {
+    // A hat that has not arrived yet falls back to the bare head, uncached under its own key.
+    const worn = hat !== 'none' && artwork('wardrobe') ? hat : 'none';
+    const dyed = dyedHead(worn + frame, hair, target => paintDizzyHead(target, worn, frame, 1));
+    if (dyed) {
+      const reach = size * HEAD_REACH;
+      ctx.drawImage(dyed.image, -reach / 2, -reach / 2, reach, reach);
+      drawHairStars(ctx, dyed.stars, size, time);
+      hatGlints(ctx, worn, frame, time);
+      return true;
+    }
+  }
+  const drawn = paintDizzyHead(ctx, hat, frame, size);
+  if (hat !== 'none' && artwork('wardrobe')) hatGlints(ctx, hat, frame, time);
+  return drawn;
+}
+
+function hatGlints(ctx: CanvasRenderingContext2D, hat: HatId, frame: number, time: number) {
+  if (hat === 'golden_crown' && frame !== 3) glint(ctx, frame === 2 ? 8 : -8, -17, Math.max(0, Math.sin(time * 3.6)) ** 8 * 3.3);
+  if (hat === 'astro_helmet' && frame !== 3) glint(ctx, -14, -12, 1.2 + Math.sin(time * 3));
+}
+
+function paintDizzyHead(ctx: CanvasRenderingContext2D, hat: HatId, frame: number, size: number) {
   const image = hat && hat !== 'none' && artwork('wardrobe');
   if (!image || hatRows[hat] === undefined) {
     return sprite(ctx, 'dizzy', frame, 0, 0, size);
@@ -160,13 +185,12 @@ export function drawDizzyHead(ctx: CanvasRenderingContext2D, hat: HatId, frame: 
   const extent = size * (helmet ? 1.17 : 1.14);
   // Match the chin to the collar despite the deeper helmet seal. Center
   // the gathered hair on the rear beanie frame independently of its pom.
-  const x = frame === 3 && hat === 'coffee_beanie' ? 1.8 : 0;
-  const y = (frame < 2 ? -.25 : .65) - (helmet ? 1.4 : 0);
+  const unit = size / HEAD_SIZE;
+  const x = (frame === 3 && hat === 'coffee_beanie' ? 1.8 : 0) * unit;
+  const y = ((frame < 2 ? -.25 : .65) - (helmet ? 1.4 : 0)) * unit;
   const fitted = frame === 2 && hasFrontFit(hat) && frontHat(hat, image, hatRows);
   if (fitted) ctx.drawImage(fitted, x - extent / 2, y - extent / 2, extent, extent);
   else ctx.drawImage(image, frame * tile, row * tile, tile, tile, x - extent / 2, y - extent / 2, extent, extent);
-  if (hat === 'golden_crown' && frame !== 3) glint(ctx, frame === 2 ? 8 : -8, -17, Math.max(0, Math.sin(time * 3.6)) ** 8 * 3.3);
-  if (helmet && frame !== 3) glint(ctx, -14, -12, 1.2 + Math.sin(time * 3));
   return true;
 }
 

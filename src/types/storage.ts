@@ -1,6 +1,6 @@
 // Wave-0 Frozen Contract — Layer 3 (imports from ./entities, ./levels, ./game only, 100% pure types).
 
-import type { BoostId, HatId, VenueId, Wardrobe, GearId } from './entities';
+import type { BoostId, HatId, VenueId, Wardrobe, GearId, Styles, DailyGift } from './entities';
 import type {
   DecorId,
   UpgradeId,
@@ -53,6 +53,10 @@ export interface SaveData {
   equippedHat: HatId;
   pairedHat?: HatId;
   wardrobe?: Wardrobe;
+  styles?: Styles;
+  /** Coin packs already paid out, by receipt. */
+  receipts?: Record<string, number>;
+  daily?: DailyGift;
   endlessRecords: Record<VenueId, EndlessRecord>;
   settings: UserSettings;
   updatedAtIso: string;
@@ -71,6 +75,7 @@ export interface PersistenceApi {
   /** Atomically buys (if unowned and affordable) and equips decor into its slot for venueId. */
   selectDecor(data: SaveData, venueId: VenueId, decorId: DecorId): SaveData;
   /** Deducts Coin cost for selected pre-shift boosts (no-op if insufficient coins). */
-  spendCoinsForBoosts(data: SaveData, boostIds: readonly BoostId[]): SaveData;
+  /** An earned free boost covers the priciest one selected. */
+  spendCoinsForBoosts(data: SaveData, boostIds: readonly BoostId[], freeBoost?: boolean): SaveData;
   updateSettings(data: SaveData, patch: Partial<UserSettings>): SaveData;
 }

@@ -1,5 +1,6 @@
 import { inView } from './camera';
 import { DizzyMotion } from './dizzyMotion';
+import { drawTrail, FloorTrail } from './styleArt';
 import { TaskFeedback } from './taskFeedback';
 import type { DizzyReaction } from './dizzyFace';
 import { MAX_DPR, WORLD_HEIGHT, WORLD_WIDTH } from '../data';
@@ -148,6 +149,7 @@ function applyPowerOutageMonochromePass(
 export class CanvasRenderer implements GameCanvasRenderer {
   readonly taskFeedback = new TaskFeedback();
   private readonly faceMotion = new DizzyMotion();
+  private readonly floorTrail = new FloorTrail();
   private reaction?: { kind: DizzyReaction; remaining: number };
   private readonly heartChanges = new Map<string, {units:number; start:number}>();
   private readonly effects: EffectsPool;
@@ -419,6 +421,13 @@ export class CanvasRenderer implements GameCanvasRenderer {
             subOrder: 35,
             draw: () => drawHelperBot(ctx, helper, safeTimeMs, state.hazards.spills.some(s => s.id === helper.targetHazardId)),
           });
+        }
+
+        // Trails lie on the floor, under every table and guest.
+        const trail = state.waitress.outfit?.style?.trail;
+        if (trail) {
+          const steps = this.floorTrail.follow(state.waitress.pos, timeSec);
+          drawList.push({ sortY: -Infinity, subOrder: 0, draw: () => drawTrail(ctx, trail, steps, timeSec) });
         }
 
         // Dizzy stands at the same floor depth as the guests.

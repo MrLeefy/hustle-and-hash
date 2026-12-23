@@ -29,6 +29,9 @@ import {
   LEVEL_BY_ID,
   CAREER_LEVELS,
   MASTERY_PRIZES,
+  cleanDaily,
+  cleanReceipts,
+  cleanStyles,
   cleanWardrobe,
   gearItem,
   gearRank,
@@ -269,6 +272,9 @@ function cloneSaveData(data: SaveData): SaveData {
     equippedHat: data.equippedHat,
     pairedHat: data.pairedHat ?? 'none',
     wardrobe: cleanWardrobe(data.wardrobe, data.unlockedHats),
+    styles: cleanStyles(data.styles),
+    receipts: cleanReceipts(data.receipts),
+    daily: cleanDaily(data.daily),
     endlessRecords,
     settings: {
       sfxMuted: data.settings.sfxMuted,
@@ -448,6 +454,8 @@ export function createDefaultSaveData(nowIso?: string): SaveData {
     equippedHat: 'none',
     pairedHat: 'none',
     wardrobe: { look: {}, ranks: {} },
+    styles: { owned: [], worn: {} },
+    receipts: {},
     endlessRecords,
     settings: {
       sfxMuted: false,
@@ -640,6 +648,9 @@ export function sanitizeSaveData(raw: unknown, now: () => string = defaultNowIso
     pairedHat: typeof raw.pairedHat === 'string' && raw.pairedHat !== equippedHat &&
       unlockedHatSet.has(raw.pairedHat as HatId) ? raw.pairedHat as HatId : 'none',
     wardrobe: earnedWardrobe(raw.wardrobe, unlockedHats, reconciled.levels),
+    styles: cleanStyles(raw.styles),
+    receipts: cleanReceipts(raw.receipts),
+    daily: cleanDaily(raw.daily),
     endlessRecords,
     settings,
     updatedAtIso,
@@ -902,6 +913,7 @@ function isBoostId(value: unknown): value is BoostId {
 function spendCoinsForBoostsInternal(
   data: SaveData,
   boostIds: readonly BoostId[],
+  freeBoost: boolean,
   now: () => string,
 ): SaveData {
   if (!Array.isArray(boostIds) || boostIds.length === 0) {
@@ -924,7 +936,8 @@ function spendCoinsForBoostsInternal(
     return data;
   }
 
-  const totalCost = uniqueIds.reduce((sum, id) => sum + BOOSTS[id].costCoins, 0);
+  const costs = uniqueIds.map(id => BOOSTS[id].costCoins);
+  const totalCost = costs.reduce((sum, cost) => sum + cost, 0) - (freeBoost ? Math.max(...costs) : 0);
   if (!isValidCoinBalance(data.coins) || data.coins < totalCost) {
     return data;
   }
@@ -1109,8 +1122,8 @@ export function createPersistenceApi(options?: CreatePersistenceOptions): Persis
       return selectDecorInternal(data, venueId, decorId, now);
     },
 
-    spendCoinsForBoosts(data: SaveData, boostIds: readonly BoostId[]): SaveData {
-      return spendCoinsForBoostsInternal(data, boostIds, now);
+    spendCoinsForBoosts(data: SaveData, boostIds: readonly BoostId[], freeBoost = false): SaveData {
+      return spendCoinsForBoostsInternal(data, boostIds, freeBoost, now);
     },
 
     updateSettings(data: SaveData, patch: Partial<UserSettings>): SaveData {

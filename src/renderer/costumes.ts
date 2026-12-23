@@ -1,6 +1,6 @@
 import { createLayerCanvas, onLayerReset } from './canvasLayers';
 import { tailorUniform } from './wardrobeArt';
-import type { SeatColor, OutfitSlots } from '../types';
+import type { SeatColor, GownId, OutfitSlots } from '../types';
 import { artwork, sprite } from './art';
 import { dyeOutfit } from './outfitDye';
 import { drawLuauOutfit } from './luauOutfit';
@@ -119,7 +119,7 @@ function cutSleeve(body: Context, size: Costume, cut: Cut, side: number): Sleeve
 // Each dyed costume and its two sleeves are separated just once. No pixel
 // reads, clipping or masking are needed to articulate them during playback.
 export function costume(cell: number, color: SeatColor, skirt: boolean, crew = -1,
-  uniform?: OutfitSlots['uniform'], luauSkin?: string): Costume | undefined {
+  uniform?: OutfitSlots['uniform'] | GownId, luauSkin?: string): Costume | undefined {
   const sheet = crew < 0 ? 'outfits' : 'crew';
   const index = crew < 0 ? cell : 16 + crew;
   const key = index + (crew >= 0 ? 'crew' : color) + (uniform ?? '') + (luauSkin ?? '');

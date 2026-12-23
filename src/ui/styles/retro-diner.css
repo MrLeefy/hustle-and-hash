@@ -359,6 +359,10 @@ canvas {
   .title-topbar .title-wardrobe { width: var(--control); padding: 0; }
   .title-wardrobe span { display: none; }
 }
+.title-topbar .title-icon { position: relative; flex: none; width: var(--control); height: var(--control); padding: 0; }
+.title-topbar .title-icon svg { width: 24px; height: 24px; }
+.watch-boost, .receipt-double { width: 100%; min-height: 44px; margin: 6px 0; letter-spacing: 0; }
+.receipt-doubled { display: block; margin-top: 6px; text-align: right; color: #0b6b45; }
 .title-topbar .title-install svg { width: 21px; height: 21px; }
 .title-topbar .account-toggle {
   gap: 6px;
@@ -402,6 +406,21 @@ canvas {
 .account-identity .cloud-avatar { width: 36px; height: 36px; }
 .title-account-panel p { font-weight: 700; }
 .account-actions button { flex: 1; padding: 6px; }
+.help-legal { display: inline-flex; gap: 6px; }
+.help-legal a { padding: 14px 6px; color: #7a1f36; font: 800 14px/1 system-ui, sans-serif; }
+.account-legal { display: flex; justify-content: space-between; margin-top: 12px; }
+.account-legal > * {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  color: #7a1f36;
+  font: 800 14px/1 system-ui, sans-serif;
+  text-decoration: underline;
+  cursor: pointer;
+}
 @media (max-width: 740px) {
   .title-topbar:has(.account-toggle, .btn-google-signin, .cloud-status-pill, .title-install) .title-profile-chip {
     display: none;

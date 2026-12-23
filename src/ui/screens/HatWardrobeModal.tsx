@@ -1,13 +1,15 @@
 import { Coin } from '../components/Coin';
 import { dialogFocus } from '../helpers/dialogFocus';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  LEVELS, ALL_CLOTHING, HAT_LIST, gearItem, gearRank, itemPerks, MAX_RANK, nextRank, perkText, prizeVenue, shiftOutfit, VENUES,
+  LEVELS, ALL_CLOTHING, HAT_LIST, gearItem, gearRank, gearRarity, itemPerks, MAX_RANK, nextRank, perkText, prizeVenue, RARITY_NAMES,
+  shiftOutfit, styleItem, STYLES, VENUES, type Rarity,
 } from '../../data';
-import type { FacingDir, GearId, HatId, OutfitSlots, SaveData } from '../../types';
+import type { FacingDir, GearId, HatId, OutfitSlots, SaveData, StyleId, StyleSlot } from '../../types';
 import { WardrobeIcon, WardrobePreview } from '../components/WardrobePreview';
 import { hasShortcutModifierKey } from '../helpers/inputMapping';
 import '../styles/wardrobe.css';
+import '../styles/store.css';
 
 export interface HatWardrobeModalProps {
   save: SaveData;
@@ -16,37 +18,69 @@ export interface HatWardrobeModalProps {
   onEquipHat: (hatId: HatId) => void;
   onPairHat: (hatId: HatId) => void;
   onChangeGear: (id: GearId, action: 'buy' | 'equip' | 'remove' | 'upgrade', rank: number) => void;
+  onChangeStyle: (id: StyleId, action: 'buy' | 'wear' | 'remove') => void;
+  /** Google Play prices, only inside the Android app. */
+  prices?: Readonly<Record<string, string>>;
+  buying?: boolean;
+  onBuyProduct?: (id: string) => void;
+  onOpenStore?: () => void;
+  storeMessage?: string | null;
+  /** Opens on the legendary looks when arriving from the store. */
+  initialSlot?: Slot;
   onClose: () => void;
 }
 
-type Slot = 'hat' | keyof OutfitSlots;
-const slots: [Slot, string][] = [['hat','Hats'],['uniform','Uniforms'],['shoes','Shoes'],['cape','Capes']];
+type Slot = 'hat' | keyof OutfitSlots | StyleSlot;
+const slots: [Slot, string][] = [
+  ['hat','Hats'],['uniform','Uniforms'],['shoes','Shoes'],['cape','Capes'],
+  ['hair','Hair'],['wings','Wings'],['gown','Gowns'],['trail','Trails'],
+];
+const isStyleSlot = (slot: Slot): slot is StyleSlot => STYLES.some(item => item.slot === slot);
 const angles: FacingDir[] = ['down','right','up','left'];
 
-function fitting(save: SaveData, preview: GearId | 'none' | null) {
+function Tier({ rarity }: { rarity: Rarity }) {
+  return <em className="rarity" data-rarity={rarity}>{RARITY_NAMES[rarity]}</em>;
+}
+
+type Trying = GearId | StyleId | 'none' | null;
+
+/** What Dizzy models when a tab opens. Anything she already wears there stays on. */
+function firstLook(save: SaveData, slot: Slot): Trying {
+  if (slot === 'hat') return save.equippedHat === 'none' ? HAT_LIST.find(hat => hat.id !== 'none')!.id : null;
+  if (isStyleSlot(slot)) return save.styles?.worn[slot] ? null : STYLES.find(item => item.slot === slot)!.id;
+  return save.wardrobe?.look[slot] ? null : ALL_CLOTHING.find(item => item.slot === slot)!.id;
+}
+
+function fitting(save: SaveData, preview: Trying) {
   const look = { ...save.wardrobe?.look };
+  const worn = { ...save.styles?.worn };
   let { equippedHat, pairedHat } = save;
-  if (preview) {
-    const item = preview !== 'none' && gearItem(preview);
+  const style = preview && styleItem(preview);
+  if (style) Object.assign(worn, { [style.slot]: style.id });
+  else if (preview) {
+    const item = preview !== 'none' && gearItem(preview as GearId);
     if (item && 'slot' in item) Object.assign(look, { [item.slot]: preview });
     else {
       if (preview === pairedHat && preview !== 'none') pairedHat = equippedHat;
       equippedHat = preview as HatId;
     }
   }
-  const outfit = shiftOutfit({equippedHat, pairedHat, wardrobe: { look, ranks: save.wardrobe?.ranks ?? {} }});
+  const outfit = shiftOutfit({equippedHat, pairedHat, wardrobe: { look, ranks: save.wardrobe?.ranks ?? {} }, styles: { worn }});
   return { equippedHat, outfit };
 }
 
 export function HatWardrobeModal({
-  save, hasSuspendedShift, onBuyHat, onEquipHat, onPairHat, onChangeGear, onClose,
+  save, hasSuspendedShift, onBuyHat, onEquipHat, onPairHat, onChangeGear, onChangeStyle,
+  prices, buying, onBuyProduct, onOpenStore, storeMessage, initialSlot = 'hat', onClose,
 }: HatWardrobeModalProps) {
-  const [slot, setSlot] = useState<Slot>('hat');
+  const [slot, setSlot] = useState<Slot>(initialSlot);
   const [angle, setAngle] = useState(0);
-  const [preview, setPreview] = useState<GearId | 'none' | null>(null);
+  const [preview, setPreview] = useState<Trying>(() => firstLook(save, initialSlot));
+  const settle = useRef(0);
   const [confirm, setConfirm] = useState<{ id: GearId; rank: number } | null>(null);
   const { equippedHat, outfit } = useMemo(() => fitting(save, preview), [save, preview]);
   const items = slot === 'hat' ? HAT_LIST : ALL_CLOTHING.filter(c => c.slot === slot);
+  const looks = STYLES.filter(item => item.slot === slot);
   const price = confirm && nextRank(confirm.id, confirm.rank);
   const stars = save.totalStars;
 
@@ -61,11 +95,38 @@ export function HatWardrobeModal({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [confirm, onClose]);
 
+  useEffect(() => () => window.clearTimeout(settle.current), []);
+
+  function show(next: Trying) {
+    // A tap beats whatever the last scroll was about to put on her.
+    window.clearTimeout(settle.current);
+    setPreview(next);
+  }
+
   function choose(next: Slot) {
     setSlot(next);
-    setPreview(null);
+    show(firstLook(save, next));
     setAngle(next === 'cape' ? 2 : next === 'shoes' ? 1 : 0);
   }
+
+  // Dizzy tries on whatever the player has scrolled to. The spot that counts
+  // slides from the top of the list to the bottom, so every item gets a turn.
+  function browse(list: HTMLElement) {
+    window.clearTimeout(settle.current);
+    settle.current = window.setTimeout(() => {
+      const box = list.getBoundingClientRect();
+      const spot = box.top + box.height * list.scrollTop / Math.max(1, list.scrollHeight - list.clientHeight);
+      let nearest: HTMLElement | undefined, gap = Infinity;
+      for (const card of list.querySelectorAll<HTMLElement>('[data-item]')) {
+        const { top, bottom } = card.getBoundingClientRect();
+        const distance = Math.max(top - spot, spot - bottom, 0);
+        if (distance < gap) { gap = distance; nearest = card; }
+      }
+      if (nearest) setPreview(nearest.dataset.equipped === 'true' ? null : nearest.dataset.item as Trying);
+    }, 90);
+  }
+
+  const tryingOn = preview && preview !== 'none' ? (styleItem(preview) ?? gearItem(preview as GearId))?.name : 'no hat';
 
   return (
     <div className="modal-backdrop modal-backdrop-top" onClick={onClose}>
@@ -75,6 +136,8 @@ export function HatWardrobeModal({
           <h2 id="hats-heading">Dizzy’s Wardrobe</h2>
           <span className="bank-pill bank-pill-stars" title="Story stars">★ {stars}/{LEVELS.length * 3}</span>
           <span className="bank-pill" data-testid="wardrobe-coins"><Coin /> {save.coins.toLocaleString()}</span>
+          {onOpenStore && <button type="button" className="btn-enamel btn-green dress-store"
+            data-testid="btn-wardrobe-store" aria-label="Open store" onClick={onOpenStore}>+</button>}
           <button type="button" className="btn-enamel btn-cherry" aria-label="Close Wardrobe"
             data-testid="btn-close-hats" onClick={onClose}>×</button>
         </header>
@@ -87,7 +150,7 @@ export function HatWardrobeModal({
             </div>
             <div className="dress-perks" data-testid="wardrobe-bonus" aria-live="polite">
               {preview
-                ? <button type="button" onClick={() => setPreview(null)}>Preview · Undo</button>
+                ? <button type="button" data-testid="btn-stop-trying" onClick={() => show(null)}>Trying on {tryingOn} ×</button>
                 : <strong>{hasSuspendedShift ? 'Next shift bonuses' : 'Outfit bonuses'}</strong>}
               <div>{perkText(outfit.perks)}</div>
             </div>
@@ -99,10 +162,49 @@ export function HatWardrobeModal({
                   data-testid={'wardrobe-tab-' + key} onClick={() => choose(key)}>{name}</button>
               ))}
             </nav>
-            <div className="dress-list" key={slot}>
-              <p>{slot === 'hat' ? 'Wear one hat. Pair another for half its perks.' :
-                'Tap a picture to try it on. Story stars unlock ranks. Pay with coins.'}</p>
-              {items.map(item => {
+            <div className="dress-list" key={slot} onScroll={e => browse(e.currentTarget)}>
+              <p role={storeMessage ? 'status' : undefined}>{storeMessage ? storeMessage :
+                isStyleSlot(slot) ? 'Just for looks. They go over your outfit, and its bonuses still count.' :
+                slot === 'hat' ? 'Wear one hat. Pair another for half its perks.' :
+                'Scroll to try things on. Story stars unlock ranks. Pay with coins.'}</p>
+              {looks.map(item => {
+                const owned = !!save.styles?.owned.includes(item.id);
+                const worn = save.styles?.worn[item.slot] === item.id;
+                const price = prices?.[item.id];
+                const afford = !!item.costCoins && save.coins >= item.costCoins;
+                return (
+                  <article key={item.id} className="dress-card" data-equipped={worn} data-owned={owned}
+                    data-preview={preview === item.id} data-rarity={item.rarity} data-testid={'style-card-' + item.id}
+                    data-item={item.id} onClick={() => show(worn ? null : item.id)}>
+                    <button type="button" aria-label={'Try on ' + item.name} aria-pressed={preview === item.id}
+                      data-testid={'preview-' + item.id} className="dress-icon">
+                      <WardrobeIcon id={item.id} />
+                    </button>
+                    <div className="dress-info">
+                      <Tier rarity={item.rarity} />
+                      <h3>{item.name}</h3>
+                      <span>{item.blurb}</span>
+                      {(owned || !item.costCoins) && <div className="dress-rank">
+                        <b>{worn ? 'Wearing' : owned ? 'Owned' : onBuyProduct ? 'Yours to keep' : 'Sold in the Android app'}</b>
+                      </div>}
+                    </div>
+                    <div className="dress-actions" onClick={e => e.stopPropagation()}>
+                      <button type="button" data-testid={'btn-style-action-' + item.id}
+                        className={'btn-enamel ' + (worn ? 'btn-chrome' : owned ? 'btn-teal' : 'btn-green')}
+                        disabled={!owned && (item.costCoins ? !afford : !price || buying)}
+                        onClick={() => {
+                          show(null);
+                          if (owned) onChangeStyle(item.id, worn ? 'remove' : 'wear');
+                          else if (item.costCoins) onChangeStyle(item.id, 'buy');
+                          else onBuyProduct?.(item.id);
+                        }}>
+                        {worn ? 'Remove' : owned ? 'Wear' : item.costCoins ? 'Buy · ' + item.costCoins : price ?? 'Android'}
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+              {!looks.length && items.map(item => {
                 const { id } = item;
                 const hat = !('slot' in item);
                 const rank = id === 'none' ? 0 : gearRank(save, id);
@@ -115,7 +217,7 @@ export function HatWardrobeModal({
                 const action = !owned ? venue ? 'Mastery' : locked ? 'Need ' + item.requiredStars + ' ★' : 'Buy · ' + item.costCoins
                   : worn ? hat ? 'Equipped' : 'Remove' : paired && save.equippedHat !== 'none' ? 'Swap' : 'Equip';
                 const handleClick = () => {
-                  setPreview(null);
+                  show(null);
                   if (hat) {
                     if (owned) onEquipHat(item.id as HatId);
                     else onBuyHat(item.id as HatId);
@@ -126,13 +228,14 @@ export function HatWardrobeModal({
                 return (
                   <article key={id} className="dress-card" data-equipped={worn} data-owned={owned}
                     data-paired={paired} data-preview={preview === id}
-                    data-testid={(hat ? 'hat-card-' : 'gear-card-') + id}>
+                    data-testid={(hat ? 'hat-card-' : 'gear-card-') + id}
+                    data-item={id} onClick={() => show(worn ? null : id)}>
                     <button type="button" aria-label={'Try on ' + item.name} aria-pressed={preview === id}
-                      data-testid={'preview-' + id} className="dress-icon"
-                      onClick={() => setPreview(preview === id || worn ? null : id)}>
+                      data-testid={'preview-' + id} className="dress-icon">
                       <WardrobeIcon id={id} />
                     </button>
                     <div className="dress-info">
+                      {id !== 'none' && <Tier rarity={gearRarity(id)} />}
                       <h3>{item.name}</h3>
                       <span>{id === 'none' ? 'Dizzy’s original look' :
                         perkText(itemPerks(id, rank, paired))}</span>
@@ -146,19 +249,19 @@ export function HatWardrobeModal({
                           : <b>{item.requiredStars} ★ · {item.costCoins} coins</b>}
                       </div>}
                     </div>
-                    <div className="dress-actions">
+                    <div className="dress-actions" onClick={e => e.stopPropagation()}>
                       <button type="button" className={'btn-enamel ' + (worn ? 'btn-chrome' : owned ? 'btn-teal' : 'btn-green')}
                         data-testid={(hat ? 'btn-hat-action-' : 'btn-gear-action-') + id}
                         disabled={locked || (worn && hat) || (!owned && save.coins < item.costCoins)}
                         onClick={handleClick}>{action}</button>
                       {hat && owned && !worn && id !== 'none' &&
                         <button type="button" className="btn-enamel btn-gold" data-testid={'btn-pair-' + id}
-                          aria-pressed={paired} onClick={() => { setPreview(null); onPairHat(paired ? 'none' : id as HatId); }}>
+                          aria-pressed={paired} onClick={() => { show(null); onPairHat(paired ? 'none' : id as HatId); }}>
                           {paired ? 'Unpair' : 'Pair'}
                         </button>}
                       {owned && next && id !== 'none' &&
                         <button type="button" className="btn-enamel btn-cherry" data-testid={'upgrade-' + id} aria-label={'Rank up ' + item.name}
-                          onClick={() => { setPreview(null); setConfirm({id, rank}); }}>Rank ↑</button>}
+                          onClick={() => { show(null); setConfirm({id, rank}); }}>Rank ↑</button>}
                     </div>
                   </article>
                 );

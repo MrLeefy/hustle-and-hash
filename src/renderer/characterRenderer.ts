@@ -1028,7 +1028,7 @@ export function drawWaitress(
     if (artwork('dizzy') && typeof ctx.drawImage === 'function') {
       if (face < 2) ctx.scale(-1, 1);
       ctx.translate(0, -51);
-      drawDizzyHead(ctx, waitress.equippedHat, face, 43, timeSec);
+      drawDizzyHead(ctx, waitress.equippedHat, face, 43, timeSec, waitress.outfit?.style?.hair);
       if (face < 2) ctx.scale(-1, 1);
       ctx.translate(0, -5);
       ctx.scale(1.08, 1);

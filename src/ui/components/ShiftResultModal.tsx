@@ -1,6 +1,6 @@
 import { Coin } from './Coin';
 import { dialogFocus } from '../helpers/dialogFocus';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { MASTERY_PRIZES, VENUES } from '../../data';
 import type { SaveData, ShiftResult } from '../../types';
 import {
@@ -15,6 +15,8 @@ export interface ShiftResultModalProps {
   result: ShiftResult;
   save: SaveData;
   retrySave?: () => void;
+  /** Present only while a video is ready. Resolves true once the coins are paid. */
+  onDoubleCoins?: (coins: number) => Promise<boolean>;
   onNextShift: (nextLevelId: string) => void;
   onReplayShift: () => void;
   onOpenShop: () => void;
@@ -25,12 +27,14 @@ export function ShiftResultModal({
   result,
   save,
   retrySave,
+  onDoubleCoins,
   onNextShift,
   onReplayShift,
   onOpenShop,
   onReturnToMap,
 }: ShiftResultModalProps) {
   const primaryActionBtnRef = useRef<HTMLButtonElement | null>(null);
+  const [doubled, setDoubled] = useState<'watching' | 'done' | null>(null);
   const venue = VENUES[result.venueId];
   const statusInfo = formatReceiptStatus(result);
   const rows = computeReceiptRows(result);
@@ -167,6 +171,17 @@ export function ShiftResultModal({
                 +{result.totalCoinsEarned} <Coin />
               </span>
             </div>
+            {doubled === 'done'
+              ? <strong className="receipt-doubled" role="status" data-testid="receipt-doubled">Doubled! +{result.totalCoinsEarned} <Coin /></strong>
+              : onDoubleCoins && doubled === null && result.totalCoinsEarned > 0 && (
+                <button type="button" className="btn-enamel btn-gold btn-sm receipt-double" data-testid="btn-double-coins"
+                  onClick={async () => {
+                    setDoubled('watching');
+                    setDoubled(await onDoubleCoins(result.totalCoinsEarned) ? 'done' : null);
+                  }}>
+                  ▶ Watch a video to double your coins
+                </button>
+              )}
           </div>
 
           {result.won && nextInfo.nextLevel && !nextInfo.isUnlocked && nextInfo.lockedMessage && (

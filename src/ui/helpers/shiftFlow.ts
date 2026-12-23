@@ -64,19 +64,22 @@ export function computeBgmPhase(screen: AppScreen, gameState: GameState | null):
 }
 
 /**
- * Total coin cost of a deduplicated boost selection list.
+ * Total coin cost of a deduplicated boost selection list. A free boost
+ * always covers the priciest one, so the player never has to work it out.
  */
-export function computeBoostsCost(boostIds: readonly BoostId[]): number {
+export function computeBoostsCost(boostIds: readonly BoostId[], freeBoost = false): number {
   const seen = new Set<BoostId>();
   let total = 0;
+  let priciest = 0;
   for (const id of boostIds) {
     if (seen.has(id)) continue;
     const cfg = BOOSTS[id];
     if (!cfg) continue;
     seen.add(id);
     total += cfg.costCoins;
+    priciest = Math.max(priciest, cfg.costCoins);
   }
-  return total;
+  return freeBoost ? total - priciest : total;
 }
 
 export interface ToggleBoostResult {
@@ -93,6 +96,7 @@ export function toggleBoostSelection(
   current: readonly BoostId[],
   boostId: BoostId,
   availableCoins: number,
+  freeBoost = false,
 ): ToggleBoostResult {
   if (current.includes(boostId)) {
     return {
@@ -114,7 +118,7 @@ export function toggleBoostSelection(
     return { next: [...current], changed: false };
   }
 
-  const nextCost = computeBoostsCost(current) + cfg.costCoins;
+  const nextCost = computeBoostsCost([...current, boostId], freeBoost);
   if (nextCost > availableCoins) {
     return {
       next: [...current],
@@ -136,18 +140,14 @@ export function toggleBoostSelection(
 export function pruneAffordableBoosts(
   selected: readonly BoostId[],
   availableCoins: number,
+  freeBoost = false,
 ): BoostId[] {
   const kept: BoostId[] = [];
-  let runningCost = 0;
   for (const id of selected) {
     if (kept.length >= MAX_PRE_SHIFT_BOOSTS) break;
     if (kept.includes(id)) continue;
-    const cfg = BOOSTS[id];
-    if (!cfg) continue;
-    if (runningCost + cfg.costCoins <= availableCoins) {
-      kept.push(id);
-      runningCost += cfg.costCoins;
-    }
+    if (!BOOSTS[id]) continue;
+    if (computeBoostsCost([...kept, id], freeBoost) <= availableCoins) kept.push(id);
   }
   return kept;
 }

@@ -155,6 +155,23 @@ public final class DinerAccountPlugin extends Plugin {
     }
 
     @PluginMethod public void sync(PluginCall call) {
+        withToken(call, access -> call.resolve(send(access, false, call.getString("write"))));
+    }
+
+    /** The server erases the player this token belongs to, whatever the page asks. */
+    @PluginMethod public void deleteAccount(PluginCall call) {
+        withToken(call, access -> {
+            erase(access);
+            vault.clear();
+            state = null;
+            identity = null;
+            call.resolve();
+        });
+    }
+
+    private interface Authorized { void run(String access) throws Exception; }
+
+    private void withToken(PluginCall call, Authorized task) {
         io.execute(() -> {
             AuthState current = state;
             if (current == null || !identity.getString("id").equals(call.getString("id"))) {
@@ -174,7 +191,7 @@ public final class DinerAccountPlugin extends Plugin {
                 }
                 try {
                     if (!access.equals(before)) persist(current, identity);
-                    call.resolve(send(access, false, call.getString("write")));
+                    task.run(access);
                 } catch (SecurityException expired) {
                     call.reject("Please sign in again.", "REAUTH");
                 } catch (Exception failure) {
@@ -231,6 +248,20 @@ public final class DinerAccountPlugin extends Plugin {
                 while ((line = reader.readLine()) != null) body.append(line);
             }
             return new JSObject(body.toString());
+        } finally {
+            request.disconnect();
+        }
+    }
+
+    private static void erase(String token) throws Exception {
+        HttpURLConnection request = connect(API);
+        try {
+            request.setRequestMethod("DELETE");
+            request.setRequestProperty("Authorization", "Bearer " + token);
+            request.setRequestProperty("X-Diner-Android", "1");
+            int status = request.getResponseCode();
+            if (status == 401) throw new SecurityException();
+            if (status != 200) throw new IllegalStateException();
         } finally {
             request.disconnect();
         }

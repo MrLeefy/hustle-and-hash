@@ -113,4 +113,33 @@ describe('Cloud sync across interruptions', () => {
     expect(apply).not.toHaveBeenCalled();
     expect(synced).not.toHaveBeenCalled();
   });
+
+  it('lets an upload land before erasing the account, and never sends another', async () => {
+    const { session, edit, requests } = fixture();
+    edit(300);
+    const upload = session.sync();
+    const order: string[] = [];
+    void upload.then(() => order.push('uploaded'));
+    const erased = session.erase(async () => { order.push('erased'); });
+    edit(400);
+    await session.sync();
+    expect(order).toEqual([]);
+    requests[0].reply(requests[0].write!.save);
+    await erased;
+    expect(order).toEqual(['uploaded', 'erased']);
+    edit(500);
+    await session.sync();
+    await session.flush();
+    expect(requests).toHaveLength(1);
+  });
+
+  it('goes back to normal syncing if erasing fails', async () => {
+    const { session, edit, requests, synced } = fixture();
+    await expect(session.erase(async () => { throw new Error('offline'); })).rejects.toThrow('offline');
+    const kept = edit(620);
+    const upload = session.sync();
+    requests[0].reply(kept);
+    await upload;
+    expect(synced).toHaveBeenCalledTimes(1);
+  });
 });

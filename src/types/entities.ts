@@ -595,6 +595,31 @@ export interface OutfitPerks {
 }
 
 /** Locked at shift start so a wardrobe change cannot re-price a suspended shift. */
+/** Looks drawn over the outfit. They never carry a bonus. */
+export type StyleSlot = 'hair' | 'trail' | 'wings' | 'gown';
+export type HairId = 'hair_cocoa' | 'hair_honey' | 'hair_cherry' | 'hair_bubblegum' | 'hair_mermaid' | 'hair_sunset' | 'hair_galaxy';
+export type TrailId = 'trail_bubbles' | 'trail_petals' | 'trail_hearts' | 'trail_stars' | 'trail_rainbow' | 'trail_comet';
+export type WingsId = 'wings_bee' | 'wings_angel' | 'wings_fairy' | 'wings_phoenix';
+export type GownId = 'gown_emerald' | 'gown_galaxy' | 'gown_gold';
+export type StyleId = HairId | TrailId | WingsId | GownId;
+export interface WornStyles {
+  hair?: HairId;
+  trail?: TrailId;
+  wings?: WingsId;
+  gown?: GownId;
+}
+export interface Styles {
+  owned: StyleId[];
+  worn: WornStyles;
+}
+
+export interface DailyGift {
+  /** The player's own calendar day, YYYY-MM-DD. */
+  day: string;
+  count: number;
+}
+
 export interface ShiftOutfit extends OutfitSlots {
   perks: OutfitPerks;
+  style?: WornStyles;
 }

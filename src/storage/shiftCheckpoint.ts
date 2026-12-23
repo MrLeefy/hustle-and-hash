@@ -1,6 +1,7 @@
 import { getEndlessById, getLevelById, guestVenueIndex, BOOST_LIST, CUSTOMER_ARCHETYPES, SEAT_COLORS, VENUE_LAYOUTS, VENUES } from '../data';
 import { buildDebugSnapshot, cloneGameState, dispatchAction, stepSimulation } from '../engine';
-import { profileSuffix } from '../native/profiles';
+import { forgetProfile, profileSuffix } from '../native/profiles';
+import { SAVE_STORAGE_KEY } from './persistence';
 import type { RoomCamera } from '../renderer/camera';
 import type { GameState, PartyState, Vec2, VenueId } from '../types';
 
@@ -140,6 +141,15 @@ export function loadShift(store = localStore(), unlockedVenues?: readonly VenueI
   } catch {
     return null;
   }
+}
+
+/** Part of deleting an account: nothing of that player stays on this device. */
+export function eraseDeviceCareer(store = localStore()) {
+  clearShift(store);
+  try {
+    store?.removeItem(SAVE_STORAGE_KEY);
+    forgetProfile();
+  } catch { /* Storage unavailable. */ }
 }
 
 export function clearShift(store = localStore()) {

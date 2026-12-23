@@ -11,6 +11,12 @@ function readProfile() {
 // A running game must never change its storage keys under an open shift.
 export const profileSuffix = readProfile();
 
+/** After an account is deleted, nothing on the phone still names it. */
+export function forgetProfile() {
+  localStorage.removeItem(OWNER);
+  localStorage.removeItem(PROFILE);
+}
+
 // The first signed-in player inherits this installation's pre-login career.
 // After that, guests and other accounts each have their own career and shift.
 export function selectProfile(id: string | null): boolean {

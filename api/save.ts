@@ -58,6 +58,9 @@ interface SaveDataLike {
   equippedHat: string;
   pairedHat?: string;
   wardrobe?: { look: Record<string, string>; ranks: Record<string, number> };
+  styles?: { owned: string[]; worn: Record<string, string> };
+  receipts?: Record<string, number>;
+  daily?: { day: string; count: number };
   endlessRecords: Record<string, EndlessRecordLike>;
   settings: {
     sfxMuted: boolean;
@@ -101,6 +104,29 @@ function wardrobeFrom(raw: unknown): SaveDataLike['wardrobe'] {
   return { look, ranks };
 }
 
+function receiptsFrom(raw: unknown): SaveDataLike['receipts'] {
+  if (!isPlainObject(raw)) return;
+  return Object.fromEntries(Object.entries(raw).filter((entry): entry is [string, number] =>
+    /^r[a-z0-9]{1,12}$/.test(entry[0]) && [1000, 3500, 8000].includes(entry[1] as number))
+    .sort(([a], [b]) => a < b ? -1 : 1).slice(0, 500));
+}
+
+function dailyFrom(raw: unknown): SaveDataLike['daily'] {
+  if (!isPlainObject(raw) || typeof raw.day !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(raw.day)) return;
+  const count = toSafeInt(raw.count);
+  return count >= 1 && count <= 100000 ? { day: raw.day, count } : undefined;
+}
+
+function stylesFrom(raw: unknown): SaveDataLike['styles'] {
+  if (!isPlainObject(raw) || !Array.isArray(raw.owned) || !isPlainObject(raw.worn)) return;
+  const known = (id: unknown): id is string => typeof id === 'string' && /^(hair|trail|wings|gown)_[a-z]{1,24}$/.test(id);
+  return {
+    owned: Array.from(new Set(raw.owned.filter(known))).slice(0, 200),
+    worn: Object.fromEntries(Object.entries(raw.worn).filter((entry): entry is [string, string] =>
+      ['hair', 'trail', 'wings', 'gown'].includes(entry[0]) && known(entry[1]))),
+  };
+}
+
 function validateSaveEnvelope(raw: unknown): SaveDataLike | null {
   if (!isPlainObject(raw)) return null;
   if (raw.schemaVersion !== SAVE_SCHEMA_VERSION) return null;
@@ -122,6 +148,9 @@ function validateSaveEnvelope(raw: unknown): SaveDataLike | null {
     ...(raw as unknown as SaveDataLike),
     schemaVersion: SAVE_SCHEMA_VERSION,
     wardrobe: wardrobeFrom(raw.wardrobe),
+    styles: stylesFrom(raw.styles),
+    receipts: receiptsFrom(raw.receipts),
+    daily: dailyFrom(raw.daily),
     coins: toSafeInt(raw.coins),
     totalStars: toSafeInt(raw.totalStars),
     updatedAtIso,
@@ -129,7 +158,8 @@ function validateSaveEnvelope(raw: unknown): SaveDataLike | null {
 }
 
 function hasProgress(save: SaveDataLike): boolean {
-  if (Object.keys(save.wardrobe?.ranks ?? {}).length) return true;
+  if (Object.keys(save.wardrobe?.ranks ?? {}).length || save.styles?.owned.length) return true;
+  if (Object.keys(save.receipts ?? {}).length || save.daily) return true;
   if (save.totalStars > 0) return true;
   if (save.coins !== STARTING_COINS) return true;
   if (save.ownedDecor.some(id => !STARTER_DECOR.has(id))) return true;
@@ -219,9 +249,22 @@ function mergeSavesServer(incoming: SaveDataLike, existing: SaveDataLike): SaveD
   for (const [id, rank] of Object.entries(primary.wardrobe?.ranks ?? {})) {
     ranks[id] = Math.max(rank, toSafeInt(ranks[id]));
   }
+  // The newest balance wins, plus any coins paid for only on the other device.
+  // A save from before receipts cannot say what its balance already includes.
+  const paid = primary.receipts
+    ? Object.entries(secondary.receipts ?? {}).filter(([key]) => !Object.hasOwn(primary.receipts!, key)) : [];
+  const [a, b] = [primary.daily, secondary.daily];
   return {
     ...primary,
+    coins: primary.coins + paid.reduce((sum, [, coins]) => sum + coins, 0),
+    receipts: { ...secondary.receipts, ...primary.receipts },
+    daily: !a || !b ? a ?? b : a.count !== b.count ? (a.count > b.count ? a : b) : a.day >= b.day ? a : b,
     wardrobe: { look: (primary.wardrobe ?? secondary.wardrobe)?.look ?? {}, ranks },
+    // A look that was paid for must survive an older game that never heard of it.
+    styles: {
+      owned: Array.from(new Set([...(primary.styles?.owned ?? []), ...(secondary.styles?.owned ?? [])])),
+      worn: (primary.styles ?? secondary.styles)?.worn ?? {},
+    },
     totalStars,
     levels,
     upgradesByVenue,
@@ -439,11 +482,60 @@ export async function PUT(request: Request): Promise<Response> {
   }
 }
 
+/**
+ * Permanently deletes the signed-in player: their career, every recovery copy
+ * of it, and their sign-in. Only the verified token decides whose.
+ */
+export async function DELETE(request: Request): Promise<Response> {
+  try {
+    if (!process.env.DATABASE_URL || !process.env.CLERK_SECRET_KEY) {
+      return jsonResponse({ error: 'Cloud saves are not configured on this deployment.' }, 503);
+    }
+    const subject = await authenticateRequest(request);
+    if (!subject) {
+      return jsonResponse({ error: 'Unauthorized' }, 401);
+    }
+    const gone = (error: { status?: number }) => {
+      if (error?.status !== 404) throw error;
+    };
+    const owner = await saveOwner(subject).catch(error => { gone(error); return subject; });
+    await ensureSchema();
+    // The sign-in goes last. Until it does, a player can sign in and try again.
+    await erasePlayer(subject, owner);
+    await clerkBackend().users.deleteUser(subject).catch(gone);
+    // Another device may have uploaded in between. Its token is dead now.
+    await erasePlayer(subject, owner).catch(err => console.error('[api/save DELETE sweep]', err));
+    return jsonResponse({ deleted: true }, 200);
+  } catch (err) {
+    console.error('[api/save DELETE]', err);
+    return jsonResponse({ error: 'Failed to delete the account.' }, 500);
+  }
+}
+
+async function erasePlayer(subject: string, owner: string): Promise<void> {
+  const sql = getSql();
+  const [recovery] = await sql`
+    SELECT to_regclass('diner_recovery.google_owners_v1') IS NOT NULL AS owners,
+      to_regclass('diner_recovery.clerk_snapshot_v1') IS NOT NULL AS snapshot
+  `;
+  await sql`DELETE FROM player_saves WHERE user_id IN (${subject}, ${owner})`;
+  if (recovery?.snapshot) {
+    await sql`DELETE FROM diner_recovery.clerk_snapshot_v1 WHERE user_id IN (${subject}, ${owner})`;
+  }
+  // This link finds the rest, so it is always the last to go.
+  if (recovery?.owners) {
+    await sql`
+      DELETE FROM diner_recovery.google_owners_v1
+      WHERE user_id IN (${subject}, ${owner}) OR production_id = ${subject}
+    `;
+  }
+}
+
 export async function OPTIONS(): Promise<Response> {
   return new Response(null, {
     status: 204,
     headers: {
-      Allow: 'GET, PUT, OPTIONS',
+      Allow: 'GET, PUT, DELETE, OPTIONS',
       'Cache-Control': 'no-store',
     },
   });

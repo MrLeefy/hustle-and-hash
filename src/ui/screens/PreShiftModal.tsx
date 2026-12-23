@@ -35,6 +35,9 @@ export interface PreShiftModalProps {
   save: SaveData;
   replacingShift?: boolean;
   selectedBoosts: readonly BoostId[];
+  /** Earned by watching a video. Covers the priciest boost picked. */
+  freeBoost?: boolean;
+  onWatchForBoost?: () => void;
   suppressEscape?: boolean;
   onChangeBoosts: (next: BoostId[], opts?: { silent?: boolean }) => void;
   onStartShift: () => void;
@@ -62,6 +65,8 @@ export function PreShiftModal({
   save,
   replacingShift,
   selectedBoosts,
+  freeBoost = false,
+  onWatchForBoost,
   suppressEscape = false,
   onChangeBoosts,
   onStartShift,
@@ -102,11 +107,11 @@ export function PreShiftModal({
 
   // If the player opened Upgrade Shop and spent coins, prune unaffordable boosts cleanly (silently)
   useEffect(() => {
-    const pruned = pruneAffordableBoosts(selectedBoosts, save.coins);
+    const pruned = pruneAffordableBoosts(selectedBoosts, save.coins, freeBoost);
     if (pruned.length !== selectedBoosts.length) {
       onChangeBoosts(pruned, { silent: true });
     }
-  }, [onChangeBoosts, save.coins, selectedBoosts]);
+  }, [freeBoost, onChangeBoosts, save.coins, selectedBoosts]);
 
   useEffect(() => {
     if (suppressEscape) return;
@@ -133,7 +138,7 @@ export function PreShiftModal({
         line: `Endless waves of guests are lining up at ${venue.name}! Keep hearts high, chain combos, and stay under 5 walkouts!`,
       };
 
-  const projectedBoostCost = computeBoostsCost(selectedBoosts);
+  const projectedBoostCost = computeBoostsCost(selectedBoosts, freeBoost);
   const equippedHat = HATS[save.equippedHat];
   const outfit = shiftOutfit(save);
   const inspectedInfo = CUSTOMER_ARCHETYPES[inspectedArchetype] ?? CUSTOMER_ARCHETYPES.poppy;
@@ -141,7 +146,7 @@ export function PreShiftModal({
   const shopAffordable = canAffordAnyVenueUpgrade(save, venueId);
 
   const handleToggleBoost = (boostId: BoostId) => {
-    const res = toggleBoostSelection(selectedBoosts, boostId, save.coins);
+    const res = toggleBoostSelection(selectedBoosts, boostId, save.coins, freeBoost);
     if (res.changed) {
       onChangeBoosts(res.next);
     }
@@ -178,7 +183,7 @@ export function PreShiftModal({
             {spotlight
               ? <div className="comic-avatar" style={guestPortraitStyle(spotlight.id)} aria-hidden="true" />
               : comicIntro.speaker === 'waitress'
-              ? <DizzyPortrait className="comic-avatar" hat={save.equippedHat} />
+              ? <DizzyPortrait className="comic-avatar" hat={save.equippedHat} hair={save.styles?.worn.hair} />
               : <div className="comic-avatar" data-speaker={comicIntro.speaker} aria-hidden="true" />}
             <div className="comic-speech">
               <h3>
@@ -252,17 +257,18 @@ export function PreShiftModal({
               <span>
                 {projectedBoostCost > 0
                   ? <>Will spend {projectedBoostCost} <Coin /> on Start</>
-                  : 'Charged only when shift starts'}
+                  : freeBoost ? selectedBoosts.length ? 'Covered by your free boost' : 'Your next boost is free' : 'Charged only when shift starts'}
               </span>
             </div>
 
+            {onWatchForBoost && !freeBoost && (
+              <button type="button" className="btn-enamel btn-gold btn-sm watch-boost" data-testid="btn-free-boost"
+                onClick={onWatchForBoost}>▶ Watch a video for one free boost</button>
+            )}
             <div className="boost-grid">
               {BOOST_LIST.map((boost) => {
                 const isSelected = selectedBoosts.includes(boost.id);
-                const cannotAdd =
-                  !isSelected &&
-                  (selectedBoosts.length >= MAX_PRE_SHIFT_BOOSTS ||
-                    projectedBoostCost + boost.costCoins > save.coins);
+                const cannotAdd = !toggleBoostSelection(selectedBoosts, boost.id, save.coins, freeBoost).changed;
                 return (
                   <button
                     key={boost.id}

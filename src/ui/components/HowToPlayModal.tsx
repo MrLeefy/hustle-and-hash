@@ -1,18 +1,19 @@
 import { dialogFocus } from '../helpers/dialogFocus';
-import { isAndroidApp } from '../../native/platform';
+import { isAndroidApp, legalSite } from '../../native/platform';
 import { CopyInstallLink } from './CopyInstallLink';
 import { DizzyPortrait } from './WardrobePreview';
-import type { HatId } from '../../types';
+import type { HairId, HatId } from '../../types';
 import { SEAT_COLOR_TOKENS } from '../../data';
 import { useEffect } from 'react';
 import { hasShortcutModifierKey } from '../helpers/inputMapping';
 
 export interface HowToPlayModalProps {
   hat?: HatId;
+  hair?: HairId;
   onClose: () => void;
 }
 
-export function HowToPlayModal({ onClose, hat = 'none' }: HowToPlayModalProps) {
+export function HowToPlayModal({ onClose, hat = 'none', hair }: HowToPlayModalProps) {
   useEffect(() => {
     const handleKey = (event: KeyboardEvent) => {
       if (hasShortcutModifierKey(event)) return;
@@ -77,7 +78,7 @@ export function HowToPlayModal({ onClose, hat = 'none' }: HowToPlayModalProps) {
                 <h3>Serve the food</h3>
               </div>
               <div className="service-steps" aria-hidden="true">
-                <i className="step-burger" /> → <DizzyPortrait className="step-dizzy" hat={hat} /> → <i className="step-booth" />
+                <i className="step-burger" /> → <DizzyPortrait className="step-dizzy" hat={hat} hair={hair} /> → <i className="step-booth" />
               </div>
               <p>
                 When the bell rings, tap the matching booth with empty hands. Dizzy picks up the plate and serves it. You can also tap plates directly.
@@ -121,9 +122,13 @@ export function HowToPlayModal({ onClose, hat = 'none' }: HowToPlayModalProps) {
             data-testid="btn-close-how-to-play"
             onClick={onClose}
           >
-            Got It — Let&apos;s Dash!
+            Got it. Let&apos;s serve!
           </button>
           {!isAndroidApp && <CopyInstallLink />}
+          <span className="help-legal">
+            <a href={legalSite + '/privacy.html'} target="_blank" rel="noreferrer">Privacy</a>
+            <a href={legalSite + '/terms.html'} target="_blank" rel="noreferrer">Terms</a>
+          </span>
         </div>
       </div>
     </div>

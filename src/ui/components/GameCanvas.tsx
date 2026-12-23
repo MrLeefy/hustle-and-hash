@@ -68,6 +68,7 @@ export interface GameCanvasProps {
   /** The phone is held upright, so the turn screen covers the room. */
   upright: boolean;
   onShiftEnded: (shiftInstanceId: number, result: ShiftResult) => void;
+  onDoubleCoins?: (coins: number) => Promise<boolean>;
   onToggleSfx: () => void;
   onToggleBgm: () => void;
   onToggleAllAudio: () => void;
@@ -114,6 +115,7 @@ export function GameCanvas({
   externalModalOpen,
   upright,
   onShiftEnded,
+  onDoubleCoins,
   onToggleSfx,
   onToggleBgm,
   onToggleAllAudio,
@@ -925,6 +927,7 @@ export function GameCanvas({
           result={hudState.result}
           save={save}
           retrySave={retrySave}
+          onDoubleCoins={onDoubleCoins}
           onNextShift={onNextShift}
           onReplayShift={onRestartShift}
           onOpenShop={onOpenShopFromResult}

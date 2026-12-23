@@ -13,7 +13,10 @@ import {
 import { getAudioController } from '../audio';
 import { isAndroidApp } from '../native/platform';
 import { invalidateCanvasLayers } from '../renderer/canvasLayers';
-import { DECORS, ENDLESS_LEVELS, getEndlessById, getLevelById, type Campaign } from '../data';
+import {
+  addCoins, buyStyle, collectDaily, DECORS, ENDLESS_LEVELS, getEndlessById, getLevelById, keepPurchases, localDay, styleItem, wearStyle,
+  type Campaign,
+} from '../data';
 import { createDefaultSaveData, persistence, sanitizeSaveData, SAVE_STORAGE_KEY } from '../storage';
 import { consumeEvents, createInitialHelperBot, createInitialState, dispatchAction } from '../engine';
 import { beginShift, clearShift, loadShift, takeUpdateResume, SHIFT_KEY, type ShiftRun } from '../storage/shiftCheckpoint';
@@ -45,7 +48,10 @@ import {
   type ShiftRecorder,
   campaignFor,
 } from './helpers/shiftFlow';
+import { DailyGiftModal } from './screens/DailyGiftModal';
 import { HatWardrobeModal } from './screens/HatWardrobeModal';
+import { StoreModal } from './screens/StoreModal';
+import { useStore } from './helpers/useStore';
 import { PreShiftModal } from './screens/PreShiftModal';
 import { TitleScreen } from './screens/TitleScreen';
 import { TurnPhone, useUpright } from './components/TurnPhone';
@@ -93,6 +99,7 @@ function newShift(instanceId: number, levelId: string, save: SaveData, boosts: B
     equippedHat: save.equippedHat,
     pairedHat: save.pairedHat,
     wardrobe: save.wardrobe,
+    styles: save.styles,
   }));
   return { instanceId, levelId, run: beginShift({ state }) };
 }
@@ -153,6 +160,7 @@ export function App() {
     if (saved) lastSaved.current = next;
     pendingSave.current = saved ? null : next;
     setSaveFailed(!saved);
+    return saved;
   }, []);
   const retrySave = useCallback(() => {
     if (pendingSave.current) saveToDevice(pendingSave.current);
@@ -240,7 +248,8 @@ interface AppShellProps {
   save: SaveData;
   saveRef: MutableRefObject<SaveData>;
   setSave: Dispatch<SetStateAction<SaveData>>;
-  saveToDevice: (next: SaveData) => void;
+  /** False when this device had no room for it. */
+  saveToDevice: (next: SaveData) => boolean;
   retrySave?: () => void;
 }
 
@@ -257,6 +266,11 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
   const [selectedBoosts, setSelectedBoosts] = useState<BoostId[]>([]);
   const [shopVenueId, setShopVenueId] = useState<VenueId | null>(null);
   const [showHats, setShowHats] = useState<boolean>(false);
+  const [hatsSlot, setHatsSlot] = useState<'hat' | 'wings'>('hat');
+  const [showStore, setShowStore] = useState(false);
+  const [showGift, setShowGift] = useState(false);
+  const [thanks, setThanks] = useState<string | null>(null);
+  const [freeBoost, setFreeBoost] = useState(false);
   const [activeShift, setActiveShift] = useState<ActiveShiftSession | null>(null);
 
   const [canContinue, setCanContinue] = useState(() => !!loadShift());
@@ -320,11 +334,12 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
     }
   }, [activeShift, preShiftLevelId, save, screen]);
 
+  const stored = useRef(true);
   const commitSave = useCallback(
     (next: SaveData, opts?: { forceOverwrite?: boolean; immediate?: boolean }): boolean => {
       if (next === saveRef.current) return false;
       saveRef.current = next;
-      saveToDevice(next);
+      stored.current = saveToDevice(next);
       setSave(next);
       cloudSync.pushSave(next, opts);
       return true;
@@ -339,6 +354,21 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
     },
     [audio],
   );
+
+  const store = useStore({
+    current: () => saveRef.current,
+    commit: next => { commitSave(next, { immediate: true }); return stored.current; },
+    stored: () => stored.current || !retrySave,
+    owned: text => { setThanks(text); playUiSfx('cash_register'); },
+  });
+  // Pays only after the whole video. Closing it early changes nothing.
+  const { watch } = store;
+  const watchForCoins = useCallback(async (coins: number) => {
+    if (!await watch()) return false;
+    commitSave(addCoins(saveRef.current, coins, () => new Date().toISOString()), { immediate: true });
+    playUiSfx('cash_register');
+    return true;
+  }, [commitSave, playUiSfx, saveRef, watch]);
 
   const setBgmPhase = useCallback(
     (phase: BgmPhase) => {
@@ -432,7 +462,7 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
   const handleResetSave = useCallback(() => {
     clearShift();
     setCanContinue(false);
-    const fresh = createDefaultSaveData();
+    const fresh = keepPurchases(createDefaultSaveData(), saveRef.current, () => new Date().toISOString());
     saveToDevice(fresh);
     saveRef.current = fresh;
     setSave(fresh);
@@ -475,13 +505,14 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
       || !preShiftLaunchLatchRef.current.tryAcquire()) return;
 
     if (selectedBoosts.length > 0) {
-      const charged = persistence.spendCoinsForBoosts(saveRef.current, selectedBoosts);
+      const charged = persistence.spendCoinsForBoosts(saveRef.current, selectedBoosts, freeBoost);
       if (charged === saveRef.current) {
         preShiftLaunchLatchRef.current.release();
         playUiSfx('angry_steam_buzz', { volumeScale: 0.6 });
         return;
       }
       commitSave(charged);
+      setFreeBoost(false);
       playUiSfx('cash_register');
     } else {
       playUiSfx('door_chime', { volumeScale: 0.7 });
@@ -497,7 +528,7 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
     setSelectedVenueId(getVenueIdForLevelId(preShiftLevelId));
     setActiveShift(session);
     setScreen('gameplay');
-  }, [commitSave, playUiSfx, preShiftLevelId, saveRef, selectedBoosts]);
+  }, [commitSave, freeBoost, playUiSfx, preShiftLevelId, saveRef, selectedBoosts]);
 
   const handleContinue = useCallback((afterUpdate = false) => {
     const checkpoint = loadShift(undefined, saveRef.current.unlockedVenues);
@@ -605,7 +636,15 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
 
   function openWardrobe() {
     playUiSfx('seat_pop', { volumeScale: 0.65 });
+    setHatsSlot('hat');
     setShowHats(true);
+  }
+
+  function openStore() {
+    playUiSfx('seat_pop', { volumeScale: 0.65 });
+    store.clearMessage();
+    setShowHats(false);
+    setShowStore(true);
   }
 
   const handleBuyHat = useCallback(
@@ -636,7 +675,7 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
     <>
       {screen !== 'gameplay' && !showInstallGate && <UpdateNotice retrySave={retrySave} />}
       {isAndroidApp && screen !== 'gameplay' && !retrySave && !preShiftLevelId &&
-        !shopVenueId && !showHats && !showHowToPlay && !showInstallGate && (
+        !shopVenueId && !showHats && !showStore && !showGift && !showHowToPlay && !showInstallGate && (
           <Suspense fallback={null}><PlayUpdateNotice /></Suspense>
         )}
       {showInstallGate && <InstallGate onContinue={handleInstallGateContinue} />}
@@ -661,6 +700,11 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
             playUiSfx('seat_pop', { volumeScale: 0.65 });
             setShowHowToPlay(true);
           }}
+          onOpenGift={() => {
+            playUiSfx('seat_pop', { volumeScale: 0.65 });
+            setShowGift(true);
+          }}
+          onOpenStore={store.open ? openStore : undefined}
           onToggleSfx={handleToggleSfx}
           onToggleBgm={handleToggleBgm}
           onInstallApp={
@@ -708,9 +752,10 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
           retrySave={retrySave}
           save={save}
           audio={audio}
-          externalModalOpen={shopVenueId !== null || showHats || showHowToPlay}
+          externalModalOpen={shopVenueId !== null || showHats || showStore || showHowToPlay}
           upright={upright}
           onShiftEnded={handleShiftEnded}
+          onDoubleCoins={store.videoReady ? watchForCoins : undefined}
           onToggleSfx={handleToggleSfx}
           onToggleBgm={handleToggleBgm}
           onToggleAllAudio={handleToggleAllAudio}
@@ -729,6 +774,7 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
       {showHowToPlay && (
         <HowToPlayModal
           hat={save.equippedHat}
+          hair={save.styles?.worn.hair}
           onClose={() => {
             playUiSfx('seat_pop', { volumeScale: 0.65 });
             setShowHowToPlay(false);
@@ -742,6 +788,10 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
           save={save}
           replacingShift={canContinue}
           selectedBoosts={selectedBoosts}
+          freeBoost={freeBoost}
+          onWatchForBoost={store.videoReady ? () => {
+            void watch().then(earned => { if (earned) setFreeBoost(true); });
+          } : undefined}
           suppressEscape={shopVenueId !== null}
           onChangeBoosts={handleChangeBoosts}
           onStartShift={handleStartShiftFromBriefing}
@@ -775,6 +825,23 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
         <HatWardrobeModal
           save={save}
           hasSuspendedShift={canContinue}
+          initialSlot={hatsSlot}
+          prices={store.prices}
+          buying={store.busy}
+          storeMessage={store.message}
+          onBuyProduct={store.open ? async id => {
+            const item = styleItem(id);
+            // Like a look bought with coins, it goes straight on.
+            if (await store.buy(id) && item) commitSave(wearStyle(saveRef.current, item.slot, item.id, () => new Date().toISOString()));
+          } : undefined}
+          onOpenStore={store.open ? openStore : undefined}
+          onChangeStyle={(id, action) => {
+            const iso = () => new Date().toISOString();
+            const item = styleItem(id)!;
+            const next = action === 'buy' ? buyStyle(saveRef.current, id, iso)
+              : wearStyle(saveRef.current, item.slot, action === 'wear' ? id : undefined, iso);
+            if (commitSave(next)) playUiSfx(action === 'buy' ? 'cash_register' : 'seat_pop');
+          }}
           onBuyHat={handleBuyHat}
           onEquipHat={handleEquipHat}
           onChangeGear={(id, action, rank) => {
@@ -789,6 +856,24 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
             setShowHats(false);
           }}
         />
+      )}
+
+      {showStore && (
+        <StoreModal save={save} store={store}
+          onTryOn={() => { setShowStore(false); setHatsSlot('wings'); setShowHats(true); }}
+          onClose={() => { playUiSfx('seat_pop', { volumeScale: 0.65 }); setShowStore(false); }} />
+      )}
+
+      {showGift && (
+        <DailyGiftModal save={save} videoReady={store.videoReady} onDouble={watchForCoins}
+          onCollect={() => {
+            if (commitSave(collectDaily(saveRef.current, localDay(), () => new Date().toISOString()))) playUiSfx('cash_register');
+          }}
+          onClose={() => { playUiSfx('seat_pop', { volumeScale: 0.65 }); setShowGift(false); }} />
+      )}
+
+      {thanks && screen !== 'gameplay' && (
+        <button type="button" className="store-thanks" role="status" data-testid="store-thanks" onClick={() => setThanks(null)}>{thanks}</button>
       )}
 
       {upright && <TurnPhone save={save} playing={screen === 'gameplay' && !activeShift?.run.finished} />}

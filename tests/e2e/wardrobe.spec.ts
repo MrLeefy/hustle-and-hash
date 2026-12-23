@@ -22,7 +22,7 @@ test('Try on, upgrade and reload a complete outfit on two phone sizes @gear', as
   await expect(byId('btn-gear-action-midnight')).toBeDisabled();
   await click('preview-midnight');
   await expect(byId('wardrobe-bonus')).toContainText('+16% service');
-  await page.getByRole('button', { name: /Undo/ }).click();
+  await page.getByRole('button', { name: /Trying on/ }).click();
   await expect(byId('wardrobe-bonus')).not.toContainText('service');
   await click('btn-gear-action-mint');
   await click('upgrade-mint');
