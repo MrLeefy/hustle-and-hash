@@ -1,0 +1,140 @@
+# Launching Dizzys Diner on Google Play
+
+What is finished, what only the owner can do, and what to type into each form. Checked against Google's pages on December 22, 2026.
+
+## Not proven yet
+
+- The purchase and video code (`DinerStorePlugin`, `DinerVideosPlugin`) has only been compiled against stand-ins. It still needs a build with Google's real libraries, then the phone checks at the end of this page.
+- The browser tests act out Google's side: buying, slow payments, failed deliveries, restoring and videos. No real purchase or ad has run.
+
+## The order to do things in
+
+1. **Open a [Play Console developer account](https://play.google.com/console/signup).** It costs $25 once and needs ID. A *personal* account made after November 13, 2023 must run a [closed test with at least 12 testers for 14 days in a row](https://support.google.com/googleplay/android-developer/answer/14151465?hl=en) before launch. An *organization* account skips that, but needs a registered business and a D-U-N-S number. Start finding testers now. This is the longest wait.
+2. **Set up a payments profile** in Play Console, or nothing can be sold.
+3. **Move sign-in to production.** Google sign-in still uses Clerk's development mode, which is for testing. Clerk's production mode needs a domain you own. Follow [clerk-production.md](clerk-production.md). You can also launch without sign-in and add it in an update.
+4. **Put the new server code live** before anyone installs the new app. The server that is live today drops the new looks and purchases from cloud saves, and cannot delete accounts.
+5. **Make an upload key** and build (see below).
+6. **Create the app** in Play Console with the ID `com.mrleefy.dizzysdiner`. The ID can never change after the first upload, so be sure of it.
+7. **Add the products** from the table below, then activate each one.
+8. **Create an [AdMob](https://admob.google.com) app and one *Rewarded* ad unit.** Under Privacy & messaging, publish the European consent message and the US states message. Put both IDs in `android/gradle.properties`. Skip this to launch without videos.
+9. **Fill in the listing** from [store/listing.md](../store/listing.md) and the forms from the answers below.
+10. **Test on a real phone** through the internal testing track. The checklist is at the end.
+11. **Closed test, then production.** Release to a few percent of players first and watch Android vitals before going wider.
+
+## Products to create
+
+In Play Console: **Monetize with Play > Products > One-time products**. IDs must match exactly. The game shows whatever price you set, in each player's own currency. Prices here are suggestions.
+
+| Product ID | Name | Suggested price | Kind |
+|---|---|---|---|
+| `coins_1000` | Tip Jar: 1,000 coins | $0.99 | Used up |
+| `coins_3500` | Full Till: 3,500 coins | $2.99 | Used up |
+| `coins_8000` | Diner Safe: 8,000 coins | $5.99 | Used up |
+| `hair_sunset` | Sunset Sorbet hair | $2.99 | Kept |
+| `hair_galaxy` | Stardust hair | $2.99 | Kept |
+| `trail_rainbow` | Rainbow Ribbon trail | $2.99 | Kept |
+| `trail_comet` | Comet Tail trail | $2.99 | Kept |
+| `wings_fairy` | Pixie Glow wings | $3.99 | Kept |
+| `wings_phoenix` | Phoenix wings | $3.99 | Kept |
+| `gown_galaxy` | Galaxy Gown | $3.99 | Kept |
+| `gown_gold` | Golden Gala gown | $3.99 | Kept |
+| `legendary_collection` | The whole legendary collection | $14.99 | Kept |
+
+Leave multi-quantity off. The game delivers one of each product per purchase.
+
+Google keeps about 15% in the US, UK and Europe with the [2026 fees](https://developer.android.com/blog/posts/expanded-billing-choice-and-lower-fees-on-google-play): 10% on your first $1 million a year, plus 5% for Play Billing.
+
+## Rules the game follows
+
+- Everything on sale says what it is. Nothing is random, so Google's [loot box rules](https://support.google.com/googleplay/android-developer/answer/9858738?hl=en) don't apply. Keep it that way, or the odds must be shown.
+- Legendary looks change nothing about play.
+- Videos only start from a button that names the reward. There are at most 8 a day.
+- Google's consent form appears the first time a player asks for a video, not at launch.
+- Ads use Google's teen privacy treatment, a PG rating limit and no location collection. Looser settings may earn more. Take advice on the law before changing them.
+- Starting over never removes something a player paid for.
+- Purchases are delivered from Google's own list. One cut off by a bad connection arrives at the next launch.
+
+## Make the upload key
+
+Do this yourself and keep the password in a password manager. From the project folder, in PowerShell:
+
+```powershell
+keytool -genkeypair -v -keystore android\upload.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Create `android/keystore.properties`. Git ignores both files.
+
+```properties
+storeFile=upload.jks
+storePassword=YOUR PASSWORD
+keyAlias=upload
+keyPassword=YOUR PASSWORD
+```
+
+Back up `upload.jks` somewhere safe. Turn on Play App Signing when asked, so a lost upload key can be replaced.
+
+## Build the file to upload
+
+```powershell
+npm run android:sync
+.\android\gradlew.bat -p android :app:bundleRelease "-PplayVersionCode=100" "-PplayVersionName=1.2.0"
+```
+
+Raise the version code for every upload. The file is `android/app/build/outputs/bundle/release/app-release.aab`. Debug builds always show Google's sample ads. Never tap real ads in your own app, because AdMob can close the account for it.
+
+## Answers for the forms
+
+These match the code as it stands. You are the one who confirms them to Google.
+
+**App access:** everything can be played without signing in.
+
+**Ads:** yes, the app contains ads. **Advertising ID:** yes, for advertising, analytics and fraud prevention.
+
+**Target audience:** 13–15, 16–17 and 18+. The art is colorful, so Google may ask whether the listing could appeal to children. Answer honestly. Google can [ask for changes](https://support.google.com/googleplay/android-developer/answer/9867159?hl=en) if it thinks the listing is aimed at under-13s. Choosing under-13 ages would bring in the [Families rules](https://support.google.com/googleplay/android-developer/answer/9893335?hl=en) and different ad settings.
+
+**Content rating questionnaire:** a game. Slapstick mischief with no injuries, blood, fear, nudity, swearing, drugs or gambling. Players cannot talk to each other. It has digital purchases, with no random items. It does not share a player's location with other players.
+
+**Data safety**
+
+| Question | Answer |
+|---|---|
+| Collects or shares data | Yes |
+| Encrypted in transit | Yes |
+| Players can ask for deletion | Yes: https://dizzys-diner.vercel.app/delete-account.html |
+
+| Data | From | Collected | Shared | Required | Why |
+|---|---|---|---|---|---|
+| Name, email, user ID, profile picture | Google sign-in | Yes | No | Optional | Account management, app functionality |
+| Game progress | Cloud save | Yes | No | Optional | App functionality |
+| Purchase history | Cloud save, when signed in | Yes | No | Optional | App functionality |
+| Approximate location, from the IP address | AdMob | Yes | Yes | Required | Advertising, analytics, fraud prevention |
+| App interactions | AdMob | Yes | Yes | Required | Advertising, analytics, fraud prevention |
+| Crash logs and diagnostics | AdMob | Yes | Yes | Required | Advertising, analytics, fraud prevention |
+| Device or other IDs | AdMob | Yes | Yes | Required | Advertising, analytics, fraud prevention |
+
+The AdMob rows come from [Google's own disclosure page](https://developers.google.com/admob/android/next-gen/privacy/play-data-disclosure). Remove them if you launch without videos.
+
+## Check on a real phone before launch
+
+Add your Google account as a [license tester](https://support.google.com/googleplay/android-developer/answer/6062777?hl=en) so test purchases are free. Install from the internal testing link, not from a file.
+
+- [ ] Buy coins. They arrive once. Close and reopen the game: still once.
+- [ ] Buy a legendary look. It goes straight on. Uninstall, reinstall, and it comes back.
+- [ ] Use the slow test card, approve it later, and check the item arrives.
+- [ ] Turn on airplane mode in the middle of a purchase, then reopen the game.
+- [ ] Watch a video to the end, then close one early. Only the first pays.
+- [ ] Sign in, delete the account, and check you can sign in again as a new player.
+- [ ] Play a full shift on the cheapest phone you can borrow. Check speed, heat, sound and text size.
+- [ ] Take a call in the middle of a shift, then carry on.
+
+## Worth doing next, most useful first
+
+1. **Ask happy players for a rating** right after a three-star shift, with Google's own review prompt. Ratings strongly affect whether people install.
+2. **Record a 30-second gameplay video.** Google says games need one to appear in some parts of the store.
+3. **Watch the closed test closely.** See where testers stop playing and fix that before spending anything on advertising.
+4. **Add new looks every few weeks,** such as Halloween or winter sets. The item system makes them cheap to add.
+5. **Translate the listing first,** then the game. Spanish and Brazilian Portuguese are good starting points.
+6. **Check purchases on the server** with Google's developer API. Today the phone is trusted, so someone with a modified phone could fake a purchase. It affects their own single-player game only, but costs you sales.
+7. **Vibration and an Endless leaderboard.**
+
+No setup guarantees downloads or income. Games like this mostly earn from a small share of players who stay for weeks, so keeping people playing matters more than the store page.

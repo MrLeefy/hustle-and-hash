@@ -9,6 +9,18 @@ if (issuer != null || clientId != null) {
     }
 }
 
+// Public AdMob IDs, set in gradle.properties. Without them a release offers no
+// videos. Debug builds always use Google's samples, so testing never risks your account.
+def adApp = providers.gradleProperty('admobAppId').getOrElse('')
+def adUnit = providers.gradleProperty('admobRewardedUnitId').getOrElse('')
+if (adApp || adUnit) {
+    if (!(adApp ==~ /ca-app-pub-\d{16}~\d{10}/) || !(adUnit ==~ /ca-app-pub-\d{16}\/\d{10}/)) {
+        throw new GradleException('Supply the AdMob app ID (with a ~) and the rewarded ad unit ID (with a /) together.')
+    }
+}
+def sampleApp = 'ca-app-pub-3940256099942544~3347511713'
+def sampleUnit = 'ca-app-pub-3940256099942544/5224354917'
+
 // Your upload key. The file and the key both stay out of git: see docs/play-store.md.
 def signing = new Properties()
 def signingFile = rootProject.file('keystore.properties')
@@ -45,7 +57,15 @@ android {
         }
     }
     buildTypes {
+        debug {
+            manifestPlaceholders.admobAppId = sampleApp
+            buildConfigField 'String', 'ADMOB_APP', '"' + sampleApp + '"'
+            buildConfigField 'String', 'REWARDED_UNIT', '"' + sampleUnit + '"'
+        }
         release {
+            manifestPlaceholders.admobAppId = adApp ?: sampleApp
+            buildConfigField 'String', 'ADMOB_APP', '"' + adApp + '"'
+            buildConfigField 'String', 'REWARDED_UNIT', '"' + adUnit + '"'
             if (signingFile.exists()) signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
@@ -61,6 +81,9 @@ repositories {
 
 dependencies {
     implementation 'net.openid:appauth:0.11.1'
+    implementation 'com.android.billingclient:billing:9.2.1'
+    implementation 'com.google.android.libraries.ads.mobile.sdk:ads-mobile-sdk:1.7.0'
+    implementation 'com.google.android.ump:user-messaging-platform:4.0.0'
     implementation fileTree(include: ['*.jar'], dir: 'libs')
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
