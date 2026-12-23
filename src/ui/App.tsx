@@ -27,6 +27,7 @@ import type {
   HatId,
   PlaySfxOptions,
   SaveData,
+  StyleSlot,
   ShiftResult,
   SoundEffectId,
   UpgradeId,
@@ -269,8 +270,10 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
   const [selectedBoosts, setSelectedBoosts] = useState<BoostId[]>([]);
   const [shopVenueId, setShopVenueId] = useState<VenueId | null>(null);
   const [showHats, setShowHats] = useState<boolean>(false);
-  const [hatsSlot, setHatsSlot] = useState<'hat' | 'wings'>('hat');
+  const [hatsSlot, setHatsSlot] = useState<'hat' | StyleSlot>('hat');
   const [showStore, setShowStore] = useState(false);
+  /** The upgrade shop to go back to when the store closes. */
+  const [shopBehindStore, setShopBehindStore] = useState<VenueId | null>(null);
   const [showGift, setShowGift] = useState(false);
   const [thanks, setThanks] = useState<string | null>(null);
   // A video already watched must still pay after the game closes.
@@ -666,7 +669,14 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
     playUiSfx('seat_pop', { volumeScale: 0.65 });
     store.clearMessage();
     setShowHats(false);
+    setShopBehindStore(null);
     setShowStore(true);
+  }
+
+  function closeStore() {
+    playUiSfx('seat_pop', { volumeScale: 0.65 });
+    setShowStore(false);
+    setShopVenueId(shopBehindStore);
   }
 
   const handleBuyHat = useCallback(
@@ -699,7 +709,7 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
   useEffect(() => {
     window.dinerBack = () => {
       const ended = screen === 'gameplay' && activeShift?.run.finished;
-      if (ended && !shopVenueId) handleQuitToMap();
+      if (ended && !shopVenueId && !showStore) handleQuitToMap();
       else if (screen === 'gameplay' || panelOpen()) pressEscape();
       else if (screen === 'map') {
         playUiSfx('seat_pop', { volumeScale: 0.65 });
@@ -708,7 +718,7 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
       return true;
     };
     return () => { delete window.dinerBack; };
-  }, [activeShift, handleQuitToMap, playUiSfx, screen, shopVenueId]);
+  }, [activeShift, handleQuitToMap, playUiSfx, screen, shopVenueId, showStore]);
 
   return (
     <>
@@ -795,6 +805,7 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
           upright={upright}
           onShiftEnded={handleShiftEnded}
           onDoubleCoins={store.videoReady ? watchForCoins : undefined}
+          videoNote={store.videoNote}
           onToggleSfx={handleToggleSfx}
           onToggleBgm={handleToggleBgm}
           onToggleAllAudio={handleToggleAllAudio}
@@ -831,7 +842,8 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
           onWatchForBoost={store.videoReady ? () => {
             void watch().then(earned => { if (earned) setFreeBoost(true); });
           } : undefined}
-          suppressEscape={shopVenueId !== null}
+          videoNote={store.videoNote}
+          suppressEscape={shopVenueId !== null || showStore}
           onChangeBoosts={handleChangeBoosts}
           onStartShift={handleStartShiftFromBriefing}
           onOpenShop={(venueId) => {
@@ -853,6 +865,11 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
           initialVenueId={shopVenueId}
           onBuyUpgrade={handleBuyUpgrade}
           onSelectDecor={handleSelectDecor}
+          onGetCoins={store.open ? venueId => {
+            openStore();
+            setShopVenueId(null);
+            setShopBehindStore(venueId);
+          } : undefined}
           onClose={() => {
             playUiSfx('seat_pop', { volumeScale: 0.65 });
             setShopVenueId(null);
@@ -907,12 +924,12 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
 
       {showStore && (
         <StoreModal save={save} store={store}
-          onTryOn={() => { setShowStore(false); setHatsSlot('wings'); setShowHats(true); }}
-          onClose={() => { playUiSfx('seat_pop', { volumeScale: 0.65 }); setShowStore(false); }} />
+          onTryOn={slot => { setShowStore(false); setHatsSlot(slot); setShowHats(true); }}
+          onClose={closeStore} />
       )}
 
       {showGift && (
-        <DailyGiftModal save={save} videoReady={store.videoReady} onDouble={watchForCoins}
+        <DailyGiftModal save={save} videoReady={store.videoReady} videoNote={store.videoNote} onDouble={watchForCoins}
           onCollect={() => {
             if (commitSave(collectDaily(saveRef.current, localDay(), () => new Date().toISOString()))) playUiSfx('cash_register');
           }}

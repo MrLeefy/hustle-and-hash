@@ -6,7 +6,7 @@ export interface OwnedPurchase { id: string; token: string; acknowledged: boolea
 
 /** Google Play Billing, reached through DinerStorePlugin.java. */
 interface DinerStore {
-  getProducts(options: { ids: string[] }): Promise<{ products: { id: string; price: string }[] }>;
+  getProducts(options: { ids: string[] }): Promise<{ products: { id: string; price: string; micros?: number; currency?: string }[] }>;
   buy(options: { id: string }): Promise<{ state: 'purchased' | 'pending' | 'canceled' }>;
   getPurchases(): Promise<{ purchases: OwnedPurchase[] }>;
   finish(options: { token: string; consume: boolean }): Promise<void>;
@@ -16,7 +16,7 @@ interface DinerStore {
 /** Videos a player chooses to watch. The plugin has no way to show one unasked. */
 interface DinerVideos {
   prepare(): Promise<{ ready: boolean; privacyOptions: boolean }>;
-  watch(): Promise<{ earned: boolean }>;
+  watch(): Promise<{ earned: boolean; shown?: boolean }>;
   showPrivacyOptions(): Promise<void>;
 }
 

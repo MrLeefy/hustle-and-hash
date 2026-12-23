@@ -1,7 +1,7 @@
 import { Coin } from './Coin';
 import { dialogFocus } from '../helpers/dialogFocus';
 import { useEffect, useRef, useState } from 'react';
-import { MASTERY_PRIZES, VENUES } from '../../data';
+import { ENDLESS_FULL_COINS, ENDLESS_MAX_COINS, MASTERY_PRIZES, VENUES, videoCoins } from '../../data';
 import type { SaveData, ShiftResult } from '../../types';
 import {
   canAffordAnyVenueUpgrade,
@@ -17,6 +17,7 @@ export interface ShiftResultModalProps {
   retrySave?: () => void;
   /** Present only while a video is ready. Resolves true once the coins are paid. */
   onDoubleCoins?: (coins: number) => Promise<boolean>;
+  videoNote?: string | null;
   onNextShift: (nextLevelId: string) => void;
   onReplayShift: () => void;
   onOpenShop: () => void;
@@ -28,6 +29,7 @@ export function ShiftResultModal({
   save,
   retrySave,
   onDoubleCoins,
+  videoNote,
   onNextShift,
   onReplayShift,
   onOpenShop,
@@ -40,6 +42,7 @@ export function ShiftResultModal({
   const rows = computeReceiptRows(result);
   const nextInfo = resolveNextCareerLevel(result, save);
   const canProceedNext = result.won && nextInfo.nextLevel !== null && nextInfo.isUnlocked;
+  const extra = videoCoins(result.totalCoinsEarned);
   const shopAffordable = canAffordAnyVenueUpgrade(save, result.venueId);
 
   useEffect(() => {
@@ -171,15 +174,19 @@ export function ShiftResultModal({
                 +{result.totalCoinsEarned} <Coin />
               </span>
             </div>
+            {result.mode === 'endless' && result.coinsFromTips > ENDLESS_FULL_COINS && (
+              <p className="video-note">After {ENDLESS_FULL_COINS} coins an Endless run pays half, up to {ENDLESS_MAX_COINS.toLocaleString()}.</p>
+            )}
+            {videoNote && doubled === null && extra > 0 && <p className="video-note" role="status">{videoNote}</p>}
             {doubled === 'done'
-              ? <strong className="receipt-doubled" role="status" data-testid="receipt-doubled">Doubled! +{result.totalCoinsEarned} <Coin /></strong>
+              ? <strong className="receipt-doubled" role="status" data-testid="receipt-doubled">Thanks for watching! +{extra} <Coin /></strong>
               : onDoubleCoins && doubled === null && result.totalCoinsEarned > 0 && (
                 <button type="button" className="btn-enamel btn-gold btn-sm receipt-double" data-testid="btn-double-coins"
                   onClick={async () => {
                     setDoubled('watching');
-                    setDoubled(await onDoubleCoins(result.totalCoinsEarned) ? 'done' : null);
+                    setDoubled(await onDoubleCoins(extra) ? 'done' : null);
                   }}>
-                  ▶ Watch a video to double your coins
+                  ▶ Watch a video for +{extra} coins
                 </button>
               )}
           </div>

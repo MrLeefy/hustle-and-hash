@@ -70,6 +70,7 @@ export interface GameCanvasProps {
   upright: boolean;
   onShiftEnded: (shiftInstanceId: number, result: ShiftResult) => void;
   onDoubleCoins?: (coins: number) => Promise<boolean>;
+  videoNote?: string | null;
   onToggleSfx: () => void;
   onToggleBgm: () => void;
   onToggleAllAudio: () => void;
@@ -117,6 +118,7 @@ export function GameCanvas({
   upright,
   onShiftEnded,
   onDoubleCoins,
+  videoNote,
   onToggleSfx,
   onToggleBgm,
   onToggleAllAudio,
@@ -931,6 +933,7 @@ export function GameCanvas({
           save={save}
           retrySave={retrySave}
           onDoubleCoins={onDoubleCoins}
+          videoNote={videoNote}
           onNextShift={onNextShift}
           onReplayShift={onRestartShift}
           onOpenShop={onOpenShopFromResult}

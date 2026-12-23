@@ -18,6 +18,8 @@ export interface UpgradeShopModalProps {
   initialVenueId: VenueId;
   onBuyUpgrade: (venueId: VenueId, upgradeId: UpgradeId, displayedTier: number) => void;
   onSelectDecor: (venueId: VenueId, decorId: DecorId) => void;
+  /** Only while the store has real prices to show. */
+  onGetCoins?: (venueId: VenueId) => void;
   onClose: () => void;
 }
 
@@ -44,6 +46,7 @@ export function UpgradeShopModal({
   initialVenueId,
   onBuyUpgrade,
   onSelectDecor,
+  onGetCoins,
   onClose,
 }: UpgradeShopModalProps) {
   const safeInitial = isVenueUnlocked(save, initialVenueId) ? initialVenueId : 'hustle_hash';
@@ -70,6 +73,8 @@ export function UpgradeShopModal({
   const activeUpgrades = UPGRADE_LIST.filter((cfg) => cfg.availableVenues.includes(shopVenueId));
   const venueUpgradeTiers = save.upgradesByVenue[shopVenueId];
   const venueDecor = save.decorByVenue[shopVenueId];
+  const outOfReach = activeUpgrades.some(cfg => save.coins < (cfg.tiers[(venueUpgradeTiers[cfg.id] ?? 0) + 1]?.costCoins ?? 0)) ||
+    DECOR_LIST.some(decor => !save.ownedDecor.includes(decor.id) && save.coins < decor.costCoins);
 
   return (
     <div className="modal-backdrop modal-backdrop-top" role="presentation" onClick={onClose}>
@@ -84,7 +89,7 @@ export function UpgradeShopModal({
         <div className="modal-header">
           <div>
             <h2 id="shop-heading" className="modal-title">
-              Diner Supply &amp; Upgrade Shop
+              Diner Shop
             </h2>
           </div>
           <div
@@ -95,6 +100,10 @@ export function UpgradeShopModal({
             <Coin />
             <span>{save.coins.toLocaleString()}</span>
           </div>
+          {onGetCoins && outOfReach && (
+            <button type="button" className="btn-enamel btn-green btn-sm" data-testid="btn-shop-get-coins"
+              onClick={() => onGetCoins(shopVenueId)}>Get coins</button>
+          )}
         </div>
 
         <div className="modal-body">
@@ -120,9 +129,9 @@ export function UpgradeShopModal({
           </div>
 
           <h3 className="section-heading">
-            <span>{VENUES[shopVenueId].name} Equipment Upgrades</span>
+            <span>{VENUES[shopVenueId].name} Upgrades</span>
             <span style={{ fontSize: 12, color: '#5c4134' }}>
-              Visible live on the dining floor!
+              You’ll see each one in the diner.
             </span>
           </h3>
 
@@ -170,7 +179,7 @@ export function UpgradeShopModal({
                     </div>
                   ) : (
                     <div className="upgrade-next" style={{ color: '#1b7f3c' }}>
-                      {isHelper ? 'Hired for every shift here' : '★ Fully Upgraded!'}
+                      {isHelper ? 'Hired for every shift here' : '★ Best there is!'}
                     </div>
                   )}
 
@@ -192,9 +201,9 @@ export function UpgradeShopModal({
           </div>
 
           <h3 className="section-heading">
-            <span>Cosmetic Diner Decor</span>
+            <span>Decor</span>
             <span style={{ fontSize: 12, color: '#5c4134' }}>
-              Unlocked themes can be equipped across all venues!
+              Just for looks. Buy it once, use it in every restaurant.
             </span>
           </h3>
 
@@ -205,10 +214,10 @@ export function UpgradeShopModal({
               const unaffordable = !isOwned && save.coins < decor.costCoins;
 
               const actionLabel = isEquipped
-                ? '✓ Equipped'
+                ? '✓ In use'
                 : isOwned
-                  ? 'Equip (Free)'
-                  : <span>Buy &amp; Equip ({decor.costCoins}&nbsp;<Coin />)</span>;
+                  ? 'Use it'
+                  : <span>Buy ({decor.costCoins}&nbsp;<Coin />)</span>;
 
               return (
                 <button

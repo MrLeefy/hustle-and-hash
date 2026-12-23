@@ -159,7 +159,7 @@ export function drawDizzyHead(ctx: CanvasRenderingContext2D, hat: HatId, frame: 
     if (dyed) {
       const reach = size * HEAD_REACH;
       ctx.drawImage(dyed.image, -reach / 2, -reach / 2, reach, reach);
-      drawHairStars(ctx, dyed.stars, size, time);
+      drawHairStars(ctx, hair, dyed.stars, size, time);
       hatGlints(ctx, worn, frame, time);
       return true;
     }

@@ -135,6 +135,19 @@ describe('Shift outfit', () => {
     expect(restored?.state.waitress.outfit).toEqual(s.waitress.outfit);
   });
 
+  it('service gear helps seated guests choose sooner', () => {
+    const reading = (wardrobe?: Wardrobe) => {
+      let s = stepSimulation(wardrobe ? shift(wardrobe) : shift(), 4);
+      const { id } = s.parties[0];
+      const table = s.tables.find(item => item.capacity >= s.parties[0].size)!;
+      s = dispatchAction(s, { type: 'SEAT_PARTY', partyId: id, tableId: table.id });
+      for (let i = 0; i < 200 && s.parties[0].state !== 'READING_MENU'; i++) s = stepSimulation(s, .05);
+      expect(s.parties[0]).toMatchObject({ id, state: 'READING_MENU' });
+      return s.parties[0].stateDuration;
+    };
+    expect(reading({ look: { uniform: 'bluebell' }, ranks: { bluebell: 5 } })).toBeCloseTo(reading() / 1.2);
+  });
+
   it('recovers faster in wet shoes and slips again only after leaving and re-entering', () => {
     const s = dispatchAction(shift({ look: { shoes: 'lagoon' }, ranks: { lagoon: 5 } }),
       { type: 'TAP_FLOOR', pos: { x: 730, y: 290 } });

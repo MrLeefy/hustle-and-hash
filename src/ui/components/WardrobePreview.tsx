@@ -5,6 +5,7 @@ import { artwork, dizzyPortraitStyle, drawDizzyHead } from '../../renderer/art';
 import { drawWaitress } from '../../renderer/characterRenderer';
 import { costume, drawTorso } from '../../renderer/costumes';
 import { inkedParts } from '../../renderer/figures';
+import { drawSkirt, hasFullSkirt } from '../../renderer/gownArt';
 import { drawTrail, drawWings, sampleTrail } from '../../renderer/styleArt';
 import { drawCape, shoeTrim } from '../../renderer/wardrobeArt';
 import type { FacingDir, GearId, GownId, HairId, HatId, ShiftOutfit, StyleId, TrailId, WingsId } from '../../types';
@@ -14,14 +15,18 @@ type Context = CanvasRenderingContext2D;
 function drawDress(ctx: Context, id: GownId | ShiftOutfit['uniform']) {
   const suit = costume(15, 'red', true, 0, id);
   if (!suit) return false;
-  ctx.scale(1.42, 1.42);
-  ctx.translate(0, 42);
+  const full = hasFullSkirt(id as GownId);
+  ctx.scale(full ? 1.24 : 1.42, full ? 1.24 : 1.42);
+  ctx.translate(0, full ? 38.5 : 42);
   drawTorso(ctx, suit);
   for (const sleeve of [suit.left, suit.right]) {
     if (sleeve) ctx.drawImage(sleeve.image, -suit.width / 2, suit.top, suit.width, suit.height);
   }
+  drawSkirt(ctx, id as GownId, 1.1, 0, false, 'front');
   return true;
 }
+
+const WIDE_WINGS = new Set<StyleId>(['wings_frost', 'wings_bat', 'wings_dragon', 'wings_butterfly']);
 
 function styleIcon(ctx: Context, id: StyleId) {
   const slot = styleItem(id)!.slot;
@@ -31,8 +36,9 @@ function styleIcon(ctx: Context, id: StyleId) {
     ctx.translate(0, 1);
     drawDizzyHead(ctx, 'none', 2, 64, .7, id as HairId);
   } else if (slot === 'wings') {
-    ctx.scale(.84, .84);
-    ctx.translate(0, 53);
+    const wide = WIDE_WINGS.has(id);
+    ctx.scale(wide ? .7 : .84, wide ? .7 : .84);
+    ctx.translate(0, wide ? 57 : 53);
     drawWings(ctx, id as WingsId, .5, false, false);
   } else {
     ctx.scale(1.12, 1.12);

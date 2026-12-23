@@ -24,6 +24,7 @@ import {
   CHAINABLE_ACTIONS,
   COLOR_MATCH_BASE_POINTS,
   CUSTOMER_ARCHETYPES,
+  endlessCoins,
   ENDLESS_LEVELS,
   hatBonus,
   HAZARD_INTERRUPT_BONUS_POINTS,
@@ -576,7 +577,8 @@ export function finalizeShift(
   state.starsEarned = starsEarned;
 
   const multiplier = state.levelId.startsWith('extreme_') ? 1.5 : 1;
-  const coinsFromTips = Math.floor(state.score * multiplier / SCORE_PER_COIN);
+  const tips = Math.floor(state.score * multiplier / SCORE_PER_COIN);
+  const coinsFromTips = state.mode === 'endless' ? endlessCoins(tips) : tips;
   const coinsFromStarBonus =
     starsEarned === 3 ? STAR_3_BONUS_COINS : starsEarned === 2 ? STAR_2_BONUS_COINS : 0;
   const totalCoinsEarned = coinsFromTips + coinsFromStarBonus;

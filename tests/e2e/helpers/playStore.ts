@@ -23,11 +23,14 @@ export async function usePlayStore(page: Page, options: { videos?: boolean } = {
           if (sessionStorage.getItem('offline')) throw { code: 'NETWORK' };
           if (plugin === 'DinerVideos') {
             if (method === 'prepare') return { ready: true, privacyOptions: true };
-            if (method === 'watch') { note('watched'); return { earned: !sessionStorage.getItem('close-early') }; }
+            if (method === 'watch') { note('watched'); return { earned: !sessionStorage.getItem('close-early') && !sessionStorage.getItem('no-video'), shown: !sessionStorage.getItem('no-video') }; }
             return;
           }
           if (method === 'getProducts') {
-            return { products: payload.ids!.map(id => ({ id, price: id === 'legendary_collection' ? '$14.99' : id.startsWith('coins') ? ({ coins_1000: '$0.99', coins_3500: '$2.99', coins_8000: '$5.99' } as Record<string, string>)[id] : '$2.99' })) };
+            return { products: payload.ids!.map(id => {
+              const dollars = ({ legendary_collection: 14.99, starter_pack: 1.99, coins_1000: .99, coins_10000: 5.99 } as Record<string, number>)[id] ?? 2.99;
+              return { id, price: '$' + dollars.toFixed(2), micros: Math.round(dollars * 1e6), currency: 'USD' };
+            }) };
           }
           if (method === 'buy') {
             const state = sessionStorage.getItem('next-state') ?? 'purchased';

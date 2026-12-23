@@ -1,4 +1,7 @@
 import { createLayerCanvas, onLayerReset } from './canvasLayers';
+import { onHatBand } from './hatBand';
+import { trailPiece } from './trailArt';
+import { paintNewWing } from './wingArt';
 import type { HairId, TrailId, Vec2, WingsId } from '../types';
 
 type Context = CanvasRenderingContext2D;
@@ -20,15 +23,43 @@ const unit = (v: number) => Math.max(0, Math.min(1, v));
 // ---------------------------------------------------------------- hair
 // The painted hair is the only violet in the head. Each dye replaces its
 // base, sheen and highlight, so the ink and every painted strand stay.
-const dyes: Record<HairId, readonly [top: Ramp, tips?: Ramp]> = {
+// A blend runs through its shades in order, wherever flow sends each strand.
+const dyes: Record<HairId, readonly Ramp[]> = {
   hair_cocoa: [[[104, 54, 32], [172, 100, 56], [240, 190, 132]]],
+  hair_ginger: [[[168, 62, 14], [232, 112, 34], [255, 204, 138]]],
   hair_honey: [[[214, 142, 38], [247, 194, 82], [255, 241, 184]]],
   hair_cherry: [[[176, 18, 40], [236, 62, 66], [255, 178, 158]]],
+  hair_blueberry: [[[22, 62, 168], [58, 118, 232], [178, 216, 255]]],
   hair_bubblegum: [[[226, 74, 146], [255, 134, 190], [255, 222, 238]]],
+  hair_peach: [[[240, 142, 96], [255, 188, 144], [255, 238, 214]], [[206, 34, 92], [248, 88, 136], [255, 202, 216]]],
+  hair_licorice: [[[26, 22, 34], [62, 56, 78], [176, 172, 204]], [[176, 8, 30], [240, 40, 58], [255, 160, 150]]],
   hair_mermaid: [[[8, 138, 112], [72, 214, 170], [232, 255, 244]], [[12, 118, 140], [70, 190, 206], [226, 252, 255]]],
-  hair_sunset: [[[214, 34, 110], [255, 98, 132], [255, 206, 196]], [[240, 140, 24], [255, 196, 74], [255, 246, 190]]],
-  hair_galaxy: [[[10, 26, 84], [28, 118, 214], [150, 238, 255]], [[150, 14, 128], [246, 70, 178], [255, 200, 240]]],
+  hair_neapolitan: [[[92, 46, 28], [150, 84, 50], [226, 172, 124]], [[232, 84, 138], [255, 146, 184], [255, 224, 236]],
+    [[232, 200, 140], [255, 236, 190], [255, 255, 240]]],
+  hair_aurora: [[[6, 132, 92], [44, 236, 150], [214, 255, 206]], [[10, 92, 132], [40, 186, 214], [196, 246, 255]],
+    [[116, 22, 140], [214, 72, 226], [255, 200, 250]]],
+  hair_sunset: [[[112, 22, 140], [206, 48, 176], [255, 176, 226]], [[226, 26, 92], [255, 84, 112], [255, 206, 190]],
+    [[244, 104, 10], [255, 156, 40], [255, 232, 160]], [[250, 184, 24], [255, 224, 84], [255, 255, 214]]],
+  hair_galaxy: [[[8, 16, 74], [20, 92, 226], [140, 236, 255]], [[72, 14, 140], [150, 60, 246], [226, 190, 255]],
+    [[176, 12, 122], [255, 74, 178], [255, 208, 240]]],
 };
+
+/** Where a strand sits in its blend, from 0 to 1 across the head. */
+function flow(id: HairId, x: number, y: number) {
+  // The nebula and the northern lights drift sideways. The rest run root to tip.
+  if (id === 'hair_galaxy') return .5 + .5 * Math.sin(x * 13 + Math.sin(y * 11) * 1.7);
+  if (id === 'hair_aurora') return (.5 + .5 * Math.sin(x * 15 + Math.sin(y * 9) * 2.2)) ** 1.3;
+  if (id === 'hair_sunset') return unit((y - .19) / .44 + Math.sin(x * 26 + y * 16) * .1);
+  if (id === 'hair_neapolitan') return unit((y - .27) / .33);
+  if (id === 'hair_licorice') return unit((y - .4) / .2);
+  return unit((y - .3) / .42);
+}
+function blended(ramps: readonly Ramp[], at: number): Ramp {
+  const spot = at * (ramps.length - 1), i = Math.min(ramps.length - 2, Math.floor(spot));
+  if (i < 0) return ramps[0];
+  const [a, b] = [ramps[i], ramps[i + 1]];
+  return [mix(a[0], b[0], spot - i), mix(a[1], b[1], spot - i), mix(a[2], b[2], spot - i)];
+}
 
 const HEAD_TILE = 384;
 /** How much of the head's own size one dyed tile covers. */
@@ -54,20 +85,16 @@ export function dyedHead(key: string, id: HairId, paint: (target: Context) => bo
   if (!ready) return;
   const pixels = target.getImageData(0, 0, HEAD_TILE, HEAD_TILE);
   const d = pixels.data;
-  const [top, tips] = dyes[id];
+  const ramps = dyes[id];
+  const starry = id === 'hair_galaxy' || id === 'hair_sunset' || id === 'hair_aurora';
   const strands: number[] = [];
   for (let i = 0; i < d.length; i += 4) {
     if (d[i + 3] < 12) continue;
     const r = d[i], g = d[i + 1], b = d[i + 2];
     const amount = unit((b - g * 1.05 - 7) / 20) * unit((b - r * .9) / 9);
-    if (!amount) continue;
+    if (!amount || onHatBand(key, i / 4 % HEAD_TILE, i / 4 / HEAD_TILE)) continue;
     const x = i / 4 % HEAD_TILE / HEAD_TILE, y = Math.floor(i / 4 / HEAD_TILE) / HEAD_TILE;
-    // Galaxy drifts sideways like a nebula. The other blends run root to tip.
-    const blend = !tips ? 0 : id === 'hair_galaxy'
-      ? .5 + .5 * Math.sin(x * 13 + Math.sin(y * 11) * 1.7)
-      : unit((y - .3) / .42);
-    const [base, light, shine] = tips
-      ? [mix(top[0], tips[0], blend), mix(top[1], tips[1], blend), mix(top[2], tips[2], blend)] : top;
+    const [base, light, shine] = ramps.length > 1 ? blended(ramps, flow(id, x, y)) : ramps[0];
     const v = b / 255;
     const ink: RGB = [38, 12, 32];
     const color = v < .29 ? mix(ink, base, unit((v - .1) / .19))
@@ -77,17 +104,18 @@ export function dyedHead(key: string, id: HairId, paint: (target: Context) => bo
   }
   target.putImageData(pixels, 0, 0);
   const stars: Point[] = [];
-  if (id === 'hair_galaxy' && strands.length) {
-    for (let i = 0; i < 120; i++) {
+  if (starry && strands.length) {
+    for (let i = 0; i < 150; i++) {
       const at = strands[Math.floor(scatter(i + 3) * strands.length)];
       const x = at % HEAD_TILE, y = Math.floor(at / HEAD_TILE);
+      const px = (x / HEAD_TILE - .5) * HEAD_REACH, py = (y / HEAD_TILE - .5) * HEAD_REACH;
+      if (stars.length < 5 && stars.every(s => Math.hypot(s[0] - px, s[1] - py) > .2)) stars.push([px, py]);
+      if (id !== 'hair_galaxy') continue;
       target.globalAlpha = .55 + scatter(i + 90) * .45;
       target.fillStyle = i % 5 ? '#fff' : '#ffe9a0';
       target.beginPath();
       target.arc(x, y, 1.1 + scatter(i + 40) ** 2 * 3.1, 0, Math.PI * 2);
       target.fill();
-      const px = (x / HEAD_TILE - .5) * HEAD_REACH, py = (y / HEAD_TILE - .5) * HEAD_REACH;
-      if (stars.length < 5 && stars.every(s => Math.hypot(s[0] - px, s[1] - py) > .2)) stars.push([px, py]);
     }
     target.globalAlpha = 1;
   }
@@ -121,6 +149,7 @@ function plume(ctx: Context, angle: number, length: number, width: number, fill:
 function paintWing(ctx: Context, id: WingsId) {
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
+  if (paintNewWing(ctx, id)) return;
   if (id === 'wings_bee' || id === 'wings_fairy') {
     const fairy = id === 'wings_fairy';
     const film = ctx.createLinearGradient(0, fairy ? 22 : 14, fairy ? 42 : 30, fairy ? -40 : -26);
@@ -213,7 +242,7 @@ function wing(id: WingsId) {
 export function drawWings(ctx: Context, id: WingsId, time: number, moving: boolean, side: boolean) {
   const image = wing(id);
   if (!image) return;
-  const quick = id === 'wings_bee' ? 21 : id === 'wings_fairy' ? 8 : 3.1;
+  const quick = id === 'wings_bee' ? 21 : id === 'wings_fairy' ? 8 : id === 'wings_butterfly' ? 5 : 3.1;
   const beat = Math.sin(time * quick * (moving ? 1.6 : 1));
   const spread = (id === 'wings_bee' ? .84 : .88) + beat * (id === 'wings_bee' ? .16 : .11);
   // Profile shows both wings swept behind her, the far one peeking above.
@@ -231,6 +260,19 @@ export function drawWings(ctx: Context, id: WingsId, time: number, moving: boole
       if (id === 'wings_fairy') {
         twinkle(ctx, 37, -36, time * 3 + i, 4.4);
         twinkle(ctx, 25, 21, time * 3 + i + 2, 3.6);
+      } else if (id === 'wings_frost') {
+        for (const [k, [x, y]] of ([[37, -43], [47, -23], [45, 0], [30, 17]] as const).entries()) twinkle(ctx, x, y, time * 2.3 + k * 1.6 + i, 5);
+        for (let k = 0; k < 4; k++) {
+          const p = (time * .35 + k * .26 + i * .13) % 1;
+          ctx.globalAlpha = (1 - p) * .95;
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(16 + k * 9 + Math.sin(time * 2 + k) * 2, -14 + p * 44, 1.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (id === 'wings_bat') {
+        twinkle(ctx, 40, -32, time * 2.2 + i, 5, '#ffd9ff');
+        twinkle(ctx, 34, -4, time * 2.2 + i + 2.2, 4.4, '#ffd9ff');
       } else if (id === 'wings_phoenix') {
         for (let k = 0; k < 4; k++) {
           const p = (time * .8 + k * .27 + i * .13) % 1;
@@ -258,14 +300,17 @@ function twinkle(ctx: Context, x: number, y: number, phase: number, size: number
   ctx.fill();
 }
 
-export function drawHairStars(ctx: Context, stars: readonly Point[], size: number, time: number) {
-  stars.forEach(([x, y], i) => twinkle(ctx, x * size, y * size, time * 2.2 + i * 1.7, size * .13));
-}
-
-/** Legendary gowns catch the light at the collar, waist and hem. */
-export function drawGownShine(ctx: Context, time: number) {
-  for (const [i, [x, y]] of ([[-7, -47], [6, -35], [-11, -25], [10, -23]] as const).entries()) {
-    twinkle(ctx, x, y, time * 2.4 + i * 1.9, 4.2);
+export function drawHairStars(ctx: Context, id: HairId, stars: readonly Point[], size: number, time: number) {
+  const warm = id === 'hair_sunset';
+  stars.forEach(([x, y], i) => twinkle(ctx, x * size, y * size, time * 2.2 + i * 1.7, size * .13, warm ? '#fffbd0' : undefined));
+  if (id !== 'hair_galaxy' && !warm) return;
+  // Little lights circle her buns, and pass out of sight behind them.
+  for (let i = 0; i < 5; i++) {
+    const turn = time * .9 + i * Math.PI * .4;
+    const near = Math.sin(turn);
+    if (near < -.35) continue;
+    const x = Math.cos(turn) * size * .52, y = -size * .2 + near * size * .1 + Math.sin(i * 2.4) * size * .06;
+    twinkle(ctx, x, y, Math.PI / 2, size * (.045 + .035 * (near + .35)), i % 2 ? warm ? '#ff8f3c' : '#8cf4ff' : warm ? '#ffe36e' : '#ffd9f4');
   }
 }
 
@@ -347,23 +392,31 @@ export function drawTrail(ctx: Context, id: TrailId, steps: readonly TrailStep[]
       ribbon(ctx, steps, time, -9, 9, 5, '#ffab2e');
       ctx.globalAlpha = 1;
       ribbon(ctx, steps, time, -4.5, 4.5, 5, '#fff3b0');
+    } else if (id === 'trail_lightning') {
+      ctx.globalAlpha *= .85;
+      ribbon(ctx, steps, time, -7, 7, 4, '#2f7dff');
+      ribbon(ctx, steps, time, -3.4, 3.4, 4, '#b8f6ff');
+      ctx.globalAlpha = 1;
     }
+    const piece = trailPiece(id);
     for (const step of steps) {
       const age = (time - step.t) / LIFE;
       if (age < 0 || age > 1) continue;
       const a = scatter(step.n), b = scatter(step.n + 500);
       const rainbow = id === 'trail_rainbow', comet = id === 'trail_comet';
-      if (rainbow && step.n % 3) continue;
+      if (step.n % (piece?.every ?? (rainbow ? 3 : 1))) continue;
       ctx.save();
       try {
-        const rise = id === 'trail_petals' ? 5 * age : (rainbow ? 8 : 20) * age;
+        const rise = piece ? piece.rise * age : id === 'trail_petals' ? 5 * age : (rainbow ? 8 : 20) * age;
         ctx.translate(step.x + (a - .5) * (comet || rainbow ? 26 : 20) + Math.sin(time * 4 + step.n) * 2,
           step.y + (b - .5) * 12 - 4 - rise);
         ctx.globalAlpha *= unit((1 - age) * 1.7);
         ctx.strokeStyle = INK;
         ctx.lineWidth = 1.1;
         const size = (.7 + b * .5) * (1 - age * .35);
-        if (id === 'trail_bubbles') {
+        if (piece) {
+          piece.draw(ctx, { n: step.n, a, b, age, size, time });
+        } else if (id === 'trail_bubbles') {
           ctx.beginPath();
           ctx.arc(0, 0, 5 * size, 0, Math.PI * 2);
           ctx.fillStyle = '#d9faffb8';

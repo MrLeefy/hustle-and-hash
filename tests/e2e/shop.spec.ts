@@ -124,7 +124,11 @@ test('videos only play when asked, and pay only when watched to the end', async 
   await expect.poll(() => count(page, 'watched')).toBe(1);
   await expect(page.getByTestId('btn-double-gift')).toBeEnabled();
   expect((await stored(page)).coins).toBe(50);
-  await page.evaluate(() => sessionStorage.removeItem('close-early'));
+  await expect(page.getByTestId('modal-daily-gift')).toContainText('stopped early');
+  await page.evaluate(() => { sessionStorage.removeItem('close-early'); sessionStorage.setItem('no-video', 'yes'); });
+  await page.getByTestId('btn-double-gift').click();
+  await expect(page.getByTestId('modal-daily-gift')).toContainText('didn’t load');
+  await page.evaluate(() => sessionStorage.removeItem('no-video'));
   await page.getByTestId('btn-double-gift').click();
   await expect.poll(async () => (await stored(page)).coins).toBe(100);
   await expect(page.getByTestId('btn-double-gift')).toHaveCount(0);
@@ -143,7 +147,61 @@ test('videos only play when asked, and pay only when watched to the end', async 
   await page.getByTestId('btn-start-shift').click();
   await expect(page.getByTestId('btn-pause')).toBeVisible();
   expect((await stored(page)).coins).toBe(100);
-  expect(await count(page, 'watched')).toBe(3);
+  expect(await count(page, 'watched')).toBe(4);
+});
+
+test('the starter pack says what is inside, arrives once and leaves the shelf', async ({ page }) => {
+  await open(page, { coins: 0 });
+  await page.getByTestId('btn-title-store').click();
+  await expect(page.getByTestId('store-starter')).toContainText('1,200 coins and the Cloud Nine wings');
+  await expect(page.getByTestId('store-saving')).toContainText('37% less');
+  await page.getByTestId('store-buy-starter_pack').click();
+  await expect(page.getByTestId('store-coins')).toContainText('1,200');
+  await expect(page.getByTestId('store-starter')).toHaveCount(0);
+  await page.reload();
+  await page.getByTestId('btn-title-store').click();
+  await page.getByTestId('store-restore').click();
+  await expect(page.getByTestId('modal-store')).toContainText('already here');
+  expect(await stored(page)).toMatchObject({ coins: 1200, styles: { owned: ['wings_angel'] } });
+});
+
+test('each month features its own look, which is sold only then and stays once owned', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2027, 9, 9, 12));
+  await open(page, { coins: 0 });
+  await page.getByTestId('btn-title-store').click();
+  const shelf = page.getByTestId('store-monthly');
+  await expect(shelf).toContainText('October’s look');
+  await expect(shelf).toContainText('back every October');
+  await page.getByTestId('store-buy-wings_bat').click();
+  await expect(page.getByTestId('store-buy-wings_bat')).toHaveText('Owned');
+  await page.clock.setFixedTime(new Date(2027, 0, 9, 12));
+  await page.reload();
+  await page.getByTestId('btn-title-store').click();
+  await expect(shelf).toContainText('Stardust');
+  await expect(shelf).toContainText('Sold all year');
+  await page.getByTestId('btn-close-store').click();
+  await page.getByTestId('btn-title-wardrobe').click();
+  await page.getByTestId('wardrobe-tab-wings').click();
+  await expect(page.getByTestId('btn-style-action-wings_bat')).toHaveText('Wear');
+  await expect(page.getByTestId('btn-style-action-wings_frost')).toBeDisabled();
+  await expect(page.getByTestId('style-card-wings_frost')).toContainText('Back every December');
+});
+
+test('the upgrade shop leads to the store and back when coins run short', async ({ page }) => {
+  await open(page, { coins: 0 });
+  await goToVenueMap(page);
+  await openLevelBriefing(page, 'hustle_hash_1');
+  await page.getByTestId('btn-pre-shift-shop').click();
+  await page.getByTestId('btn-shop-get-coins').click();
+  await expect(page.getByTestId('modal-upgrade-shop')).toHaveCount(0);
+  await page.getByTestId('store-buy-coins_10000').click();
+  await expect(page.getByTestId('store-coins')).toContainText('10,000');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('modal-store')).toHaveCount(0);
+  await expect(page.getByTestId('shop-coin-bank')).toContainText('10,000');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('modal-upgrade-shop')).toHaveCount(0);
+  await expect(page.getByTestId('btn-start-shift')).toBeVisible();
 });
 
 test('the store closes quietly without Google Play, and never appears on the website', async ({ page, browser }) => {

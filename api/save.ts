@@ -10,6 +10,8 @@ const MAX_BODY_BYTES = 128 * 1024;
 const SAVE_SCHEMA_VERSION = 1;
 // Mirror the starter profile without importing the browser bundle into Vercel.
 const STARTING_COINS = 0;
+// Mirrors RECEIPT_COINS in src/data/products.ts. A paid amount never leaves this list.
+const RECEIPT_COINS = [1000, 1200, 3500, 8000, 10000];
 const STARTER_DECOR = new Set(['floor_classic_mint', 'sign_classic_neon', 'counter_chrome']);
 // Public PKCE client ID. Only this app may use an OAuth access token for saves.
 const TEST_ANDROID_CLIENT_ID = 'CBICmj9ex1qAQ88K';
@@ -108,7 +110,7 @@ function wardrobeFrom(raw: unknown): SaveDataLike['wardrobe'] {
 function receiptsFrom(raw: unknown): SaveDataLike['receipts'] {
   if (!isPlainObject(raw)) return;
   return Object.fromEntries(Object.entries(raw).filter((entry): entry is [string, number] =>
-    /^r[a-z0-9]{1,12}$/.test(entry[0]) && [1000, 3500, 8000].includes(entry[1] as number))
+    /^r[a-z0-9]{1,12}$/.test(entry[0]) && RECEIPT_COINS.includes(entry[1] as number))
     .sort(([a], [b]) => a < b ? -1 : 1).slice(0, 500));
 }
 

@@ -8,6 +8,8 @@ export * from './upgrades';
 export * from './levels';
 export * from './wardrobe';
 export * from './styles';
+export * from './monthly';
+export * from './payouts';
 export * from './products';
 export * from './purse';
 export * from './daily';
