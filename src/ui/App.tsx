@@ -45,6 +45,8 @@ import {
   createShiftRecorder,
   isDocumentHidden,
   isVenueUnlocked,
+  shiftGains,
+  type ShiftGains,
   type AppScreen,
   type PreShiftLaunchLatch,
   type ShiftRecorder,
@@ -298,6 +300,8 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
     return () => window.clearTimeout(timer);
   }, [screen, thanks]);
   const [activeShift, setActiveShift] = useState<ActiveShiftSession | null>(null);
+
+  const [gains, setGains] = useState<{ instanceId: number; gains: ShiftGains } | null>(null);
 
   const [canContinue, setCanContinue] = useState(() => !!loadShift());
 
@@ -600,6 +604,7 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
         if (weeklyShift(result.levelId) && has?.prize && !(had?.week === has.week && had.prize)) {
           setThanks('You finished the weekly special! ' + WEEKLY_COINS + ' coins added.');
         }
+        setGains({ instanceId, gains: shiftGains(saveRef.current, recorded.nextSave, result.levelId) });
         saveRef.current = recorded.nextSave;
         setSave(recorded.nextSave);
         cloudSync.pushSave(recorded.nextSave, { immediate: true });
@@ -749,6 +754,15 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
             playUiSfx('seat_pop', { volumeScale: 0.65 });
             setScreen('map');
           }}
+          onFirstShift={() => {
+            // The briefing can wait. The guide in the diner teaches every step.
+            if (!canStartShift(saveRef.current, 'hustle_hash_1')) return;
+            playUiSfx('door_chime', { volumeScale: 0.7 });
+            setCampaign('Story');
+            setSelectedVenueId('hustle_hash');
+            setActiveShift(newShift(++shiftCounterRef.current, 'hustle_hash_1', saveRef.current, []));
+            setScreen('gameplay');
+          }}
           onStartEndless={() => {
             const targetVenue = isVenueUnlocked(save, selectedVenueId)
               ? selectedVenueId
@@ -810,6 +824,7 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
           run={activeShift.run}
           retrySave={retrySave}
           save={save}
+          gains={gains?.instanceId === activeShift.instanceId ? gains.gains : null}
           audio={audio}
           externalModalOpen={shopVenueId !== null || showHats || showStore || showHowToPlay}
           upright={upright}

@@ -45,12 +45,13 @@ import {
   resolvePartyDropAction,
   type DoubleTapTracker,
 } from '../helpers/inputMapping';
-import { computeBgmPhase, isDocumentHidden } from '../helpers/shiftFlow';
+import { computeBgmPhase, isDocumentHidden, type ShiftGains } from '../helpers/shiftFlow';
 import {
   FIRST_SERVICE,
   firstServiceHint,
   extractTutorialToastsFromEvents,
   getShiftStartTutorials,
+  tipSeconds,
   type TutorialToastItem,
 } from '../helpers/tutorials';
 import { isAndroidApp } from '../../native/platform';
@@ -66,6 +67,7 @@ export interface GameCanvasProps {
   run: ShiftRun;
   retrySave?: () => void;
   save: SaveData;
+  gains?: ShiftGains | null;
   audio: AudioController;
   externalModalOpen: boolean;
   /** The phone is held upright, so the turn screen covers the room. */
@@ -115,6 +117,7 @@ export function GameCanvas({
   run,
   retrySave,
   save,
+  gains,
   audio,
   externalModalOpen,
   upright,
@@ -209,7 +212,7 @@ export function GameCanvas({
     if (!activeToast) return;
     const timerId = window.setTimeout(() => {
       advanceToastQueue();
-    }, 4500);
+    }, tipSeconds(activeToast) * 1000);
     return () => {
       window.clearTimeout(timerId);
     };
@@ -937,6 +940,8 @@ export function GameCanvas({
         <ShiftResultModal
           result={hudState.result}
           save={save}
+          goals={hudState.starThresholds}
+          gains={gains}
           retrySave={retrySave}
           onDoubleCoins={onDoubleCoins}
           videoNote={videoNote}

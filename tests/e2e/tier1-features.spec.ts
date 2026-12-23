@@ -54,8 +54,10 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute('content', 'Dizzys Diner');
 
     await expect(page.getByTestId('screen-title')).toBeVisible();
+    // Somebody new starts in the diner. Endless waits on the map until they have played.
+    await expect(page.getByTestId('btn-first-shift')).toBeVisible();
     await expect(page.getByTestId('btn-play-career')).toBeVisible();
-    await expect(page.getByTestId('btn-endless-shift')).toBeVisible();
+    await expect(page.getByTestId('btn-endless-shift')).toHaveCount(0);
     await expect(page.getByTestId('btn-how-to-play')).toBeVisible();
     await expect(page.getByTestId('btn-toggle-sfx')).toBeVisible();
     await expect(page.getByTestId('btn-toggle-bgm')).toBeVisible();

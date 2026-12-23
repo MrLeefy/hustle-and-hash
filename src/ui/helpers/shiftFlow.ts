@@ -9,6 +9,7 @@ import {
   UPGRADE_LIST,
   VENUE_UNLOCK_MIN_STARS,
   VENUES,
+  getLevelById,
 } from '../../data';
 import { groupsLeft } from '../../engine';
 import type {
@@ -19,6 +20,7 @@ import type {
   ObjectiveState,
   SaveData,
   ShiftResult,
+  UpgradeId,
   VenueId,
 } from '../../types';
 
@@ -387,6 +389,83 @@ export function formatReceiptStatus(result: ShiftResult): {
         subtext: 'Give it another go — tip coins were still added to your bank!',
       };
   }
+}
+
+/** What a finished shift changed, read from the saves on either side of it. */
+export interface ShiftGains {
+  readonly opened: readonly VenueId[];
+  readonly firstWin: boolean;
+  readonly bestScoreBefore: number;
+}
+
+export function shiftGains(before: SaveData, after: SaveData, levelId: string): ShiftGains {
+  const had = before.levels[levelId];
+  return {
+    opened: after.unlockedVenues.filter(id => !before.unlockedVenues.includes(id)),
+    firstWin: !had?.completed && !!after.levels[levelId]?.completed,
+    bestScoreBefore: had?.bestScore ?? 0,
+  };
+}
+
+/** One line under the stamp. It says what is worth knowing next, before any flavor text. */
+export function receiptNote(result: ShiftResult, goals: readonly number[], gains?: ShiftGains | null): string {
+  const money = (n: number) => '$' + n.toLocaleString();
+  if (result.mode === 'career' && result.won) {
+    if (gains?.firstWin && result.levelId === 'hustle_hash_5') return 'Hard Mode and the weekly special are open on the map!';
+    const goal = goals[result.starsEarned];
+    if (result.starsEarned < 3 && goal > result.score) return money(goal - result.score) + ' more would earn star ' + (result.starsEarned + 1) + '.';
+    if (gains && gains.bestScoreBefore > 0 && result.score > gains.bestScoreBefore) return 'A new best! You beat ' + money(gains.bestScoreBefore) + '.';
+  }
+  if (result.failReason === 'score_too_low' && goals[0] > result.score) {
+    return 'Just ' + money(goals[0] - result.score) + ' short. Match booth colors and repeat an action for bonus points.';
+  }
+  if (result.failReason === 'objective_failed' && getLevelById(result.levelId)?.objective.type === 'satisfy_vip') {
+    return 'Your VIP left short on hearts. Bring coffee to the booth while they wait to win some back.';
+  }
+  return formatReceiptStatus(result).subtext;
+}
+
+export interface UpgradePick {
+  /** Reads after “enough to”. */
+  readonly text: string;
+  readonly cost: number;
+  readonly affordable: boolean;
+}
+
+// What a new player feels first: quicker meals, a quicker Dizzy, happier booths.
+const UPGRADE_ORDER: readonly UpgradeId[] = ['stove_grill', 'waitress_shoes', 'plush_booths'];
+
+/** One upgrade to look forward to: a good one in reach, or else the nearest. */
+export function suggestUpgrade(save: SaveData, venueId: VenueId): UpgradePick | null {
+  if (!isVenueUnlocked(save, venueId)) return null;
+  const owned = save.upgradesByVenue[venueId];
+  const rank = (id: UpgradeId) => (UPGRADE_ORDER.indexOf(id) + UPGRADE_ORDER.length + 1) % (UPGRADE_ORDER.length + 1);
+  const next = UPGRADE_LIST.flatMap(cfg => {
+    const tier = cfg.availableVenues.includes(venueId) ? cfg.tiers[(owned[cfg.id] ?? 0) + 1] : undefined;
+    // The helper has a different name in each place.
+    const text = cfg.id === 'venue_helper' ? 'hire ' + VENUES[venueId].helperName : 'upgrade ' + cfg.name;
+    return tier ? [{ id: cfg.id, text, cost: tier.costCoins }] : [];
+  });
+  const inReach = next.filter(n => n.cost <= save.coins).sort((a, b) => rank(a.id) - rank(b.id) || a.cost - b.cost);
+  const pick = inReach[0] ?? next.sort((a, b) => a.cost - b.cost)[0];
+  return pick ? { text: pick.text, cost: pick.cost, affordable: pick.cost <= save.coins } : null;
+}
+
+/** The place's name without its last word, short enough for a button. */
+export function shortVenueName(venueId: VenueId): string {
+  return VENUES[venueId].name.split(' ').slice(0, -1).join(' ');
+}
+
+/** The shift the map offers first: the next one to beat here, or the nearest one elsewhere. */
+export function nextShiftToPlay(save: SaveData, campaign: Campaign, venueId: VenueId): LevelConfig | null {
+  const open = CAMPAIGNS[campaign].filter(l => save.levels[l.id]?.unlocked && !save.levels[l.id].completed);
+  return open.find(l => l.venueId === venueId) ?? open[0] ?? null;
+}
+
+/** Nobody has finished a shift on this save yet. */
+export function isNewPlayer(save: SaveData): boolean {
+  return save.totalStars === 0 && save.levels.hustle_hash_1.timesPlayed === 0 &&
+    !Object.values(save.levels).some(l => l.completed);
 }
 
 export interface ReceiptBreakdownRows {

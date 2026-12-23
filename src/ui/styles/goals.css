@@ -1,8 +1,8 @@
 .hud-next-star {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 800;
   white-space: nowrap;
-  opacity: .72;
+  color: #7a3b00;
 }
 .goals-raised {
   margin-top: 3px;
@@ -14,20 +14,83 @@
 .goal-lost-card .tutorial-toast-text { flex: 1; }
 .goal-lost-card .btn-enamel { flex: 0 0 auto; min-height: 44px; }
 @media (max-height: 460px) and (orientation: landscape) {
-  .hud-next-star { font-size: 10px; }
+  .hud-next-star { font-size: 12px; }
+  .game-hud .hud-pill.hud-goal-pill { font-size: 13px; }
+  .game-hud .hud-pill.hud-shift-label { font-size: 12px; }
+  .game-hud .hud-pill.hud-walkouts, .game-hud .hud-pill.hud-combo { font-size: 13px; }
   .goal-lost-card .tutorial-toast-text { font-size: 13px; }
 }
-@media (orientation: landscape) and (max-width: 735px), (orientation: portrait) and (max-width: 365px) {
-  .game-hud .hud-star-module { display: grid; grid-template-columns: auto auto; justify-content: center; align-items: center; gap: 1px 3px; }
-  .game-hud .hud-star-track { grid-column: 1 / -1; justify-self: center; }
-  .game-hud .hud-next-star { font-size: 9px; line-height: 1; }
+@media (orientation: landscape) and (max-width: 909px) {
+  .game-hud .hud-star-module { display: grid; grid-template-columns: auto auto; justify-content: center; align-items: center; gap: 1px 5px; padding: 1px 6px; border-radius: 9px; flex: none; }
+  .game-hud .hud-star-track { grid-column: 1 / -1; width: 100%; height: 10px; }
+  .game-hud .hud-score-val, .game-hud .hud-next-star { line-height: 1; }
+}
+@media (orientation: landscape) and (max-width: 800px) {
   .hud-clock .hud-full { display: none; }
   .hud-clock .hud-compact { display: inline; }
 }
-/* The star bar still marks each goal on the smallest screens. */
+@media (orientation: landscape) and (max-width: 680px) { .game-hud .hud-color-wheel { display: none; } }
+@media (orientation: landscape) and (max-width: 735px), (orientation: portrait) and (max-width: 365px) {
+  .game-hud .hud-star-module { display: grid; grid-template-columns: auto auto; justify-content: center; align-items: center; gap: 1px 3px; }
+  .game-hud .hud-star-track { grid-column: 1 / -1; justify-self: center; }
+  .game-hud .hud-next-star { font-size: 11px; line-height: 1; }
+  .game-hud .hud-star-track { height: 9px; }
+  .game-hud .hud-pill:is(.hud-goal-pill, .hud-shift-label, .hud-walkouts, .hud-combo) { font-size: 12px; }
+  .hud-clock .hud-full { display: none; }
+  .hud-clock .hud-compact { display: inline; }
+}
+/* The smallest screens stack the next star under the score, over a slim bar. */
 @media (orientation: landscape) and (max-width: 600px) {
-  .game-hud .hud-next-star { display: none; }
-  .game-hud .hud-star-module { display: flex; }
-  .game-hud .hud-group { gap: 1px; }
-  .game-hud .hud-pill.hud-clock { font-size: 11px; padding-inline: 3px; }
+  .game-hud .hud-star-module { grid-template-columns: auto; gap: 1px; padding: 1px 4px 2px; }
+  .game-hud .hud-star-track { width: 100%; height: 4px; border-width: 1px; }
+  .game-hud .hud-star-pip { display: none; }
+  .game-hud .hud-group { gap: 2px; }
+  .game-hud .hud-pill.hud-clock { padding-inline: 3px; }
+  .game-hud .hud-pill:is(.hud-goal-pill, .hud-shift-label) { font-size: 11px; padding-inline: 3px; }
+}
+
+/* On a phone the shift cards sit below the fold, so the next one stays in reach. */
+.map-up-next { display: none; }
+@media (max-height: 560px) {
+  .map-up-next {
+    flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 14px;
+    padding: 5px max(12px, env(safe-area-inset-right)) max(5px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    background: linear-gradient(#1b4354, #112735); border-top: 3px solid #f0b45c; color: #fff8e7;
+  }
+  .map-up-next > span { min-width: 0; font: 800 14px/1.15 var(--font-display); text-align: right; }
+  .map-up-next small { display: block; font: 800 12px/1.1 system-ui, sans-serif; color: #ffd98a; }
+  .map-up-next .btn-enamel { flex: none; min-height: 44px; }
+}
+
+.receipt-opened {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 4px 6px 4px 12px; border-radius: 12px; border: 2px solid #7c3a12;
+  background: linear-gradient(#fff3b0, #ffd55f); color: #5a1836; font-size: 15px;
+  animation: update-drop .3s 1.2s backwards;
+}
+.receipt-opened .btn-enamel { min-height: 44px; }
+.receipt-upgrade { margin: 0; font-size: 13px; font-weight: 700; text-align: right; color: #4c3a30; }
+.receipt-upgrade[data-ready=true] { color: #0b6b45; }
+.receipt-stars-box .star-lit { animation: receipt-pop .45s backwards; }
+.receipt-stars-box .star-lit:nth-child(1) { animation-delay: .35s; }
+.receipt-stars-box .star-lit:nth-child(2) { animation-delay: .65s; }
+.receipt-stars-box .star-lit:nth-child(3) { animation-delay: .95s; }
+@keyframes receipt-pop { from { transform: scale(0) rotate(-40deg); } 70% { transform: scale(1.35) rotate(6deg); } }
+
+/* Short screens put the tally beside the payout, so nothing hides below the buttons. */
+@media (orientation: landscape) and (max-height: 460px) and (min-width: 530px) {
+  .receipt-panel { --modal-max-w: 740px; }
+  .receipt-panel .modal-body { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 18px; align-content: start; }
+  .receipt-panel .modal-body > :is([role=alert], .receipt-opened, .receipt-locked-hint) { grid-column: 1 / -1; }
+  .receipt-panel .receipt-stars-box { grid-column: 1; font-size: 30px; }
+  .receipt-panel .receipt-lines { grid-column: 1; }
+  .receipt-panel .receipt-total-block { grid-column: 2; grid-row: 1 / span 2; margin: 0; padding: 2px 0 2px 18px; border-top: 0; border-left: 2px dashed #4a7c59; }
+  .receipt-panel .modal-body[data-opened=true] .receipt-total-block { grid-row: 2 / span 2; }
+  .receipt-panel .modal-body:has(> [role=alert]) .receipt-total-block { grid-row: auto / span 2; }
+  .receipt-panel .receipt-coins-row small { display: none; }
+}
+@media (orientation: landscape) and (max-height: 460px) and (min-width: 530px) {
+  .receipt-panel .receipt-double { margin-block: 2px; }
+  .receipt-panel .receipt-opened { padding-block: 0; }
+  .receipt-panel .receipt-opened .btn-enamel { margin-block: 1px 3px; }
 }
