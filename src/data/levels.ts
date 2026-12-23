@@ -927,7 +927,8 @@ function openingShift(level: LevelConfig, venue: VenueConfig): LevelConfig {
   const count = match ? 12 : boss ? 9 : n === 1 ? 10 : 11;
   // Reuse the opening party sizes but vary which colors come back together.
   // In the blackout, several pairs compete for the same booth color.
-  const returnColors = n === 4 ? [0, 0, 1, 0, 0, 2, 0, 0] : [0, 1, 0, 2, 1, 0, 0, 2];
+  const returnColors = n === 4 ? [0, 0, 1, 0, 0, 2, 0, 0] :
+    venue.id === 'lagoon_luau' ? [0, 1, 0, 2, 1, 0, 0, 2] : [0, 1, 2, 0, 1, 0, 0, 2];
   const waves = level.waves.slice(0, count).map((wave, i) => {
     const delaySec = i <= 3 ? wave.delaySec :
       level.waves[3].delaySec + (i - 3) * (boss || n === 3 ? 16 : 13) + (boss ? 14 : 4);

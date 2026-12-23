@@ -67,10 +67,11 @@ const challengeColors: Partial<Record<number, readonly number[]>> = {
 // floors, keeping the same palette, party order, arrival times and goals.
 const returnSwaps: Partial<Record<VenueId, Record<number, [number, number]>>> = {
   hustle_hash: { 27: [11, 12] },
-  lagoon_luau: { 9: [6, 7], 27: [11, 12] },
-  moonbase_malt: { 9: [1, 2], 10: [5, 6], 12: [7, 8], 15: [7, 9] },
+  lagoon_luau: { 9: [6, 7], 14: [6, 9], 19: [5, 6], 27: [11, 12] },
+  moonbase_malt: { 9: [1, 2], 10: [5, 6], 12: [7, 8], 15: [7, 9], 19: [7, 9] },
   rusty_spur: { 10: [5, 6], 12: [7, 8], 28: [11, 12] },
-  hollywood: { 7: [8, 9], 18: [7, 8], 27: [7, 8], 28: [11, 12] },
+  frostbite: { 19: [4, 6] },
+  hollywood: { 7: [8, 9], 18: [7, 8], 19: [7, 9], 27: [7, 8], 28: [11, 12] },
 };
 const regulars: CustomerArchetypeId[] = ['tilly', 'poppy', 'bruno'];
 
