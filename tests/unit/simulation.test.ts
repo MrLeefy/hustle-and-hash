@@ -653,7 +653,7 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
 
     // Ensure PAPARAZZI_SPAWNED + PAPARAZZI_SHOOED + ACTION_REJECTED
     const vanLive = sTgt.parties.find((p) => p.id === van.id)!;
-    applyPartyHeartDelta(sTgt, vanLive, -2.6); // PARTY_CRITICAL + TABLE_WRECKED
+    applyPartyHeartDelta(sTgt, vanLive, -2.4); // PARTY_CRITICAL + TABLE_WRECKED
     applyPartyHeartDelta(sTgt, vanLive, -1.0); // PARTY_WALKOUT
     sTgt = dispatchAction(sTgt, { type: 'TAP_COFFEE_STATION' }); // triggers ACTION_REJECTED if disabled/full
     sTgt = dispatchAction(sTgt, { type: 'TAP_PASS_SLOT', slotIndex: 0 }); // empty slot -> ACTION_REJECTED

@@ -9,7 +9,7 @@ import type {
   VenueId,
   WaveSpawnEntry,
 } from '../types';
-import { VENUE_BASE_COOK_TIME_SEC, VENUE_UNLOCK_MIN_STARS } from './constants';
+import { VENUE_BASE_COOK_TIME_SEC, VENUE_EXTRA_GUESTS, VENUE_MESS_STEP, VENUE_UNLOCK_MIN_STARS } from './constants';
 import { MAIN_DISHES_BY_VENUE } from './recipes';
 import { CUSTOMER_ARCHETYPES, locals, REGULAR_CUSTOMER_IDS } from './customers';
 
@@ -1019,13 +1019,42 @@ function welcomeRegulars(level: LevelConfig, lastVisit: Map<CustomerArchetypeId,
   return { ...level, waves, featuredArchetypes: [...new Set([...featured, ...waves.map(w => w.archetype)])] };
 }
 
+/** How many steps harder than the first location a shift is. Moonbase opens with
+ * rockets, picky seating and the slowest grill, so its first ten add nothing. */
+export function venueStep(level: Pick<LevelConfig, 'venueId' | 'shiftNumber'>): number {
+  if (level.venueId === 'moonbase_malt' && level.shiftNumber <= 10) return 0;
+  return VENUES[level.venueId].orderIndex;
+}
+
+/** Later locations bring a few more guests, so their shifts run a little longer. */
+function stepUp(level: LevelConfig): LevelConfig {
+  const step = venueStep(level);
+  const extra = VENUE_EXTRA_GUESTS[step] ?? 0;
+  if (!extra) return level;
+  const { waves } = level;
+  const last = waves[waves.length - 1].delaySec;
+  const gap = Math.round((last - waves[0].delaySec) / (waves.length - 1));
+  // Bring back ordinary diners from earlier in the shift. A VIP visits once.
+  const diners = waves.filter(w => !CUSTOMER_ARCHETYPES[w.archetype].isVip && !CUSTOMER_ARCHETYPES[w.archetype].coffeeOnly);
+  const more = Array.from({ length: extra }, (_, i): WaveSpawnEntry =>
+    ({ ...diners[(i * 2 + 1) % diners.length], delaySec: last + gap * (i + 1), requestsSnack: false }));
+  const share = (waves.length + extra) / waves.length;
+  const [one, two, three] = level.starThresholds.map(goal => Math.round(goal * share / 50) * 50);
+  return {
+    ...level, waves: [...waves, ...more], starThresholds: [one, two, three],
+    shiftDurationSec: level.shiftDurationSec + gap * extra,
+    spillIntervalSec: Math.round(level.spillIntervalSec * (1 - step * VENUE_MESS_STEP)),
+  };
+}
+
 const authoredWaves = new Map<string, WaveSpawnEntry[]>();
 export const LEVELS: readonly LevelConfig[] = VENUE_LIST.flatMap(venue => {
   const lastVisit = new Map<CustomerArchetypeId, number>();
   return [
     ...OPENING_SHIFTS.filter(s => s.venueId === venue.id).map(level => openingShift(level, venue)),
     ...extraShifts(venue, VENUE_VIP_ARCHETYPE[venue.id]),
-  ].map(level => {
+  ].map(base => {
+    const level = stepUp(base);
     authoredWaves.set(level.id, level.waves);
     const shift = welcomeRegulars(level, lastVisit);
     for (const id of shift.featuredArchetypes) lastVisit.set(id, shift.shiftNumber);

@@ -273,10 +273,10 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     await expect(page.getByTestId('modal-shift-result')).toBeVisible({ timeout: 8_000 });
     expect(lostSnap.status).toBe('lost');
     expect(lostSnap.walkouts).toBe(5);
-    // With doubled patience, Poppy is last to walk out at about 112s.
-    // Check the narrow new window, well before the shift ends at 120s.
-    expect(lostSnap.elapsedSec).toBeGreaterThan(111.5);
-    expect(lostSnap.elapsedSec).toBeLessThan(112.5);
+    // Poppy is last to walk out at about 109s, 3% sooner than at the first location.
+    // Check the narrow new window, well before the shift ends.
+    expect(lostSnap.elapsedSec).toBeGreaterThan(108.4);
+    expect(lostSnap.elapsedSec).toBeLessThan(109.4);
     expect(lostSnap.result?.won).toBe(false);
     expect(lostSnap.result?.failReason).toBe('too_many_walkouts');
     expect(lostSnap.result?.starsEarned).toBe(0);

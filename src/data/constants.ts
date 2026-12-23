@@ -197,6 +197,14 @@ export const MAX_COLOR_STREAK = 5;
 export const HEART_TIP_POINTS_PER_HEART = 50; // hearts * 50 * tipMultiplier * partySize
 export const HAZARD_INTERRUPT_BONUS_POINTS = 50;
 
+// Each location is a small step up from the one before. The first is unchanged.
+/** Extra guests added to the end of Story and Hard shifts, by location order. */
+export const VENUE_EXTRA_GUESTS = [0, 1, 1, 2, 2, 2] as const;
+/** How much faster hearts drain with each location. */
+export const VENUE_PATIENCE_STEP = 0.03;
+/** How much sooner the next mess lands with each location. */
+export const VENUE_MESS_STEP = 0.03;
+
 // Heart relief amounts
 export const COLOR_MATCH_HEART_RELIEF = 1.0;
 export const ORDER_TAKEN_HEART_RELIEF = 0.5;
