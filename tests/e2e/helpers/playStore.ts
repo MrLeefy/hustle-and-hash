@@ -5,8 +5,8 @@ import type { Page } from '@playwright/test';
  * bridge is fake, so the shop, delivery and saves under test are the real ones.
  * Purchases live in sessionStorage and survive a reload, as they do in Play.
  */
-export async function usePlayStore(page: Page, options: { videos?: boolean } = {}) {
-  await page.addInitScript(({ videos }) => {
+export async function usePlayStore(page: Page, options: { videos?: boolean; account?: boolean } = {}) {
+  await page.addInitScript(({ videos, account }) => {
     const promises = (names: string[]) => names.map(name => ({ name, rtype: 'promise' }));
     const read = () => JSON.parse(sessionStorage.getItem('play') ?? '[]') as { id: string; token: string; acknowledged: boolean }[];
     const write = (list: unknown) => sessionStorage.setItem('play', JSON.stringify(list));
@@ -16,14 +16,38 @@ export async function usePlayStore(page: Page, options: { videos?: boolean } = {
       Capacitor: {
         PluginHeaders: [
           { name: 'DinerStore', methods: [...promises(['getProducts', 'buy', 'getPurchases', 'finish', 'removeListener']), { name: 'addListener', rtype: 'callback' }] },
-          ...(videos === false ? [] : [{ name: 'DinerVideos', methods: promises(['prepare', 'watch', 'showPrivacyOptions']) }]),
+          ...(videos === false ? [] : [{ name: 'DinerVideos', methods: promises(['prepare', 'watch', 'owed', 'settle', 'showPrivacyOptions']) }]),
+          ...(account ? [{ name: 'DinerAccount', methods: promises(['getSession', 'signIn', 'signOut', 'sync']) }] : []),
         ],
         nativeCallback: () => 'listener',
-        async nativePromise(plugin: string, method: string, payload: { ids?: string[]; id?: string; token?: string; consume?: boolean }) {
+        async nativePromise(plugin: string, method: string, payload: { ids?: string[]; id?: string; reward?: string; token?: string; consume?: boolean; write?: string }) {
+          if (plugin === 'DinerAccount') {
+            if (method !== 'sync') return { id: 'one', name: 'Player' };
+            if (payload.write) sessionStorage.setItem('remote', JSON.stringify(JSON.parse(payload.write).save));
+            return { save: JSON.parse(sessionStorage.getItem('remote') ?? 'null'), updatedAt: null };
+          }
+          // The phone's own list of rewards works without a connection, and outlives the page.
+          const owed = JSON.parse(sessionStorage.getItem('owed') ?? '[]') as { id: string; reward: string }[];
+          if (method === 'owed') return { rewards: owed };
+          if (method === 'settle') {
+            note('settled');
+            sessionStorage.setItem('owed', JSON.stringify(owed.filter(r => r.id !== payload.id)));
+            return;
+          }
           if (sessionStorage.getItem('offline')) throw { code: 'NETWORK' };
           if (plugin === 'DinerVideos') {
-            if (method === 'prepare') return { ready: true, privacyOptions: true };
-            if (method === 'watch') { note('watched'); return { earned: !sessionStorage.getItem('close-early') && !sessionStorage.getItem('no-video'), shown: !sessionStorage.getItem('no-video') }; }
+            if (method === 'prepare') return { ready: !sessionStorage.getItem('not-ready'), privacyOptions: true };
+            if (method === 'watch') {
+              note('watched');
+              // Holds the video open until the test ends it, as a real one stays up for half a minute.
+              while (sessionStorage.getItem('playing')) await new Promise(done => setTimeout(done, 30));
+              if (sessionStorage.getItem('no-video')) return { earned: false, shown: false };
+              if (sessionStorage.getItem('close-early')) return { earned: false, shown: true };
+              sessionStorage.setItem('owed', JSON.stringify([...owed, { id: payload.id, reward: payload.reward }]));
+              // The app dies after the video, before the game hears about it.
+              if (sessionStorage.getItem('crash')) return new Promise(() => {});
+              return { earned: true, shown: true };
+            }
             return;
           }
           if (method === 'getProducts') {

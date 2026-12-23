@@ -51,7 +51,7 @@ function firstLook(save: SaveData, slot: Slot): Trying {
   return save.wardrobe?.look[slot] ? null : ALL_CLOTHING.find(item => item.slot === slot)!.id;
 }
 
-function fitting(save: SaveData, preview: Trying) {
+export function fitting(save: SaveData, preview: Trying) {
   const look = { ...save.wardrobe?.look };
   const worn = { ...save.styles?.worn };
   let { equippedHat, pairedHat } = save;
@@ -189,7 +189,7 @@ export function HatWardrobeModal({
                       <span>{item.blurb}</span>
                       {(owned || !item.costCoins) && <div className="dress-rank">
                         <b>{worn ? 'Wearing' : owned ? 'Owned' : month ? inSeason ? `Sold in ${month}, every year` : `Back every ${month}`
-                          : onBuyProduct ? 'Yours to keep' : 'Sold in the Android app'}</b>
+                          : onBuyProduct ? 'Also in the chests you earn' : 'In chests you earn, or in the Android app'}</b>
                       </div>}
                     </div>
                     <div className="dress-actions" onClick={e => e.stopPropagation()}>

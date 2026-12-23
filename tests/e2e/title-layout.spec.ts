@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { createDefaultSaveData } from '../../src/storage/persistence';
 
 // The production auth gate intentionally leaves the account controls out under
 // WebDriver. Serve the real title with a local account fixture, without Clerk.
@@ -31,6 +32,9 @@ test('signed-in title keeps the controls clear of Dizzy @title', async ({ page }
 
   try {
     await server.listen();
+    // A player with a win also has the chest button.
+    await page.addInitScript(save => { localStorage.hustle_hash_save_v1 ??= save; }, JSON.stringify({
+      ...createDefaultSaveData(), chests: { seed: 'ctest', wins: { dtest: 1 }, days: [], prizes: [] } }));
     await page.goto(server.resolvedUrls!.local[0]);
     const account = page.getByTestId('cloud-account-topbar');
     await expect(account).toContainText('Synced');
@@ -47,7 +51,7 @@ test('signed-in title keeps the controls clear of Dizzy @title', async ({ page }
       }
       const art = await page.locator('.title-backdrop-canvas').boundingBox();
       const controls = await page.locator('.title-topbar button:visible').all();
-      expect(controls.length).toBe(width === 568 ? 6 : 5);
+      expect(controls.length).toBe(width === 568 ? 7 : 6);
       for (const control of controls) {
         const rect = (await control.boundingBox())!;
         expect(rect.y + rect.height).toBeLessThanOrEqual(art!.y);

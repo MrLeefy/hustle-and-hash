@@ -1,7 +1,8 @@
 import { Coin } from './Coin';
 import { dialogFocus } from '../helpers/dialogFocus';
+import '../styles/chest.css';
 import { useEffect, useRef, useState } from 'react';
-import { ENDLESS_FULL_COINS, ENDLESS_MAX_COINS, MASTERY_PRIZES, VENUES, videoCoins } from '../../data';
+import { ENDLESS_FULL_COINS, ENDLESS_MAX_COINS, MASTERY_PRIZES, VENUES, chestStatus, videoCoins } from '../../data';
 import type { SaveData, ShiftResult } from '../../types';
 import {
   canAffordAnyVenueUpgrade,
@@ -18,6 +19,7 @@ export interface ShiftResultModalProps {
   /** Present only while a video is ready. Resolves true once the coins are paid. */
   onDoubleCoins?: (coins: number) => Promise<boolean>;
   videoNote?: string | null;
+  onOpenChest: () => void;
   onNextShift: (nextLevelId: string) => void;
   onReplayShift: () => void;
   onOpenShop: () => void;
@@ -30,6 +32,7 @@ export function ShiftResultModal({
   retrySave,
   onDoubleCoins,
   videoNote,
+  onOpenChest,
   onNextShift,
   onReplayShift,
   onOpenShop,
@@ -42,6 +45,7 @@ export function ShiftResultModal({
   const rows = computeReceiptRows(result);
   const nextInfo = resolveNextCareerLevel(result, save);
   const canProceedNext = result.won && nextInfo.nextLevel !== null && nextInfo.isUnlocked;
+  const chest = chestStatus(save);
   const extra = videoCoins(result.totalCoinsEarned);
   const shopAffordable = canAffordAnyVenueUpgrade(save, result.venueId);
 
@@ -189,6 +193,14 @@ export function ShiftResultModal({
                   ▶ Watch a video for +{extra} coins
                 </button>
               )}
+            {(chest.won > 0 || chest.ready > 0) && (
+              <div className="receipt-chest" data-testid="receipt-chest">
+                {chest.ready
+                  ? <><span>A dress-up chest is ready!</span>
+                      <button type="button" className="btn-enamel btn-teal btn-sm" data-testid="btn-result-chest" onClick={onOpenChest}>Open chest</button></>
+                  : <span>{chest.winsLeft} more win{chest.winsLeft === 1 ? '' : 's'} for a dress-up chest</span>}
+              </div>
+            )}
           </div>
 
           {result.won && nextInfo.nextLevel && !nextInfo.isUnlocked && nextInfo.lockedMessage && (

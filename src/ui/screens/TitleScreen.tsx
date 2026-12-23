@@ -1,5 +1,5 @@
 import { Coin } from '../components/Coin';
-import { dailyGift, LEVELS, localDay } from '../../data';
+import { chestStatus, dailyGift, LEVELS, localDay } from '../../data';
 import { useEffect, useRef } from 'react';
 import { MAX_DPR } from '../../data';
 import { renderStorefrontBackdrop } from '../../renderer';
@@ -16,6 +16,7 @@ export interface TitleScreenProps {
   onOpenWardrobe: () => void;
   onOpenHowToPlay: () => void;
   onOpenGift: () => void;
+  onOpenChest: () => void;
   /** Present only when Google Play has prices. */
   onOpenStore?: () => void;
   onToggleSfx: () => void;
@@ -32,6 +33,7 @@ export function TitleScreen({
   onOpenWardrobe,
   onOpenHowToPlay,
   onOpenGift,
+  onOpenChest,
   onOpenStore,
   onToggleSfx,
   onToggleBgm,
@@ -92,6 +94,7 @@ export function TitleScreen({
   }, []);
 
   const { sfxMuted, bgmMuted } = save.settings;
+  const chest = chestStatus(save);
   const giftReady = dailyGift(save, localDay()).ready;
 
   return (
@@ -113,6 +116,15 @@ export function TitleScreen({
           </svg>
           {giftReady && <span className="badge-dot" aria-hidden="true" />}
         </button>
+        {(save.totalStars > 0 || chest.won > 0 || chest.days.length > 0) && <button type="button"
+          className="btn-enamel btn-sm btn-pill btn-teal title-icon" data-testid="btn-title-chest"
+          aria-label={chest.ready ? 'Dress-up chest ready' : 'Dress-up chest'} onClick={onOpenChest}>
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
+            strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M3 11V9q0-5 5-5h8q5 0 5 5v2M3 11h18v9H3zM12 9.5v4"/>
+          </svg>
+          {chest.ready > 0 && <span className="badge-dot" aria-hidden="true" />}
+        </button>}
         {onOpenStore && <button type="button" className="btn-enamel btn-sm btn-pill btn-green title-icon"
           data-testid="btn-title-store" aria-label="Open store" onClick={onOpenStore}>
           <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"

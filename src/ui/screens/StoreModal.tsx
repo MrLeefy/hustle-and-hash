@@ -106,7 +106,8 @@ export function StoreModal({ save, store, onTryOn, onClose }: {
             ))}
           </div>
           <footer>
-            <p>Every shift can be played and won without paying. Looks are only for show.</p>
+            <p>Every shift can be played and won without paying. Looks are only for show. Legendary looks sold all year can also turn up in
+              the chests you earn by winning shifts, which are never sold.</p>
             <button type="button" className="btn-enamel btn-chrome" data-testid="store-restore"
               disabled={store.busy} onClick={store.restore}>Restore purchases</button>
             {store.privacyOptions &&

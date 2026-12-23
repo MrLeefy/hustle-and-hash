@@ -1,0 +1,90 @@
+.chest-room { --modal-max-w: 860px; height: min(500px, 100%); }
+.chest-room .dress-stage { grid-template-columns: 34% 1fr; }
+.chest-art {
+  position: relative;
+  z-index: 1;
+  width: 78%;
+  max-height: 84%;
+  align-self: end;
+  margin-bottom: 9%;
+  overflow: visible;
+}
+.chest-glow { opacity: 0; transform-origin: 110px 92px; }
+.chest-lid { transform-origin: 24px 92px; }
+[data-phase=opening] .chest-art { animation: chest-hop .55s ease-in-out; }
+[data-phase=opening] .chest-lid { animation: chest-lift .5s .6s cubic-bezier(.3,1.5,.6,1) both; }
+[data-phase=opening] .chest-glow { animation: chest-shine .55s .7s ease-out both; }
+@keyframes chest-hop { 25% { transform: translateY(-4%) rotate(-4deg); } 55% { transform: rotate(3deg); } 80% { transform: translateY(-2%) rotate(-2deg); } }
+@keyframes chest-lift { to { transform: translateY(-22px) rotate(-24deg); } }
+@keyframes chest-shine { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: none; } }
+[data-phase=open] .dress-platform canvas, [data-phase=open] .chest-coins { animation: chest-pop .32s cubic-bezier(.2,.84,.46,1.3); }
+@keyframes chest-pop { from { transform: scale(.7); opacity: 0; } }
+.chest-coins { position: relative; z-index: 1; width: 62%; text-align: center; text-wrap: balance; font-size: clamp(30px, 4.6vw, 54px); line-height: 1.05; }
+
+.chest-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 14px 16px;
+  color: #37142b;
+  background: repeating-linear-gradient(-48deg, #faeacc 0 10px, #f4dfba 10px 20px);
+}
+.chest-side > * { flex: none; }
+.chest-side h3 { margin: 0; font: 900 clamp(18px, 2.4vw, 25px)/1.1 var(--font-display); }
+.chest-side h4 { margin: 0 0 5px; font: 900 14px/1.2 var(--font-display); }
+.chest-side p { margin: 0; font-size: 12.5px; font-weight: 700; line-height: 1.3; }
+.chest-news { margin-block: auto; text-align: center; }
+.chest-news:empty { display: none; }
+.chest-news h3 { margin: 6px 0; font-size: clamp(24px, 4vw, 36px); }
+.chest-news p { font-size: 15px; }
+.chest-meter { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; align-items: center; }
+.chest-meter p { grid-column: 1 / -1; }
+.chest-meter [role=progressbar] { display: flex; gap: 5px; max-width: 220px; }
+.chest-meter i { flex: 1; height: 14px; border-radius: 9px; border: 2px solid #37142b; background: #fffaf0; }
+.chest-meter i[data-lit=true] { background: linear-gradient(#ffe27a, #ffae2e); }
+.chest-odds { position: relative; padding: 7px 10px; border-radius: 14px; border: 2px solid #854535; background: linear-gradient(#fffef6, #ffeccb); }
+.chest-odds ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 12px; margin: 0 0 5px; padding: 0; list-style: none; }
+.chest-odds li { display: flex; align-items: center; justify-content: space-between; gap: 4px; font-size: 13px; font-weight: 800; }
+.chest-odds li b { white-space: nowrap; }
+/* A full-size target around a small link. */
+.chest-more {
+  position: absolute;
+  top: -11px;
+  right: 2px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 9px;
+  border: 0;
+  background: none;
+  color: #0b5c66;
+  font: 800 13px/1 var(--font-display);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.chest-list { display: grid; gap: 7px; }
+.chest-promise { display: grid; gap: 4px; font-size: 13.5px; font-weight: 700; }
+.chest-promise > div { height: 12px; border-radius: 9px; border: 2px solid #37142b; background: #fffaf0; overflow: hidden; }
+.chest-promise i { display: block; height: 100%; background: linear-gradient(#ffa53d, #c85a00); }
+.chest-side footer { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
+.chest-side footer:empty { display: none; }
+.chest-side footer .btn-enamel { flex: 1 1 auto; min-height: 46px; padding: 6px 14px; font-size: 16px; letter-spacing: 0; }
+.chest-side .video-note { margin: 0; }
+
+@media (max-height: 420px) {
+  .chest-side { gap: 5px; padding: 7px 10px 13px; }
+  .chest-side p { font-size: 12px; line-height: 1.22; }
+  .chest-odds { position: relative; padding: 5px 9px; }
+  .chest-odds h4 { margin-bottom: 3px; }
+  .chest-side footer .btn-enamel { min-height: 44px; }
+}
+@media (max-width: 560px) {
+  .chest-room { height: auto; }
+  .chest-room .dress-stage { grid-template: 190px auto / 1fr; overflow-y: auto; }
+  .chest-room .dress-mirror { border-right: 0; border-bottom: 4px solid #753a37; }
+  .chest-odds ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.receipt-chest { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 4px; font-size: 13px; font-weight: 800; }
+.receipt-chest .btn-enamel { min-height: 44px; letter-spacing: 0; }

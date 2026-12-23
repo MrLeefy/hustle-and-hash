@@ -1,7 +1,10 @@
 package com.mrleefy.dizzysdiner;
 
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -26,13 +29,16 @@ import com.google.android.ump.ConsentRequestParameters;
 import com.google.android.ump.UserMessagingPlatform;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Videos a player asks to watch for a reward. Rewarded ads are the only kind
  * here, and only watch() can show one. Where the law needs consent, Google's
  * form waits until the player first asks for a video, and no ad code starts
- * before their answer. Every field is touched on the main thread only.
+ * before their answer. An earned reward is written down here at once, and stays
+ * until the game says it is saved, so a crash can't lose it. Every field is
+ * touched on the main thread only.
  */
 @CapacitorPlugin(name = "DinerVideos")
 public final class DinerVideosPlugin extends Plugin {
@@ -48,6 +54,24 @@ public final class DinerVideosPlugin extends Plugin {
 
     @Override public void load() {
         consent = UserMessagingPlatform.getConsentInformation(getContext());
+    }
+
+    private SharedPreferences rewards() {
+        return getContext().getSharedPreferences("diner_video_rewards", Context.MODE_PRIVATE);
+    }
+
+    @PluginMethod public void owed(PluginCall call) {
+        JSArray list = new JSArray();
+        for (Map.Entry<String, ?> entry : rewards().getAll().entrySet()) {
+            list.put(new JSObject().put("id", entry.getKey()).put("reward", String.valueOf(entry.getValue())));
+        }
+        call.resolve(new JSObject().put("rewards", list));
+    }
+
+    @PluginMethod public void settle(PluginCall call) {
+        String id = call.getString("id");
+        if (id != null) rewards().edit().remove(id).apply();
+        call.resolve();
     }
 
     @PluginMethod public void prepare(PluginCall call) {
@@ -137,6 +161,8 @@ public final class DinerVideosPlugin extends Plugin {
             done(call, false, false);
             return;
         }
+        String id = call.getString("id");
+        String reward = call.getString("reward");
         AtomicBoolean earned = new AtomicBoolean();
         ad.setAdEventCallback(new RewardedAdEventCallback() {
             @Override public void onAdDismissedFullScreenContent() {
@@ -147,7 +173,11 @@ public final class DinerVideosPlugin extends Plugin {
                 main.post(() -> done(call, false, false));
             }
         });
-        ad.show(getActivity(), reward -> earned.set(true));
+        ad.show(getActivity(), item -> {
+            earned.set(true);
+            // Commit, not apply. The app may be gone a moment later.
+            if (id != null && reward != null) rewards().edit().putString(id, reward).commit();
+        });
     }
 
     private void done(PluginCall call, boolean earned, boolean shown) {

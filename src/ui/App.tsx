@@ -14,7 +14,7 @@ import { getAudioController } from '../audio';
 import { isAndroidApp } from '../native/platform';
 import { invalidateCanvasLayers } from '../renderer/canvasLayers';
 import {
-  addCoins, buyStyle, collectDaily, DECORS, deviceId, ENDLESS_LEVELS, getEndlessById, getLevelById, keepPurchases, localDay, noteCoins, styleItem, wearStyle,
+  addCoins, addVideoChest, buyStyle, chestStatus, collectDaily, countWin, DECORS, deviceId, ENDLESS_LEVELS, getEndlessById, getLevelById, keepPurchases, localDay, noteCoins, openChest, readPrize, readVideoReward, styleItem, wearStyle,
   WEEKLY_AFTER, WEEKLY_COINS, weeklySeed, weeklyShift, weeklyStage, weeklyUpgrades,
   type Campaign,
 } from '../data';
@@ -50,6 +50,7 @@ import {
   type ShiftRecorder,
   campaignFor,
 } from './helpers/shiftFlow';
+import { ChestModal } from './screens/ChestModal';
 import { DailyGiftModal } from './screens/DailyGiftModal';
 import { HatWardrobeModal } from './screens/HatWardrobeModal';
 import { StoreModal } from './screens/StoreModal';
@@ -280,6 +281,7 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
   /** The upgrade shop to go back to when the store closes. */
   const [shopBehindStore, setShopBehindStore] = useState<VenueId | null>(null);
   const [showGift, setShowGift] = useState(false);
+  const [showChest, setShowChest] = useState(false);
   const [thanks, setThanks] = useState<string | null>(null);
   // A video already watched must still pay after the game closes.
   const [freeBoost, keepFreeBoost] = useState(() => {
@@ -290,7 +292,8 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
     try {
       if (free) localStorage.setItem(FREE_BOOST_KEY, '1');
       else localStorage.removeItem(FREE_BOOST_KEY);
-    } catch { /* It still counts until the game closes. */ }
+      return true;
+    } catch { return false; /* It still counts until the game closes. */ }
   }, []);
   useEffect(() => {
     if (!thanks || screen === 'gameplay') return;
@@ -388,15 +391,26 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
     commit: next => { commitSave(next, { immediate: true }); return stored.current; },
     stored: () => stored.current || !retrySave,
     owned: text => { setThanks(text); playUiSfx('cash_register'); },
+    payVideo: (reward, late) => {
+      const { coins, boost, chestDay } = readVideoReward(reward) ?? {};
+      const iso = () => new Date().toISOString();
+      if (late) setThanks('Thanks for watching! ' + (coins ? '+' + coins + ' coins added.' : boost ? 'Your next boost is free.' : 'Your chest is ready.'));
+      else playUiSfx(coins ? 'cash_register' : 'star_unlock');
+      if (boost) return setFreeBoost(true);
+      if (coins) commitSave(addCoins(saveRef.current, coins, iso), { immediate: true });
+      else if (chestDay && !commitSave(addVideoChest(saveRef.current, chestDay, iso), { immediate: true })) return true;
+      return stored.current;
+    },
   });
   // Pays only after the whole video. Closing it early changes nothing.
-  const { watch } = store;
-  const watchForCoins = useCallback(async (coins: number) => {
-    if (!await watch()) return false;
-    commitSave(addCoins(saveRef.current, coins, () => new Date().toISOString()), { immediate: true });
-    playUiSfx('cash_register');
-    return true;
-  }, [commitSave, playUiSfx, saveRef, watch]);
+  const { watch, refreshVideo } = store;
+  const watchForCoins = useCallback((coins: number) => watch(`coins:${coins}`), [watch]);
+
+  const openChestScreen = useCallback(() => {
+    playUiSfx('seat_pop', { volumeScale: 0.65 });
+    refreshVideo();
+    setShowChest(true);
+  }, [playUiSfx, refreshVideo]);
 
   const setBgmPhase = useCallback(
     (phase: BgmPhase) => {
@@ -512,10 +526,11 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
     (levelId: string) => {
       playUiSfx('seat_pop', { volumeScale: 0.65 });
       preShiftLaunchLatchRef.current.release();
+      refreshVideo();
       setSelectedBoosts([]);
       setPreShiftLevelId(levelId);
     },
-    [playUiSfx],
+    [playUiSfx, refreshVideo],
   );
 
   const handleChangeBoosts = useCallback(
@@ -592,9 +607,13 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
         instanceId,
         saveRef.current,
         result,
-        (before, ended) => noteCoins(before, persistence.recordShiftResult(before, ended), deviceId()),
+        (before, ended) => {
+          const after = persistence.recordShiftResult(before, ended);
+          return after === before ? before : noteCoins(before, countWin(after, ended, deviceId()), deviceId());
+        },
         saveToDevice,
       );
+      refreshVideo();
       if (recorded.recorded && recorded.nextSave !== saveRef.current) {
         const [had, has] = [saveRef.current.weekly, recorded.nextSave.weekly];
         if (weeklyShift(result.levelId) && has?.prize && !(had?.week === has.week && had.prize)) {
@@ -605,7 +624,7 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
         cloudSync.pushSave(recorded.nextSave, { immediate: true });
       }
     },
-    [cloudSync, saveRef, saveToDevice, setSave],
+    [cloudSync, refreshVideo, saveRef, saveToDevice, setSave],
   );
 
   const handleRestartShift = useCallback(() => {
@@ -719,7 +738,7 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
   useEffect(() => {
     window.dinerBack = () => {
       const ended = screen === 'gameplay' && activeShift?.run.finished;
-      if (ended && !shopVenueId && !showStore) handleQuitToMap();
+      if (ended && !shopVenueId && !showStore && !showChest) handleQuitToMap();
       else if (screen === 'gameplay' || panelOpen()) pressEscape();
       else if (screen === 'map') {
         playUiSfx('seat_pop', { volumeScale: 0.65 });
@@ -728,13 +747,13 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
       return true;
     };
     return () => { delete window.dinerBack; };
-  }, [activeShift, handleQuitToMap, playUiSfx, screen, shopVenueId, showStore]);
+  }, [activeShift, handleQuitToMap, playUiSfx, screen, shopVenueId, showChest, showStore]);
 
   return (
     <>
       {screen !== 'gameplay' && !showInstallGate && <UpdateNotice retrySave={retrySave} />}
       {isAndroidApp && screen !== 'gameplay' && !retrySave && !preShiftLevelId &&
-        !shopVenueId && !showHats && !showStore && !showGift && !showHowToPlay && !showInstallGate && (
+        !shopVenueId && !showHats && !showStore && !showGift && !showChest && !showHowToPlay && !showInstallGate && (
           <Suspense fallback={null}><PlayUpdateNotice /></Suspense>
         )}
       {showInstallGate && <InstallGate onContinue={handleInstallGateContinue} />}
@@ -761,8 +780,10 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
           }}
           onOpenGift={() => {
             playUiSfx('seat_pop', { volumeScale: 0.65 });
+            refreshVideo();
             setShowGift(true);
           }}
+          onOpenChest={openChestScreen}
           onOpenStore={store.open ? openStore : undefined}
           onToggleSfx={handleToggleSfx}
           onToggleBgm={handleToggleBgm}
@@ -811,11 +832,12 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
           retrySave={retrySave}
           save={save}
           audio={audio}
-          externalModalOpen={shopVenueId !== null || showHats || showStore || showHowToPlay}
+          externalModalOpen={shopVenueId !== null || showHats || showStore || showChest || showHowToPlay}
           upright={upright}
           onShiftEnded={handleShiftEnded}
           onDoubleCoins={store.videoReady ? watchForCoins : undefined}
           videoNote={store.videoNote}
+          onOpenChest={openChestScreen}
           onToggleSfx={handleToggleSfx}
           onToggleBgm={handleToggleBgm}
           onToggleAllAudio={handleToggleAllAudio}
@@ -849,9 +871,7 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
           replacingShift={canContinue}
           selectedBoosts={selectedBoosts}
           freeBoost={freeBoost}
-          onWatchForBoost={store.videoReady ? () => {
-            void watch().then(earned => { if (earned) setFreeBoost(true); });
-          } : undefined}
+          onWatchForBoost={store.videoReady ? () => { void watch('boost'); } : undefined}
           videoNote={store.videoNote}
           suppressEscape={shopVenueId !== null || showStore}
           onChangeBoosts={handleChangeBoosts}
@@ -944,6 +964,21 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
             if (commitSave(collectDaily(saveRef.current, localDay(), () => new Date().toISOString()))) playUiSfx('cash_register');
           }}
           onClose={() => { playUiSfx('seat_pop', { volumeScale: 0.65 }); setShowGift(false); }} />
+      )}
+
+      {showChest && (
+        <ChestModal save={save} videoReady={store.videoReady} videoNote={store.videoNote}
+          onWatch={day => { void watch(`chest:${day}`); }}
+          onOpen={() => {
+            if (!commitSave(openChest(saveRef.current, () => new Date().toISOString()), { immediate: true })) return;
+            playUiSfx('door_chime', { volumeScale: 0.7 });
+            return readPrize(chestStatus(saveRef.current).last);
+          }}
+          onReveal={() => playUiSfx('star_unlock')}
+          onWear={id => {
+            if (commitSave(wearStyle(saveRef.current, styleItem(id)!.slot, id, () => new Date().toISOString()))) playUiSfx('seat_pop');
+          }}
+          onClose={() => { playUiSfx('seat_pop', { volumeScale: 0.65 }); setShowChest(false); }} />
       )}
 
       {thanks && screen !== 'gameplay' && (

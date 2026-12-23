@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { deliverPurchases, hasStarterPack, isConsumable, localDay, PRODUCT_IDS, STARTER_PACK, styleItem, type Amount } from '../../data';
+import { deliverPurchases, hasStarterPack, isConsumable, localDay, PRODUCT_IDS, STARTER_PACK, styleItem, type Amount, type VideoReward } from '../../data';
 import { hasStore, hasVideos, playStore, videos } from '../../native/store';
 import type { SaveData } from '../../types';
 
@@ -8,12 +8,20 @@ export const VIDEOS_A_DAY = 8;
 /** Google Play is asked for this many products at a time. */
 const PRODUCTS_AT_ONCE = 20;
 const VIDEO_KEY = 'diner_videos_v1';
+const PAID_KEY = 'diner_videos_paid_v1';
 
 function videosToday(): number {
   try {
     const { day, count } = JSON.parse(localStorage.getItem(VIDEO_KEY) ?? '{}');
     return day === localDay() && Number.isSafeInteger(count) ? count : 0;
   } catch { return 0; }
+}
+
+function paidVideos(): string[] {
+  try {
+    const ids = JSON.parse(localStorage.getItem(PAID_KEY) ?? '[]');
+    return Array.isArray(ids) ? ids : [];
+  } catch { return []; }
 }
 
 export interface Store {
@@ -30,7 +38,10 @@ export interface Store {
   clearMessage: () => void;
   /** A video is loaded and today's limit is not used up. */
   videoReady: boolean;
-  watch: () => Promise<boolean>;
+  /** Resolves true once the whole video was watched and its reward is paid. */
+  watch: (reward: VideoReward) => Promise<boolean>;
+  /** For a newly opened screen, where an old note would make no sense. */
+  refreshVideo: () => void;
   /** Why there is no video to watch, or why the last one paid nothing. */
   videoNote: string | null;
   privacyOptions?: () => void;
@@ -40,13 +51,15 @@ export interface Store {
  * Purchases are delivered from Google's own list, never from the buy button.
  * A purchase finished on a bad connection still arrives on the next launch.
  */
-export function useStore({ current, commit, stored, owned }: {
+export function useStore({ current, commit, stored, owned, payVideo }: {
   current: () => SaveData;
   /** Resolves false when this device could not store the save. */
   commit: (next: SaveData) => boolean;
   /** Whether everything so far is safely on this device. */
   stored: () => boolean;
   owned: (names: string) => void;
+  /** Pays for a watched video, and says whether it is stored. `late` when it was cut off and arrives on a later visit. */
+  payVideo: (reward: string, late: boolean) => boolean;
 }): Store {
   const [prices, setPrices] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -55,8 +68,8 @@ export function useStore({ current, commit, stored, owned }: {
   const [videoReady, setVideoReady] = useState(false);
   const [videoNote, setVideoNote] = useState<string | null>(null);
   const [privacy, setPrivacy] = useState(false);
-  const act = useRef({ current, commit, stored, owned });
-  act.current = { current, commit, stored, owned };
+  const act = useRef({ current, commit, stored, owned, payVideo });
+  act.current = { current, commit, stored, owned, payVideo };
   const watching = useRef(false);
   const settling = useRef<Promise<boolean> | null>(null);
 
@@ -97,19 +110,44 @@ export function useStore({ current, commit, stored, owned }: {
     } catch { /* Offline, or no Play Store. The shop stays closed and play goes on. */ }
   }, [settle]);
 
+  const paidNow = useRef(new Set<string>());
+  const settleVideo = useCallback((id: string, reward: string, late = false) => {
+    let safe = act.current.stored();
+    if (!paidNow.current.has(id) && !paidVideos().includes(id)) {
+      safe = act.current.payVideo(reward, late);
+      paidNow.current.add(id);
+      try { localStorage.setItem(VIDEO_KEY, JSON.stringify({ day: localDay(), count: videosToday() + 1 })); } catch { /* full */ }
+    }
+    // The phone goes on owing it until this device has room to save it.
+    if (!safe) return;
+    try { localStorage.setItem(PAID_KEY, JSON.stringify([...new Set([...paidVideos(), id])].slice(-20))); } catch { /* full */ }
+    void videos.settle({ id }).catch(() => {});
+  }, []);
+
+  const rollover = useRef(0);
   const prepareVideo = useCallback(async () => {
+    window.clearTimeout(rollover.current);
     try {
+      // The app may have closed between the end of a video and the save.
+      const { rewards } = await videos.owed();
+      if (!watching.current) for (const { id, reward } of rewards) settleVideo(id, reward, true);
       const { ready, privacyOptions } = await videos.prepare();
       const spent = videosToday() >= VIDEOS_A_DAY;
+      if (watching.current) return;
       setVideoReady(ready && !spent);
+      if (spent) {
+        const midnight = new Date();
+        midnight.setHours(24, 0, 1, 0);
+        rollover.current = window.setTimeout(() => { setVideoNote(null); void prepareVideo(); }, midnight.getTime() - Date.now());
+      }
       // Why the last one failed matters more than whether another is ready.
       setVideoNote(note => spent ? 'That’s every video for today. More tomorrow!' : note ?? (ready ? null : 'No video to watch right now.'));
       setPrivacy(privacyOptions);
     } catch {
       setVideoReady(false);
-      setVideoNote('No video to watch right now.');
+      setVideoNote(note => note ?? 'No video to watch right now.');
     }
-  }, []);
+  }, [settleVideo]);
 
   useEffect(() => {
     if (!hasStore && !hasVideos) return;
@@ -128,6 +166,7 @@ export function useStore({ current, commit, stored, owned }: {
     return () => {
       document.removeEventListener('visibilitychange', wake);
       window.removeEventListener('online', wake);
+      window.clearTimeout(rollover.current);
       void listener?.then(l => l.remove());
     };
   }, [connect, prepareVideo, settle]);
@@ -156,17 +195,16 @@ export function useStore({ current, commit, stored, owned }: {
       .finally(() => setBusy(false));
   }, [busy, settle]);
 
-  const watch = useCallback(async () => {
+  const watch = useCallback(async (reward: VideoReward) => {
     if (watching.current || videosToday() >= VIDEOS_A_DAY) return false;
     watching.current = true;
     setVideoReady(false);
     setVideoNote(null);
     try {
-      const { earned, shown } = await videos.watch();
+      const id = 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+      const { earned, shown } = await videos.watch({ id, reward });
       if (!earned) setVideoNote(shown === false ? 'The video didn’t load, so nothing was added.' : 'The video stopped early, so nothing was added.');
-      if (earned) {
-        try { localStorage.setItem(VIDEO_KEY, JSON.stringify({ day: localDay(), count: videosToday() + 1 })); } catch { /* full */ }
-      }
+      if (earned) settleVideo(id, reward);
       return earned;
     } catch {
       setVideoNote('The video didn’t load, so nothing was added.');
@@ -175,11 +213,17 @@ export function useStore({ current, commit, stored, owned }: {
       watching.current = false;
       void prepareVideo();
     }
+  }, [prepareVideo, settleVideo]);
+
+  const refreshVideo = useCallback(() => {
+    if (!hasVideos || watching.current) return;
+    setVideoNote(null);
+    void prepareVideo();
   }, [prepareVideo]);
 
   return useMemo(() => ({
     open: Object.keys(prices).length > 0, prices, amounts, busy, message, buy, restore,
-    clearMessage: () => setMessage(null), videoReady, watch, videoNote,
+    clearMessage: () => setMessage(null), videoReady, watch, refreshVideo, videoNote,
     privacyOptions: privacy ? () => { void videos.showPrivacyOptions().catch(() => {}); } : undefined,
-  }), [prices, amounts, busy, message, buy, restore, videoReady, watch, videoNote, privacy]);
+  }), [prices, amounts, busy, message, buy, restore, videoReady, watch, refreshVideo, videoNote, privacy]);
 }
