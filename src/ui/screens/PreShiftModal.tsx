@@ -211,7 +211,7 @@ export function PreShiftModal({
               {spotlight && <p className="shift-advice">{comicIntro.line}</p>}
               {weekly && !(save.weekly?.prize && levelId.includes(save.weekly.week)) &&
                 <p className="shift-advice">Your first win this week brings {WEEKLY_COINS} coins.</p>}
-              <div style={{ marginTop: 4, fontSize: 11, fontWeight: 700, color: '#5c4134' }}>
+              <div style={{ marginTop: 4, fontSize: 12, fontWeight: 700, color: '#5c4134' }}>
                 Tables: {careerLevel?.tableCount ?? endlessCfg?.tableCount ?? 4} · Fail at 5 Walkouts
                 {careerLevel?.isPowerOutageShift ? ' · ⚡ Blackout Monochrome' : ''}
                 {(careerLevel?.enableSpills || endlessCfg?.enableSpills) ? ' · 🧹 Cleanup' : ''}
@@ -227,7 +227,7 @@ export function PreShiftModal({
                 <span>★3: ${starThresholds[2].toLocaleString()}</span>
               </div>
               {goalsRaised && <div className="goals-raised" data-testid="goals-raised">★2 and ★3 are higher with your upgrades.</div>}
-              <div style={{ marginTop: 6, fontSize: 11, fontWeight: 800, color: '#137277' }}>
+              <div style={{ marginTop: 6, fontSize: 12, fontWeight: 800, color: '#137277' }}>
                 🎩 {equippedHat.name}{save.pairedHat && save.pairedHat !== 'none' && ' + ' + HATS[save.pairedHat].name}
                 <div data-testid="shift-outfit-perks">{perkText(outfit.perks)}</div>
               </div>

@@ -6,12 +6,14 @@ import { renderStorefrontBackdrop } from '../../renderer';
 import type { SaveData } from '../../types';
 import { CloudAccountChip } from '../components/CloudAccountChip';
 import { SoundIcon } from '../components/SoundIcons';
-import { isDocumentHidden } from '../helpers/shiftFlow';
+import { isDocumentHidden, isNewPlayer } from '../helpers/shiftFlow';
 
 export interface TitleScreenProps {
   save: SaveData;
   onContinue?: () => void;
   onPlayCareer: () => void;
+  /** Straight into the first shift, for somebody who has never played. */
+  onFirstShift: () => void;
   onStartEndless: () => void;
   onOpenWardrobe: () => void;
   onOpenHowToPlay: () => void;
@@ -29,6 +31,7 @@ export function TitleScreen({
   save,
   onContinue,
   onPlayCareer,
+  onFirstShift,
   onStartEndless,
   onOpenWardrobe,
   onOpenHowToPlay,
@@ -95,6 +98,7 @@ export function TitleScreen({
 
   const { sfxMuted, bgmMuted } = save.settings;
   const chest = chestStatus(save);
+  const newPlayer = !onContinue && isNewPlayer(save);
   const giftReady = dailyGift(save, localDay()).ready;
 
   return (
@@ -191,20 +195,20 @@ export function TitleScreen({
             <button
               type="button"
               className="btn-enamel btn-cherry title-cta-hero"
-              data-testid={onContinue ? 'btn-continue-shift' : 'btn-play-career'}
-              onClick={onContinue ?? onPlayCareer}
+              data-testid={onContinue ? 'btn-continue-shift' : newPlayer ? 'btn-first-shift' : 'btn-play-career'}
+              onClick={onContinue ?? (newPlayer ? onFirstShift : onPlayCareer)}
             >
-              <svg viewBox="0 0 30 32" aria-hidden="true"><path d="M4 5Q4 1 8 3L27 14Q31 16 27 18L8 29Q4 31 4 27Z"/></svg> {onContinue ? 'Resume Shift' : 'Play Career'}
+              <svg viewBox="0 0 30 32" aria-hidden="true"><path d="M4 5Q4 1 8 3L27 14Q31 16 27 18L8 29Q4 31 4 27Z"/></svg> {onContinue ? 'Resume Shift' : newPlayer ? 'Start Playing' : 'Play Career'}
             </button>
 
             <div className="title-cta-row">
               <button
                 type="button"
                 className="btn-enamel btn-teal"
-                data-testid={onContinue ? 'btn-play-career' : 'btn-endless-shift'}
-                onClick={onContinue ? onPlayCareer : onStartEndless}
+                data-testid={onContinue || newPlayer ? 'btn-play-career' : 'btn-endless-shift'}
+                onClick={onContinue || newPlayer ? onPlayCareer : onStartEndless}
               >
-                {onContinue ? 'Play Career' : <><span aria-hidden="true">∞</span> Endless Shift</>}
+                {onContinue ? 'Play Career' : newPlayer ? 'Town Map' : <><span aria-hidden="true">∞</span> Endless Shift</>}
               </button>
               <button
                 type="button"

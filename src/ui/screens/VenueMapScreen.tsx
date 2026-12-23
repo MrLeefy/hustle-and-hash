@@ -21,6 +21,7 @@ import {
   canAffordAnyVenueUpgrade,
   getVenueUnlockHint,
   isVenueUnlocked,
+  nextShiftToPlay,
 } from '../helpers/shiftFlow';
 
 export interface VenueMapScreenProps {
@@ -91,6 +92,8 @@ export function VenueMapScreen({
   const endlessCfg = ENDLESS_LEVELS[selectedVenueId];
   const vipArchetype = CUSTOMER_ARCHETYPES[VENUE_VIP_ARCHETYPE[selectedVenueId]];
   const canAffordUpgrade = canAffordAnyVenueUpgrade(save, selectedVenueId);
+
+  const upNext = nextShiftToPlay(save, campaign, selectedVenueId);
 
   const handleReset = () => {
     setConfirmReset(false);
@@ -350,6 +353,14 @@ export function VenueMapScreen({
           </div>
         </div>
       </div>
+
+      {upNext && (
+        <footer className="map-up-next">
+          <span><small>{upNext.venueId === selectedVenueId ? 'Up next' : VENUES[upNext.venueId].name}</small>{upNext.title}</span>
+          <button type="button" className="btn-enamel btn-green" data-testid="btn-up-next"
+            onClick={() => onSelectLevel(upNext.id)}>Play Shift {upNext.shiftNumber} →</button>
+        </footer>
+      )}
 
       {confirmReset && (
         <div className="dress-dialog reset-dialog" onClick={() => setConfirmReset(false)}>

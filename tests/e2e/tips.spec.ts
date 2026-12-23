@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { DEFAULT_VENUE_DECOR, DEFAULT_VENUE_UPGRADES } from '../../src/data';
 import { createInitialState } from '../../src/engine';
 import { createDefaultSaveData } from '../../src/storage/persistence';
@@ -20,9 +20,11 @@ async function open(page: Page, save: Partial<SaveData> = {}, android = true) {
 }
 
 /** Leaves a shift one step from its end, as closing the game there would, then finishes it. */
-async function finishShift(page: Page, coins: number, tipLooks: StyleId[] = []) {
-  const state = createInitialState({ levelId: 'hustle_hash_1', seed: 425, upgrades: { ...DEFAULT_VENUE_UPGRADES },
+async function finishShift(page: Page, coins: number, tipLooks: StyleId[] = [], levelId = 'hustle_hash_1') {
+  const start = (id: string) => createInitialState({ levelId: id, seed: 425, upgrades: { ...DEFAULT_VENUE_UPGRADES },
     decor: { ...DEFAULT_VENUE_DECOR.hustle_hash }, activeBoosts: [], equippedHat: 'none' });
+  // Every shift ends on the first one's simple goal here, so only the coins differ.
+  const state = { ...start(levelId), objective: start('hustle_hash_1').objective };
   state.nextWaveIndex = state.totalPlannedParties;
   state.breakdown.checkAndTipPoints = coins * 20;
   state.starThresholds = [1000, 2600, 9000];
@@ -35,6 +37,42 @@ async function finishShift(page: Page, coins: number, tipLooks: StyleId[] = []) 
 const shot = async (page: Page, name: string) => {
   if (process.env.SHOTS) { await page.waitForTimeout(700); await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` }); }
 };
+
+/** How far an item runs under the buttons, in pixels. */
+const below = async (page: Page, item: Locator) => {
+  const [box, foot] = [await item.boundingBox(), await page.locator('.receipt-panel .modal-footer').boundingBox()];
+  return box!.y + box!.height - foot!.y;
+};
+
+for (const [width, height] of [[844, 390], [667, 375], [568, 320]]) {
+  test(`a new location and every bonus still show the total and the buttons at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page, { ...owner, coins: 0, chests: { seed: 'ctest', wins: { dother: 5 }, days: [], prizes: [] } });
+    await finishShift(page, 130, SET, 'hustle_hash_5');
+    await expect(page.getByTestId('receipt-coins-earned')).toHaveText('+405');
+    await expect(page.getByTestId('btn-visit-venue')).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId('receipt-coins-earned')).toBeInViewport({ ratio: 1 });
+    expect(await below(page, page.locator('.coin-receipt-total'))).toBeLessThanOrEqual(1);
+    for (const id of ['btn-next-shift', 'btn-replay-shift', 'btn-result-map', 'btn-result-shop']) {
+      const button = page.getByTestId(id);
+      if (await button.count()) await expect(button).toBeInViewport({ ratio: 1 });
+    }
+    await shot(page, 'worst-owner-' + width);
+    // Everything below is reachable, down to a chest that is ready.
+    await page.getByTestId('btn-result-chest').scrollIntoViewIfNeeded();
+    expect(await below(page, page.getByTestId('receipt-chest'))).toBeLessThanOrEqual(1);
+  });
+
+  test(`a new location leaves the video button whole at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page, { coins: 0 });
+    await finishShift(page, 130, [], 'hustle_hash_5');
+    await expect(page.getByTestId('receipt-opened')).toBeVisible();
+    await shot(page, 'worst-free-' + width);
+    expect(await below(page, page.getByTestId('btn-double-coins'))).toBeLessThanOrEqual(0);
+    await expect(page.getByTestId('btn-double-coins')).toBeInViewport({ ratio: 1 });
+  });
+}
 
 for (const [width, height] of [[844, 390], [667, 375], [1280, 720]]) {
   test(`the receipt shows every bonus at a glance at ${width}x${height}, and adds up to what is saved`, async ({ page }) => {
@@ -51,9 +89,10 @@ for (const [width, height] of [[844, 390], [667, 375], [1280, 720]]) {
     for (const id of SET.slice(0, 3)) await expect(page.getByTestId('tip-line-' + id)).toContainText('+5%+9');
     expect((await stored(page)).coins).toBe(1405);
     // The whole receipt and the main button are on screen together, with no scrolling.
-    const [box, foot] = [await receipt.boundingBox(), await page.locator('.receipt-panel .modal-footer').boundingBox()];
-    expect(box!.y + box!.height).toBeLessThanOrEqual(foot!.y + 1);
-    expect(foot!.y + foot!.height).toBeLessThanOrEqual(height);
+    expect(await below(page, receipt)).toBeLessThanOrEqual(1);
+    await expect(page.getByTestId('btn-next-shift')).toBeInViewport({ ratio: 1 });
+    // The upgrade line counts the coins this shift just paid, bonuses included.
+    await expect(page.getByTestId('receipt-upgrade')).toContainText('You have 1,405');
     // 2x never becomes 4x.
     await expect(page.getByTestId('btn-double-coins')).toHaveCount(0);
     await expect(page.getByTestId('btn-get-2x')).toHaveCount(0);

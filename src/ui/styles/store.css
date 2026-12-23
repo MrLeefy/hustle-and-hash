@@ -150,4 +150,5 @@
 
 .video-note { margin: 4px 0; font-size: 13px; font-weight: 750; line-height: 1.25; color: #62312a; text-align: center; }
 
-.title-icon .badge-dot { position: absolute; top: -2px; right: -2px; margin: 0; }
+.title-icon .badge-dot { position: absolute; top: -5px; right: -4px; display: grid; place-items: center; width: 19px; height: 19px; margin: 0; border: 2px solid #37142b; background: #e2321f; box-shadow: 0 0 0 1.5px #fff6cf; }
+.title-icon .badge-dot::after { content: '!'; color: #fff; font: 900 13px/1 var(--font-display); }
