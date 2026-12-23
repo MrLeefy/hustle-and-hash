@@ -31,12 +31,12 @@ THREE WAYS TO PLAY A CAREER
 Play the Story, take on Hard mode, then prove yourself in Mastery. Or open the doors in Endless and see how long you can keep up.
 
 MAKE DIZZY YOURS
-Hats, uniforms, shoes and capes give Dizzy small bonuses you can rank up. Hair colors, wings, gowns and floor trails are just for looking fabulous. Items come in common, uncommon, rare, epic and legendary.
+Hats, uniforms, shoes and capes give Dizzy small bonuses you can rank up. Hair colors, wings, gowns and floor trails are for looking fabulous. Items come in common, uncommon, rare, epic and legendary.
 
 FAIR BY DESIGN
 • No forced ads. Ever. Videos only play when you choose one for a reward.
 • Nothing random for sale. You always see exactly what you're buying. Chests of outfits are earned by playing and are never sold.
-• Every shift can be played and won without paying.
+• Every shift can be played and won without paying. Optional 2x tips and one outfit add extra coins, never score or stars.
 • A daily gift that never punishes you for missing a day.
 • Play offline. Sign in only if you want your career on another device.
 

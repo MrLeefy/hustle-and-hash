@@ -12,7 +12,7 @@ What is finished, what only the owner can do, and what to type into each form. C
 1. **Open a [Play Console developer account](https://play.google.com/console/signup).** It costs $25 once and needs ID. A *personal* account made after November 13, 2023 must run a [closed test with at least 12 testers for 14 days in a row](https://support.google.com/googleplay/android-developer/answer/14151465?hl=en) before launch. An *organization* account skips that, but needs a registered business and a D-U-N-S number. Start finding testers now. This is the longest wait.
 2. **Set up a payments profile** in Play Console, or nothing can be sold.
 3. **Move sign-in to production.** Google sign-in still uses Clerk's development mode, which is for testing. Clerk's production mode needs a domain you own. Follow [clerk-production.md](clerk-production.md). You can also launch without sign-in and add it in an update.
-4. **Put the new server code live** before anyone installs the new app. The server that is live today drops the new looks, purchases and chests from cloud saves, and cannot delete accounts.
+4. **Put the new server code live** before anyone installs the new app. The server that is live today drops the new looks, purchases, 2x Tips and chests from cloud saves, and cannot delete accounts.
 5. **Make an upload key** and build (see below).
 6. **Create the app** in Play Console with the ID `com.mrleefy.dizzysdiner`. The ID can never change after the first upload, so be sure of it.
 7. **Add the products** from the table below, then activate each one.
@@ -44,12 +44,25 @@ In Play Console: **Monetize with Play > Products > One-time products**. IDs must
 | `wings_bat` | Midnight Flight wings (October) | $3.99 | Kept |
 | `wings_frost` | Snow Queen wings (December) | $3.99 | Kept |
 | `legendary_collection` | The 8-look legendary collection | $14.99 | Kept |
+| `tips_2x` | 2x Tips: every shift pays its coins twice, for good | $5.99 | Kept |
+| `vip_pack` | 2x Tips and the 4-piece Headliner set | $9.99 | Kept |
+| `vip_outfit` | The 4-piece Headliner set (for players who already have 2x Tips) | $4.99 | Kept |
 
 Leave multi-quantity off. The game delivers one of each product per purchase.
 
 **Starter pack.** "Kept" is what makes it one per player, because Google will not sell a kept product to the same account twice. The game stops offering it once it is bought, or once the player owns the Cloud Nine wings. The wings cost 2,000 coins in the game, so nothing in the pack is out of reach for someone who never pays. Describe it in Play Console exactly as in the table.
 
 **The collection** is the eight legendary looks sold all year, and none of the monthly ones. The game works out "X% less than buying them one at a time" from your live prices and what the player already owns. It says nothing when there is no saving, so never write a saving into the product description.
+
+**2x Tips and the Headliner set.** Buying either is for good. Say in each product description that it adds coins only, and that it never changes score or stars.
+
+- The set is Center Stage (gown, +10%), Neon Encore (wings, +5%), Platinum Hit (hair, +5%) and On the Record (trail, +5%). Each piece adds that share of a shift's normal coins while it is worn. All four add 25%.
+- Bonuses are added up from the normal coins and never multiply each other: 180 coins becomes 180 + 180 for 2x + 45 for the full set = 405. Each line rounds up to a whole coin. The weekly prize, daily gift, chest coins and coin packs are not doubled.
+- The set is sold only this way. It is not in chests, the collection or the coin shop. It is the one deliberate exception to "everything can be earned", and the store says so before anyone pays.
+- The game shows `vip_outfit` only to someone who has 2x Tips, and hides `tips_2x` and `vip_pack` from them, so nobody pays for 2x twice. Keep all three active in Play Console.
+- 2x owners don't see the results-screen video, because 2x and the video together would make 4x. The boost, chest and daily gift videos stay.
+
+**Refunds.** The game never takes back a kept product, whichever it is. After a refund in Play Console it stops appearing in Google's list, but a save that already has it keeps it. That is true of the looks and the starter pack too. Taking purchases back needs a server that checks with Google, listed near the end of this page.
 
 **Coin packs.** If a pack's amount ever changes, give it a new product ID and add the new amount to `RECEIPT_COINS` in both `src/data/products.ts` and `api/save.ts`. Never remove an old amount. Put the server live first, or cloud saves lose the receipt.
 
@@ -76,9 +89,9 @@ Google keeps about 15% in the US, UK and Europe with the [2026 fees](https://dev
 
 - Everything on sale says what it is. Nothing on sale is random.
 - **Chests hold random prizes and are never sold,** for money or for coins, because coins can be bought. The same goes for keys, extra chests and better odds. Google's [loot box rules](https://support.google.com/googleplay/android-developer/answer/9858738?hl=en) cover random items from a purchase. The game shows the odds anyway. If a chest is ever sold, those rules apply, and so do loot box laws in some countries.
-- Looks change nothing about play. Legendary ones sold all year can be bought with money or found in chests. Monthly ones are only sold in their month. All the others are bought with coins, and the grandest cost up to 50,000 as goals for months of play.
+- Looks never change a shift's score, stars or goals. The Headliner set and 2x Tips add coins, only after the shift is scored. Coins do buy upgrades, so a buyer gets those sooner, but every shift can be won without paying. Legendary looks sold all year can be bought with money or found in chests. Monthly ones are only sold in their month. All the others are bought with coins, and the grandest cost up to 50,000 as goals for months of play.
 - There are no countdowns, crossed-out prices or "only today" messages.
-- Videos only start from a button that names the reward. There are at most 8 a day, and one adds at most 300 coins. The button shows the exact number. One a day can bring a chest instead.
+- Videos only start from a button that names the reward. There are at most 8 a day, and one adds at most 300 coins. The button shows the exact number, worked out from normal coins. One a day can bring a chest instead.
 - Google's consent form appears the first time a player asks for a video, not at launch.
 - Ads use Google's teen privacy treatment, a PG rating limit and no location collection. Looser settings may earn more. Take advice on the law before changing them.
 - Starting over never removes something a player paid for.
@@ -139,7 +152,7 @@ These match the code as it stands. You are the one who confirms them to Google.
 
 **Target audience:** 13–15, 16–17 and 18+. The art is colorful, so Google may ask whether the listing could appeal to children. Answer honestly. Google can [ask for changes](https://support.google.com/googleplay/android-developer/answer/9867159?hl=en) if it thinks the listing is aimed at under-13s. Choosing under-13 ages would bring in the [Families rules](https://support.google.com/googleplay/android-developer/answer/9893335?hl=en) and different ad settings.
 
-**Content rating questionnaire:** a game. Slapstick mischief with no injuries, blood, fear, nudity, swearing, drugs or gambling. Players cannot talk to each other. It has digital purchases. If a question asks about random items, read whether it means *bought* ones. Nothing random can be bought, with money or with coins that money can buy. If it asks whether the game has random rewards at all, the answer is yes: chests earned by playing or by watching a video, with the odds shown. It does not share a player's location with other players.
+**Content rating questionnaire:** a game. Slapstick mischief with no injuries, blood, fear, nudity, swearing, drugs or gambling. Players cannot talk to each other. It has digital purchases, two of which permanently raise the coins a shift pays. If a question asks about random items, read whether it means *bought* ones. Nothing random can be bought, with money or with coins that money can buy. If it asks whether the game has random rewards at all, the answer is yes: chests earned by playing or by watching a video, with the odds shown. It does not share a player's location with other players.
 
 **Data safety**
 
@@ -168,6 +181,8 @@ Add your Google account as a [license tester](https://support.google.com/googlep
 - [ ] Buy coins. They arrive once. Close and reopen the game: still once.
 - [ ] Buy a legendary look. It goes straight on. Uninstall, reinstall, and it comes back.
 - [ ] Buy the starter pack. The coins and wings arrive once, and the offer is gone after a restart and after reinstalling.
+- [ ] Buy 2x Tips with one test account and the pack with another. The next shift's receipt shows each bonus, and the total matches what is added. Uninstall, reinstall, and both come back.
+- [ ] As the 2x owner, check that the store offers only the outfit, and the results screen has no video button.
 - [ ] Check that the collection's saving matches your prices.
 - [ ] Use the slow test card, approve it later, and check the item arrives.
 - [ ] Turn on airplane mode in the middle of a purchase, then reopen the game.
