@@ -4,7 +4,7 @@ What is finished, what only the owner can do, and what to type into each form. C
 
 ## Not proven yet
 
-- The purchase and video code (`DinerStorePlugin`, `DinerVideosPlugin`) has only been compiled against stand-ins. It still needs a build with Google's real libraries, then the phone checks at the end of this page.
+- The app builds with Google's real purchase, ad and consent libraries, but has not run on a phone. The phone checks at the end of this page are still needed.
 - The browser tests act out Google's side: buying, slow payments, failed deliveries, restoring and videos. No real purchase or ad has run.
 
 ## The order to do things in
