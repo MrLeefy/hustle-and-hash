@@ -25,12 +25,24 @@ const SPECIAL_ARCHETYPES: ReadonlySet<CustomerArchetypeId> = new Set<CustomerArc
   'vip_baron_crumb',
 ]);
 
+/** The guest card says who they are. The first visit also says what to tap. */
+const FIRST_VISIT: Partial<Record<CustomerArchetypeId, string>> = {
+  fizz: 'He only wants coffee, two cups. Tap the coffee maker, then his booth.',
+  jinx: 'He bolts for the door after eating. Tap him on his way out!',
+  vip_marguerite: 'She wants two meals. Take her second order as soon as she finishes the first.',
+};
+
 const FEATURE_TIPS: Record<RoomFeatureKind, { title: string; body: string }> = {
   tide: { title: 'Here comes the tide!', body: 'It washes every mess off the floor. The wet aisle slows Dizzy for a moment.' },
   piano: { title: 'Piano time!', body: 'Tap the piano for a hoedown. Everyone cheers up a little!' },
   fire: { title: 'Cozy fire!', body: 'Tap the fireplace and Dizzy adds a log. Booths in its glow wait more patiently.' },
   spotlight: { title: 'Lights, camera!', body: 'Serve the booth in the spotlight before it moves on for bonus points.' },
 };
+
+/** Long enough to read between two jobs. */
+export function tipSeconds(tip: TutorialToastItem): number {
+  return 2.5 + (tip.title.length + tip.body.length) * .045;
+}
 
 /** Every written tip for this shift that the player hasn't seen, in order. */
 export function getShiftStartTutorials(
@@ -60,6 +72,20 @@ export function waitForColorTip(state: GameState): TutorialToastItem | null {
     };
   }
   return null;
+}
+
+/** The jukebox is worth learning when somebody in line needs it, not before. */
+function jukeboxTip(state: GameState): TutorialToastItem | null {
+  const { unlocked, cooldownTimer } = state.stations.jukebox;
+  if (!unlocked || cooldownTimer > 0) return null;
+  const line = state.parties.filter(p => p.state === 'WAITING_IN_LINE');
+  if (!line.some(p => p.hearts < 2) || line.some(p => p.archetype === 'marlowe')) return null;
+  return {
+    key: 'mech_jukebox',
+    title: 'Hearts running low?',
+    body: 'Tap the jukebox to cheer up everyone in line.',
+    highlightTargetId: 'jukebox',
+  };
 }
 
 /**
@@ -99,6 +125,8 @@ export function extractTutorialToastsFromEvents(
     });
     const wait = seenKeys.has('mech_wait_color') ? null : waitForColorTip(state);
     if (wait) pushIfNew(wait);
+    const juke = seenKeys.has('mech_jukebox') ? null : jukeboxTip(state);
+    if (juke) pushIfNew(juke);
   }
 
   for (const ev of events) {
@@ -109,7 +137,7 @@ export function extractTutorialToastsFromEvents(
           pushIfNew({
             key: `arch_${ev.archetype}`,
             title: arch.isVip ? `VIP! ${arch.name}:` : `New! ${arch.name}:`,
-            body: arch.description,
+            body: FIRST_VISIT[ev.archetype] ?? arch.description,
             highlightTargetId: ev.partyId,
           });
         }
