@@ -1,6 +1,6 @@
 import {
   BOOST_EFFECTS, COOKING_PATIENCE_DECAY_MULT, CUSTOMER_ARCHETYPES,
-  getLevelById, HARD_PATIENCE_LOSS, openingPatience, venueStep, getUpgradeTierEffect, hatBonus, PATIENCE_DURATION_MULT, PATIENT_PEOPLE_DECAY_MULT,
+  getLevelById, HARD_PATIENCE_LOSS, locationPatience, venueStep, getUpgradeTierEffect, hatBonus, PATIENCE_DURATION_MULT, PATIENT_PEOPLE_DECAY_MULT,
   SPILL_STINK_DRAIN_PER_SEC, VENUE_PATIENCE_STEP, TABLE_SIZE_MISMATCH_DECAY_MULT, seatsRequired,
 } from '../data';
 import type { CustomerParty, GameState, PartyMember } from '../types';
@@ -30,11 +30,11 @@ function patienceMultiplier(state: GameState, seated: boolean) {
   const challenge = level?.mastery?.halfPatience ? 2 : 1;
   // Endless already speeds up by itself, so it has no step.
   const step = level ? venueStep(level) * VENUE_PATIENCE_STEP : 0;
-  const opening = level ? openingPatience(level) : 1;
+  const local = level ? locationPatience(level) : 1;
   const hardLoss = state.levelId.startsWith('extreme_') ? HARD_PATIENCE_LOSS : 1;
   // Hard loses a whole group on one empty meter, so it takes half the step.
   const venue = 1 + (state.levelId.startsWith('extreme_') ? step / 2 : step);
-  return (state.comeback ?? 1) * hardLoss * opening * venue * challenge * patienceLossMultiplier(gearPct, state.activeBoosts.includes('patient_people'),
+  return (state.comeback ?? 1) * hardLoss * local * venue * challenge * patienceLossMultiplier(gearPct, state.activeBoosts.includes('patient_people'),
     seated ? state.upgrades.plush_booths : 0);
 }
 

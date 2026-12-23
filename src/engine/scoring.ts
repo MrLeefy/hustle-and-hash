@@ -26,6 +26,7 @@ import {
   CUSTOMER_ARCHETYPES,
   endlessCoins,
   ENDLESS_LEVELS,
+  comebackGoal,
   hatBonus,
   HAZARD_INTERRUPT_BONUS_POINTS,
   HEART_TIP_POINTS_PER_HEART,
@@ -83,9 +84,10 @@ export function createInitialObjective(params: {
   mode: GameMode;
   level?: LevelConfig;
   endless?: EndlessVenueConfig;
+  losses?: number;
 }): ObjectiveState {
   if (params.mode === 'career' && params.level) {
-    const obj = params.level.objective;
+    const obj = comebackGoal(params.level, params.losses);
     return {
       type: obj.type,
       label: obj.label,

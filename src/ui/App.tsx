@@ -14,7 +14,7 @@ import { getAudioController } from '../audio';
 import { isAndroidApp } from '../native/platform';
 import { invalidateCanvasLayers } from '../renderer/canvasLayers';
 import {
-  addCoins, buyStyle, collectDaily, DECORS, deviceId, ENDLESS_LEVELS, getEndlessById, getLevelById, keepPurchases, localDay, noteCoins, styleItem, wearStyle,
+  addCoins, buyStyle, collectDaily, DECORS, deviceId, ENDLESS_LEVELS, getEndlessById, getLevelById, keepPurchases, localDay, lossesOn, noteCoins, styleItem, wearStyle,
   WEEKLY_AFTER, WEEKLY_COINS, weeklySeed, weeklyShift, weeklyStage, weeklyUpgrades,
   type Campaign,
 } from '../data';
@@ -99,10 +99,9 @@ function canStartShift(save: SaveData, levelId: string): boolean {
 function newShift(instanceId: number, levelId: string, save: SaveData, boosts: BoostId[]): ActiveShiftSession {
   const venue = getVenueIdForLevelId(levelId);
   const weekly = !!weeklyShift(levelId);
-  const past = save.levels[levelId];
   const { state } = consumeEvents(createInitialState({
     levelId,
-    losses: past && !past.completed ? past.timesPlayed : 0,
+    losses: lossesOn(save.levels[levelId]),
     unlockedVenues: save.unlockedVenues,
     seed: weekly ? parseSeedFromSearch(window.location.search, () => weeklySeed(levelId)).seed
       : resolveShiftSeed(window.location.search, instanceId),

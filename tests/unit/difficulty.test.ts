@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   arrivalPace, DEFAULT_VENUE_DECOR, DEFAULT_VENUE_UPGRADES, EXTREME_LEVELS, getLevelById, LEVELS, MASTERY_LEVELS,
-  starGoals, UPGRADE_LIST,
+  comebackGoal, lossesOn, starGoals, UPGRADE_LIST,
 } from '../../src/data';
 import { cloneGameState, createInitialState, goalOutOfReach, groupsLeft, stepSimulation } from '../../src/engine';
 import { computeLineDecayRate } from '../../src/engine/patience';
@@ -36,11 +36,11 @@ describe('star goals grow with upgrades', () => {
     }
   });
 
-  it('asks more for extra stars on Hard, but the same to win', () => {
+  it('asks more for a win and for every star on Hard', () => {
     for (const level of LEVELS) {
       const hard = getLevelById('extreme_' + level.id)!;
-      expect(hard.starThresholds[0]).toBe(level.starThresholds[0]);
-      expect(hard.starThresholds[2]).toBeGreaterThan(level.starThresholds[2]);
+      hard.starThresholds.forEach((goal, i) => expect(goal, hard.id).toBeGreaterThan(level.starThresholds[i]));
+      expect(hard.starThresholds[0]).toBeLessThan(hard.starThresholds[1]);
     }
   });
 
@@ -51,6 +51,10 @@ describe('star goals grow with upgrades', () => {
       expect(starGoals(level, owned)).toEqual(level.starThresholds);
       expect(arrivalPace(level, owned)).toBe(1);
     }
+    // Clothes that earn points raise the goals a little. The rest leave them be.
+    expect(starGoals(level, none, { speedBonusPct: 14, slipRecoveryPct: 40 })).toEqual(level.starThresholds);
+    expect(starGoals(level, none, { tipBonusPct: 24 })[2]).toBeGreaterThan(level.starThresholds[2]);
+    expect(starGoals(level, none, { tipBonusPct: 24 })[0]).toBe(level.starThresholds[0]);
     const booths = starGoals(level, { ...none, plush_booths: 3 });
     expect(booths[2]).toBeGreaterThan(level.starThresholds[2]);
     expect(booths[2]).toBeLessThan(starGoals(level, full)[2]);
@@ -102,6 +106,45 @@ it('cooks faster only on the first three Story shifts', () => {
   expect(speed('hustle_hash_1')).toBeGreaterThan(1);
   expect(speed('hustle_hash_3')).toBeGreaterThan(1);
   for (const id of ['hustle_hash_4', 'extreme_hustle_hash_1', 'mastery_hustle_hash_1', 'lagoon_luau_1']) expect(speed(id)).toBe(1);
+});
+
+describe('a shift lost again and again', () => {
+  const drain = (id: string, losses: number) => {
+    const s = createInitialState({ levelId: id, losses, seed: 7, upgrades: { ...none },
+      decor: DEFAULT_VENUE_DECOR.hustle_hash, activeBoosts: [], equippedHat: 'none' });
+    return computeLineDecayRate(s, { ...stepSimulation(s, 3).parties[0], archetype: 'poppy' as const });
+  };
+
+  it('gives guests more patience on Story from the third try, down to a limit', () => {
+    const tries = [0, 1, 2, 3, 4, 5].map(losses => drain('hustle_hash_12', losses));
+    expect(tries[1]).toBe(tries[0]);
+    for (let i = 2; i < tries.length; i++) expect(tries[i]).toBeLessThan(tries[i - 1]);
+    expect(drain('hustle_hash_12', 50)).toBe(tries[5]);
+  });
+
+  it('asks for one less from the fourth try, and stops once the shift is won', () => {
+    const level = getLevelById('lagoon_luau_30')!, target = level.objective.target;
+    expect(comebackGoal(level, 2)).toBe(level.objective);
+    expect(comebackGoal(level, 3)).toMatchObject({ target: target - 1, label: `Finish with ${target - 1}+ VIP hearts` });
+    expect(comebackGoal(getLevelById('hustle_hash_15')!, 9).target).toBe(0);
+    expect(comebackGoal(getLevelById('extreme_lagoon_luau_30')!, 9).target).toBe(target);
+    expect(start(level.id).objective.target).toBe(target);
+    expect(lossesOn({ completed: false, timesPlayed: 4 })).toBe(4);
+    expect(lossesOn({ completed: true, timesPlayed: 4 })).toBe(0);
+    expect(lossesOn()).toBe(0);
+  });
+
+  it('changes nothing on Hard or Mastery', () => {
+    for (const id of ['extreme_hustle_hash_12', 'mastery_hustle_hash_12']) expect(drain(id, 9)).toBe(drain(id, 0));
+  });
+
+  it('keeps the extra patience when a shift is resumed', () => {
+    const s = createInitialState({ levelId: 'hustle_hash_12', losses: 4, seed: 7, upgrades: { ...none },
+      decor: DEFAULT_VENUE_DECOR.hustle_hash, activeBoosts: [], equippedHat: 'none' });
+    const load = (state: object) => loadShift({ getItem: () => JSON.stringify({ state }), setItem() {}, removeItem() {} })!.state;
+    expect(load(s).comeback).toBe(s.comeback);
+    expect(load({ ...s, comeback: .001 }).comeback).toBeUndefined();
+  });
 });
 
 describe('goalOutOfReach', () => {

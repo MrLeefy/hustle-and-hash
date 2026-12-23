@@ -36,7 +36,7 @@ export const roadTrip: Partial<Record<VenueId, ShiftPlan[]>> = {
   ],
   moonbase_malt: [
     ['Rocket Fuel', 'coffee', 4, 'FPTFBPGFT'],
-    ['Observation Deck', 'serve', 7, 'GTPBNFPTBP'],
+    ['Observation Deck', 'serve', 7, 'GTPBNFGTBPBP'],
     ['Star Patterns', 'match', 3, 'PTBPFTPNTB'],
     ['Meteor Shower', 'tidy', 3, 'APTBFGPTNBP'],
     ['Encore in Orbit', 'vip', 2, 'TFVPBGPTFNP'],

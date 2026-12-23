@@ -89,10 +89,11 @@ export function weeklyStage(unlocked: readonly VenueId[]): number {
 export function weeklyShift(id: string): LevelConfig | undefined {
   const known = built.get(id);
   if (known) return known;
-  const parts = /^weekly_(.{8})_([0-5])$/.exec(id);
+  const parts = /^weekly_(.{8})_(\d+)$/.exec(id);
   const week = parts && weekNumber(parts[1]);
   if (!parts || week === null) return undefined;
   const through = +parts[2];
+  if (through >= VENUE_LIST.length || String(through) !== parts[2]) return undefined;
   const open = VENUE_LIST.slice(0, through + 1);
   const works = (t: Twist) => (!t.dessert || open.some(v => v.hasSnackStation)) && (!t.only || guestUnlocked(t.only, through));
   // A twist that can't run yet makes way for one from another month.
