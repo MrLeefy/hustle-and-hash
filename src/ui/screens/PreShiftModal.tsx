@@ -1,4 +1,5 @@
 import '../styles/goals.css';
+import { TipsOn } from '../components/TipsOn';
 import { Coin } from '../components/Coin';
 import { dialogFocus } from '../helpers/dialogFocus';
 import { patienceLossMultiplier } from '../../engine/patience';
@@ -177,6 +178,7 @@ export function PreShiftModal({
                 : endlessCfg?.title ?? `${venue.name} Endless Shift`}
             </h2>
           </div>
+          <TipsOn save={save} />
           <div className="bank-pill">
             <Coin />
             <span>{save.coins.toLocaleString()}</span>

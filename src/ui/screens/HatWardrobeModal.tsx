@@ -3,13 +3,14 @@ import { dialogFocus } from '../helpers/dialogFocus';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   LEVELS, ALL_CLOTHING, HAT_LIST, gearItem, gearRank, gearRarity, itemPerks, MAX_RANK, nextRank, onlyInMonth, onSaleNow, perkText, prizeVenue, RARITY_NAMES,
-  shiftOutfit, styleItem, STYLES, VENUES, type Rarity,
+  shiftOutfit, styleItem, STYLES, tipPct, VENUES, type Rarity,
 } from '../../data';
 import type { FacingDir, GearId, HatId, OutfitSlots, SaveData, StyleId, StyleSlot } from '../../types';
 import { WardrobeIcon, WardrobePreview } from '../components/WardrobePreview';
 import { hasShortcutModifierKey } from '../helpers/inputMapping';
 import '../styles/wardrobe.css';
 import '../styles/store.css';
+import '../styles/tips.css';
 
 export interface HatWardrobeModalProps {
   save: SaveData;
@@ -79,6 +80,7 @@ export function HatWardrobeModal({
   const settle = useRef(0);
   const [confirm, setConfirm] = useState<{ id: GearId; rank: number } | null>(null);
   const { equippedHat, outfit } = useMemo(() => fitting(save, preview), [save, preview]);
+  const extra = tipPct(Object.values(outfit.style ?? {}) as StyleId[]);
   const items = slot === 'hat' ? HAT_LIST : ALL_CLOTHING.filter(c => c.slot === slot);
   const looks = STYLES.filter(item => item.slot === slot);
   const price = confirm && nextRank(confirm.id, confirm.rank);
@@ -152,7 +154,8 @@ export function HatWardrobeModal({
               {preview
                 ? <button type="button" data-testid="btn-stop-trying" onClick={() => show(null)}>Trying on {tryingOn} ×</button>
                 : <strong>{hasSuspendedShift ? 'Next shift bonuses' : 'Outfit bonuses'}</strong>}
-              <div>{perkText(outfit.perks)}</div>
+              {(!extra || Object.values(outfit.perks).some(Boolean)) && <div>{perkText(outfit.perks)}</div>}
+              {extra > 0 && <div data-testid="wardrobe-tip-pct">+{extra}% coins after each shift</div>}
             </div>
           </aside>
           <div className="dress-stock">
@@ -164,7 +167,7 @@ export function HatWardrobeModal({
             </nav>
             <div className="dress-list" key={slot} onScroll={e => browse(e.currentTarget)}>
               <p role={storeMessage ? 'status' : undefined} data-news={storeMessage ? true : undefined}>{storeMessage ? storeMessage :
-                isStyleSlot(slot) ? 'Just for looks. They go over your outfit, and you keep its bonuses.' :
+                isStyleSlot(slot) ? 'They go over your outfit, and you keep its bonuses. No look changes your score or stars.' :
                 slot === 'hat' ? 'Wear one hat. Pair another for half its bonus.' :
                 slot === 'uniform' ? 'Better service means guests order and eat sooner, and tip a little more.' :
                 'Scroll to try things on. Story stars and coins buy higher ranks.'}</p>
@@ -187,23 +190,26 @@ export function HatWardrobeModal({
                       <Tier rarity={item.rarity} />
                       <h3>{item.name}</h3>
                       <span>{item.blurb}</span>
+                      {item.tipPct && <span className="tip-pct">+{item.tipPct}% coins after each shift while worn</span>}
                       {(owned || !item.costCoins) && <div className="dress-rank">
                         <b>{worn ? 'Wearing' : owned ? 'Owned' : month ? inSeason ? `Sold in ${month}, every year` : `Back every ${month}`
+                          : item.tipPct ? onBuyProduct ? 'Only in the Headliner set' : 'Headliner set, in the Android app'
                           : onBuyProduct ? 'Also in the chests you earn' : 'In chests you earn, or in the Android app'}</b>
                       </div>}
                     </div>
                     <div className="dress-actions" onClick={e => e.stopPropagation()}>
                       <button type="button" data-testid={'btn-style-action-' + item.id}
                         className={'btn-enamel ' + (worn ? 'btn-chrome' : owned ? 'btn-teal' : 'btn-green')}
-                        disabled={!owned && (item.costCoins ? !afford : !price || buying)}
+                        disabled={!owned && (item.tipPct ? !onOpenStore : item.costCoins ? !afford : !price || buying)}
                         onClick={() => {
                           // Keep modelling a look while Google Play asks for payment.
                           if (owned || item.costCoins) show(null);
                           if (owned) onChangeStyle(item.id, worn ? 'remove' : 'wear');
+                          else if (item.tipPct) onOpenStore?.();
                           else if (item.costCoins) onChangeStyle(item.id, 'buy');
                           else onBuyProduct?.(item.id);
                         }}>
-                        {worn ? 'Remove' : owned ? 'Wear' : item.costCoins ? 'Buy · ' + item.costCoins.toLocaleString() : !inSeason ? month : price ?? (onBuyProduct ? 'Not on sale' : 'Android')}
+                        {worn ? 'Remove' : owned ? 'Wear' : item.costCoins ? 'Buy · ' + item.costCoins.toLocaleString() : item.tipPct ? onOpenStore ? 'See set' : 'Android' : !inSeason ? month : price ?? (onBuyProduct ? 'Not on sale' : 'Android')}
                       </button>
                     </div>
                   </article>

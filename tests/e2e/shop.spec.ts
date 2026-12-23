@@ -95,7 +95,7 @@ test('Dizzy tries things on by herself as the player opens tabs, scrolls and tap
   await page.getByTestId('wardrobe-tab-wings').click();
   await expect(trying).toContainText('Busy Bee');
   await list.evaluate(el => { el.scrollTop = el.scrollHeight; });
-  await expect(trying).toContainText('Phoenix');
+  await expect(trying).toContainText('Neon Encore');
   await list.evaluate(el => { el.scrollTop = 0; });
   await expect(trying).toContainText('Busy Bee');
   await page.getByTestId('style-card-wings_angel').getByRole('heading').click();

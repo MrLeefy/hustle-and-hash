@@ -1,8 +1,9 @@
 import { Coin } from './Coin';
+import { CoinReceipt } from './CoinReceipt';
 import { dialogFocus } from '../helpers/dialogFocus';
 import '../styles/chest.css';
 import { useEffect, useRef, useState } from 'react';
-import { ENDLESS_FULL_COINS, ENDLESS_MAX_COINS, MASTERY_PRIZES, VENUES, chestStatus, videoCoins } from '../../data';
+import { ENDLESS_FULL_COINS, ENDLESS_MAX_COINS, MASTERY_PRIZES, VENUES, chestStatus, shiftPayout, videoCoins, type Payout } from '../../data';
 import type { SaveData, ShiftResult } from '../../types';
 import {
   canAffordAnyVenueUpgrade,
@@ -16,6 +17,10 @@ export interface ShiftResultModalProps {
   result: ShiftResult;
   save: SaveData;
   retrySave?: () => void;
+  /** What was saved for this shift, bonus by bonus. */
+  payout?: Payout;
+  /** Opens the store. Present only while 2x tips are on sale to this player. */
+  onGet2x?: () => void;
   /** Present only while a video is ready. Resolves true once the coins are paid. */
   onDoubleCoins?: (coins: number) => Promise<boolean>;
   videoNote?: string | null;
@@ -30,6 +35,8 @@ export function ShiftResultModal({
   result,
   save,
   retrySave,
+  payout = shiftPayout(result.totalCoinsEarned, false, []),
+  onGet2x,
   onDoubleCoins,
   videoNote,
   onOpenChest,
@@ -41,12 +48,14 @@ export function ShiftResultModal({
   const primaryActionBtnRef = useRef<HTMLButtonElement | null>(null);
   const [doubled, setDoubled] = useState<'watching' | 'done' | null>(null);
   const venue = VENUES[result.venueId];
-  const statusInfo = formatReceiptStatus(result);
+  const statusInfo = formatReceiptStatus({ ...result, totalCoinsEarned: payout.total });
   const rows = computeReceiptRows(result);
   const nextInfo = resolveNextCareerLevel(result, save);
   const canProceedNext = result.won && nextInfo.nextLevel !== null && nextInfo.isUnlocked;
   const chest = chestStatus(save);
   const extra = videoCoins(result.totalCoinsEarned);
+  // 2x tips already pay what the video would. Together they would make 4x.
+  const twice = payout.double || !!save.tips2x;
   const shopAffordable = canAffordAnyVenueUpgrade(save, result.venueId);
 
   useEffect(() => {
@@ -121,6 +130,8 @@ export function ShiftResultModal({
             <span className="receipt-stars-count">{result.starsEarned}/3</span>
           </div>
 
+          {payout.lines.length > 0 && <CoinReceipt payout={payout} result={result} video={doubled === 'done' ? extra : 0} />}
+
           <div className="receipt-lines">
             <div className="receipt-row">
               <span>Service &amp; Meal Tips</span>
@@ -162,7 +173,7 @@ export function ShiftResultModal({
               </span>
             </div>
 
-            <div className="receipt-coins-row">
+            {!payout.lines.length && <div className="receipt-coins-row">
               <span>
                 COINS EARNED
                 {result.coinsFromStarBonus > 0 && (
@@ -177,14 +188,14 @@ export function ShiftResultModal({
               >
                 +{result.totalCoinsEarned} <Coin />
               </span>
-            </div>
+            </div>}
             {result.mode === 'endless' && result.coinsFromTips > ENDLESS_FULL_COINS && (
               <p className="video-note">After {ENDLESS_FULL_COINS} coins an Endless run pays half, up to {ENDLESS_MAX_COINS.toLocaleString()}.</p>
             )}
-            {videoNote && doubled === null && extra > 0 && <p className="video-note" role="status">{videoNote}</p>}
+            {videoNote && !twice && doubled === null && extra > 0 && <p className="video-note" role="status">{videoNote}</p>}
             {doubled === 'done'
               ? <strong className="receipt-doubled" role="status" data-testid="receipt-doubled">Thanks for watching! +{extra} <Coin /></strong>
-              : onDoubleCoins && doubled === null && result.totalCoinsEarned > 0 && (
+              : onDoubleCoins && !twice && doubled === null && result.totalCoinsEarned > 0 && (<>
                 <button type="button" className="btn-enamel btn-gold btn-sm receipt-double" data-testid="btn-double-coins"
                   onClick={async () => {
                     setDoubled('watching');
@@ -192,7 +203,8 @@ export function ShiftResultModal({
                   }}>
                   ▶ Watch a video for +{extra} coins
                 </button>
-              )}
+                {onGet2x && <button type="button" className="tips-always" data-testid="btn-get-2x" onClick={onGet2x}>Always get 2x tips</button>}
+              </>)}
             {(chest.won > 0 || chest.ready > 0) && (
               <div className="receipt-chest" data-testid="receipt-chest">
                 {chest.ready

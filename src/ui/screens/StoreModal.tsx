@@ -8,6 +8,7 @@ import { Coin } from '../components/Coin';
 import { WardrobeIcon } from '../components/WardrobePreview';
 import { dialogFocus } from '../helpers/dialogFocus';
 import type { Store } from '../helpers/useStore';
+import { StoreTips } from './StoreTips';
 import '../styles/wardrobe.css';
 import '../styles/store.css';
 
@@ -49,6 +50,7 @@ export function StoreModal({ save, store, onTryOn, onClose }: {
         </header>
         <div className="store-shelf">
           {store.message && <p className="store-message" role="status">{store.message}</p>}
+          <StoreTips save={save} buy={buy} onTryOn={onTryOn} />
           <div className="store-offers">
             <section className="store-offer" data-testid="store-monthly">
               <WardrobeIcon id={featured.id} />
@@ -106,7 +108,7 @@ export function StoreModal({ save, store, onTryOn, onClose }: {
             ))}
           </div>
           <footer>
-            <p>Every shift can be played and won without paying. Looks are only for show. Legendary looks sold all year can also turn up in
+            <p>Every shift can be played and won without paying. Looks never change a shift’s score or stars. Legendary looks sold all year can also turn up in
               the chests you earn by winning shifts, which are never sold.</p>
             <button type="button" className="btn-enamel btn-chrome" data-testid="store-restore"
               disabled={store.busy} onClick={store.restore}>Restore purchases</button>

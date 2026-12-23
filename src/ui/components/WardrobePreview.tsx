@@ -26,7 +26,7 @@ function drawDress(ctx: Context, id: GownId | ShiftOutfit['uniform']) {
   return true;
 }
 
-const WIDE_WINGS = new Set<StyleId>(['wings_frost', 'wings_bat', 'wings_dragon', 'wings_butterfly']);
+const WIDE_WINGS = new Set<StyleId>(['wings_frost', 'wings_bat', 'wings_dragon', 'wings_butterfly', 'wings_headliner']);
 
 function styleIcon(ctx: Context, id: StyleId) {
   const slot = styleItem(id)!.slot;

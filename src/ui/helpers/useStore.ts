@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { deliverPurchases, hasStarterPack, isConsumable, localDay, PRODUCT_IDS, STARTER_PACK, styleItem, type Amount, type VideoReward } from '../../data';
+import { deliverPurchases, hasStarterPack, isConsumable, localDay, ownsSet, PRODUCT_IDS, STARTER_PACK, styleItem, type Amount, type VideoReward } from '../../data';
 import { hasStore, hasVideos, playStore, videos } from '../../native/store';
 import type { SaveData } from '../../types';
 
@@ -85,7 +85,9 @@ export function useStore({ current, commit, stored, owned, payVideo }: {
       if (next !== before) {
         const coins = next.coins - before.coins;
         const starter = hasStarterPack(next) && !hasStarterPack(before);
-        act.current.owned(!coins ? 'It’s in your wardrobe. Thank you!' : '+' + coins.toLocaleString() + ' coins' +
+        const twice = next.tips2x && !before.tips2x, set = ownsSet(next) && !ownsSet(before);
+        act.current.owned(twice ? '2x Tips are on for good' + (set ? ', and Dizzy is wearing the Headliner set' : '') + '. Thank you!'
+          : !coins ? set ? 'Dizzy is wearing the Headliner set. Thank you!' : 'It’s in your wardrobe. Thank you!' : '+' + coins.toLocaleString() + ' coins' +
           (starter ? ' and ' + styleItem(STARTER_PACK.look)!.name : '') + ' added. Thank you!');
       }
       for (const { id, token, acknowledged } of purchases) {

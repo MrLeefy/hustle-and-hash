@@ -1,3 +1,4 @@
+import type { Payout } from '../../data';
 import { UpdateNotice } from './UpdateNotice';
 import type { ShiftRun } from '../../storage/shiftCheckpoint';
 import { useRoomCamera } from '../helpers/useRoomCamera';
@@ -71,6 +72,8 @@ export interface GameCanvasProps {
   /** The phone is held upright, so the turn screen covers the room. */
   upright: boolean;
   onShiftEnded: (shiftInstanceId: number, result: ShiftResult) => void;
+  payout?: Payout;
+  onGet2x?: () => void;
   onDoubleCoins?: (coins: number) => Promise<boolean>;
   videoNote?: string | null;
   onOpenChest: () => void;
@@ -120,6 +123,8 @@ export function GameCanvas({
   externalModalOpen,
   upright,
   onShiftEnded,
+  payout,
+  onGet2x,
   onDoubleCoins,
   videoNote,
   onOpenChest,
@@ -940,6 +945,8 @@ export function GameCanvas({
           result={hudState.result}
           save={save}
           retrySave={retrySave}
+          payout={payout}
+          onGet2x={onGet2x}
           onDoubleCoins={onDoubleCoins}
           videoNote={videoNote}
           onOpenChest={onOpenChest}

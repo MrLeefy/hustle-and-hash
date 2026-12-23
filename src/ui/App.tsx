@@ -14,9 +14,10 @@ import { getAudioController } from '../audio';
 import { isAndroidApp } from '../native/platform';
 import { invalidateCanvasLayers } from '../renderer/canvasLayers';
 import {
-  addCoins, addVideoChest, buyStyle, chestStatus, collectDaily, countWin, DECORS, deviceId, ENDLESS_LEVELS, getEndlessById, getLevelById, keepPurchases, localDay, noteCoins, openChest, readPrize, readVideoReward, styleItem, wearStyle,
+  addCoins, addVideoChest, buyStyle, chestStatus, collectDaily, countWin, DECORS, deviceId, ENDLESS_LEVELS, getEndlessById, getLevelById, keepPurchases, localDay, noteCoins, openChest, readPrize, readVideoReward, shiftPayout, styleItem, tipLooks, tipOffers, TIPS_2X, wearStyle,
   WEEKLY_AFTER, WEEKLY_COINS, weeklySeed, weeklyShift, weeklyStage, weeklyUpgrades,
   type Campaign,
+  type Payout,
 } from '../data';
 import { createDefaultSaveData, persistence, sanitizeSaveData, SAVE_STORAGE_KEY } from '../storage';
 import { consumeEvents, createInitialHelperBot, createInitialState, dispatchAction } from '../engine';
@@ -111,7 +112,7 @@ function newShift(instanceId: number, levelId: string, save: SaveData, boosts: B
     wardrobe: save.wardrobe,
     styles: save.styles,
   }));
-  return { instanceId, levelId, run: beginShift({ state }) };
+  return { instanceId, levelId, run: beginShift({ state, tipLooks: tipLooks(save) }) };
 }
 
 function safeSessionStorage(): Storage | null {
@@ -282,6 +283,7 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
   const [shopBehindStore, setShopBehindStore] = useState<VenueId | null>(null);
   const [showGift, setShowGift] = useState(false);
   const [showChest, setShowChest] = useState(false);
+  const [paid, setPaid] = useState<{ instanceId: number; payout: Payout } | null>(null);
   const [thanks, setThanks] = useState<string | null>(null);
   // A video already watched must still pay after the game closes.
   const [freeBoost, keepFreeBoost] = useState(() => {
@@ -603,16 +605,19 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
 
   const handleShiftEnded = useCallback(
     (instanceId: number, result: ShiftResult) => {
+      // Bonuses are added here, after the shift is scored, so they can't touch the score.
+      const payout = shiftPayout(result.totalCoinsEarned, !!saveRef.current.tips2x, activeShift?.run.initial.tipLooks ?? []);
       const recorded = shiftRecorderRef.current.recordOnce(
         instanceId,
         saveRef.current,
         result,
         (before, ended) => {
-          const after = persistence.recordShiftResult(before, ended);
+          const after = persistence.recordShiftResult(before, { ...ended, totalCoinsEarned: payout.total });
           return after === before ? before : noteCoins(before, countWin(after, ended, deviceId()), deviceId());
         },
         saveToDevice,
       );
+      if (recorded.recorded) setPaid({ instanceId, payout });
       refreshVideo();
       if (recorded.recorded && recorded.nextSave !== saveRef.current) {
         const [had, has] = [saveRef.current.weekly, recorded.nextSave.weekly];
@@ -624,7 +629,7 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
         cloudSync.pushSave(recorded.nextSave, { immediate: true });
       }
     },
-    [cloudSync, refreshVideo, saveRef, saveToDevice, setSave],
+    [activeShift, cloudSync, refreshVideo, saveRef, saveToDevice, setSave],
   );
 
   const handleRestartShift = useCallback(() => {
@@ -835,6 +840,8 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
           externalModalOpen={shopVenueId !== null || showHats || showStore || showChest || showHowToPlay}
           upright={upright}
           onShiftEnded={handleShiftEnded}
+          payout={paid?.instanceId === activeShift.instanceId ? paid.payout : undefined}
+          onGet2x={store.prices[TIPS_2X] && tipOffers(save).includes(TIPS_2X) ? openStore : undefined}
           onDoubleCoins={store.videoReady ? watchForCoins : undefined}
           videoNote={store.videoNote}
           onOpenChest={openChestScreen}

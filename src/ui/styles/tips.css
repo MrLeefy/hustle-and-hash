@@ -1,0 +1,76 @@
+.coin-receipt {
+  flex: none;
+  padding: 4px 9px 5px;
+  border: 2px solid #37142b;
+  border-radius: 13px;
+  background: linear-gradient(#fff6cf, #ffe09a);
+  color: #37142b;
+  font-family: var(--font-display);
+}
+.coin-receipt ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 14px; margin: 0; padding: 0; list-style: none; }
+.coin-receipt li { display: flex; align-items: center; gap: 6px; min-height: 23px; font-size: 14px; font-weight: 800; transition: opacity .14s, transform .14s; }
+.coin-receipt li[data-wide] { grid-column: 1 / -1; }
+.coin-receipt li[data-hidden] { opacity: 0; transform: translateY(5px); }
+.coin-receipt li > span { flex: 1; min-width: 0; }
+.coin-receipt li b { color: #0b6b45; font-weight: 900; white-space: nowrap; }
+.coin-receipt small { font-size: 11px; }
+.coin-receipt em { color: #a83a00; font-style: normal; font-weight: 900; white-space: nowrap; }
+.coin-receipt canvas { flex: none; width: 25px; height: 25px; border-radius: 50%; background: radial-gradient(circle, #fff9e0, #ffd361); border: 1.5px solid #a4532a; }
+.coin-receipt-total { display: flex; justify-content: space-between; align-items: baseline; margin-top: 3px; padding-top: 2px; border-top: 2px dashed #a4532a; font-size: 15px; font-weight: 900; }
+.coin-receipt-total > :last-child { font-size: 25px; line-height: 1.05; }
+@media (max-height: 420px) {
+  .coin-receipt { padding-block: 3px; }
+  .coin-receipt ul { row-gap: 1px; }
+  .coin-receipt li { min-height: 21px; }
+  .coin-receipt canvas { width: 22px; height: 22px; }
+  .coin-receipt .tips-2x { height: 19px; }
+}
+@media (min-height: 520px) {
+  .coin-receipt { padding: 8px 14px; }
+  .coin-receipt li { min-height: 30px; font-size: 16px; }
+  .coin-receipt-total > :last-child { font-size: 32px; }
+}
+@media (prefers-reduced-motion: reduce) { .coin-receipt li { transition: none; } }
+
+/* The mark for 2x tips, the same everywhere it shows. */
+.tips-2x {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 27px;
+  height: 21px;
+  padding: 0 5px;
+  border-radius: 99px;
+  border: 2px solid #37142b;
+  background: linear-gradient(#ff8a5c, #d9361b);
+  color: #fff;
+  font: 900 13px/1 var(--font-display);
+  text-shadow: 0 1px #37142b;
+}
+.tips-on { display: inline-flex; align-items: center; gap: 5px; margin-inline: auto 8px; padding: 2px 9px 2px 3px; border-radius: 99px; background: #fff6cf; color: #37142b; font: 900 12px/1.2 var(--font-display); white-space: nowrap; }
+.tips-always {
+  display: block;
+  min-height: 44px;
+  margin: -4px auto 0;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: #0b5c66;
+  font: 800 13.5px/1 var(--font-display);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.store-tips { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); margin-bottom: 12px; }
+.store-tip { display: flex; flex-direction: column; gap: 7px; padding: 10px 14px; border-radius: 18px; border: 3px solid #37142b; background: linear-gradient(#fff8dc, #ffd9a0); box-shadow: 0 3px #b56a35, inset 0 0 0 2px #fff9; }
+.store-tip[data-set=true] { border-color: #0d7f7c; background: linear-gradient(#f2fffb, #b9f0e6); box-shadow: 0 3px #0a5e5c, inset 0 0 0 2px #fff9; }
+.store-tip h3 { display: flex; align-items: center; gap: 7px; margin: 0; }
+.store-tip .tips-2x { min-width: 38px; height: 29px; font-size: 18px; }
+.store-tip ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.store-tip li { display: grid; justify-items: center; align-content: start; text-align: center; font: 800 12px/1.15 var(--font-display); }
+.store-tip li b { color: #a83a00; font-size: 15px; font-weight: 900; }
+.store-tip canvas { width: min(100%, 66px); border-radius: 50%; border: 2px solid #37142b; background: radial-gradient(circle at 46% 42%, #fff9e0, #9fe6dc 82%); }
+.store-tip .store-tip-buy { display: flex; gap: 8px; margin-top: auto; }
+.store-tip .store-tip-buy .btn-enamel { flex: 1; }
+@media (max-height: 500px) { .store-tips { gap: 8px; margin-bottom: 8px; } .store-tip { padding: 7px 10px; gap: 5px; } .store-tip canvas { width: min(100%, 52px); } }
+.tip-pct { color: #a83a00; font-weight: 900; }
