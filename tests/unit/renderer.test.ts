@@ -1436,7 +1436,7 @@ describe('CanvasRenderer &  Art Modules — Exhaustive Mock-Canvas2D Verificatio
       { ...menu, heartsRestored: 0 },
       { ...coffee, heartsRestored: 0 },
     ]);
-    expect(pool.popups.filter(p => p.active).map(p => p.text)).toEqual(['+♥', '+♥']);
+    expect(pool.popups.filter(p => p.active && p.text !== 'Choosing early!').map(p => p.text)).toEqual(['+♥', '+♥']);
     expect(pool.particles.some(p => p.active)).toBe(false);
   });
 

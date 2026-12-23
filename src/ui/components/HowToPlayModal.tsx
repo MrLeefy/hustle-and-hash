@@ -56,6 +56,7 @@ export function HowToPlayModal({ onClose, hat = 'none', hair }: HowToPlayModalPr
               </div>
               <p>
                 <strong>Tap a guest, then an empty booth.</strong> One tap selects the whole group. Choose enough seats.
+                Guests waiting? Tap the <strong>menu stand</strong>, then the group. They cheer up and order sooner once seated.
               </p>
             </article>
 

@@ -41,6 +41,7 @@ import {
   guestSchedule,
   guestUnlocked,
   getMaxTableCapacity,
+  EARLY_MENU_READ_SHARE,
 } from '../data';
 import { TIMER_EPS, allocateId, nextFloat, pickOne, weightedPick } from './rng';
 import {
@@ -905,6 +906,7 @@ export function deliverMenuToWaitingParty(state: GameState, partyId: string): bo
   }
 
   state.waitress.hands.splice(menuIdx, 1);
+  party.choseEarly = true;
   const prevHearts = party.hearts;
   let curedMopsy = false;
 
@@ -1479,7 +1481,8 @@ export function stepCustomers(
             party.readProgress = 1;
           } else {
             party.state = 'READING_MENU';
-            party.stateDuration = arch.readDurationSec;
+            party.stateDuration = arch.readDurationSec * (party.choseEarly ? EARLY_MENU_READ_SHARE : 1);
+            party.choseEarly = undefined;
             party.readProgress = 0;
           }
         }

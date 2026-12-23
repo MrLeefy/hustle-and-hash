@@ -158,6 +158,8 @@ export interface CustomerParty {
   escapeProgress: number;
   /** Normalized 0..1 progress while EATING. */
   eatProgress: number;
+  /** They read a podium menu in line, so they choose faster once seated. */
+  choseEarly?: boolean;
   /** Normalized 0..1 progress while READING_MENU. */
   readProgress: number;
   /** True when Otto is at a 2-top or Nook is at a 6-top (accelerated decay). */

@@ -754,6 +754,9 @@ export function ingestGameEvents(
           spawnPopup(pool, HEART_GAIN, ev.pos.x + (menu ? 32 : 0),
             ev.pos.y - (menu ? 87 : 39), '#FF4267', { life: 0.85 });
         }
+        if (menu) {
+          spawnPopup(pool, 'Choosing early!', ev.pos.x, ev.pos.y - 108, '#FFE066', { bgColor: INK_PRIMARY, life: 1.3 });
+        }
         break;
       }
 

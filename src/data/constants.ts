@@ -203,6 +203,8 @@ export const ORDER_TAKEN_HEART_RELIEF = 0.5;
 export const FOOD_DELIVERED_HEART_RELIEF = 0.5;
 export const COFFEE_SOOTHE_HEART_RELIEF = 1.0;
 export const MENU_SOOTHE_HEART_RELIEF = 1.0;
+/** Share of the usual choosing time left for a group that got a menu in line. */
+export const EARLY_MENU_READ_SHARE = 0.35;
 export const JUKEBOX_SOOTHE_HEART_RELIEF = 1.0;
 
 // Penalties (signed constants; ScoreBreakdown.walkoutPenalties stores Math.abs(penalty))
