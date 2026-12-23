@@ -20,8 +20,7 @@ export function lineOffset(slot: number | null | undefined): number {
   return slot == null ? 0 : (slot - 2) * 12 + 3;
 }
 
-// The jukebox and the menu stand sit immediately to the right of the first
-// four rows. Alternate shoulder depth for large groups there, keeping every
+// The menu stand sits immediately to the right of the first four rows. Alternate shoulder depth for large groups there, keeping every
 // face visible at full scale. The last row has the wider end of the carpet.
 export function lineWidth(count: number, slot?: number | null) {
   if (count === 6 && (slot ?? 0) >= 4) return 263;

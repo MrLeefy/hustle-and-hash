@@ -890,9 +890,9 @@ describe('4. Floor Geometry, Hitboxes & >= 110px Aisle Proofs', () => {
         height: wb.height,
       };
       for (const stBox of stationBoxes) {
-        if (stBox.id === 'podium' || stBox.id === 'jukebox') {
-          // Both stand on the edge of the carpet. Dizzy serves the line between
-          // them, and has a wide lane on the side toward the booths.
+        if (stBox.id === 'podium') {
+          // It stands on the edge of the carpet. Dizzy serves the line above
+          // it, and has a wide lane on the side toward the booths.
           expect(stBox.x1, `${venueId} ${stBox.id} beside the line`).toBeGreaterThan(s.queueServiceX);
           expect(DINING_FLOOR_BOUNDS.x - stBox.x2, `${venueId} lane past the ${stBox.id}`).toBeGreaterThanOrEqual(40);
           continue;
