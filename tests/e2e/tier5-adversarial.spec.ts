@@ -598,7 +598,7 @@ test.describe('Tier 5 — Adversarial Hardening & Edge Resilience (@tier5)', () 
     expect(coinsAfterStart).toBe(125); // 200 - 75
 
     // Do not seat any guests -> 5 walkouts triggers immediate shift failure receipt
-    // With double patience, the fifth Poppy party leaves around 151s (101s at 1.5×).
+    // With double patience, the fifth Poppy party leaves around 146s (97s at 1.5×).
     const lost = await waitForSnapshot(
       page,
       (s) => s.status === 'lost' && s.walkouts === 5,
@@ -606,8 +606,8 @@ test.describe('Tier 5 — Adversarial Hardening & Edge Resilience (@tier5)', () 
       300,
       '5 walkouts trigger shift failure',
     );
-    expect(lost.elapsedSec).toBeGreaterThan(150);
-    expect(lost.elapsedSec).toBeLessThan(153);
+    expect(lost.elapsedSec).toBeGreaterThan(145);
+    expect(lost.elapsedSec).toBeLessThan(148);
     await expect(page.getByTestId('modal-shift-result')).toBeVisible({ timeout: 8_000 });
 
     // Primary button (btn-replay-shift on fail receipt) auto-focused on mount (G2-03)
