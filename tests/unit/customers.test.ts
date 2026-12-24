@@ -341,7 +341,7 @@ describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 20 
     expect(s.tables[2].tableColors).toEqual(['green', 'green', null, null]);
   });
 
-  it('implements Fizz Malone (skips menu, rejects menus, 2 coffee rounds), Jinx (escape + instant catch vs escape walkout), and Mopsy (blue hearts + menu cure)', () => {
+  it('implements Fizz Malone (skips menu, rejects menus, 3 coffee rounds), Jinx (escape + instant catch vs escape walkout), and Mopsy (blue hearts + menu cure)', () => {
     // 1. Fizz Malone
     let s = makeState('hustle_hash_3', { upgrades: { coffee_machine: 2 } });
     const fizz = injectWaitingParty(s, 'fizz', ['green', 'green']);
@@ -361,19 +361,14 @@ describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 20 
     // Skipped READING_MENU straight to READY_TO_ORDER!
     expect(s.parties.find((p) => p.id === fizz.id)?.state).toBe('READY_TO_ORDER');
 
-    // Serve 2 consecutive coffees -> READY_FOR_CHECK
-    s = dispatchAction(s, { type: 'TAP_COFFEE_STATION' });
-    s = dispatchAction(s, { type: 'TAP_TABLE', tableId: 'table_1' });
-    s = stepSimulation(s, 4.0);
-    expect(s.parties.find((p) => p.id === fizz.id)?.state).toBe('EATING');
-    expect(s.parties.find((p) => p.id === fizz.id)?.coursesRemaining).toBe(1);
-    s = stepSimulation(s, 3.5);
-    expect(s.parties.find((p) => p.id === fizz.id)?.state).toBe('READY_TO_ORDER');
-
-    s = dispatchAction(s, { type: 'TAP_COFFEE_STATION' });
-    s = dispatchAction(s, { type: 'TAP_TABLE', tableId: 'table_1' });
-    s = stepSimulation(s, 7.5);
-    expect(s.parties.find((p) => p.id === fizz.id)?.state).toBe('READY_FOR_CHECK');
+    for (let remaining = 2; remaining >= 0; remaining--) {
+      s = dispatchAction(s, { type: 'TAP_COFFEE_STATION' });
+      s = dispatchAction(s, { type: 'TAP_TABLE', tableId: 'table_1' });
+      s = stepSimulation(s, 4.0);
+      expect(s.parties.find(p => p.id === fizz.id)).toMatchObject({ state: 'EATING', coursesRemaining: remaining });
+      s = stepSimulation(s, 3.5);
+      expect(s.parties.find(p => p.id === fizz.id)?.state).toBe(remaining ? 'READY_TO_ORDER' : 'READY_FOR_CHECK');
+    }
 
     // 2. Jinx dine-and-dash (catch vs escape)
     let sSkip = makeState('hustle_hash_4');
@@ -723,7 +718,7 @@ describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 20 
   });
 
   it('Fizz Malone walkout leaves booth clean before Coffee #1 and dirty after Coffee #1, and Dahlia earns full +150 tip at 3.0 hearts', () => {
-    // Subcase A: Fizz walkout BEFORE Coffee #1 (coursesRemaining === 2) -> booth stays CLEAN
+    // Before the first coffee the booth stays clean.
     let sBefore = makeState('hustle_hash_4');
     sBefore.nextWaveIndex = sBefore.totalPlannedParties;
     sBefore.nextSpillAtSec = 0;
@@ -732,13 +727,13 @@ describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 20 
     sBefore = stepSimulation(sBefore, 2.0);
     const pA = sBefore.parties.find((p) => p.id === fizzA.id)!;
     expect(pA.state).toBe('READY_TO_ORDER');
-    expect(pA.coursesRemaining).toBe(2);
+    expect(pA.coursesRemaining).toBe(3);
     pA.hearts = 0.001;
     sBefore = stepSimulation(sBefore, 0.5);
     expect(sBefore.walkouts).toBe(1);
     expect(sBefore.tables.find((t) => t.id === 'table_1')!.cleanState).toBe('clean');
 
-    // Subcase B: Fizz walkout AFTER Coffee #1 (coursesRemaining === 1) -> booth becomes DIRTY
+    // After the first coffee the booth needs bussing.
     let sAfter = makeState('hustle_hash_4');
     sAfter.nextWaveIndex = sAfter.totalPlannedParties;
     sAfter.nextSpillAtSec = 0;
@@ -751,7 +746,7 @@ describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 20 
     sAfter = stepSimulation(sAfter, 0.1);
     const pB = sAfter.parties.find((p) => p.id === fizzB.id)!;
     expect(pB.state).toBe('EATING');
-    expect(pB.coursesRemaining).toBe(1);
+    expect(pB.coursesRemaining).toBe(2);
     // Finish Coffee #1 -> READY_TO_ORDER for Coffee #2, then walkout
     sAfter = stepSimulation(sAfter, CUSTOMER_ARCHETYPES.fizz.eatDurationSec + 0.1);
     const pB2 = sAfter.parties.find((p) => p.id === fizzB.id)!;

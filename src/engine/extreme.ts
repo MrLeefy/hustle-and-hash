@@ -34,6 +34,12 @@ export function assembleParty(party: CustomerParty, wave: number, through = Infi
   });
 }
 
+/** Fizz's companions order once. Refills and solo cups never create kitchen work. */
+export function needsCompanionTicket(party: CustomerParty) {
+  const guest = CUSTOMER_ARCHETYPES[party.archetype];
+  return guest.coffeeOnly && (party.members?.length ?? 0) > 1 && party.coursesRemaining === guest.defaultCourses;
+}
+
 export function recordMeals(members: PartyMember[], choices: readonly {id: string}[], first: string) {
   let index = choices.findIndex(d => d.id === first);
   for (const guest of members) {

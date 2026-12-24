@@ -152,7 +152,7 @@ export function extraShifts(venue: VenueConfig, vip: CustomerArchetypeId, itiner
     const tips: Record<Goal, string> = {
       serve: 'Seat pairs in small booths first. Save the big booths for larger groups.',
       chain: 'Try taking several orders in a row before visiting the wheel.',
-      coffee: 'Fizz asks for two rounds. Bring a second cup before moving on.',
+      coffee: 'Fizz wants three coffees. Bring a fresh cup each time he asks.',
       match: 'Let a group wait in line until a booth in their color is free. Each match gives a heart back.',
       perfect: 'Watch the hearts in line and use the jukebox before anyone gets impatient.',
       vip: CUSTOMER_ARCHETYPES[vip].description,

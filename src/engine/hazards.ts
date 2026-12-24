@@ -46,6 +46,7 @@ import {
   getLevelById,
 } from '../data';
 import { extremeSpillRate } from './patience';
+import { stepSaloonWind } from './saloon';
 import { TIMER_EPS, allocateId, nextFloat, pickOne } from './rng';
 import {
   awardHazardBonus,
@@ -148,7 +149,7 @@ export function createInitialHazards(params: {
 export function helperCleanSeconds(tier: number, spill: SpillHazard): number {
   const { minSec, maxSec } = getUpgradeTierEffect('venue_helper', Math.max(1, tier)).statDelta;
   if (spill.debris === 'fish' || !spill.kind || spill.kind === 'drink') return maxSec;
-  if (spill.debris === 'seaweed' || spill.kind === 'food') return (minSec + maxSec) / 2;
+  if (spill.debris === 'seaweed' || spill.debris === 'tumbleweed' || spill.kind === 'food') return (minSec + maxSec) / 2;
   return minSec;
 }
 
@@ -359,7 +360,7 @@ export function cleanSpill(
   }
   const [spill] = state.hazards.spills.splice(idx, 1);
 
-  // A beach shift can bring dozens of finds. A full wave is worth less than a guest spill.
+  // One wave or gust is worth less than cleaning a guest spill.
   const points = awardHazardBonus(state, spill.debris ? 5 : HAZARD_INTERRUPT_BONUS_POINTS);
   recordSpillCleanedForObjective(state);
 
@@ -1173,6 +1174,8 @@ export function stepHazards(
     const spawned = state.hazards.spills.filter(s => !s.debris).length < MAX_CONCURRENT_SPILLS && spillFromGuest(state);
     state.nextSpillAtSec = state.elapsedSec + (spawned ? spillGap : 2);
   }
+
+  if (state.venueId === 'rusty_spur') stepSaloonWind(state);
 
   // 3. Aging and cleanliness complaints
   for (const spill of state.hazards.spills) {

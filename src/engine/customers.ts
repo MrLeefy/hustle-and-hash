@@ -61,7 +61,7 @@ import {
 import { spawnVipBossAttack, triggerBaronCrumbTableWreck } from './hazards';
 import { startDeparture, startSeating, updateWalk } from './guestWalk';
 import { computeLineDecayRate, computeSeatedDecayRate, EXTREME_SEATING_FLOOR } from './patience';
-import { assembleParty, recordMeals } from './extreme';
+import { assembleParty, needsCompanionTicket, recordMeals } from './extreme';
 import { cleanupOrphanedKitchenOrders } from './kitchen';
 import { serveInSpotlight } from './roomFeatures';
 
@@ -1226,8 +1226,15 @@ export function interactWithTable(
 
     state.waitress.hands.splice(coffeeIdx, 1);
     party.orderedCoffeeOnTable = true;
-    // An Extreme coffee delivery frees one hand for the companions' ticket.
-    if (!party.members) party.coursesRemaining = Math.max(0, party.coursesRemaining - 1);
+    // A mixed table completes its first round when the food arrives.
+    const takeCompanionOrder = needsCompanionTicket(party);
+    if (!takeCompanionOrder) {
+      party.coursesRemaining = Math.max(0, party.coursesRemaining - 1);
+      if (party.members?.[0]) {
+        party.members[0].meal = 'served';
+        party.members[0].dishId = 'diner_coffee';
+      }
+    }
     party.state = 'EATING';
     party.stateTimer = 0;
     party.stateDuration = briskly(state, arch.eatDurationSec);
@@ -1252,7 +1259,7 @@ export function interactWithTable(
       points: award.totalPoints,
       chainStreak: award.streak,
     });
-    if (party.members) takeTableOrder(state, table, party);
+    if (takeCompanionOrder) takeTableOrder(state, table, party);
     return true;
   }
 

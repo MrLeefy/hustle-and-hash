@@ -396,7 +396,7 @@ function drawWaitressHat(
     }
 
     case 'golden_crown': {
-      // 3-peak Hashville gold crown
+      // 3-peak gold crown
       ctx.beginPath();
       ctx.moveTo(-11, -57);
       ctx.lineTo(-12.5, -70);

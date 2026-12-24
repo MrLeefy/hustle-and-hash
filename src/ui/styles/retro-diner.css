@@ -472,7 +472,7 @@ canvas {
 
 
 /* ==========================================================================
-   Screen 2 — Hashville Venue & Level Select Map
+   Screen 2 — Venue & Level Select Map
    ========================================================================== */
 
 .map-screen {
@@ -511,12 +511,6 @@ canvas {
   font-size: clamp(18px, 2.5vw, 24px);
   line-height: 1.05;
   color: var(--hh-cherry-dark);
-}
-
-.map-subtitle {
-  font-size: 11px;
-  font-weight: 800;
-  color: #5b3e31;
 }
 
 .bank-pill {
@@ -2248,10 +2242,9 @@ canvas {
   color: var(--hh-cream);
   border-color: #411b32;
 }
-.map-title, .map-subtitle, .modal-title { color: #fff5ce; }
+.map-title, .modal-title { color: #fff5ce; }
 .map-title,.modal-title,.map-venue-heading h2 { font-weight: 1000; letter-spacing: -.03em; }
 .map-title { font-style: italic; }
-.map-subtitle { text-transform: uppercase; letter-spacing: .18em; color: #ffd35a; }
 .map-body > * { flex-shrink: 0; }
 .map-body { padding-block: clamp(10px,2vh,26px); gap: clamp(12px,2vh,20px); }
 .venue-tabs, .map-venue-stage, .map-settings-strip { max-width: 1152px; }
@@ -2751,7 +2744,7 @@ canvas {
 .game-canvas { -webkit-touch-callout: none; }
 
 @media (max-width: 850px) {
-  .map-topbar .equipped-label, .map-subtitle { display:none; }
+  .map-topbar .equipped-label { display:none; }
 }
 @media (max-width: 600px) {
   .map-upgrade-label { display:none; }

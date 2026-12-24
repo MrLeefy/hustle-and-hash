@@ -119,8 +119,7 @@ export function VenueMapScreen({
             ← Title
           </button>
           <div className="map-title-group">
-            <h1 className="map-title">Hashville</h1>
-            <span className="map-subtitle">{campaign} Mode</span>
+            <h1 className="map-title">{campaign} Mode</h1>
           </div>
         </div>
 
@@ -183,7 +182,7 @@ export function VenueMapScreen({
               : weeklyRecord ? 'Weekly · Best $' + weeklyRecord.best.toLocaleString() : 'Weekly special'}</small>
           </button>
         </nav>
-        <div className="venue-tabs" role="tablist" aria-label="Hashville Venues">
+        <div className="venue-tabs" role="tablist" aria-label="Venues">
           {VENUE_LIST.map((venue) => {
             const unlocked = isVenueUnlocked(save, venue.id);
             const active = venue.id === selectedVenueId;

@@ -233,7 +233,7 @@ function estimateShiftScoreBounds(level: LevelConfig): {
     const courses = cfg.defaultCourses;
 
     if (cfg.coffeeOnly) {
-      // Fizz: 2 coffee deliveries + check + bus
+      // Fizz: 3 coffee deliveries + check + bus
       const actionPts =
         BASE_ACTION_POINTS.DELIVER_DRINK_OR_DESSERT * courses +
         BASE_ACTION_POINTS.PICK_UP_CHECK +
@@ -611,7 +611,7 @@ describe('2. Customer Roster & Anti-Counter-Service Guardrail', () => {
     expect(CUSTOMER_ARCHETYPES.fizz.coffeeOnly).toBe(true);
     expect(CUSTOMER_ARCHETYPES.fizz.rejectsMenus).toBe(true);
     expect(CUSTOMER_ARCHETYPES.fizz.readDurationSec).toBe(0);
-    expect(CUSTOMER_ARCHETYPES.fizz.defaultCourses).toBe(2);
+    expect(CUSTOMER_ARCHETYPES.fizz.defaultCourses).toBe(3);
     expect(CUSTOMER_ARCHETYPES.fizz.menuSootheBonus).toBe(0);
 
     expect(CUSTOMER_ARCHETYPES.jinx.escapesAfterEating).toBe(true);

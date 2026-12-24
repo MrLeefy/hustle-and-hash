@@ -22,7 +22,7 @@ import {
   FAST_WAITRESS_SPEED_MULT,
   WAITRESS_INTERACT_RADIUS,
   WAITRESS_MOP_DURATION_SEC,
-  TIDE,
+  LITTER,
   hatBonus,
   MAX_WAITRESS_ACTION_QUEUE,
   VENUE_LAYOUTS,
@@ -51,6 +51,7 @@ import {
 
 import { buildVenueObstacles, clamp, computePath } from './navigation';
 import { stepEscort } from './guestWalk';
+import { needsCompanionTicket } from './extreme';
 
 // ============================================================================
 // Dizzy Speed, Initialization & Inventory Helpers
@@ -255,7 +256,7 @@ function advanceCausalTask(
         table.cleanState === 'clean' &&
         // In Hard Mode, serving Fizz's coffee also takes the food order
         // for his companions. Keep the wheel stop behind that delivery.
-        (!CUSTOMER_ARCHETYPES[party.archetype].coffeeOnly || party.members) &&
+        (!CUSTOMER_ARCHETYPES[party.archetype].coffeeOnly || needsCompanionTicket(party)) &&
         (party.state === 'WALKING_TO_TABLE' ||
           party.state === 'READING_MENU' ||
           party.state === 'READY_TO_ORDER')
@@ -537,7 +538,7 @@ function reserveStop(state: GameState, stop: QueuedAction, hands: PlannedItem[])
         return release('SNACK_PLATE');
       }
       release('COFFEE_CUP');
-      if (party.members && party.state === 'READY_TO_ORDER' && CUSTOMER_ARCHETYPES[party.archetype].coffeeOnly) {
+      if (party.state === 'READY_TO_ORDER' && needsCompanionTicket(party)) {
         take('ORDER_TICKET', table.id);
       }
     }
@@ -686,7 +687,7 @@ function executeArrivedTask(state: GameState, task: QueuedAction): void {
       state.waitress.moppingSpillId = task.targetId;
       state.waitress.animState = 'mop_spill';
       state.waitress.facing = 'down';
-      state.waitress.taskTimer = mess.debris ? TIDE.scoopSec : WAITRESS_MOP_DURATION_SEC;
+      state.waitress.taskTimer = mess.debris ? LITTER.scoopSec : WAITRESS_MOP_DURATION_SEC;
       state.waitress.vel = { x: 0, y: 0 };
       break;
     }
@@ -737,7 +738,7 @@ export function stepWaitress(state: GameState, dt: number): void {
         const bot = state.stations.helper;
         const nearby = state.hazards.spills.filter(s => s.debris && s.id !== id &&
           !(bot?.state === 'working' && bot.targetHazardId === s.id) &&
-          Math.hypot(s.pos.x - item.pos.x, s.pos.y - item.pos.y) <= TIDE.scoopRadius);
+          Math.hypot(s.pos.x - item.pos.x, s.pos.y - item.pos.y) <= LITTER.scoopRadius);
         for (const other of nearby) cleanSpill(state, other.id, false, pruneWaitressQueueTarget);
       }
       cleanSpill(state, id, false, pruneWaitressQueueTarget);

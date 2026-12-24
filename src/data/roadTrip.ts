@@ -1,7 +1,7 @@
 import type { VenueId } from '../types';
 
 // Letter codes are decoded in chapters.ts. B reserves a large party, F orders
-// two coffees and V marks the single critic arrival in each milestone shift.
+// three coffees and V marks the single critic arrival in each milestone shift.
 export type Goal = 'serve' | 'coffee' | 'match' | 'tidy' | 'perfect' | 'chain' | 'special' | 'vip';
 export type ShiftPlan = [title: string, goal: Goal, target: number, lineup: string];
 

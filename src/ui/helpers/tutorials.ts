@@ -29,7 +29,7 @@ const SPECIAL_ARCHETYPES: ReadonlySet<CustomerArchetypeId> = new Set<CustomerArc
 
 /** The guest card says who they are. The first visit also says what to tap. */
 const FIRST_VISIT: Partial<Record<CustomerArchetypeId, string>> = {
-  fizz: 'He only wants coffee, two cups. Tap the coffee maker, then his booth.',
+  fizz: 'He wants three coffees, one at a time. Tap the coffee maker, then his booth.',
   jinx: 'He bolts for the door after eating. Tap him on his way out!',
   vip_marguerite: 'She wants two meals. Take her second order as soon as she finishes the first.',
 };
@@ -146,6 +146,13 @@ export function extractTutorialToastsFromEvents(
         break;
       }
       case 'SPILL_SPAWNED':
+        if (ev.debris === 'tumbleweed') {
+          pushIfNew({
+            key: 'mech_tumbleweed', title: 'Tumbleweeds!',
+            body: 'Tap a tumbleweed to sweep up the ones nearby. They pile up until you or your robot clears them.',
+          });
+          break;
+        }
         pushIfNew({
           key: 'mech_spill',
           title: ev.kind === 'trash' ? 'Dropped napkin!' : ev.kind === 'food' ? 'Food on the floor!' : 'Coffee spill!',

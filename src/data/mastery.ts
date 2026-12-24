@@ -86,7 +86,9 @@ export function masteryShift(base: LevelConfig, host: CustomerArchetypeId): Leve
   // Leave recovery time between rushes. VIPs use their own two-seat parties,
   // local boss abilities and entourage, with space for full service between visits.
   const count = vip ? Math.max(5, 3 + chapter) : base.waves.length;
-  const gap = vip ? 26 : starterKitchen ? 16 : halfPatience ? 14 : pairs && n <= 10 ? 13 : 10;
+  // Small paired rushes need room for the extra trip back to the brewer.
+  const pairGap = base.waves.some(w => w.archetype === 'fizz') ? 14 : 13;
+  const gap = vip ? 26 : starterKitchen ? 16 : halfPatience ? 14 : pairs && n <= 10 ? pairGap : 10;
   const waves = Array.from({length:count}, (_, i): WaveSpawnEntry => {
     // Overlap the first few reading windows for three-action chains, then
     // leave a breather before the next pair. Trios arrive a second apart.

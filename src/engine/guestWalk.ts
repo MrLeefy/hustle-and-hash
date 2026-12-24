@@ -14,9 +14,9 @@ function distance(a: Vec2, b: Vec2) {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
-// Only the guests can use the carpet beside the front door.
+// Guests and windblown litter enter on the carpet beside the front door.
 // The kitchen, dish bin and helper dock lie outside the floor limits.
-function paths(state: GameState) {
+export function floorRoutes(state: GameState) {
   const { walkableBounds: floor } = VENUE_LAYOUTS[state.venueId];
   const carpet = { ...floor, x: 16, width: floor.width + floor.x - 16 };
   const solids = buildVenueObstacles(state);
@@ -63,7 +63,7 @@ function benchEntry(table: TableState, i: number, party: CustomerParty) {
 }
 
 export function startSeating(state: GameState, party: CustomerParty, table: TableState) {
-  const route = paths(state);
+  const route = floorRoutes(state);
   const dizzy = state.waitress;
   // Carrying a meal or a ticket is already a commitment. Let the party
   // seat itself instead of walking it across the room with full hands.
@@ -112,7 +112,7 @@ export function startSeating(state: GameState, party: CustomerParty, table: Tabl
 export function startDeparture(state: GameState, party: CustomerParty, speed: number, duration?: number) {
   const door = VENUE_LAYOUTS[state.venueId].stations.doorPos;
   const table = state.tables.find(t => t.id === party.assignedTableId);
-  const route = paths(state);
+  const route = floorRoutes(state);
   const departingFrom = !party.walk ? table?.id : undefined;
   const tracks = party.seatColors.map((_, i) => {
     const prev = party.walk?.tracks[i];

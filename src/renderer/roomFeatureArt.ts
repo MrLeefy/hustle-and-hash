@@ -3,6 +3,7 @@ import { fireLow, litTable, nearFire, pianoReady, tideClock, tideFront } from '.
 import type { GameState, TableState } from '../types';
 import { glint } from './art';
 import { drawBeachFind } from './beachArt';
+import { drawSaloonWind } from './tumbleweedArt';
 import { clamp, clampAlpha, drawInkedRoundedRect, drawShadowEllipse, traceEllipsePath, traceRoundedRectPath, traceStarPath } from './palette';
 
 const INK = '#381c29';
@@ -127,6 +128,7 @@ const poolSize = (table: TableState) => ({ rx: table.size.width / 2 + 44, ry: ta
 /** On the floor, below every booth and guest. */
 export function drawRoomFeatureFloor(ctx: CanvasRenderingContext2D, state: GameState, time: number) {
   const f = state.roomFeature;
+  if (state.hazards.wind) drawSaloonWind(ctx, state);
   if (f?.kind === 'tide') drawTide(ctx, state, time);
   if (f?.kind === 'fire') drawGlow(ctx, state, time);
   const table = litTable(state);

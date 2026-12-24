@@ -279,7 +279,7 @@ const OPENING_SHIFTS: readonly LevelConfig[] = [
     comicIntro: {
       speaker: 'chef',
       headline: 'Fizz Malone & SlippyDishes!',
-      line: 'Fizz Malone skips menus and ONLY wants 2 hot coffees straight from the carafe — and watch out for spills!',
+      line: 'Fizz Malone skips the menu. Bring him three hot coffees, one at a time. Watch out for spills!',
       highlightArchetype: 'fizz',
     },
   },
@@ -898,7 +898,7 @@ const OPENING_SHIFTS: readonly LevelConfig[] = [
     comicIntro: {
       speaker: 'chef',
       headline: 'VIP Visit: Baron Von Crumb!',
-      line: 'Rock star Baron Von Crumb is here! Tap his floating Boss Attack icons out of the air before they hit — let’s save Hashville!',
+      line: 'Rock star Baron Von Crumb is here! Tap his floating Boss Attack icons out of the air before they hit — save the diner!',
       highlightArchetype: 'vip_baron_crumb',
     },
   },

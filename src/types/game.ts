@@ -249,7 +249,7 @@ export type GameEvent =
       walkoutCount: number;
     }
   | { type: 'JINX_CAUGHT'; partyId: string; pos: Vec2; points: number; tipCoins: number }
-  | { type: 'SPILL_SPAWNED'; spillId: string; kind?: SpillHazard['kind']; pos: Vec2 }
+  | { type: 'SPILL_SPAWNED'; spillId: string; kind?: SpillHazard['kind']; debris?: SpillHazard['debris']; pos: Vec2 }
   | { type: 'SPILL_CLEANED'; spillId: string; pos: Vec2; byHelper: boolean; points: number }
   | {
       type: 'ROOM_FEATURE';

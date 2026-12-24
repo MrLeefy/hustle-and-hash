@@ -104,7 +104,7 @@ export function loadShift(store = localStore(), unlockedVenues?: readonly VenueI
   try {
     const raw = store?.getItem(SHIFT_KEY);
     if (!raw) return null;
-    const { state, views, tipLooks }: ShiftCheckpoint = JSON.parse(raw);
+    const { state, views, tipLooks, coffeeRounds }: ShiftCheckpoint & { coffeeRounds?: number } = JSON.parse(raw);
     const config = state.mode === 'career' ? getLevelById(state.levelId) : getEndlessById(state.levelId);
     if (!config || config.venueId !== state.venueId || state.result ||
         (state.mode !== 'career' && state.mode !== 'endless') ||
@@ -116,6 +116,14 @@ export function loadShift(store = localStore(), unlockedVenues?: readonly VenueI
         state.activeBoosts.some(id => !BOOST_LIST.some(boost => boost.id === id)) ||
         state.waitress.maxHands !== (state.activeBoosts.includes('carry_four') ? 4 : 2)) return null;
 
+    // Older shifts counted two cups. Credit cups already delivered and
+    // never reopen a check that's already been requested or paid.
+    if (!coffeeRounds) {
+      for (const p of state.parties) {
+        if (p.archetype !== 'fizz' || p.state === 'READY_FOR_CHECK' || partyLocation[p.state] === 'leaving') continue;
+        p.coursesRemaining = Math.min(CUSTOMER_ARCHETYPES.fizz.defaultCourses, p.coursesRemaining + 1);
+      }
+    }
     // Older checkpoints predate guest unlocks. Preserve guests already in
     // the room and use the player's earned restaurants for future arrivals.
     const level = state.mode === 'career' ? getLevelById(state.levelId)! : {};
@@ -211,7 +219,7 @@ export function beginShift(initial: ShiftCheckpoint, store = localStore()) {
   function write(state: GameState, views?: RoomViews) {
     if (!store || state.result || !ownsShift()) return false;
     try {
-      const next = JSON.stringify({ writer, state, views, tipLooks: initial.tipLooks });
+      const next = JSON.stringify({ writer, state, views, tipLooks: initial.tipLooks, coffeeRounds: CUSTOMER_ARCHETYPES.fizz.defaultCourses });
       if (lastWrite !== next) store.setItem(SHIFT_KEY, next);
       lastWrite = next;
       return true;

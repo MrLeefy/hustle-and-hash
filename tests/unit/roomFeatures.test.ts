@@ -6,9 +6,10 @@ import {
 } from '../../src/engine';
 import { getWorldInteractiveEntries, hitTestWorld } from '../../src/renderer/hitTest';
 import { complaintPosition } from '../../src/renderer/figureLayout';
-import { buildVenueObstacles } from '../../src/engine/navigation';
+import { buildVenueObstacles, hasLineOfSight } from '../../src/engine/navigation';
+import { stepSaloonWind } from '../../src/engine/saloon';
 import { cleanSpill, helperCleanSeconds } from '../../src/engine/hazards';
-import { beginShift, loadShift } from '../../src/storage/shiftCheckpoint';
+import { beginShift, loadShift, SHIFT_KEY } from '../../src/storage/shiftCheckpoint';
 import { extractTutorialToastsFromEvents } from '../../src/ui/helpers/tutorials';
 import type { GameState, TableState } from '../../src/types';
 
@@ -275,6 +276,85 @@ describe('The tide', () => {
     expect(helperCleanSeconds(tier, { ...mess, kind:'food' })).toBe(medium);
     expect(helperCleanSeconds(tier, { ...mess, kind:'drink' })).toBe(slow);
     expect(helperCleanSeconds(tier, { ...mess, kind:'trash', debris:'fish' })).toBe(slow);
+  });
+});
+
+describe('Rusty Spur wind', () => {
+  it.each(['rusty_spur_1', 'rusty_spur_6', 'extreme_rusty_spur_11', 'rusty_spur_21', 'endless_rusty_spur'])(
+    'rolls from the door around every booth and leaves reachable, persistent litter in %s', level => {
+      const s = start(level, 12345);
+      const solids = buildVenueObstacles(s);
+      const piano = structuredClone(s.roomFeature);
+      const before = s.rngState;
+      const seen = new Set<string>();
+      for (let i = 0; i < 5; i++) {
+        s.elapsedSec = s.hazards.wind?.nextSec ?? 7;
+        stepSaloonWind(s);
+        const rolls = s.hazards.wind!.rolling;
+        if (!i) expect(rolls.length).toBeGreaterThanOrEqual(2);
+        for (const { path } of rolls) {
+          expect(path[0]).toMatchObject({ x: 45, y: 635 });
+          for (let j = 1; j < path.length; j++) {
+            expect(hasLineOfSight(path[j - 1], path[j], solids)).toBe(true);
+          }
+        }
+        s.elapsedSec += 6;
+        stepSaloonWind(s);
+        const litter = s.hazards.spills;
+        expect(litter.length).toBeLessThanOrEqual(8);
+        expect(litter.length).toBe(seen.size + rolls.length);
+        for (const item of litter) {
+          expect(item.debris).toBe('tumbleweed');
+          expect(hitTestWorld(s, item.pos.x, item.pos.y, .5)?.id).toBe(item.id);
+          seen.add(item.id);
+        }
+      }
+      expect(seen.size).toBeGreaterThanOrEqual(5);
+      expect(s.rngState).toBe(before);
+      expect(s.roomFeature).toEqual(piano);
+      s.status = 'last_call';
+      s.elapsedSec += 40;
+      stepSaloonWind(s);
+      expect(s.hazards.wind).toBeUndefined();
+      expect(s.hazards.spills).toHaveLength(seen.size);
+    });
+
+  it('resumes mid-roll, lets a robot clean the floor, and leaves the piano playable', () => {
+    const s = start('rusty_spur_5');
+    const disk = store();
+    const gust = stepSimulation(s, 7.7);
+    beginShift({ state: gust }, disk);
+    const restored = loadShift(disk)!.state;
+    expect(restored.hazards.wind).toEqual(gust.hazards.wind);
+    const dirty = stepSimulation(restored, 8);
+    expect(dirty.hazards.spills.length).toBeGreaterThanOrEqual(2);
+    expect(pianoReady(dirty)).toBe(true);
+    const bot = createInitialState({
+      levelId: 'rusty_spur_5', seed: s.seed, upgrades: { ...s.upgrades, venue_helper: 3 },
+      decor: s.decor, activeBoosts: [], equippedHat: 'none',
+    });
+    const swept = stepSimulation(bot, 26);
+    expect(swept.hazards.spills).toHaveLength(0);
+    expect(swept.pendingEvents.some(e => e.type === 'SPILL_CLEANED' && e.byHelper)).toBe(true);
+  });
+});
+
+describe('Coffee rounds on resume', () => {
+  it('credits the first cup of an old two-cup order once and leaves the new order stable', () => {
+    const s = start('hustle_hash_3');
+    const guest = seat(s, s.tables[0]);
+    guest.archetype = 'fizz';
+    guest.coursesRemaining = 1;
+    const disk = store();
+    disk.setItem(SHIFT_KEY, JSON.stringify({ state: s }));
+    const resumed = loadShift(disk)!.state;
+    expect(resumed.parties[0].coursesRemaining).toBe(2);
+    beginShift({ state: resumed }, disk);
+    expect(loadShift(disk)!.state.parties[0].coursesRemaining).toBe(2);
+    guest.state = 'READY_FOR_CHECK';
+    guest.coursesRemaining = 0;
+    disk.setItem(SHIFT_KEY, JSON.stringify({ state: s }));
+    expect(loadShift(disk)!.state.parties[0].coursesRemaining).toBe(0);
   });
 });
 

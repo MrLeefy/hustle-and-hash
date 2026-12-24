@@ -115,7 +115,7 @@ export function HowToPlayModal({ onClose, hat = 'none', hair }: HowToPlayModalPr
             Jobs wait their turn. On a trip to the bin or order wheel, tap another dirty booth or ready order to add it if Dizzy has room.
             Pinch to zoom, swipe to pan, or tap Fit to see the whole room.<br />
             Tap a mess or a guest’s complaint bubble to clean it. Nearby tables lose patience after 6 seconds, sooner when the floor gets cluttered.
-            Only puddles cause a 3-second fall. Grip shoes help Dizzy recover. In the lagoon, water halves her speed. One scoop collects nearby beach litter.
+            Only puddles cause a 3-second fall. Grip shoes help Dizzy recover. Lagoon tides halve her speed. One sweep clears nearby beach litter or saloon tumbleweeds.
             Hire a helper and upgrade it for faster cleanup. Clear the floor before closing.
           </div>
         </div>

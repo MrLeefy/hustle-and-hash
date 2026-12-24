@@ -247,6 +247,10 @@ export function cloneGameState(state: GameState): GameState {
         : null,
     },
     hazards: {
+      wind: state.hazards.wind && {
+        ...state.hazards.wind,
+        rolling: state.hazards.wind.rolling.map(roll => ({ ...roll, path: roll.path.map(point => ({ ...point })) })),
+      },
       spills: state.hazards.spills.map((s) => ({ ...s, pos: cloneVec2(s.pos) })),
       rocketWarnings: state.hazards.rocketWarnings.map((r) => ({ ...r, pos: cloneVec2(r.pos) })),
       paparazzi: state.hazards.paparazzi.map((p) => ({ ...p, pos: cloneVec2(p.pos) })),

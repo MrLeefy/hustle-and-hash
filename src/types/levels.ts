@@ -42,7 +42,7 @@ export interface CustomerArchetypeConfig {
   readDurationSec: number;
   eatDurationSec: number;
   tipMultiplier: number;
-  /** 1 normal, 2 VIP Marguerite, 2–3 coffee rounds for Fizz. */
+  /** 1 normal, 2 VIP Marguerite, 3 coffee rounds for Fizz. */
   defaultCourses: number;
   coffeeOnly: boolean;
   rejectsMenus: boolean;

@@ -744,12 +744,12 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     expect(['tilly', 'dahlia', 'jinx']).toContain(ottoAfter.archetype);
     expect(ottoAfter.tableSizePenaltyActive).toBe(false);
 
-    // 2. Fizz Malone (coffeeOnly, defaultCourses=2) is excluded from transformCandidates
+    // 2. Fizz Malone (coffeeOnly, defaultCourses=3) is excluded from transformCandidates
     const sShakes = makeState('moonbase_malt_5');
     sShakes.nextWaveIndex = sShakes.totalPlannedParties;
     const van2 = seatPartyDirectly(sShakes, 'table_2', 'vip_baron_crumb', 'EATING', 3.0);
     const fizz = seatPartyDirectly(sShakes, 'table_1', 'fizz', 'READY_TO_ORDER', 3.0);
-    fizz.coursesRemaining = 2;
+    fizz.coursesRemaining = 3;
     expect(spawnVipBossAttack(sShakes, van2, 'character_transform')).toBeNull();
 
     // Even if an in-flight transform targets a 2-course party, coursesRemaining clamps to 1

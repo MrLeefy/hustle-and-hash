@@ -20,9 +20,11 @@ export const ROOM_FEATURES: Partial<Record<VenueId, RoomFeature>> = {
 
 export const ROOM_FEATURE_SIZE = { width: 92, height: 92 };
 
+export const LITTER = { scoopSec: 1.25, scoopRadius: 136 } as const;
+export const SALOON_WIND = { firstSec: 7, gapSec: [32, 40], cap: 8 } as const;
+
 export const TIDE = {
   warnSec: 2.5, rollSec: 2.4, wetSec: 7, firstSec: 7, endlessPeriod: 22,
-  scoopSec: 1.25, scoopRadius: 136,
   /** The water stops at the carpet. */
   left: 216, laneTop: 428, laneBottom: 512, speed: .5,
 } as const;

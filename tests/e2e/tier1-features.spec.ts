@@ -89,11 +89,12 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     assertZeroExternalAudioRequests(telemetry);
   });
 
-  test('T1-03 Hashville Venue Map exposes all 6 venues, 180 shifts, Endless & navigation', async ({ page }) => {
+  test('T1-03 Venue Map exposes all 6 venues, 180 shifts, Endless & navigation', async ({ page }) => {
     const telemetry = attachTelemetry(page);
     await seedProfile(page, ALL_VENUES_PATCH, { seed: 1003 });
 
     await goToVenueMap(page);
+    await expect(page.getByTestId('screen-venue-map').locator('h1')).toHaveText('Story Mode');
     await expect(page.getByTestId('screen-venue-map')).toContainText('Dizzys Diner');
     await expect(page.getByTestId('map-coin-bank')).toBeVisible();
     await expect(page.getByTestId('map-star-total')).toBeVisible();
@@ -973,7 +974,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     assertZeroExternalAudioRequests(telemetry);
   });
 
-  test('T1-17 Fizz Malone skips menu reading & completes 2-cup coffee-only loop', async ({ page }) => {
+  test('T1-17 Fizz Malone skips menu reading & completes 3-cup coffee-only loop', async ({ page }) => {
     test.setTimeout(60_000);
     const telemetry = attachTelemetry(page);
     await seedProfile(page, ALL_VENUES_PATCH, { seed: 1017 });
@@ -997,7 +998,7 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     const fizz = fizzSnap.waitingParties.find(
       (p) => p.archetype === 'fizz' && isSeatReadyInLine(p),
     )!;
-    expect(fizz.coursesRemaining).toBe(2);
+    expect(fizz.coursesRemaining).toBe(3);
 
     await tapSeatParty(page, fizz.id, 'table_2');
     // Fizz skips READING_MENU and jumps directly to READY_TO_ORDER
@@ -1031,7 +1032,15 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
       'Fizz ready for Coffee #2',
     );
 
-    // Serve Coffee #2
+    // Fizz must finish the second cup and ask for a third before the check.
+    await waitForSnapshot(page, (s) => s.stations.coffeeReadyCups >= 1, 10_000);
+    await clickStation(page, 'coffee_station');
+    await waitForSnapshot(page, (s) => s.waitress.hands.some((h) => h.kind === 'COFFEE_CUP'), 8_000);
+    await clickTable(page, 'table_2');
+    await waitForSnapshot(page, s => s.tables[1].partyState === 'EATING', 8_000);
+    await waitForSnapshot(page, s => s.tables[1].partyState === 'READY_TO_ORDER', 10_000);
+
+    // Serve Coffee #3
     await waitForSnapshot(page, (s) => s.stations.coffeeReadyCups >= 1, 10_000);
     await clickStation(page, 'coffee_station');
     await waitForSnapshot(page, (s) => s.waitress.hands.some((h) => h.kind === 'COFFEE_CUP'), 8_000);
@@ -1042,13 +1051,13 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
       (s) => s.tables.some((t) => t.id === 'table_2' && t.partyState === 'READY_FOR_CHECK'),
       12_000,
       100,
-      'Fizz READY_FOR_CHECK after 2 coffees',
+      'Fizz READY_FOR_CHECK after 3 coffees',
     );
 
     // Confirm Chef Bram's stove was never used for Fizz
     expect(readyCheck.kitchen.stoveSlots.every((slot) => slot.tableId !== 'table_2')).toBe(true);
     expect(readyCheck.objectiveProgress.type).toBe('serve_coffees');
-    expect(readyCheck.objectiveProgress.current).toBeGreaterThanOrEqual(2);
+    expect(readyCheck.objectiveProgress.current).toBe(3);
 
     assertZeroRuntimeErrors(telemetry);
     assertZeroExternalAudioRequests(telemetry);

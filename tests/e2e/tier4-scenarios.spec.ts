@@ -342,13 +342,13 @@ test.describe('Tier 4 — Real-World Application Scenarios (@tier4)', () => {
       'Fizz immediately READY_TO_ORDER (no menu read)',
     );
 
-    // 2 straight coffees without touching Chef Bram's stove
-    for (let round = 1; round <= 2; round += 1) {
+    // 3 straight coffees without touching Chef Bram's stove
+    for (let round = 1; round <= 3; round += 1) {
       await waitForSnapshot(page, (s) => s.stations.coffeeReadyCups >= 1, 10_000);
       await clickStation(page, 'coffee_station');
       await waitForSnapshot(page, (s) => s.waitress.hands.some((h) => h.kind === 'COFFEE_CUP'), 8_000);
       await clickTable(page, openBooth.id);
-      if (round === 1) {
+      if (round < 3) {
         await waitForSnapshot(
           page,
           (s) => s.tables.some((t) => t.id === openBooth.id && t.partyState === 'EATING'),
@@ -367,7 +367,7 @@ test.describe('Tier 4 — Real-World Application Scenarios (@tier4)', () => {
       (s) => s.tables.some((t) => t.id === openBooth.id && t.partyState === 'READY_FOR_CHECK'),
       12_000,
       100,
-      'Fizz READY_FOR_CHECK after 2 coffees',
+      'Fizz READY_FOR_CHECK after 3 coffees',
     );
     expect(fizzDone.kitchen.stoveSlots.every((st) => st.tableId !== openBooth.id)).toBe(true);
 

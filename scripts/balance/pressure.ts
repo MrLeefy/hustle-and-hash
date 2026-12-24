@@ -1,6 +1,6 @@
 import {
   arrivalPace, CUSTOMER_ARCHETYPES, getDishById, getUpgradeTierEffect, guestSchedule, HARD_PATIENCE_LOSS, locationPatience,
-  openingCookSpeed, shiftOutfit, VENUE_PATIENCE_STEP, venueStep,
+  LITTER, openingCookSpeed, SALOON_WIND, shiftOutfit, VENUE_PATIENCE_STEP, venueStep,
 } from '../../src/data';
 import type { LevelConfig, VenueConfig } from '../../src/types';
 import type { Kit } from './kit';
@@ -34,8 +34,11 @@ export function pressure(level: LevelConfig, venue: VenueConfig, kit: Kit): numb
     seated += guest.seatedDecayPerSec * courses * ((guest.coffeeOnly ? 4 : cook) + 3 * leg);
   }
   const help = upgrades.venue_helper ? .3 : 1;
+  // Two or three weeds per gust. The first pair shares a sweep when there is room.
+  const meanGap = (SALOON_WIND.gapSec[0] + SALOON_WIND.gapSec[1]) / 2;
+  const sweeps = venue.id === 'rusty_spur' ? 1.5 * help * (leg + LITTER.scoopSec) / meanGap : 0;
   const messes = (level.enableSpills ? help * (3 + leg) / level.spillIntervalSec : 0) +
     (level.enableRocketBlasts ? 1.35 * help * (2 * leg + .5) / level.rocketIntervalSec : 0);
   const impatience = 10 * line * stat('host_podium', 'lineDecayMult') + .2 * seated * stat('plush_booths', 'seatedDecayMult');
-  return (busy / length + messes) * drain * impatience / waves.length;
+  return (busy / length + messes + sweeps) * drain * impatience / waves.length;
 }

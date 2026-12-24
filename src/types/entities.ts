@@ -135,7 +135,7 @@ export interface CustomerParty {
   pos: Vec2;
   targetPos: Vec2;
   facing: FacingDir;
-  /** Courses left to order/receive (1 normal, 2 VIP Marguerite, 2–3 coffee rounds for Fizz). */
+  /** Courses left to order/receive (1 normal, 2 VIP Marguerite, 3 coffee rounds for Fizz). */
   coursesRemaining: number;
   /** Optional service rewards and course memory survive a mid-shift reload. */
   servedHotCoffee?: boolean;
@@ -483,11 +483,18 @@ export interface StationStates {
 
 export type BeachDebris = 'fish' | 'seaweed' | 'bottle';
 
+export interface SaloonWind {
+  nextSec: number;
+  rng: number;
+  rolling: { path: Footpath; startSec: number; duration: number }[];
+}
+
 export interface SpillHazard {
   /** Checkpoints from before litter and food were added only contain puddles. */
   kind?: 'drink' | 'food' | 'trash';
-  /** Washed ashore, never a slippery drink or a guest's discarded meal. */
-  debris?: BeachDebris;
+  /** Dry litter carried in by the weather, safe to walk over. */
+  debris?: BeachDebris | 'tumbleweed';
+  rollAngle?: number;
   dishId?: string;
   id: string;
   pos: Vec2;
@@ -534,6 +541,7 @@ export interface VipBossAttackHazard {
 }
 
 export interface HazardState {
+  wind?: SaloonWind;
   spills: SpillHazard[];
   rocketWarnings: RocketWarningHazard[];
   paparazzi: PaparazziHazard[];

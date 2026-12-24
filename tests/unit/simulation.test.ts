@@ -429,6 +429,7 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
       'patience.ts',
       'rng.ts',
       'roomFeatures.ts',
+      'saloon.ts',
       'scoring.ts',
       'simulation.ts',
       'tide.ts',

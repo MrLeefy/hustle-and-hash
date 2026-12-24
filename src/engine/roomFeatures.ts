@@ -3,6 +3,7 @@ import type { CustomerParty, GameState, RoomFeatureState, TableState, Vec2, Venu
 import { applyPartyHeartDelta } from './customers';
 import type { cleanSpill } from './hazards';
 import { stepTide } from './tide';
+import { validSaloonWind } from './saloon';
 export { floorSpeed, tideClock, tideFront } from './tide';
 import { nextRange, normalizeSeed, pickOne } from './rng';
 import { awardHazardBonus } from './scoring';
@@ -19,6 +20,7 @@ export function createRoomFeature(venueId: VenueId, shift: number | null, seed: 
 
 /** Rejects a damaged checkpoint's feature. */
 export function validRoomFeature(state: GameState) {
+  if (!validSaloonWind(state)) return false;
   const f = state.roomFeature;
   return !f || (f.kind === ROOM_FEATURES[state.venueId]?.kind && Number.isInteger(f.rng) &&
     Number.isFinite(f.atSec) && Number.isFinite(f.untilSec) &&

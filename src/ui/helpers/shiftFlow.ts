@@ -353,7 +353,7 @@ export function formatReceiptStatus(result: ShiftResult): {
       headline: 'SHIFT COMPLETE!',
       subtext:
         result.starsEarned === 3
-          ? 'Three-star Hashville legend! Chef Bram is beaming!'
+          ? 'Three-star legend! Chef Bram is beaming!'
           : result.starsEarned === 2
             ? 'Great work, Dizzy! Bonus coins added to the till!'
             : 'Shift cleared! Upgrade your diner for 3 stars!',

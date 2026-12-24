@@ -22,6 +22,7 @@ function booth(size = 4, coffee = false, wait = 28) {
   const p = state.parties[0];
   p.size = size;
   p.archetype = coffee ? 'fizz' : 'poppy';
+  if (coffee) p.coursesRemaining = 3;
   p.seatColors = Array(size).fill('red');
   p.members = assembleParty(p, 0);
   p.state = 'READY_TO_ORDER';
@@ -177,12 +178,22 @@ describe('Story and Extreme service', () => {
   });
 
   it('Fizz drinks coffee and companions can receive their cooked food', () => {
-    const s = booth(2, true);
+    let s = booth(2, true);
     expect(s.parties[0].members![0]).toMatchObject({dishId:'diner_coffee', meal:'served'});
     expect(pickUpCookedDish(s, 0)).toBe(true);
     expect(interactWithTable(s, s.tables[2].id)).toBe(true);
     expect(s.parties[0].state).toBe('EATING');
     expect(s.parties[0].members![1].meal).toBe('served');
+    for (const left of [2, 1]) {
+      s = stepSimulation(s, 3.1);
+      expect(s.parties[0]).toMatchObject({ state: 'READY_TO_ORDER', coursesRemaining: left });
+      s.waitress.hands.push({ kind: 'COFFEE_CUP' });
+      expect(interactWithTable(s, s.tables[2].id)).toBe(true);
+      expect(s.waitress.hands).toEqual([]);
+      expect(s.parties[0].members![0]).toMatchObject({ dishId: 'diner_coffee', meal: 'served' });
+      expect(s.parties[0].state).toBe('EATING');
+    }
+    expect(stepSimulation(s, 3.1).parties[0].state).toBe('READY_FOR_CHECK');
   });
 
   it.each(['extreme_', ''])('queues the wheel for Fizz only when companions need food (%s)', prefix => {
@@ -190,6 +201,7 @@ describe('Story and Extreme service', () => {
     const table = state.tables[0];
     const party = state.parties[0];
     party.archetype = 'fizz';
+    party.coursesRemaining = 3;
     party.size = 2;
     party.seatColors = ['red', 'red'];
     if (prefix) party.members = assembleParty(party, 0);

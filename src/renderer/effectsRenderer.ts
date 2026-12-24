@@ -3,6 +3,7 @@ import { evaluateSeatingPreview } from '../engine/customers';
 import { checkSpecial } from '../engine/scoring';
 import { boothFooterY, boothPrompts, complaintPosition, matchBadgeY, lineMember, lineOffset, lineWidth, seatAnchor } from './figureLayout';
 import { drawBeachFind } from './beachArt';
+import { drawTumbleweed } from './tumbleweedArt';
 import { drawNapkin } from './layoutRenderer';
 import { artwork, sprite } from './art';
 import {
@@ -1819,7 +1820,8 @@ export function drawSpeechBubbles(
         const { x, y } = complaintPosition(table);
         if (mess) {
           drawBubbleShell(ctx, x, y + bob, 39, 34, { fill: '#fff2c9', stroke: '#be3241' });
-          if (mess.debris) drawBeachFind(ctx, mess.debris, x, y + bob, 0, true);
+          if (mess.debris === 'tumbleweed') drawTumbleweed(ctx, x, y + bob, 0, 0, true);
+          else if (mess.debris) drawBeachFind(ctx, mess.debris, x, y + bob, 0, true);
           else if (mess.kind === 'trash') drawNapkin(ctx, x, y + bob, .83, .25);
           else if (mess.kind === 'food' && mess.dishId) {
             drawDishIllustration(ctx, mess.dishId, x, y + bob, .76, { steam: false });

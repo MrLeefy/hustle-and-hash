@@ -438,7 +438,7 @@ export const DECORS: Readonly<Record<DecorId, DecorConfig>> = {
     id: 'sign_classic_neon',
     slot: 'signage',
     name: 'Classic Teal & Cherry Neon',
-    description: 'Signature Hashville turquoise and cherry neon marquee.',
+    description: 'Signature turquoise and cherry neon marquee.',
     costCoins: 0,
     previewColors: ['#1FA2A8', '#E63946'],
   },
@@ -578,7 +578,7 @@ export const HATS: Readonly<Record<HatId, HatConfig>> = {
   none: {
     id: 'none',
     name: 'Twin Buns',
-    description: 'Dizzy’s signature Hashville look with no extra headgear.',
+    description: 'Dizzy’s signature look with no extra headgear.',
     perkLabel: 'Signature Dizzy look',
     costCoins: 0,
     requiredStars: 0,
@@ -588,7 +588,7 @@ export const HATS: Readonly<Record<HatId, HatConfig>> = {
   diner_visor: {
     id: 'diner_visor',
     name: 'Classic Diner Visor',
-    description: 'Teal-and-cream striped soda jerk visor worn across Hashville.',
+    description: 'Teal-and-cream striped soda jerk visor with a little gold heart.',
     perkLabel: '+8% Tips on all checks',
     costCoins: 180,
     requiredStars: 0,
@@ -608,7 +608,7 @@ export const HATS: Readonly<Record<HatId, HatConfig>> = {
   coffee_beanie: {
     id: 'coffee_beanie',
     name: 'Barista Coffee Beanie',
-    description: 'Cozy knit cap celebrating Hashville’s finest morning brews.',
+    description: 'Cozy knit cap celebrating the diner’s morning brew.',
     perkLabel: '+12% Color Match bonus',
     costCoins: 300,
     requiredStars: 6,
@@ -637,7 +637,7 @@ export const HATS: Readonly<Record<HatId, HatConfig>> = {
   },
   golden_crown: {
     id: 'golden_crown',
-    name: 'Hashville Golden Crown',
+    name: 'Golden Crown',
     description: 'Awarded to legendary restaurateurs who outshined Lord Blackout himself.',
     perkLabel: '+12% Tips, +6% Speed, -8% Decay',
     costCoins: 825,

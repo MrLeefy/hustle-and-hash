@@ -119,7 +119,7 @@ export const OPENING_SHIFTS_EASED = 10;
  * step each location adds. It evens out what the guests, menu and hazards make harder or easier.
  * The balance check says which way to move a number when a location is off the curve. */
 const LOCATION_PATIENCE: Partial<Record<VenueId, readonly [firstTen: number, later: number]>> = {
-  lagoon_luau: [.7, 1.07], moonbase_malt: [.67, 1], rusty_spur: [.95, 1.07], frostbite: [1, 1.1], hollywood: [.87, 1],
+  lagoon_luau: [.7, 1.07], moonbase_malt: [.67, 1], rusty_spur: [.84, 1.01], frostbite: [1, 1.1], hollywood: [.87, 1],
 };
 
 export function locationPatience(level: Shift): number {
