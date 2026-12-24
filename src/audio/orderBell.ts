@@ -1,4 +1,4 @@
-// Vite embeds Bram's double strike in the app bundle, including offline
+// Vite embeds Bram's service bell in the app bundle, including offline
 // installs. Decoding starts once when the player unlocks Web Audio.
 import recording from './order-up.mp3?inline';
 
