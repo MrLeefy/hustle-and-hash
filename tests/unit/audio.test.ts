@@ -612,7 +612,7 @@ describe('1. Signal graph, lazy initialization & lifecycle', () => {
 describe('2. All 18 SFX cues, valid envelopes, cached noise buffer & zero leaks', () => {
   it('decodes Bram’s bundled bell once and rings it only for unmuted, distinct order alerts', async () => {
     const ctx = new MockAudioContext();
-    const clip = ctx.createBuffer(1, 85440, 48000);
+    const clip = ctx.createBuffer(1, 100906, 48000);
     const decode = vi.fn(async (_data: ArrayBuffer) => clip);
     Object.assign(ctx, { decodeAudioData: decode });
     const audio = registerController(createAudioController({ createContext: () => ctx as unknown as AudioContext }));
@@ -637,10 +637,14 @@ describe('2. All 18 SFX cues, valid envelopes, cached noise buffer & zero leaks'
     expect(ctx.bufferSources[0].buffer).toBe(clip);
     expect(ctx.hasPathToDestination(ctx.bufferSources[0])).toBe(true);
     expect(ctx.oscillators).toHaveLength(0);
-    ctx.advanceTime(2);
+    // A plate landing just after the second strike shares this alert.
+    ctx.advanceTime(.36);
+    audio.handleGameEvents([{ ...ready, slotIndex: 1 }]);
+    expect(ctx.bufferSources).toHaveLength(1);
+    ctx.advanceTime(.32);
     audio.handleGameEvents([ready]);
     expect(ctx.bufferSources[1].buffer).toBe(clip);
-    ctx.advanceTime(2);
+    ctx.advanceTime(clip.duration + .1);
     expect(ctx.getLeakedTransientNodes()).toEqual([]);
   });
 

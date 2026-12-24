@@ -6,15 +6,28 @@ import {
   assertZeroRuntimeErrors, attachTelemetry, RICH_SHOP_PATCH, seedProfile, waitForSnapshot,
 } from './helpers/dinerDriver';
 
-test('Bram rings the bundled bell once when an order becomes available offline @audio', async ({ page, context }) => {
+test('Bram rings the bundled bell in one quick pair when an order becomes available offline @audio', async ({ page, context }) => {
   const errors = attachTelemetry(page);
   // Observe actual Web Audio playback, leaving the browser's decoder in place.
   await page.addInitScript(() => {
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...args) {
       start.apply(this, args);
-      if (this.buffer && Math.abs(this.buffer.duration - 1.78) < .05) {
-        performance.mark('order-bell');
+      if (this.buffer && Math.abs(this.buffer.duration - 2.102) < .05) {
+        // Count separate strikes in the decoded clip, independent of the
+        // device sample rate. Ignore the ringing tail of each strike.
+        const samples = this.buffer.getChannelData(0);
+        const rate = this.buffer.sampleRate;
+        let peak = 0;
+        for (const sample of samples) peak = Math.max(peak, Math.abs(sample));
+        const strikes: number[] = [];
+        let lastLoud = -Infinity;
+        for (let i = 0; i < samples.length; i++) {
+          if (Math.abs(samples[i]) <= peak * .6) continue;
+          if (i - lastLoud > rate * .08) strikes.push(1000 * i / rate);
+          lastLoud = i;
+        }
+        performance.mark('order-bell', { detail: strikes });
       }
     };
   });
@@ -47,6 +60,11 @@ test('Bram rings the bundled bell once when an order becomes available offline @
   expect(await rings()).toBe(0);
   await waitForSnapshot(page, s => s.kitchen.passSlots.some(p => p.tableId === tableId));
   expect(await rings()).toBe(1);
+  const strikes = await page.evaluate(() =>
+    (performance.getEntriesByName('order-bell')[0] as PerformanceMark).detail as number[]);
+  expect(strikes).toHaveLength(2);
+  expect(strikes[1] - strikes[0]).toBeGreaterThan(170);
+  expect(strikes[1] - strikes[0]).toBeLessThan(205);
   await waitForSnapshot(page, s => s.elapsedSec > state.elapsedSec + 3.5);
   expect(await rings()).toBe(1);
   assertZeroRuntimeErrors(errors);

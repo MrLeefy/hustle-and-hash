@@ -40,7 +40,8 @@ export const SFX_COOLDOWNS_MS: Readonly<Record<SoundEffectId, number>> = {
   order_scribble: 60,
   order_wheel_ding: 60,
   kitchen_sizzle: 120,
-  cook_ready_bell: 320,
+  // Keep a pair of strikes (187 ms apart) distinct from the next order.
+  cook_ready_bell: 650,
   dish_serve_clink: 50,
   eat_happy_chime: 100,
   cash_register: 70,
