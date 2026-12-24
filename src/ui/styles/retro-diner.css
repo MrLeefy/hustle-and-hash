@@ -2551,6 +2551,7 @@ canvas {
 /* Fixed screen-space controls stay clear of the pass, booths and guest queue. */
 .room-camera {
   position: absolute;
+  pointer-events: none;
   z-index: 18;
   right: max(12px, env(safe-area-inset-right));
   bottom: max(12px, env(safe-area-inset-bottom));
@@ -2560,6 +2561,7 @@ canvas {
 }
 .room-camera button {
   display: grid;
+  pointer-events: auto;
   place-items: center;
   align-content: center;
   width: 50px;
@@ -2583,12 +2585,21 @@ canvas {
 }
 .room-camera button:active { transform: translateY(2px); }
 .room-camera button:disabled { opacity: .65; cursor: default; }
+.room-camera .room-stop {
+  background: linear-gradient(#ff8272, #ce2041 58%, #890f34);
+  text-shadow: 0 1px 2px #591027;
+}
+.room-camera .room-stop:disabled {
+  background: linear-gradient(#627582, #28394e);
+  opacity: .86;
+}
 .gameplay-screen[data-zoomed=true] .game-canvas { cursor: grab; }
 .gameplay-screen[data-zoomed=true] .game-canvas:active { cursor: grabbing; }
 .gameplay-screen[data-outage=true] .room-camera { filter: grayscale(1); }
 @media (orientation: landscape) {
   /* Beside the counter, where only the plants are. The helper's dock is at the bottom. */
   .room-camera { flex-direction: column; right: max(9px, env(safe-area-inset-right)); top: 66px; bottom: auto; }
+  .room-camera .room-stop { order: -1; }
 }
 @media (orientation: landscape) and (max-height: 480px) { .room-camera { top: 50px; } }
 

@@ -240,7 +240,6 @@ export type NonBreakingActionType =
 
 /** Action tags that can be placed into Dizzy's FIFO movement queue. */
 export type WaitressQueuedActionType =
-  | 'WALK_TO'
   | ChainableActionType
   | 'DROP_ORDER_WHEEL'
   | 'DROP_DISH_BIN'
@@ -303,7 +302,7 @@ export interface WaitressState {
   /** FIFO queued tasks (max 8). */
   queue: QueuedAction[];
   currentTask: QueuedAction | null;
-  /** Nav-mesh path waypoints from pos toward currentTask.targetPos. */
+  /** Route to the current job, or an interruptible free walk when idle. */
   waypoints: Vec2[];
   /** Remaining duration for active in-place interaction (scribble, mop, chat). */
   taskTimer: number;

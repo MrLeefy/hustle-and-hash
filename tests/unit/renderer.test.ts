@@ -761,21 +761,24 @@ describe('Tap confirmation', () => {
     }
   });
 
-  it('keeps circles on screen near a cropped bench and separates neighboring walks', () => {
+  it('keeps circles on screen near a cropped bench and separates neighboring spills', () => {
     const state = createFixtureGameState();
     const table = state.tables[2];
     const bottom = table.pos.y + 30;
     state.waitress.currentTask = {id:'bus', actionType:'INTERACT_TABLE', targetId:table.id, targetPos:table.servicePos};
-    state.waitress.queue = [0, 1].map(i => ({
-      id:'walk'+i, actionType:'WALK_TO', targetId:'floor', targetPos:{x:300+i, y:300},
+    state.hazards.spills = [0, 1].map(i => ({
+      id:'spill'+i, pos:{x:300+i, y:300}, radius:27, ageSec:1, isStinking:false, nearTableId:null, claimedByHelper:false,
+    }));
+    state.waitress.queue = state.hazards.spills.map(spill => ({
+      id:'clean'+spill.id, actionType:'CLEAN_SPILL', targetId:spill.id, targetPos:spill.pos,
     }));
     const mock = createMockCanvasContext();
     new TaskFeedback().draw(mock.ctx, state, {...vp, cssHeight:bottom}, .016);
     expect(mock.fillTexts).toEqual(['1','2','3']);
-    const [bench, walk, nearby] = mock.textPositions;
+    const [bench, spill, nearby] = mock.textPositions;
     expect(bench.y).toBeLessThan(bottom - 9);
     expect(Math.abs(bench.x - table.pos.x)).toBeGreaterThan(70);
-    expect(Math.abs(walk.y - nearby.y)).toBeGreaterThan(18);
+    expect(Math.abs(spill.y - nearby.y)).toBeGreaterThan(18);
     assertCleanFrame(mock, 0);
   });
 

@@ -3,6 +3,7 @@ import type { RoomViews } from '../../storage/shiftCheckpoint';
 import { computeViewport } from '../../renderer';
 import { MAX_ZOOM, OVERVIEW, cameraViewport, diningViewport, moveCamera } from '../../renderer/camera';
 import type { HitTarget, Vec2, ViewportTransform } from '../../types';
+import { TOUCH_TARGET_SLOP } from './inputMapping';
 
 type Contact = { pos: Vec2; start: Vec2; hit: HitTarget | null; moved: boolean };
 type Pointer = Pick<PointerEvent, 'pointerId' | 'clientX' | 'clientY'>;
@@ -85,8 +86,8 @@ export function useRoomCamera(
         move(view.current.zoom * b.distance / a.distance, a.mid, b.mid);
       } else {
         // Allow a thumb to drift slightly while tapping a booth or station.
-        const slop = contact.hit && e.pointerType === 'touch' ? 12 : 7;
-        if (!contact.moved && Math.hypot(pos.x - contact.start.x, pos.y - contact.start.y) < slop) return true;
+        const slop = e.pointerType === 'touch' ? (contact.hit ? TOUCH_TARGET_SLOP : 10) : 7;
+        if (!contact.moved && Math.hypot(pos.x - contact.start.x, pos.y - contact.start.y) <= slop) return true;
         contact.moved = true;
         pan(pos.x - contact.pos.x, pos.y - contact.pos.y);
       }

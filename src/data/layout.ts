@@ -98,11 +98,11 @@ function createStations(venueId: VenueId): StationLayoutConfig {
     coffeeServicePos: { x: 920, y: 234 },
     snackPos: { x: 1020, y: 172 },
     snackServicePos: { x: 1020, y: 234 },
-    // The jukebox stands against the back wall, between the line and the order wheel.
+    // The jukebox sits just above the carpet's right edge, clear of the first group.
     // The menu stand is on the edge of the carpet, between the third and fourth places in
     // line, at the mouth of the aisle that runs between the two rows of booths.
-    jukeboxPos: { x: 250, y: 176 },
-    jukeboxServicePos: { x: 250, y: 234 },
+    jukeboxPos: { x: 206, y: 176 },
+    jukeboxServicePos: { x: 206, y: 234 },
     podiumPos: { x: 186, y: 482 },
     podiumServicePos: { x: 250, y: 464 },
     dishBinPos: { x: 1145, y: binY },

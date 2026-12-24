@@ -110,8 +110,10 @@ export function HowToPlayModal({ onClose, hat = 'none', hair }: HowToPlayModalPr
             </div>
           </div>
           <div className="htp-tips-bar">
-            <strong>Tap the floor to move Dizzy.</strong> Pinch or use Zoom for a closer look.
-            Tap anywhere on a booth. Dizzy takes the shortest clear route to the top or bottom of the table. On the way to the bin or order wheel, tap another dirty booth or ready order to add it if Dizzy has room. Other taps wait their turn. Swipe the floor to pan. Tap Fit to see the whole room.<br />
+            <strong>Tap the floor to walk when Dizzy is free.</strong> A job replaces the walk immediately.
+            Tap Stop to clear her route and keep what she’s holding. Tap anywhere on a booth to serve from the nearer open end.
+            Jobs wait their turn. On a trip to the bin or order wheel, tap another dirty booth or ready order to add it if Dizzy has room.
+            Pinch to zoom, swipe to pan, or tap Fit to see the whole room.<br />
             Tap a spilled drink, dropped food or litter to clean it. After 6 seconds nearby guests start losing patience. Only puddles cause a 3-second fall. Grip shoes help Dizzy recover. Hired helpers clean all three. Clear the floor before closing.
           </div>
         </div>

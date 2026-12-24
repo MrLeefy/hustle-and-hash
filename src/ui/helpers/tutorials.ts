@@ -221,7 +221,7 @@ export function firstServiceHint(state: GameState): TutorialToastItem | null {
     return booth ? tip('Tap a booth for ' + size + '. Match colors for +1 ♥.', booth.id)
       : tip('Tap the floor to deselect.');
   }
-  if (tasks.some(t => t && t.actionType !== 'WALK_TO')) return wait;
+  if (tasks.some(Boolean)) return wait;
   const plate = hands.find(i => i.kind === 'COOKED_DISH');
   if (plate) {
     const t = state.tables.find(t => t.id === plate.tableId);

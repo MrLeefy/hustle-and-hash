@@ -600,6 +600,12 @@ export function hitTestWorld(
         if (worldX < entry.worldPos.x - 95 || worldX > entry.worldPos.x - 95 + width ||
             Math.abs(dy) > 47) continue;
         distance = Math.abs(dy);
+      } else if (entry.kind === 'jukebox' || entry.kind === 'podium') {
+        // Both stand above their base. Include the crown of the jukebox
+        // and the top of the lectern without taking taps from the line.
+        const top = entry.kind === 'jukebox' ? 62 : 48;
+        if (dx > Math.max(radius, entry.rect.width / 2 + 4) ||
+            dy < -top || dy > Math.max(radius, entry.rect.height / 2)) continue;
       } else if (dx > Math.max(radius, entry.rect.width / 2) ||
           Math.abs(dy) > Math.max(radius, entry.rect.height / 2)) continue;
       if (distance < best) {

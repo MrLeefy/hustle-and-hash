@@ -8,7 +8,7 @@ import {
   WORLD_WIDTH,
 } from '../../data';
 import { evaluateSeatingPreview } from '../../engine';
-import { matchBadgeAt } from '../../renderer/hitTest';
+import { matchBadgeAt, onBoothArtwork } from '../../renderer/hitTest';
 import { getWorldInteractiveEntries } from '../../renderer';
 import type {
   DragPreviewState,
@@ -50,20 +50,22 @@ export function isPartyDraggable(state: GameState, partyId: string): boolean {
   return party.state === 'WAITING_IN_LINE' || party.state === 'WAITING_BLUE_HEARTS';
 }
 
-/**
- * Returns true if CSS pointer travel exceeds the drag-to-seat threshold (12px).
- */
+// Give fingers the same room to drift on a guest as on a booth or station.
+export const TOUCH_TARGET_SLOP = 15;
+
 export function hasExceededDragThreshold(
   startX: number,
   startY: number,
   currentX: number,
   currentY: number,
+  pointerType?: string,
 ): boolean {
-  return Math.hypot(currentX - startX, currentY - startY) > DRAG_THRESHOLD_PX;
+  return Math.hypot(currentX - startX, currentY - startY) >
+    (pointerType === 'touch' ? TOUCH_TARGET_SLOP : DRAG_THRESHOLD_PX);
 }
 
 /**
- * Direct table-rect hit lookup for drag-and-drop hover/drop resolution.
+ * Hover and release accept the same painted cushions as tap-to-seat.
  * Intentionally bypasses `hitTestWorld` so higher-priority hazards (`spill`,
  * `rocket_warning`) never shadow a booth underneath a dragged party!
  */
@@ -98,7 +100,8 @@ export function findTableAtWorldPos(state: GameState, worldPos: Vec2, partyId = 
     }
   }
 
-  return null;
+  return state.tables.find(t => !t.occupiedByPartyId && t.cleanState === 'clean' &&
+    onBoothArtwork(t, worldPos.x, worldPos.y))?.id ?? null;
 }
 
 /**

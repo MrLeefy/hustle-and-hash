@@ -9,6 +9,7 @@ import {
   VENUE_LAYOUTS,
   waitressStart,
   WALKABLE_FLOOR_BOUNDS,
+  WAITRESS_INTERACT_RADIUS,
 } from '../../src/data';
 import type { GameState, Vec2, VenueId } from '../../src/types';
 import {
@@ -910,7 +911,7 @@ describe('src/engine/pathfinding — Navigation, Fast Dizzy, Inventory, Queue & 
     expect(sWalk.waitress.queue.map((q) => q.actionType)).toEqual(['PICK_UP_COFFEE', 'DROP_DISH_BIN']);
   });
 
-  it('CLEAR_QUEUE cancels currentTask safely during Fast Dizzy mid-detour and during mid-walk auto-spill mop', () => {
+  it('CLEAR_QUEUE stops a detour or a mop without losing cargo or awarding unearned cleanup', () => {
     // Subcase A: Mid-detour Fast Dizzy walking to bus dirty table_3
     let sVault = makeState('hustle_hash_1', {
       seed: 95001,
@@ -995,15 +996,19 @@ describe('src/engine/pathfinding — Navigation, Fast Dizzy, Inventory, Queue & 
     expect(caughtMop).toBe(true);
     expect(sMop.waitress.queue[0]?.actionType).toBe('DROP_DISH_BIN');
 
-    // CLEAR_QUEUE during mop_spill cancels DROP_DISH_BIN immediately without interrupting the mop finish
+    // Stop releases the unfinished spill for another tap or a helper.
     sMop = dispatchAction(sMop, { type: 'CLEAR_QUEUE' });
     expect(sMop.waitress.currentTask).toBeNull();
     expect(sMop.waitress.queue).toHaveLength(0);
+    expect(sMop.waitress.moppingSpillId).toBeUndefined();
+    expect(sMop.waitress.taskTimer).toBe(0);
 
     sMop = stepSimulation(sMop, 5.0);
     expect(sMop.waitress.animState).toBe('idle');
     expect(sMop.waitress.taskTimer).toBe(0);
-    expect(sMop.hazards.spills).toHaveLength(0);
+    expect(sMop.hazards.spills.map(s => s.id)).toEqual(['spill_midwalk']);
+    const retry = dispatchAction(sMop, { type: 'TAP_SPILL', spillId: 'spill_midwalk' });
+    expect(stepSimulation(retry, 4).hazards.spills).toHaveLength(0);
     // Held coffee cup MUST be preserved (cancelled Dish Bin dump never ran)
     expect(sMop.waitress.hands).toEqual([{ kind: 'COFFEE_CUP' }]);
   });
@@ -1294,9 +1299,10 @@ describe('Flexible booth service and collection trips', () => {
     const {x} = s.tables[1].pos;
     const {y1,y2} = buildVenueObstacles(s)[1];
     s.waitress.pos = {x,y:y1};
-    const queued = tap(dispatchAction(s, {type:'TAP_FLOOR',pos:{x,y:y2+15}}), 1);
-    const done = stepSimulation(queued, 4);
-    expect(done.waitress.pos).toEqual({x,y:y2+15});
+    const queued = tap(dispatchAction(s, { type:'TAP_PODIUM' }), 1);
+    expect(queued.waitress.queue[0].targetId).toBe(s.tables[1].id);
+    const done = stepSimulation(queued, 7);
+    expect(done.waitress.pos).toEqual({x,y:y2});
     expect(done.waitress.facing).toBe('up');
     expect(done.tables[1].cleanState).toBe('clean');
   });
@@ -1382,17 +1388,21 @@ describe('Flexible booth service and collection trips', () => {
   it.each([false, true])('rechecks capacity when a queued pickup starts, canceled drop = %s', canceled => {
     const s = makeState('hustle_hash_1');
     s.waitress.hands = [{ kind: 'DIRTY_DISHES', tableId: 'table_1' }, { kind: 'MENU' }];
-    const walk = { type: 'TAP_FLOOR', pos: { x: 214, y: 421 } } as const;
-    let route = dispatchAction(dispatchAction(s, walk), { type: 'TAP_DISH_BIN' });
+    s.waitress.taskTimer = .25;
+    let route = dispatchAction(s, { type: 'TAP_DISH_BIN' });
     route = dispatchAction(route, { type: 'TAP_COFFEE_STATION' });
-    route = dispatchAction(route, walk);
+    route = dispatchAction(route, { type: 'TAP_FLOOR', pos: { x: 214, y: 421 } });
     if (canceled) route = dispatchAction(route, { type: 'CANCEL_QUEUE_INDEX', index: 0 });
     expect(route.pendingEvents.some(e => e.type === 'ACTION_REJECTED')).toBe(false);
     const after = stepSimulation(route, 16);
     const full = after.pendingEvents.filter(e => e.type === 'ACTION_REJECTED' && e.reason === 'hands_full');
     expect(full).toHaveLength(canceled ? 1 : 0);
     expect(after.waitress.hands.map(h => h.kind)).toEqual(canceled ? ['DIRTY_DISHES', 'MENU'] : ['MENU', 'COFFEE_CUP']);
-    expect(after.waitress.pos).toEqual(walk.pos);
+    if (canceled) expect(after.waitress.pos).toEqual(s.waitress.pos);
+    else {
+      const { x, y } = s.stations.coffee.servicePos;
+      expect(Math.hypot(after.waitress.pos.x - x, after.waitress.pos.y - y)).toBeLessThanOrEqual(WAITRESS_INTERACT_RADIUS);
+    }
     expect(after.waitress.queue).toHaveLength(0);
   });
 

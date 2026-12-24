@@ -123,6 +123,16 @@ export function loadShift(store = localStore(), unlockedVenues?: readonly VenueI
     if ('weekly' in level || !Number.isInteger(state.guestVenueIndex) || state.guestVenueIndex < VENUES[state.venueId].orderIndex ||
         (unlockedVenues && state.guestVenueIndex > through)) state.guestVenueIndex = through;
 
+    // Legacy builds numbered floor taps like jobs. Retain a solo walk's
+    // remaining path, but never resume a detour ahead of real work.
+    const dizzy = state.waitress;
+    const legacyWalk = (task: { actionType: string } | null) => task?.actionType === 'WALK_TO';
+    dizzy.queue = dizzy.queue.filter(task => !legacyWalk(task));
+    if (legacyWalk(dizzy.currentTask)) {
+      dizzy.currentTask = null;
+      if (dizzy.queue.length) dizzy.waypoints = [];
+    }
+
     // Some of the stations have moved since older checkpoints were saved.
     const { podiumPos, podiumServicePos, jukeboxPos, jukeboxServicePos, dishBinPos, dishBinServicePos, helperDockPos } =
       VENUE_LAYOUTS[state.venueId].stations;

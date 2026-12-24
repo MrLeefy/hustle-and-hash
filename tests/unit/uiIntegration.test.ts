@@ -455,6 +455,16 @@ describe('M5 UI Integration — Drag-and-Drop Direct Booth Resolution', () => {
     expect(resolvePartyDropAction(stateWithHazardOverTable, waitingId, { x: -50, y: 300 })).toBeNull();
   });
 
+  it('accepts drops and taps on the same outer edge of a bench', () => {
+    const state = advanceUntilWaitingParty(makeFreshState());
+    const table = state.tables[0];
+    const partyId = state.waitingQueueIds[0];
+    const pos = { x: table.pos.x + table.size.width / 2 + 9, y: table.pos.y };
+    expect(hitTestWorld(state, pos.x, pos.y, .6)?.id).toBe(table.id);
+    expect(buildDragPreview(state, partyId, pos).hoveredTableId).toBe(table.id);
+    expect(resolvePartyDropAction(state, partyId, pos)).toEqual({ type: 'SEAT_PARTY', partyId, tableId: table.id });
+  });
+
   it('accepts taps and party drops on the color reward above the seat symbols', () => {
     const s = advanceUntilWaitingParty(makeFreshState());
     const p = s.parties[0];
@@ -481,6 +491,8 @@ describe('M5 UI Integration — Drag-and-Drop Direct Booth Resolution', () => {
 
     expect(hasExceededDragThreshold(100, 100, 100 + DRAG_THRESHOLD_PX, 100)).toBe(false);
     expect(hasExceededDragThreshold(100, 100, 100 + DRAG_THRESHOLD_PX + 1, 100)).toBe(true);
+    expect(hasExceededDragThreshold(100, 100, 114, 100, 'touch')).toBe(false);
+    expect(hasExceededDragThreshold(100, 100, 116, 100, 'touch')).toBe(true);
   });
 });
 

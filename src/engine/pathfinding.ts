@@ -48,7 +48,7 @@ import {
   interactWithTable,
 } from './customers';
 
-import { buildVenueObstacles, clamp, computePath, escapeFromObstacles } from './navigation';
+import { buildVenueObstacles, clamp, computePath } from './navigation';
 import { stepEscort } from './guestWalk';
 
 // ============================================================================
@@ -415,13 +415,15 @@ export function assignCurrentTaskWithPath(state: GameState, task: QueuedAction):
   dizzy.currentTask = end ? { ...task, targetPos: { ...end } } : null;
 }
 
-/** A walk takes its place in the same queue as every other stop. */
+/** Free walking owns only the path. A new waypoint replaces the route, and
+ * assigning a service task overwrites it without consuming a queue slot. */
 export function walkToFloor(state: GameState, point: Vec2, tableId?: string): void {
+  const dizzy = state.waitress;
+  if (dizzy.currentTask || dizzy.queue.length || dizzy.escortId || dizzy.taskTimer > 0) return;
   const bounds = VENUE_LAYOUTS[state.venueId].walkableBounds;
-  enqueueWaitressTask(state, {
-    id: allocateId(state, 'act'), actionType: 'WALK_TO', targetId: tableId ?? 'floor',
-    targetPos: escapeFromObstacles(point, bounds, buildVenueObstacles(state)),
-  });
+  const obstacles = buildVenueObstacles(state);
+  const booth = tableId ? obstacles.find(o => o.kind === 'table' && o.id === tableId) : undefined;
+  dizzy.waypoints = computePath(dizzy.pos, point, bounds, obstacles, booth);
 }
 
 export function makePlatePickup(state: GameState, slotIndex: number): QueuedAction {
@@ -616,10 +618,6 @@ function computeFacingDir(dx: number, dy: number, fallback: FacingDir): FacingDi
 
 function executeArrivedTask(state: GameState, task: QueuedAction): void {
   switch (task.actionType) {
-    case 'WALK_TO':
-      state.waitress.pos = { ...task.targetPos };
-      state.waitress.animState = 'idle';
-      break;
     case 'INTERACT_TABLE':
     case 'TAKE_ORDER':
     case 'DELIVER_FOOD':
@@ -783,7 +781,10 @@ export function stepWaitress(state: GameState, dt: number): void {
   }
 
   if (waitress.currentTask === null) {
-    waitress.waypoints = [];
+    if (waitress.waypoints.length) {
+      advanceAlongPath(state, dt, 0);
+      if (waitress.waypoints.length) return;
+    }
     waitress.vel = { x: 0, y: 0 };
     waitress.isVaulting = false;
     waitress.vaultProgress = 0;
@@ -817,7 +818,7 @@ export function stepWaitress(state: GameState, dt: number): void {
     assignCurrentTaskWithPath(state, waitress.currentTask);
     if (!waitress.currentTask) return;
   }
-  const arrivalRadius = table || waitress.currentTask.actionType === 'WALK_TO' ? .15
+  const arrivalRadius = table ? .15
     : waitress.currentTask.actionType === 'CLEAN_SPILL' ? 6 : WAITRESS_INTERACT_RADIUS;
   const distToGoal = Math.hypot(
     waitress.currentTask.targetPos.x - waitress.pos.x,
@@ -841,7 +842,11 @@ export function stepWaitress(state: GameState, dt: number): void {
   if (waitress.waypoints.length === 0) {
     assignCurrentTaskWithPath(state, waitress.currentTask);
   }
+  advanceAlongPath(state, dt, arrivalRadius);
+}
 
+function advanceAlongPath(state: GameState, dt: number, arrivalRadius: number): void {
+  const waitress = state.waitress;
   const speed = waitress.speed * floorSpeed(state);
   let budget = speed * dt;
   let lastDir: Vec2 = { x: 0, y: 0 };

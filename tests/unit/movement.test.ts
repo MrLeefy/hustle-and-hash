@@ -134,30 +134,29 @@ describe('Walking between tables', () => {
     expect(stepSimulation(dispatchAction(bus, { type: 'TAP_DISH_BIN' }), 5).waitress.hands).toEqual([]);
   });
 
-  it('keeps a linked pickup before a floor tap and ignores a stale pass slot', () => {
+  it('ignores accidental floor taps and stale pass slots during a pickup', () => {
     const walk = stepSimulation(dispatchAction(shift(), { type: 'TAP_COFFEE_STATION' }), .15);
     expect(walk.waitress.currentTask?.actionType).toBe('PICK_UP_COFFEE');
     const rejected = dispatchAction(walk, { type: 'TAP_PASS_SLOT', slotIndex: 0 });
     expect(rejected.waitress.currentTask).toEqual(walk.waitress.currentTask);
     const redirect = dispatchAction(walk, { type: 'TAP_FLOOR', pos: { x: 730, y: 290 } });
     expect(redirect.waitress.currentTask).toEqual(walk.waitress.currentTask);
-    expect(redirect.waitress.queue[0].actionType).toBe('WALK_TO');
+    expect(redirect.waitress.queue).toEqual([]);
     const after = stepSimulation(redirect, 4);
-    expect(after.waitress.pos).toEqual({ x: 730, y: 290 });
+    expect(after.waitress.pos).toEqual(stepSimulation(walk, 4).waitress.pos);
     expect(after.waitress.hands).toEqual([{kind:'COFFEE_CUP'}]);
   });
 
-  it('visits both floor points in tap order', () => {
+  it('retargets a free walk immediately without creating a job or a queued stop', () => {
     const before = shift();
     let s = stepSimulation(walk(before, 730, 290), .15);
     expect(s.waitress.pos).not.toEqual(before.waitress.pos);
     expect(s.waitress.animState).toBe('walk');
     s = walk(s, 659, 515);
-    expect(s.waitress.queue).toHaveLength(1);
-    expect(s.waitress.currentTask?.targetPos).toEqual({ x: 730, y: 290 });
-    expect(s.waitress.queue[0].targetPos).toEqual({ x: 659, y: 515 });
-    for (let i = 0; i < 150 && s.waitress.currentTask; i++) s = stepSimulation(s, .02);
-    expect(s.waitress.pos).toEqual({x: 730, y: 290});
+    expect(s.waitress.queue).toHaveLength(0);
+    expect(s.waitress.currentTask).toBeNull();
+    expect(s.waitress.waypoints.at(-1)).toEqual({ x: 659, y: 515 });
+    expect(stepSimulation(s, .02).waitress.pos.y).toBeGreaterThan(s.waitress.pos.y);
     s = stepSimulation(s, 3);
     expect(s.waitress.pos).toEqual({ x: 659, y: 515 });
     expect(s.waitress.currentTask).toBeNull();
@@ -165,22 +164,38 @@ describe('Walking between tables', () => {
     expect(s.score).toBe(before.score);
   });
 
-  it('keeps interleaved service and walk commands until explicitly canceled', () => {
+  it('lets work replace a free walk and keeps later work in order despite stray taps', () => {
     const s = walk(shift(), 940, 269);
     const serving = dispatchAction(s, { type: 'TAP_PODIUM' });
-    expect(serving.waitress.currentTask?.actionType).toBe('WALK_TO');
+    expect(serving.waitress.currentTask?.actionType).toBe('PICK_UP_MENU');
+    expect(serving.waitress.waypoints.at(-1)).toEqual(serving.stations.podium.servicePos);
     const waiting = walk(walk(serving, 650, 450), 625, 369);
     expect(waiting.waitress.currentTask).toEqual(serving.waitress.currentTask);
-    expect(waiting.waitress.queue).toHaveLength(3);
-    expect(waiting.waitress.queue[2].targetPos).toEqual({ x: 625, y: 369 });
+    expect(waiting.waitress.queue).toEqual([]);
+    expect(waiting.waitress.waypoints).toEqual(serving.waitress.waypoints);
     const next = dispatchAction(waiting, { type: 'TAP_COFFEE_STATION' });
-    expect(next.waitress.queue.map(q => q.actionType)).toEqual([
-      'PICK_UP_MENU', 'WALK_TO', 'WALK_TO', 'PICK_UP_COFFEE',
-    ]);
-    const revised = dispatchAction(next, { type: 'CANCEL_QUEUE_INDEX', index: 1 });
+    expect(next.waitress.queue.map(q => q.actionType)).toEqual(['PICK_UP_COFFEE']);
+    const revised = dispatchAction(next, { type: 'CANCEL_QUEUE_INDEX', index: 0 });
     expect(revised.waitress.currentTask).toEqual(serving.waitress.currentTask);
-    expect(revised.waitress.queue.map(q => q.targetId)).toEqual(['podium','floor','coffee']);
-    expect(revised.waitress.queue[1].targetPos).toEqual({ x: 625, y: 369 });
+    expect(revised.waitress.queue).toEqual([]);
+  });
+
+  it('stops walking, clears selection and interrupts an escort without stranding the party', () => {
+    const walking = stepSimulation(walk(shift(), 320, 244), .1);
+    const stopped = dispatchAction(walking, { type: 'CLEAR_QUEUE' });
+    expect(stopped.waitress.waypoints).toEqual([]);
+    expect(stopped.waitress.animState).toBe('idle');
+    const s = stepSimulation(stopped, 5);
+    expect(s.waitress.pos).toEqual(stopped.waitress.pos);
+    const partyId = s.waitingQueueIds[0];
+    const selected = dispatchAction(walk(s, 980, 300), { type: 'TAP_WAITING_PARTY', partyId });
+    expect(selected.waitress.waypoints).toEqual([]);
+    expect(dispatchAction(selected, { type: 'CLEAR_QUEUE' }).selectedPartyId).toBeNull();
+    const party = stepSimulation(dispatchAction(selected, { type: 'TAP_TABLE', tableId: 'table_1' }), .2);
+    expect(party.waitress.escortId).toBe(partyId);
+    const done = stepSimulation(dispatchAction(party, { type: 'CLEAR_QUEUE' }), 6);
+    expect(done.waitress.pos).toEqual(party.waitress.pos);
+    expect(done.parties.find(p => p.id === partyId)?.state).toBe('READY_TO_ORDER');
   });
 
   it('ignores invalid coordinates and paused taps, and stops at the room boundary', () => {
@@ -188,14 +203,14 @@ describe('Walking between tables', () => {
     const paused = dispatchAction(s, { type: 'SET_PAUSED', paused: true });
     expect(walk(paused, 478, 290)).toBe(paused);
     expect(walk(s, NaN, 290)).toBe(s);
-    expect(walk(s, 0, 0).waitress.currentTask?.targetPos).toEqual({ x: 135, y: 228 });
+    expect(walk(s, 0, 0).waitress.waypoints.at(-1)).toEqual({ x: 135, y: 228 });
   });
 
   it('uses the aisle around occupied booths without disturbing guests', () => {
     let s = stepSimulation(shift(), 5);
     const partyId = s.parties[0].id;
     s = dispatchAction(s, { type: 'SEAT_PARTY', partyId, tableId: 'table_1' });
-    s = walk(s, 320, 244);
+    s = walk(stepSimulation(s, 5), 320, 244);
     for (let i = 0; i < 150; i++) {
       s = stepSimulation(s, .04);
       const { x, y } = s.waitress.pos;
@@ -207,6 +222,18 @@ describe('Walking between tables', () => {
 });
 
 describe('Full groups and touch guidance', () => {
+  it('accepts the raised station artwork and keeps the jukebox approach aligned', () => {
+    const state = stepSimulation(shift(), 5);
+    const { jukebox, podium } = state.stations;
+    expect(jukebox.pos.x).toBeLessThan(250);
+    expect(jukebox.pos.x).toBe(jukebox.servicePos.x);
+    for (const scale of [.54, 1, 2]) {
+      expect(hitTestWorld(state, jukebox.pos.x, jukebox.pos.y - 50, scale)?.kind).toBe('jukebox');
+      expect(hitTestWorld(state, podium.pos.x, podium.pos.y - 41, scale)?.kind).toBe('podium');
+    }
+    expect(dispatchAction(state, { type: 'TAP_JUKEBOX' }).waitress.currentTask?.targetPos).toEqual(jukebox.servicePos);
+  });
+
   it('selects all six illustrated members in each line position, preserving the podium and jukebox', () => {
     const s = stepSimulation(shift(), 5);
     const p = s.parties[0];

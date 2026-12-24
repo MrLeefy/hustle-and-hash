@@ -67,6 +67,8 @@ export function startSeating(state: GameState, party: CustomerParty, table: Tabl
   const dizzy = state.waitress;
   // Carrying a meal or a ticket is already a commitment. Let the party
   // seat itself instead of walking it across the room with full hands.
+  // Seating supersedes free movement even when full hands prevent guiding.
+  if (!dizzy.currentTask) dizzy.waypoints = [];
   const guide = !dizzy.hands.length && !dizzy.slipRemaining && !dizzy.escortId && !dizzy.queue.length && !dizzy.taskTimer &&
     !dizzy.currentTask;
   // Meet at the mouth of the main aisle. Walk together to the booth,
@@ -156,7 +158,7 @@ export function stepFooting(state: GameState, dt: number) {
   const contact = wet(dizzy.pos, dizzy.currentTask?.actionType === 'CLEAN_SPILL' ? dizzy.currentTask.targetId : undefined);
   if (!contact) dizzy.slippedOn = undefined;
   else if (contact.id !== dizzy.slippedOn && !dizzy.slipRemaining && !dizzy.taskTimer && !dizzy.isVaulting &&
-      (dizzy.currentTask || escort)) {
+      (dizzy.currentTask || dizzy.waypoints.length || escort)) {
     dizzy.slippedOn = contact.id;
     if (!escort?.trippedOn?.includes(contact.id)) {
       dizzy.slipRemaining = slipDuration(dizzy.outfit?.perks.slipRecoveryPct);

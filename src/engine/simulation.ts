@@ -508,6 +508,7 @@ export function dispatchAction(state: GameState, action: GameAction): GameState 
           (party.state === 'WAITING_IN_LINE' || party.state === 'WAITING_BLUE_HEARTS')
         ) {
           next.selectedPartyId = action.partyId;
+          if (isWaitressIdle(next)) next.waitress.waypoints = [];
         } else {
           next.selectedPartyId = null;
         }
@@ -891,6 +892,7 @@ export function dispatchAction(state: GameState, action: GameAction): GameState 
       }
 
       next.selectedPartyId = next.selectedPartyId === party.id ? null : party.id;
+      if (next.selectedPartyId && isWaitressIdle(next)) next.waitress.waypoints = [];
       return next;
     }
 
@@ -970,8 +972,15 @@ export function dispatchAction(state: GameState, action: GameAction): GameState 
     }
 
     case 'CLEAR_QUEUE': {
+      next.selectedPartyId = null;
       next.waitress.queue = [];
       clearCurrentTaskSafely(next);
+      // No credit until the final stroke. Leave unfinished spills available
+      // for the helper, and keep held items and mandatory recovery timers.
+      if (next.waitress.moppingSpillId) {
+        next.waitress.moppingSpillId = undefined;
+        next.waitress.taskTimer = 0;
+      }
       if (
         next.waitress.taskTimer <= 0 &&
         !next.waitress.isVaulting &&

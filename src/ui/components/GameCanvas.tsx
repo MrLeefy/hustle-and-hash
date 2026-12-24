@@ -176,6 +176,9 @@ export function GameCanvas({
   const dragPreviewRef = useRef<DragPreviewState | null>(null);
   const hoveredTargetRef = useRef<HitTarget | null>(null);
   const playable = hudState.status === 'active' || hudState.status === 'last_call';
+  const dizzy = hudState.waitress;
+  const canStop = Boolean(dizzy.currentTask || dizzy.queue.length || dizzy.waypoints.length ||
+    dizzy.moppingSpillId || dizzy.escortId || hudState.selectedPartyId);
   const deepBooths = run.initial.state.tables.some(t => t.capacity === 6 && t.pos.y > 500);
   const { zoom, controls: camera } = useRoomCamera(
     canvasRef, playable, dragRef, hoveredTargetRef, deepBooths, run.initial.views,
@@ -318,6 +321,14 @@ export function GameCanvas({
 
   const applyAction = useCallback(
     (action: GameAction, unlockAudio = true) => {
+      if (action.type === 'CLEAR_QUEUE') {
+        // A second finger lifting after Stop must not re-issue a canceled tap.
+        camera.clear();
+        clearDragState();
+        hoveredTargetRef.current = null;
+        doubleTapRef.current = null;
+        rendererRef.current?.taskFeedback.reset();
+      }
       if (unlockAudio) {
         audio.unlock();
       }
@@ -333,7 +344,7 @@ export function GameCanvas({
       syncBgmPhase(consumed.state);
       setHudState(consumed.state);
     },
-    [audio, notifyIfShiftEnded, processSimulationEvents, saveProgress, syncBgmPhase],
+    [audio, camera, clearDragState, notifyIfShiftEnded, processSimulationEvents, saveProgress, syncBgmPhase],
   );
 
   // Click, tap and zoomed tap all resolve through the same world coordinate.
@@ -710,7 +721,7 @@ export function GameCanvas({
 
         if (
           !drag.isDragging &&
-          hasExceededDragThreshold(drag.startClientX, drag.startClientY, event.clientX, event.clientY)
+          hasExceededDragThreshold(drag.startClientX, drag.startClientY, event.clientX, event.clientY, event.pointerType)
         ) {
           drag.isDragging = true;
           if (cur.selectedPartyId !== null && cur.selectedPartyId !== drag.partyId) {
@@ -746,7 +757,11 @@ export function GameCanvas({
         const synced = syncCanvasViewport(element, camera.project);
         if (!synced) return;
         const point = clientToWorld(event.clientX, event.clientY, synced.rect, synced.vp);
-        tapAt(state, contact.hit, point);
+        // Lock a real target at touch-down. If the finger just missed it,
+        // a short slide onto the artwork also counts. Pans exit above.
+        const hit = contact.hit ?? (event.pointerType === 'touch'
+          ? hitTestWorld(state, point.x, point.y, synced.vp.scale) : null);
+        tapAt(state, hit, point);
         return;
       }
       const drag = dragRef.current;
@@ -756,7 +771,7 @@ export function GameCanvas({
       const cur = stateRef.current;
       const wasDragging =
         drag.isDragging ||
-        hasExceededDragThreshold(drag.startClientX, drag.startClientY, event.clientX, event.clientY);
+        hasExceededDragThreshold(drag.startClientX, drag.startClientY, event.clientX, event.clientY, event.pointerType);
       const draggedPartyId = drag.partyId;
 
       clearDragState(event.pointerId);
@@ -776,7 +791,7 @@ export function GameCanvas({
           applyAction(dropAction);
         }
       } else {
-        // Short tap (<= 12px): routes via TAP_WAITING_PARTY (delivers held menu OR toggles select)
+        // A short tap delivers a held menu or toggles selection.
         applyAction({ type: 'TAP_WAITING_PARTY', partyId: draggedPartyId });
       }
     },
@@ -890,7 +905,7 @@ export function GameCanvas({
       {!isTerminal && <UpdateNotice prepare={prepareUpdate}
         retrySave={checkpointFailed || retrySave ? () => { retrySave?.(); saveProgress(); } : undefined} />}
       {playable && (
-        <div className="room-camera" role="group" aria-label="Room view">
+        <div className="room-camera" role="group" aria-label="Room controls">
           <button type="button" aria-label="Zoom in" data-testid="btn-zoom-in"
             disabled={zoom >= MAX_ZOOM} title="Zoom in (+) or pinch. Drag the floor to pan."
             onClick={() => camera.step(1)}>
@@ -910,6 +925,15 @@ export function GameCanvas({
               </button>
             </>
           )}
+          <button type="button" data-testid="btn-stop" className="room-stop"
+            disabled={!canStop} aria-label="Stop Dizzy and clear all tasks"
+            title="Stop walking and clear all tasks (Backspace). Keep held items."
+            onClick={() => applyAction({ type: 'CLEAR_QUEUE' })}>
+            <svg aria-hidden="true" width="19" height="19" viewBox="0 0 20 20" fill="currentColor">
+              <rect x="2" y="2" width="16" height="16" rx="3" />
+            </svg>
+            <span>Stop</span>
+          </button>
         </div>
       )}
 

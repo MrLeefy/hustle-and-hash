@@ -22,6 +22,21 @@ function game(levelId = 'hustle_hash_5') {
 }
 
 describe('Unfinished shifts', () => {
+  it('skips legacy floor jobs on update while preserving real tasks and the new jukebox location', () => {
+    const store = testStore();
+    const state = game();
+    const walk = { id: 'old', actionType: 'WALK_TO', targetId: 'floor', targetPos: { x: 500, y: 460 } };
+    const song = { id: 'song', actionType: 'ACTIVATE_JUKEBOX', targetId: 'jukebox', targetPos: { x: 250, y: 234 } };
+    Object.assign(state.waitress, { currentTask: walk, queue: [song, walk], waypoints: [walk.targetPos] });
+    state.stations.jukebox.pos.x = 250;
+    store.setItem(SHIFT_KEY, JSON.stringify({state}));
+    const saved = loadShift(store)!.state;
+    expect(saved.waitress.currentTask).toBeNull();
+    expect(saved.waitress.waypoints).toEqual([]);
+    expect(saved.waitress.queue).toEqual([{...song, targetPos: saved.stations.jukebox.servicePos}]);
+    expect(saved.stations.jukebox.pos.x).toBeLessThan(250);
+  });
+
   it.each(['hustle_hash_5', 'endless_hustle_hash', 'moonbase_malt_4'])(
     'continues %s at the same tick, preserving RNG, queue, zoom, helpers and boosts', level => {
       const store = testStore();
