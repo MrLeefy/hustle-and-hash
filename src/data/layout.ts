@@ -99,12 +99,11 @@ function createStations(venueId: VenueId): StationLayoutConfig {
     snackPos: { x: 1020, y: 172 },
     snackServicePos: { x: 1020, y: 234 },
     // The jukebox sits just above the carpet's right edge, clear of the first group.
-    // The menu stand is on the edge of the carpet, between the third and fourth places in
-    // line, at the mouth of the aisle that runs between the two rows of booths.
+    // The menu stand sits one group higher, between the second and third places.
     jukeboxPos: { x: 206, y: 176 },
     jukeboxServicePos: { x: 206, y: 234 },
-    podiumPos: { x: 186, y: 482 },
-    podiumServicePos: { x: 250, y: 464 },
+    podiumPos: { x: 186, y: 394 },
+    podiumServicePos: { x: 250, y: 376 },
     dishBinPos: { x: 1145, y: binY },
     dishBinServicePos: { x: 1076, y: binY },
     // Off-floor perimeter dock strictly right of WALKABLE_FLOOR_BOUNDS (x2=1105); helpers emerge onto the floor from here.

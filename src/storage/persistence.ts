@@ -266,6 +266,7 @@ function cloneSaveData(data: SaveData): SaveData {
 
   return {
     schemaVersion: data.schemaVersion,
+    tieredHelpers: true,
     coins: data.coins,
     totalStars: data.totalStars,
     unlockedVenues: [...data.unlockedVenues],
@@ -452,6 +453,7 @@ export function createDefaultSaveData(nowIso?: string): SaveData {
 
   return {
     schemaVersion: SAVE_SCHEMA_VERSION,
+    tieredHelpers: true,
     coins: STARTING_COINS,
     totalStars: 0,
     unlockedVenues,
@@ -550,7 +552,8 @@ export function sanitizeSaveData(raw: unknown, now: () => string = defaultNowIso
           ? rawVenueUpgrades[upgrade.id]
           : 0;
       const floored = sanitizeNonNegativeSafeInt(rawTier);
-      venueUpgrades[upgrade.id] = Math.min(upgrade.maxTier, floored);
+      venueUpgrades[upgrade.id] = upgrade.id === 'venue_helper' && !raw.tieredHelpers && rawTier === 1
+        ? 3 : Math.min(upgrade.maxTier, floored);
     }
     upgradesByVenue[venue.id] = venueUpgrades;
   }
@@ -647,6 +650,7 @@ export function sanitizeSaveData(raw: unknown, now: () => string = defaultNowIso
 
   return {
     schemaVersion: SAVE_SCHEMA_VERSION,
+    tieredHelpers: true,
     coins,
     totalStars: reconciled.totalStars,
     unlockedVenues: reconciled.unlockedVenues,

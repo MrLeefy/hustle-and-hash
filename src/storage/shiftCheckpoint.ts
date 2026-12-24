@@ -136,6 +136,7 @@ export function loadShift(store = localStore(), unlockedVenues?: readonly VenueI
     // Some of the stations have moved since older checkpoints were saved.
     const { podiumPos, podiumServicePos, jukeboxPos, jukeboxServicePos, dishBinPos, dishBinServicePos, helperDockPos } =
       VENUE_LAYOUTS[state.venueId].stations;
+    const movedPodium = state.stations.podium.pos.y !== podiumPos.y;
     Object.assign(state.stations.podium, { pos: { ...podiumPos }, servicePos: { ...podiumServicePos } });
     Object.assign(state.stations.jukebox, { pos: { ...jukeboxPos }, servicePos: { ...jukeboxServicePos } });
     Object.assign(state.stations.dishBin, { pos: { ...dishBinPos }, servicePos: { ...dishBinServicePos } });
@@ -144,8 +145,10 @@ export function loadShift(store = localStore(), unlockedVenues?: readonly VenueI
       if (helper.state === 'docked') helper.pos = { ...helperDockPos };
       helper.dockPos = { ...helperDockPos };
     }
+    if (movedPodium) state.waitress.waypoints = [];
     for (const task of [state.waitress.currentTask, ...state.waitress.queue]) {
       const moved = task?.actionType === 'DROP_DISH_BIN' ? dishBinServicePos
+        : task?.actionType === 'PICK_UP_MENU' && movedPodium ? podiumServicePos
         : task?.actionType === 'ACTIVATE_JUKEBOX' ? jukeboxServicePos : null;
       if (!task || !moved) continue;
       task.targetPos = { ...moved };

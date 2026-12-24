@@ -285,7 +285,7 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
       const spill = spawnSpillNearTable(s, s.tables[i])!;
       spill.kind = kind;
     });
-    const after = stepSimulation(s, 22);
+    const after = stepSimulation(s, 36);
     expect(after.hazards.spills).toHaveLength(0);
     expect(after.pendingEvents.filter(e => e.type === 'SPILL_CLEANED' && e.byHelper)).toHaveLength(3);
     expect(after.score).toBe(3 * HAZARD_INTERRUPT_BONUS_POINTS);
@@ -304,7 +304,7 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     const cleaned = new Set<string>();
     // The initial spill, then three accidents by a seated guest at 20, 40 and 60s.
     seatPartyDirectly(s, 'table_2', 'poppy', 'EATING').stateDuration = 90;
-    for (const end of [10, 30, 50, 70]) {
+    for (const end of [17, 37, 57, 77]) {
       const result = consumeEvents(stepSimulation(s, end - s.elapsedSec));
       s = result.state;
       const events = result.events.filter(e => e.type === 'SPILL_CLEANED');
@@ -323,8 +323,8 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     const spill1 = spawnSpillAtAnchor(s)!;
     expect(spill1).not.toBeNull();
 
-    // Let Moppo travel from dock (1145, 585), work 1.0s, clean spill, and return
-    s = stepSimulation(s, 6.0);
+    // The first hire needs six seconds on a dropped napkin, plus travel.
+    s = stepSimulation(s, 12);
     const evs = consumeEvents(s).events;
     expect(evs.filter((e) => e.type === 'SPILL_CLEANED')).toHaveLength(1);
     expect(evs.some((e) => e.type === 'SPILL_CLEANED' && e.byHelper)).toBe(true);
@@ -365,7 +365,7 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     spawnRocketWarning(s, 'table_1');
     s = stepSimulation(s, .1);
     expect(s.hazards.spills[0].claimedByHelper).toBe(false);
-    s = stepSimulation(s, 9);
+    s = stepSimulation(s, 15);
     expect(s.hazards.spills).toHaveLength(0);
     const events = consumeEvents(s).events;
     expect(events.some(e => e.type === 'ROCKET_HIT')).toBe(false);
@@ -1167,7 +1167,7 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
     expect(sRetarget.stations.helper!.state).toBe('moving_to_target');
     expect(sRetarget.stations.helper!.targetHazardId).toBe('spill_second');
     expect(sRetarget.hazards.spills[1].claimedByHelper).toBe(true);
-    sRetarget = stepSimulation(sRetarget, 4);
+    sRetarget = stepSimulation(sRetarget, 14);
     expect(sRetarget.hazards.spills).toHaveLength(0);
     expect(consumeEvents(sRetarget).events.filter(e => e.type === 'SPILL_CLEANED')).toHaveLength(2);
   });

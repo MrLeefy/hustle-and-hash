@@ -24,7 +24,7 @@ import {
   CUSTOMER_ARCHETYPES,
   ENDLESS_LEVELS,
   HAZARD_INTERRUPT_BONUS_POINTS,
-  HELPER_MOP_DURATION_SEC,
+  getUpgradeTierEffect,
   HELPER_MOVE_SPEED,
   HUD_SAFE_TOP_Y,
   PAPARAZZI_APPROACH_DURATION_SEC,
@@ -144,6 +144,14 @@ export function createInitialHazards(params: {
   };
 }
 
+/** Pickup time is predictable. Paper and bottles are quickest, wet jobs take longest. */
+export function helperCleanSeconds(tier: number, spill: SpillHazard): number {
+  const { minSec, maxSec } = getUpgradeTierEffect('venue_helper', Math.max(1, tier)).statDelta;
+  if (spill.debris === 'fish' || !spill.kind || spill.kind === 'drink') return maxSec;
+  if (spill.debris === 'seaweed' || spill.kind === 'food') return (minSec + maxSec) / 2;
+  return minSec;
+}
+
 export function createInitialHelperBot(
   venueId: VenueId,
   upgrades: VenueUpgrades,
@@ -161,7 +169,8 @@ export function createInitialHelperBot(
     state: 'docked',
     targetHazardId: null,
     workTimer: 0,
-    workDuration: kind === 'divert_o' ? ROCKET_SHIELD_DURATION_SEC : HELPER_MOP_DURATION_SEC,
+    workDuration: kind === 'divert_o' ? ROCKET_SHIELD_DURATION_SEC :
+      getUpgradeTierEffect('venue_helper', upgrades.venue_helper).statDelta.minSec,
     speed: HELPER_MOVE_SPEED,
   };
 }
@@ -314,7 +323,10 @@ function retargetSpillHelper(state: GameState, helper: HelperBotState): void {
   // Each venue has one helper. When it needs a job, no existing claim is
   // live. Rebuild the flags from the oldest remaining spill so an orphaned
   // claim can never leave the cleaner sitting at the dock.
-  const nextSpill = state.hazards.spills.find(s => s.id !== state.waitress.moppingSpillId);
+  const available = state.hazards.spills.filter(s => s.id !== state.waitress.moppingSpillId);
+  const unassigned = available.filter(s => state.waitress.currentTask?.targetId !== s.id &&
+    !state.waitress.queue.some(t => t.targetId === s.id));
+  const nextSpill = unassigned.find(s => !s.debris) ?? unassigned[0] ?? available[0];
   for (const spill of state.hazards.spills) spill.claimedByHelper = spill === nextSpill;
   if (nextSpill) {
     helper.targetHazardId = nextSpill.id;
@@ -332,7 +344,7 @@ function retargetSpillHelper(state: GameState, helper: HelperBotState): void {
 }
 
 /**
- * Atomically removes a spill, awards +50 (chain-safe), increments clean_spills objective,
+ * Atomically removes a spill, awards points, increments clean_spills objective,
  * emits SPILL_CLEANED, prunes queued CLEAN_SPILL tasks, and reconciles Moppo/Swabbo races.
  */
 export function cleanSpill(
@@ -347,7 +359,8 @@ export function cleanSpill(
   }
   const [spill] = state.hazards.spills.splice(idx, 1);
 
-  const points = awardHazardBonus(state, HAZARD_INTERRUPT_BONUS_POINTS);
+  // A beach shift can bring dozens of finds. A full wave is worth less than a guest spill.
+  const points = awardHazardBonus(state, spill.debris ? 5 : HAZARD_INTERRUPT_BONUS_POINTS);
   recordSpillCleanedForObjective(state);
 
   state.pendingEvents.push({
@@ -366,6 +379,9 @@ export function cleanSpill(
   }
 
   // Immediate helper race reconciliation if Dizzy beat Moppo/Swabbo to the spill
+  for (const party of state.parties) {
+    if (party.complaintId === spillId) updateComplaint(state, party);
+  }
   const helper = state.stations.helper;
   if (
     !byHelper &&
@@ -936,7 +952,7 @@ function stepHelperBot(state: GameState, dt: number, hooks: HazardStepHooks): vo
         helper.pos.x = target.pos.x;
         helper.pos.y = target.pos.y;
         helper.state = 'working';
-        helper.workDuration = HELPER_MOP_DURATION_SEC;
+        helper.workDuration = helperCleanSeconds(state.upgrades.venue_helper, target);
         helper.workTimer = helper.workDuration;
         // A queued manual clean is redundant once the robot starts.
         hooks.pruneWaitressQueueTarget(state, task =>
@@ -1059,6 +1075,33 @@ function stepHelperBot(state: GameState, dt: number, hooks: HazardStepHooks): vo
 /** Seconds between messes a cleanup goal still needs once the last guests are in. */
 const LAST_CALL_SPILL_SEC = 4;
 
+/** One complaint per booth, including Hard parties with individual meters.
+ * Keep the picture stable until its mess is gone, then show the next offender. */
+function updateComplaint(state: GameState, party: CustomerParty) {
+  const table = party.assignedTableId && state.tables.find(t => t.id === party.assignedTableId);
+  if (!table || !isActivelySeated(party)) {
+    delete party.complaintId;
+    return;
+  }
+  const messes = state.hazards.spills;
+  const crowded = messes.length >= 4;
+  let offender: SpillHazard | undefined;
+  for (const item of messes) {
+    if (Math.hypot(table.pos.x - item.pos.x, table.pos.y - item.pos.y) > SPILL_STINK_RADIUS_PX) continue;
+    if (!item.isStinking && !(crowded && item.ageSec >= 2) && !party.complaintId) continue;
+    if (!offender || item.id === party.complaintId) offender = item;
+    if (item.id === party.complaintId) break;
+  }
+  if (offender) {
+    party.complaintId = offender.id;
+    delete party.relievedSec;
+  } else if (party.complaintId) {
+    delete party.complaintId;
+    party.relievedSec = 1.25;
+  }
+  return offender;
+}
+
 function getHazardScheduleConfig(state: GameState): {
   enableSpills: boolean;
   spillIntervalSec: number;
@@ -1127,12 +1170,11 @@ export function stepHazards(
   ) {
     // If the dining room is between seatings, wait without building up
     // overdue spills. Keep cleanup goals possible even on a slow start.
-    const spawned = state.hazards.spills.length < MAX_CONCURRENT_SPILLS && spillFromGuest(state);
+    const spawned = state.hazards.spills.filter(s => !s.debris).length < MAX_CONCURRENT_SPILLS && spillFromGuest(state);
     state.nextSpillAtSec = state.elapsedSec + (spawned ? spillGap : 2);
   }
 
-  // 3. Spill aging & 6s stink heart drain
-  let affected: Set<CustomerParty> | undefined;
+  // 3. Aging and cleanliness complaints
   for (const spill of state.hazards.spills) {
     if (state.status !== 'active' && state.status !== 'last_call') {
       return;
@@ -1141,29 +1183,19 @@ export function stepHazards(
     if (!spill.isStinking && spill.ageSec + TIMER_EPS >= SPILL_STINK_DELAY_SEC) {
       spill.isStinking = true;
     }
-    if (spill.isStinking) {
-      for (const table of state.tables) {
-        if (!table.occupiedByPartyId) continue;
-        if (Math.hypot(table.pos.x - spill.pos.x, table.pos.y - spill.pos.y) > SPILL_STINK_RADIUS_PX) {
-          continue;
-        }
-        const party = state.parties.find((p) => p.id === table.occupiedByPartyId);
-        if (party && isActivelySeated(party)) {
-          // Overlapping spill radii must not multiply the penalty on every
-          // individual meter in an Extreme booth. Story keeps its original drain.
-          if (party.members) {
-            affected ??= new Set();
-            if (affected.has(party)) continue;
-            affected.add(party);
-          }
-          const drain = party.members ? extremeSpillRate(state) : SPILL_STINK_DRAIN_PER_SEC;
-          hooks.applyPartyHeartDelta(state, party, -drain * dt);
-          if (state.status !== 'active' && state.status !== 'last_call') {
-            return;
-          }
-        }
-      }
+  }
+  for (const party of state.parties) {
+    if (party.relievedSec) {
+      party.relievedSec -= dt;
+      if (party.relievedSec <= 0) delete party.relievedSec;
     }
+    if (!state.hazards.spills.length && !party.complaintId) continue;
+    const mess = updateComplaint(state, party);
+    if (!mess) continue;
+    const rate = party.members ? extremeSpillRate(state) : SPILL_STINK_DRAIN_PER_SEC;
+    const severity = !mess.isStinking ? .2 : mess.debris ? .4 : 1;
+    hooks.applyPartyHeartDelta(state, party, -rate * severity * dt);
+    if (state.status !== 'active' && state.status !== 'last_call') return;
   }
 
   // 4. Periodic Moonbase Malt Shop exhaust blast spawning (active shifts only)

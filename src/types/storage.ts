@@ -42,6 +42,8 @@ export interface UserSettings {
 
 export interface SaveData {
   schemaVersion: number;
+  /** Older saves used 1 for a permanent one-second helper. */
+  tieredHelpers?: true;
   coins: number;
   totalStars: number;
   unlockedVenues: VenueId[];

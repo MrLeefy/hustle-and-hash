@@ -133,7 +133,6 @@ export const SPILL_FLIGHT_SEC = 0.4;
 export const SPILL_HITBOX_RADIUS = 28; // 56x56 interactive bounding box
 export const WAITRESS_MOP_DURATION_SEC = 3;
 export const HELPER_MOVE_SPEED = 190;
-export const HELPER_MOP_DURATION_SEC = 1.0;
 
 export const JINX_ESCAPE_DURATION_SEC = 4.0;
 export const GUS_CHAT_DURATION_SEC = 1.5;

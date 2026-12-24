@@ -807,6 +807,17 @@ describe('5. Endless shift records', () => {
 // ============================================================================
 
 describe('6. Upgrades (purchaseUpgrade)', () => {
+  it('honors pre-tier hires once and leaves newly bought Rookie robots at tier one', () => {
+    const old = createDefaultSaveData();
+    delete old.tieredHelpers;
+    old.upgradesByVenue.lagoon_luau.venue_helper = 1;
+    const migrated = sanitizeSaveData(old);
+    expect(migrated.upgradesByVenue.lagoon_luau.venue_helper).toBe(3);
+    expect(migrated.coins).toBe(old.coins);
+    const bought = purchaseUpgrade({ ...migrated, coins: 2000 }, 'hustle_hash', 'venue_helper');
+    expect(sanitizeSaveData(bought).upgradesByVenue.hustle_hash.venue_helper).toBe(1);
+  });
+
   it('purchases sequential tiers with exact costs and enforces maxTier, funds, locked venue & snack_counter availability', () => {
     let save = createDefaultSaveData();
     save = { ...save, coins: 10_000 };
@@ -826,10 +837,16 @@ describe('6. Upgrades (purchaseUpgrade)', () => {
     const maxed = purchaseUpgrade(save, 'hustle_hash', 'coffee_machine');
     expect(maxed).toBe(save);
 
-    // venue_helper maxTier 1 (900 coins)
-    save = purchaseUpgrade(save, 'hustle_hash', 'venue_helper');
-    expect(save.upgradesByVenue.hustle_hash.venue_helper).toBe(1);
-    expect(save.coins).toBe(expectedCoins - 900);
+    save = { ...save, coins: 30_000 };
+    for (const [index, price] of [2000, 8000, 16000].entries()) {
+      const short = { ...save, coins: price - 1 };
+      expect(purchaseUpgrade(short, 'hustle_hash', 'venue_helper')).toBe(short);
+      const before = save.coins;
+      save = purchaseUpgrade(save, 'hustle_hash', 'venue_helper');
+      expect(save.upgradesByVenue.hustle_hash.venue_helper).toBe(index + 1);
+      expect(save.coins).toBe(before - price);
+      expect(sanitizeSaveData(JSON.parse(JSON.stringify(save))).upgradesByVenue.hustle_hash.venue_helper).toBe(index + 1);
+    }
     expect(purchaseUpgrade(save, 'hustle_hash', 'venue_helper')).toBe(save);
 
     // snack_counter is NOT available in hustle_hash -> MUST reject even with ample coins!

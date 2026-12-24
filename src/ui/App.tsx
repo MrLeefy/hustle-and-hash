@@ -604,8 +604,8 @@ function AppShell({ save, saveRef, setSave, saveToDevice, retrySave }: AppShellP
     // A permanent hire bought after leaving this shift also joins on resume.
     const { state } = checkpoint;
     const hired = saveRef.current.upgradesByVenue[state.venueId].venue_helper;
-    if (!state.stations.helper && (hired || state.upgrades.venue_helper)) {
-      state.upgrades.venue_helper = 1;
+    state.upgrades.venue_helper = Math.max(hired ?? 0, state.upgrades.venue_helper ?? 0);
+    if (!state.stations.helper && state.upgrades.venue_helper) {
       state.stations.helper = createInitialHelperBot(state.venueId, state.upgrades);
     }
     if (afterUpdate) {

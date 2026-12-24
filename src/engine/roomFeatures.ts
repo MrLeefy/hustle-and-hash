@@ -1,7 +1,9 @@
 import { FIRE, PIANO, ROOM_FEATURES, SPOTLIGHT, TIDE } from '../data/roomFeatures';
 import type { CustomerParty, GameState, RoomFeatureState, TableState, Vec2, VenueId } from '../types';
 import { applyPartyHeartDelta } from './customers';
-import { cleanSpill } from './hazards';
+import type { cleanSpill } from './hazards';
+import { stepTide } from './tide';
+export { floorSpeed, tideClock, tideFront } from './tide';
 import { nextRange, normalizeSeed, pickOne } from './rng';
 import { awardHazardBonus } from './scoring';
 
@@ -20,6 +22,10 @@ export function validRoomFeature(state: GameState) {
   const f = state.roomFeature;
   return !f || (f.kind === ROOM_FEATURES[state.venueId]?.kind && Number.isInteger(f.rng) &&
     Number.isFinite(f.atSec) && Number.isFinite(f.untilSec) &&
+    (f.drift === undefined || (f.kind === 'tide' && Array.isArray(f.drift) && f.drift.length <= 8 &&
+      f.drift.every(item => item?.pos && ['fish', 'seaweed', 'bottle'].includes(item.debris) &&
+        Number.isFinite(item.pos.x) && Number.isFinite(item.pos.y) &&
+        item.pos.x >= 250 && item.pos.x <= 1062 && item.pos.y > TIDE.laneTop && item.pos.y < TIDE.laneBottom))) &&
     (f.tableId === undefined || state.tables.some(t => t.id === f.tableId)));
 }
 
@@ -28,27 +34,6 @@ const between = (f: RoomFeatureState, [min, max]: readonly [number, number]) => 
   f.rng = roll.nextState;
   return roll.value;
 };
-
-/** Seconds since the tide's bell, or null while the sea is calm. */
-export function tideClock(state: GameState) {
-  const f = state.roomFeature;
-  if (f?.kind !== 'tide') return null;
-  const t = state.elapsedSec - f.atSec;
-  return t >= 0 && t < TIDE.warnSec + TIDE.rollSec + TIDE.wetSec ? t : null;
-}
-
-/** How far the wave has come in from the right. */
-export function tideFront(clock: number) {
-  const p = Math.max(0, Math.min(1, (clock - TIDE.warnSec) / TIDE.rollSec));
-  return 1280 - p * (1280 - TIDE.left);
-}
-
-export function floorSpeed(state: GameState) {
-  const clock = tideClock(state);
-  if (clock === null || clock < TIDE.warnSec) return 1;
-  const { x, y } = state.waitress.pos;
-  return x > tideFront(clock) && y > TIDE.laneTop && y < TIDE.laneBottom ? TIDE.speed : 1;
-}
 
 export const pianoReady = (state: GameState) =>
   state.roomFeature?.kind === 'piano' && state.elapsedSec >= state.roomFeature.atSec;
@@ -108,7 +93,7 @@ export function stokeFire(state: GameState) {
   state.pendingEvents.push({ type: 'ROOM_FEATURE', feature: 'fire', phase: 'start', pos: { ...ROOM_FEATURES[state.venueId]!.pos! } });
 }
 
-export function stepRoomFeature(state: GameState, dt: number, prune: Prune) {
+export function stepRoomFeature(state: GameState, dt: number) {
   const f = state.roomFeature;
   if (!f) return;
   const now = state.elapsedSec;
@@ -121,21 +106,7 @@ export function stepRoomFeature(state: GameState, dt: number, prune: Prune) {
   }
 
   if (f.kind === 'tide') {
-    if (begins) {
-      state.pendingEvents.push({ type: 'ROOM_FEATURE', feature: 'tide', phase: 'start', pos: { x: 1160, y: 470 } });
-    }
-    const clock = tideClock(state);
-    if (clock === null) {
-      if (now > f.atSec) f.atSec = now + between(f, TIDE.gapSec);
-      return;
-    }
-    if (clock < TIDE.warnSec) return;
-    const front = tideFront(clock);
-    for (const spill of [...state.hazards.spills]) {
-      // The water leaves the one Dizzy is already scrubbing, and any new ones after it has passed.
-      if (clock > TIDE.warnSec + TIDE.rollSec || spill.pos.x < front || spill.id === state.waitress.moppingSpillId) continue;
-      cleanSpill(state, spill.id, false, prune);
-    }
+    stepTide(state, f);
     return;
   }
 

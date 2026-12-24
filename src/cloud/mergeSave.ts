@@ -169,6 +169,7 @@ export function mergeSaveData(
   const opened = mergeChests((primary === local ? localRaw : remoteRaw).chests, secondary.chests);
   const mergedCandidate: SaveData = {
     schemaVersion: primary.schemaVersion,
+    tieredHelpers: true,
     coins: Math.max(0, primary.coins + paid.coins + played.coins + opened.coins),
     purse: played.purse,
     receipts: paid.receipts,

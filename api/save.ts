@@ -49,6 +49,7 @@ interface EndlessRecordLike {
 
 interface SaveDataLike {
   schemaVersion: number;
+  tieredHelpers?: true;
   coins: number;
   totalStars: number;
   unlockedVenues: string[];
@@ -287,7 +288,10 @@ function mergeSavesServer(incoming: SaveDataLike, existing: SaveDataLike): SaveD
     const keys = new Set([...Object.keys(ua), ...Object.keys(ub)]);
     const mergedUp: Record<string, number> = {};
     for (const k of keys) {
-      mergedUp[k] = Math.max(toSafeInt(ua[k]), toSafeInt(ub[k]));
+      // A pre-tier permanent hire already had a one-second cleaning cycle.
+      const a = k === 'venue_helper' && !primary.tieredHelpers && ua[k] === 1 ? 3 : toSafeInt(ua[k]);
+      const b = k === 'venue_helper' && !secondary.tieredHelpers && ub[k] === 1 ? 3 : toSafeInt(ub[k]);
+      mergedUp[k] = Math.max(a, b);
     }
     upgradesByVenue[venueId] = mergedUp;
   }
@@ -345,6 +349,7 @@ function mergeSavesServer(incoming: SaveDataLike, existing: SaveDataLike): SaveD
     totalStars,
     levels,
     upgradesByVenue,
+    tieredHelpers: true,
     endlessRecords,
     unlockedVenues: Array.from(new Set([...primary.unlockedVenues, ...secondary.unlockedVenues])),
     ownedDecor: Array.from(new Set([...primary.ownedDecor, ...secondary.ownedDecor])),

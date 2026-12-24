@@ -2,12 +2,14 @@ import { createLayerCanvas, onLayerReset } from './canvasLayers';
 import { diningPose, placeAt, servingSize, snackAt } from './dining';
 import { drawBenches, drawDiningSurface, drawSeatBack, placeSetting } from './boothArt';
 import { platePose } from './platePose';
+import { drawBeachFind } from './beachArt';
 import { artwork, glint, roomPainting, sprite, streetScene, venuePiece } from './art';
 import {
   INK_PRIMARY,
   SPILL_FLIGHT_SEC,
   SPILL_STINK_DELAY_SEC,
   WAITRESS_MOP_DURATION_SEC,
+  TIDE,
   BARON_CRUMB_WRECK_DURATION_SEC,
   VENUES,
   VENUE_LAYOUTS,
@@ -1754,7 +1756,7 @@ export function drawCleanupProgress(ctx: CanvasRenderingContext2D, state: GameSt
   const dizzy = state.waitress;
   const bot = state.stations.helper;
   for (const spill of state.hazards.spills) {
-    const left = spill.id === dizzy.moppingSpillId ? dizzy.taskTimer / WAITRESS_MOP_DURATION_SEC
+    const left = spill.id === dizzy.moppingSpillId ? dizzy.taskTimer / (spill.debris ? TIDE.scoopSec : WAITRESS_MOP_DURATION_SEC)
       : bot?.state === 'working' && bot.targetHazardId === spill.id ? bot.workTimer / bot.workDuration : null;
     if (left === null) continue;
     const { x, y } = spill.pos;
@@ -1775,7 +1777,7 @@ export function drawCleanupProgress(ctx: CanvasRenderingContext2D, state: GameSt
 }
 
 // Two crumpled napkins in the diner's red-striped paper.
-function drawNapkin(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, angle: number) {
+export function drawNapkin(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, angle: number) {
   ctx.save();
   try {
     ctx.translate(x, y);
@@ -1962,7 +1964,9 @@ export function drawFloorSpills(
         }
       }
 
-      if (spill.kind === 'trash' || spill.kind === 'food') {
+      if (spill.debris) {
+        drawBeachFind(ctx, spill.debris, sx, sy, timeSec);
+      } else if (spill.kind === 'trash' || spill.kind === 'food') {
         drawDroppedItem(ctx, spill, tables);
       } else {
         drawDrinkSpill(ctx, spill, tables, palette, sx, sy, r, timeSec);

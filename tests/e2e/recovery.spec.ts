@@ -136,7 +136,7 @@ test('Offline reopen continues a paid shift twice without charging again @tier6 
 test('Permanent hire joins a suspended shift, cleans automatically and stays for the next shift @tier6 @mop', async ({ page }) => {
   test.setTimeout(50000);
   const telemetry = attachTelemetry(page);
-  await seedProfile(page, RICH_SHOP_PATCH, { seed: 539 });
+  await seedProfile(page, { ...RICH_SHOP_PATCH, coins: 2000 }, { seed: 539 });
   await launchLevel(page, 'hustle_hash_4', { speed15x: true });
   const line = await waitForSnapshot(page, s => s.waitingParties.some(isSeatReadyInLine), 8000);
   expect(line.stations.helperKind).toBeNull();
@@ -155,7 +155,7 @@ test('Permanent hire joins a suspended shift, cleans automatically and stays for
   expect(cleaning.stations.helperKind).toBe('moppo');
   expect(cleaning.hazards.spillCount).toBeGreaterThan(0);
   expect(cleaning.hazards.spills[0].kind).toBe('trash');
-  await waitForSnapshot(page, s => s.hazards.spillCount === 0 && s.score >= cleaning.score + 50, 4000);
+  await waitForSnapshot(page, s => s.hazards.spillCount === 0 && s.score >= cleaning.score + 50, 9000);
   await click('btn-pause');
   await click('btn-quit-to-map');
   await launchLevel(page, 'hustle_hash_5');

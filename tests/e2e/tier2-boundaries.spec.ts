@@ -1169,20 +1169,20 @@ test.describe('Tier 2 — Boundaries, Negative Inputs & Anti-Cheat (@tier2)', ()
     const zeroSnap = await waitForSnapshot(page, (s) => s.status === 'active', 8_000);
     expect(zeroSnap.waitress.speed).toBe(BASE_WAITRESS_SPEED);
 
-    // Part B: Max upgrade tier cap (venue_helper maxTier = 1, 900c) & Max-3 Boost cap
-    await seedProfile(page, { ...RICH_SHOP_PATCH, coins: 1800 }, { seed: 2019 });
+    // Part B: Three helper purchases and the three-boost limit.
+    await seedProfile(page, { ...RICH_SHOP_PATCH, coins: 26900 }, { seed: 2019 });
     await openUpgradeShop(page, 'hustle_hash');
-    expect(await readTestIdInt(page, 'shop-coin-bank')).toBe(1800);
-    await page.getByTestId('btn-buy-upgrade-venue_helper').click();
-    await expect.poll(() => readTestIdInt(page, 'shop-coin-bank')).toBe(900);
-    // Second click at maxTier=1 cannot overspend or exceed tier 1
+    expect(await readTestIdInt(page, 'shop-coin-bank')).toBe(26900);
     const helperBtn = page.getByTestId('btn-buy-upgrade-venue_helper');
-    if (await helperBtn.isEnabled().catch(() => false)) {
+    for (const balance of [24900, 16900, 900]) {
       await helperBtn.click();
+      await expect.poll(() => readTestIdInt(page, 'shop-coin-bank')).toBe(balance);
+      await page.waitForTimeout(500); // let the shop's accidental double-tap guard expire
     }
+    await expect(helperBtn).toBeDisabled();
     expect(await readTestIdInt(page, 'shop-coin-bank')).toBe(900);
     const saveAfterMax = await readPersistedSave(page);
-    expect(saveAfterMax?.upgradesByVenue.hustle_hash.venue_helper).toBe(1);
+    expect(saveAfterMax?.upgradesByVenue.hustle_hash.venue_helper).toBe(3);
     await page.getByTestId('btn-close-shop').click();
 
     // Toggle all 4 boosts (costs: 75 + 90 + 110 + 80 = 355, max 3 sum <= 280)

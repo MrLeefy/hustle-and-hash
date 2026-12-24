@@ -322,8 +322,8 @@ export class CanvasRenderer implements GameCanvasRenderer {
         );
 
         // Pass 3: Floor Hazards (Spills strictly below feet/booths)
-        drawFloorSpills(ctx, state.hazards.spills, palette, safeTimeMs, state.tables);
         drawRoomFeatureFloor(ctx, state, timeSec);
+        drawFloorSpills(ctx, state.hazards.spills, palette, safeTimeMs, state.tables);
 
         // Pass 4: Y-Sorted Dynamic Entities (Zero Z-Fighting & Zero Clipping)
         const partyById = new Map<string, CustomerParty>();

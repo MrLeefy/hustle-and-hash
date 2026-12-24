@@ -22,6 +22,7 @@ import {
   FAST_WAITRESS_SPEED_MULT,
   WAITRESS_INTERACT_RADIUS,
   WAITRESS_MOP_DURATION_SEC,
+  TIDE,
   hatBonus,
   MAX_WAITRESS_ACTION_QUEUE,
   VENUE_LAYOUTS,
@@ -680,11 +681,12 @@ function executeArrivedTask(state: GameState, task: QueuedAction): void {
     case 'CLEAN_SPILL': {
       const helper = state.stations.helper;
       if (helper?.state === 'working' && helper.targetHazardId === task.targetId) break;
-      if (!state.hazards.spills.some(spill => spill.id === task.targetId)) break;
+      const mess = state.hazards.spills.find(spill => spill.id === task.targetId);
+      if (!mess) break;
       state.waitress.moppingSpillId = task.targetId;
       state.waitress.animState = 'mop_spill';
       state.waitress.facing = 'down';
-      state.waitress.taskTimer = WAITRESS_MOP_DURATION_SEC;
+      state.waitress.taskTimer = mess.debris ? TIDE.scoopSec : WAITRESS_MOP_DURATION_SEC;
       state.waitress.vel = { x: 0, y: 0 };
       break;
     }
@@ -730,6 +732,14 @@ export function stepWaitress(state: GameState, dt: number): void {
     if (waitress.moppingSpillId) {
       const id = waitress.moppingSpillId;
       waitress.moppingSpillId = undefined;
+      const item = state.hazards.spills.find(s => s.id === id);
+      if (item?.debris) {
+        const bot = state.stations.helper;
+        const nearby = state.hazards.spills.filter(s => s.debris && s.id !== id &&
+          !(bot?.state === 'working' && bot.targetHazardId === s.id) &&
+          Math.hypot(s.pos.x - item.pos.x, s.pos.y - item.pos.y) <= TIDE.scoopRadius);
+        for (const other of nearby) cleanSpill(state, other.id, false, pruneWaitressQueueTarget);
+      }
       cleanSpill(state, id, false, pruneWaitressQueueTarget);
       waitress.animState = 'idle';
     }

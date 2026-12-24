@@ -259,7 +259,8 @@ export function cloneGameState(state: GameState): GameState {
       powerOutageActive: state.hazards.powerOutageActive,
       disabledStations: { ...state.hazards.disabledStations },
     },
-    roomFeature: state.roomFeature && { ...state.roomFeature },
+    roomFeature: state.roomFeature && { ...state.roomFeature,
+      drift: state.roomFeature.drift?.map(item => ({ ...item, pos: cloneVec2(item.pos) })) },
     actionChain: { ...state.actionChain },
     colorChain: {
       ...state.colorChain,
@@ -1072,7 +1073,7 @@ export function stepSimulation(state: GameState, dtSec: number): GameState {
       break;
     }
 
-    stepRoomFeature(next, dt, pruneWaitressQueueTarget);
+    stepRoomFeature(next, dt);
 
     // Phase 6: Customer 13-State FSM, Patience Decay & Walkouts
     stepCustomers(next, dt, pruneWaitressQueueTarget);

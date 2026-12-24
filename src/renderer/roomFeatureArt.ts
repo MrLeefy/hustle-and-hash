@@ -2,6 +2,7 @@ import { FIRE, PIANO, ROOM_FEATURES, SPOTLIGHT, TIDE } from '../data';
 import { fireLow, litTable, nearFire, pianoReady, tideClock, tideFront } from '../engine/roomFeatures';
 import type { GameState, TableState } from '../types';
 import { glint } from './art';
+import { drawBeachFind } from './beachArt';
 import { clamp, clampAlpha, drawInkedRoundedRect, drawShadowEllipse, traceEllipsePath, traceRoundedRectPath, traceStarPath } from './palette';
 
 const INK = '#381c29';
@@ -29,7 +30,15 @@ function drawTide(ctx: CanvasRenderingContext2D, state: GameState, time: number)
   }
   const after = clock - warnSec - rollSec;
   if (after < 1) drawWater(ctx, tideFront(clock), time, after > 0 ? 1 - after : 1);
-  if (after < 0) return;
+  if (after < 0) {
+    const progress = 1 + after / rollSec;
+    for (const item of state.roomFeature?.drift ?? []) {
+      const x = RIGHT + 32 + (item.pos.x - RIGHT - 32) * progress;
+      const bob = Math.sin(time * 8 + item.pos.x) * 13 * (1 - progress);
+      drawBeachFind(ctx, item.debris, x, item.pos.y + bob, time);
+    }
+    return;
+  }
   // A shallow pool stays behind in the aisle and dries from both ends.
   const dry = clamp((after - (wetSec - 1.4)) / 1.4, 0, 1);
   const inset = dry * 260;

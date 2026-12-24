@@ -1299,7 +1299,9 @@ describe('Flexible booth service and collection trips', () => {
     const {x} = s.tables[1].pos;
     const {y1,y2} = buildVenueObstacles(s)[1];
     s.waitress.pos = {x,y:y1};
-    const queued = tap(dispatchAction(s, { type:'TAP_PODIUM' }), 1);
+    // The menu stand now sits in the upper aisle. Start with a stop below the booth.
+    s.waitress.hands = [{ kind: 'DIRTY_DISHES', tableId: 'table_4' }, { kind: 'DIRTY_DISHES', tableId: 'table_3' }];
+    const queued = tap(dispatchAction(s, { type:'TAP_DISH_BIN' }), 1);
     expect(queued.waitress.queue[0].targetId).toBe(s.tables[1].id);
     const done = stepSimulation(queued, 7);
     expect(done.waitress.pos).toEqual({x,y:y2});

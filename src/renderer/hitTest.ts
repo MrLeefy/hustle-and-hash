@@ -1,7 +1,7 @@
 import { platePose } from './platePose';
 import { evaluateSeatingPreview } from '../engine/customers';
 import { fireLow, pianoReady } from '../engine/roomFeatures';
-import { boothPrompts, matchBadgeY, lineOffset, lineWidth } from './figureLayout';
+import { boothPrompts, complaintPosition, matchBadgeY, lineOffset, lineWidth } from './figureLayout';
 import {
   HUD_SAFE_TOP_Y,
   MIN_HITBOX_SIZE,
@@ -566,6 +566,13 @@ export function hitTestWorld(
       if (!table.occupiedByPartyId) continue;
       const party = state.parties.find(p => p.id === table.occupiedByPartyId);
       if (!party || party.state === 'WALKING_TO_TABLE') continue;
+      if (party.complaintId && !state.selectedPartyId) {
+        const bubble = complaintPosition(table);
+        if (Math.abs(worldX - bubble.x) <= 24 && Math.abs(worldY - bubble.y) <= 23) {
+          const mess = state.hazards.spills.find(s => s.id === party.complaintId);
+          if (mess) return { kind: 'spill', id: mess.id, worldPos: { ...mess.pos } };
+        }
+      }
       const { x, y, half, snackX } = boothPrompts(table, party);
       if (Math.abs(worldY - y) <= 28 && worldX >= x - half - 8 &&
           worldX <= (snackX == null ? x + half : snackX + 17) + 8) {

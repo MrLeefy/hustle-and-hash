@@ -76,6 +76,21 @@ it('restores the complete original career, protecting upgrades if a fresh device
   expect(restored.upgradesByVenue.hustle_hash.dish_bin).toBe(1);
 });
 
+it('keeps a pre-tier hire and a newly purchased Rookie distinct across cloud merges', async () => {
+  const old = mock.rows.get('original')!;
+  delete old.tieredHelpers;
+  old.upgradesByVenue.hustle_hash.venue_helper = 1;
+  const current = createDefaultSaveData();
+  current.upgradesByVenue.lagoon_luau.venue_helper = 1;
+  for (let i = 0; i < 2; i++) {
+    expect((await write(current)).status).toBe(200);
+    const restored = (await (await read()).json()).save;
+    expect(restored.tieredHelpers).toBe(true);
+    expect(restored.upgradesByVenue.hustle_hash.venue_helper).toBe(3);
+    expect(restored.upgradesByVenue.lagoon_luau.venue_helper).toBe(1);
+  }
+});
+
 it('uses the original Android profile key and the current Clerk name across migration', async () => {
   const profile = () => GET(new Request(endpoint + '?profile=1', { headers: { ...headers, 'X-Diner-Android': '1' } }));
   expect(await (await profile()).json()).toMatchObject({ id: 'original', name: 'production_A' });

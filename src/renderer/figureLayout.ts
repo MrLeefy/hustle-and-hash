@@ -49,6 +49,12 @@ export function matchBadgeY(table: TableState) {
   return table.pos.y - table.size.height / 2 - 6;
 }
 
+// Opposite the dessert prompt. Leave both the order and the guests' eyes visible.
+export function complaintPosition(table: TableState) {
+  const x = table.pos.x - (table.capacity === 6 ? 108 : table.capacity === 4 ? 92 : 82);
+  return { x, y: table.pos.y - (table.capacity === 6 ? 76 : 57) };
+}
+
 // Share the visible strip above the diners with touch hit testing. A wide
 // Extreme order and a dessert can fit side by side without hiding a face.
 export function boothPrompts(table: TableState, party: CustomerParty) {

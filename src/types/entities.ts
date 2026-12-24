@@ -168,6 +168,9 @@ export interface CustomerParty {
   jukeboxAnnoyedTimer: number;
   /** Remaining seconds for ecstatic sparkle burst right after soothing/color-match. */
   sootheSparkleTimer: number;
+  /** Specific nearby mess the party is complaining about. */
+  complaintId?: string;
+  relievedSec?: number;
   /** Original archetype if morphed by Baron Von Crumb's uncancelled character_transform attack. */
   transformedFrom: CustomerArchetypeId | null;
   /** True if at least 1 seat color matched when seated. */
@@ -478,9 +481,13 @@ export interface StationStates {
   helper: HelperBotState | null;
 }
 
+export type BeachDebris = 'fish' | 'seaweed' | 'bottle';
+
 export interface SpillHazard {
   /** Checkpoints from before litter and food were added only contain puddles. */
   kind?: 'drink' | 'food' | 'trash';
+  /** Washed ashore, never a slippery drink or a guest's discarded meal. */
+  debris?: BeachDebris;
   dishId?: string;
   id: string;
   pos: Vec2;
@@ -548,6 +555,8 @@ export interface RoomFeatureState {
   atSec: number;
   /** When the one happening now ends. */
   untilSec: number;
+  /** Landing spots of the incoming tide. Removed once the wave settles. */
+  drift?: { debris: BeachDebris; pos: Vec2 }[];
   /** The booth in the spotlight. */
   tableId?: string;
 }

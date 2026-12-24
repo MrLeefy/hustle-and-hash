@@ -114,7 +114,9 @@ export function HowToPlayModal({ onClose, hat = 'none', hair }: HowToPlayModalPr
             Tap Stop to clear her route and keep what she’s holding. Tap anywhere on a booth to serve from the nearer open end.
             Jobs wait their turn. On a trip to the bin or order wheel, tap another dirty booth or ready order to add it if Dizzy has room.
             Pinch to zoom, swipe to pan, or tap Fit to see the whole room.<br />
-            Tap a spilled drink, dropped food or litter to clean it. After 6 seconds nearby guests start losing patience. Only puddles cause a 3-second fall. Grip shoes help Dizzy recover. Hired helpers clean all three. Clear the floor before closing.
+            Tap a mess or a guest’s complaint bubble to clean it. Nearby tables lose patience after 6 seconds, sooner when the floor gets cluttered.
+            Only puddles cause a 3-second fall. Grip shoes help Dizzy recover. In the lagoon, water halves her speed. One scoop collects nearby beach litter.
+            Hire a helper and upgrade it for faster cleanup. Clear the floor before closing.
           </div>
         </div>
 

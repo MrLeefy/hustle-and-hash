@@ -344,7 +344,7 @@ export const UPGRADES: Readonly<Record<UpgradeId, UpgradeConfig>> = {
     },
     description: 'One permanent hire for this venue. Cleans spills, food and litter every shift.',
     availableVenues: [...ALL_VENUES],
-    maxTier: 1,
+    maxTier: 3,
     tiers: [
       {
         tier: 0,
@@ -355,10 +355,24 @@ export const UPGRADES: Readonly<Record<UpgradeId, UpgradeConfig>> = {
       },
       {
         tier: 1,
-        costCoins: 900,
-        title: 'Active Helper Bot',
-        summary: 'Cleans up spills in 1 second. Divert-O blocks rockets first.',
-        statDelta: { active: 1 },
+        costCoins: 2000,
+        title: 'Rookie',
+        summary: '6–10s per mess',
+        statDelta: { active: 1, minSec: 6, maxSec: 10 },
+      },
+      {
+        tier: 2,
+        costCoins: 8000,
+        title: 'Pro',
+        summary: '3–5s per mess',
+        statDelta: { active: 1, minSec: 3, maxSec: 5 },
+      },
+      {
+        tier: 3,
+        costCoins: 16000,
+        title: 'Turbo',
+        summary: '1–2s per mess',
+        statDelta: { active: 1, minSec: 1, maxSec: 2 },
       },
     ],
   },

@@ -431,6 +431,7 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
       'roomFeatures.ts',
       'scoring.ts',
       'simulation.ts',
+      'tide.ts',
     ]);
 
     const forbiddenPatterns: Array<{ label: string; regex: RegExp }> = [

@@ -1,7 +1,9 @@
 import { createLayerCanvas, onLayerReset } from './canvasLayers';
 import { evaluateSeatingPreview } from '../engine/customers';
 import { checkSpecial } from '../engine/scoring';
-import { boothFooterY, boothPrompts, matchBadgeY, lineMember, lineOffset, lineWidth, seatAnchor } from './figureLayout';
+import { boothFooterY, boothPrompts, complaintPosition, matchBadgeY, lineMember, lineOffset, lineWidth, seatAnchor } from './figureLayout';
+import { drawBeachFind } from './beachArt';
+import { drawNapkin } from './layoutRenderer';
 import { artwork, sprite } from './art';
 import {
   HUD_SAFE_TOP_Y,
@@ -1812,6 +1814,37 @@ export function drawSpeechBubbles(
       const baseAnchorX = prompts?.x ?? px;
       const baseAnchorY = prompts?.y ?? py - 52;
       const bob = Math.sin(timeSec * 4.5 + baseAnchorX * 0.03) * 2.5;
+      if (prompts && table && (party.complaintId || party.relievedSec)) {
+        const mess = state.hazards.spills.find(s => s.id === party.complaintId);
+        const { x, y } = complaintPosition(table);
+        if (mess) {
+          drawBubbleShell(ctx, x, y + bob, 39, 34, { fill: '#fff2c9', stroke: '#be3241' });
+          if (mess.debris) drawBeachFind(ctx, mess.debris, x, y + bob, 0, true);
+          else if (mess.kind === 'trash') drawNapkin(ctx, x, y + bob, .83, .25);
+          else if (mess.kind === 'food' && mess.dishId) {
+            drawDishIllustration(ctx, mess.dishId, x, y + bob, .76, { steam: false });
+          } else drawCoffeeMug(ctx, x, y + bob, .8);
+          for (let i = -1; i <= 1; i++) {
+            const top = y + bob - 20 + Math.sin(timeSec * 5 + i) * 1.5;
+            ctx.beginPath();
+            ctx.moveTo(x + i * 8, top);
+            ctx.bezierCurveTo(x + i * 8 - 6, top - 3, x + i * 8 + 5, top - 5, x + i * 8, top - 10);
+            ctx.strokeStyle = '#507726'; ctx.lineWidth = 2.7; ctx.stroke();
+          }
+        } else if (party.relievedSec) {
+          ctx.save();
+          try {
+            ctx.translate(x, y - (1.25 - party.relievedSec) * 16);
+            ctx.globalAlpha *= Math.min(1, party.relievedSec * 3);
+            ctx.beginPath();
+            ctx.moveTo(0, 11);
+            ctx.bezierCurveTo(-26, -5, -9, -20, 0, -8);
+            ctx.bezierCurveTo(9, -20, 26, -5, 0, 11);
+            ctx.fillStyle = '#ff4464'; ctx.fill();
+            ctx.strokeStyle = INK_PRIMARY; ctx.lineWidth = 2.8; ctx.stroke();
+          } finally { ctx.restore(); }
+        }
+      }
       const pop = springPop(party.stateTimer, 0.18);
       // A large group's hearts run down its side, so its request goes under them.
       const lineY = py + lineOffset(party.queueSlot) + (party.size > 2 && !party.members ? 28 : 0);

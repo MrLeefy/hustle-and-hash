@@ -2674,7 +2674,8 @@ export function drawSeatedPartyMembers(
     if (typeof ctx.drawImage === 'function' && artwork('heads') && artwork('outfits')) {
       const guest = guestAt(party, index);
       const { isFlashing, hasFlamingEyes } = resolvePartyMoodFlags(guest);
-      const angry = isFlashing || hasFlamingEyes || guest.moodTier === 'annoyed';
+      const angry = !!party.complaintId || (!party.relievedSec &&
+        (isFlashing || hasFlamingEyes || guest.moodTier === 'annoyed'));
       const { x, y } = seatAnchor(table, offset, party);
       const dir = x < 0 ? 1 : -1;
       const shoulderX = table.pos.x + x;

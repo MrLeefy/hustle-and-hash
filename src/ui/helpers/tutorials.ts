@@ -35,7 +35,7 @@ const FIRST_VISIT: Partial<Record<CustomerArchetypeId, string>> = {
 };
 
 const FEATURE_TIPS: Record<RoomFeatureKind, { title: string; body: string }> = {
-  tide: { title: 'Here comes the tide!', body: 'It washes every mess off the floor. The wet aisle slows Dizzy for a moment.' },
+  tide: { title: 'Here comes the tide!', body: 'Water halves your speed. Tap a fish, bottle or seaweed to scoop up nearby litter too.' },
   piano: { title: 'Piano time!', body: 'Tap the piano for a hoedown. Everyone cheers up a little!' },
   fire: { title: 'Cozy fire!', body: 'Tap the fireplace and Dizzy adds a log. Booths in its glow wait more patiently.' },
   spotlight: { title: 'Lights, camera!', body: 'Serve the booth in the spotlight before it moves on for bonus points.' },

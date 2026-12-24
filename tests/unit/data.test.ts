@@ -1032,7 +1032,7 @@ describe('5. Upgrades, Decor, Boosts & Dizzy Hats', () => {
       plush_booths: 3,
       dish_bin: 2,
       snack_counter: 2,
-      venue_helper: 1,
+      venue_helper: 3,
     };
 
     expect(UPGRADE_LIST).toHaveLength(10);

@@ -447,7 +447,8 @@ export function suggestUpgrade(save: SaveData, venueId: VenueId): UpgradePick | 
   const next = UPGRADE_LIST.flatMap(cfg => {
     const tier = cfg.availableVenues.includes(venueId) ? cfg.tiers[(owned[cfg.id] ?? 0) + 1] : undefined;
     // The helper has a different name in each place.
-    const text = cfg.id === 'venue_helper' ? 'hire ' + VENUES[venueId].helperName : 'upgrade ' + cfg.name;
+    const text = cfg.id === 'venue_helper'
+      ? (owned.venue_helper ? 'upgrade ' : 'hire ') + VENUES[venueId].helperName : 'upgrade ' + cfg.name;
     return tier ? [{ id: cfg.id, text, cost: tier.costCoins }] : [];
   });
   const inReach = next.filter(n => n.cost <= save.coins).sort((a, b) => rank(a.id) - rank(b.id) || a.cost - b.cost);
