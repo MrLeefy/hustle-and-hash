@@ -610,6 +610,40 @@ describe('1. Signal graph, lazy initialization & lifecycle', () => {
 // ============================================================================
 
 describe('2. All 18 SFX cues, valid envelopes, cached noise buffer & zero leaks', () => {
+  it('decodes Bram’s bundled bell once and rings it only for unmuted, distinct order alerts', async () => {
+    const ctx = new MockAudioContext();
+    const clip = ctx.createBuffer(1, 85440, 48000);
+    const decode = vi.fn(async (_data: ArrayBuffer) => clip);
+    Object.assign(ctx, { decodeAudioData: decode });
+    const audio = registerController(createAudioController({ createContext: () => ctx as unknown as AudioContext }));
+    audio.setBgmMuted(true);
+    audio.unlock();
+    audio.unlock();
+    await Promise.resolve();
+    expect(decode).toHaveBeenCalledTimes(1);
+    expect(decode.mock.calls[0][0].byteLength).toBeGreaterThan(1000);
+    ctx.snapshotPersistentNodes();
+
+    const ready: GameEvent = {
+      type: 'DISH_READY', slotIndex: 0, dishId: 'gs_burger', tableId: 'table_1',
+      tableNumber: 1, pos: { x: 430, y: 174 },
+    };
+    audio.setSfxMuted(true);
+    audio.handleGameEvents([ready]);
+    expect(ctx.bufferSources).toHaveLength(0);
+    audio.setSfxMuted(false);
+    audio.handleGameEvents([ready, ready]);
+    expect(ctx.bufferSources).toHaveLength(1);
+    expect(ctx.bufferSources[0].buffer).toBe(clip);
+    expect(ctx.hasPathToDestination(ctx.bufferSources[0])).toBe(true);
+    expect(ctx.oscillators).toHaveLength(0);
+    ctx.advanceTime(2);
+    audio.handleGameEvents([ready]);
+    expect(ctx.bufferSources[1].buffer).toBe(clip);
+    ctx.advanceTime(2);
+    expect(ctx.getLeakedTransientNodes()).toEqual([]);
+  });
+
   it('synthesizes every one of the 18 SoundEffectId cues cleanly with zero leaked AudioNodes', () => {
     expect(ALL_SOUND_EFFECT_IDS).toHaveLength(18);
     installGlobalMockAudioContext();

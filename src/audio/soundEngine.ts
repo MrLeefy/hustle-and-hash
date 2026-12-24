@@ -1,10 +1,10 @@
 import type { VenueId } from '../types';
-// Procedural Web Audio API SoundEngine implementing the frozen AudioController contract.
-// Zero external audio assets; lazy AudioContext initialization; safe headless fallback.
+// Web Audio engine with lazy initialization and offline playback.
 
 import type { AudioController, BgmPhase, PlaySfxOptions, SoundEffectId } from '../types/audio';
 import type { GameEvent } from '../types/game';
 import { SwingBgmSequencer, isValidBgmPhase } from './music';
+import { prepareOrderBell } from './orderBell';
 import {
   floorContact,
   SFX_COOLDOWNS_MS,
@@ -370,6 +370,7 @@ export class SoundEngine implements AudioController {
       this.prevWallMs = initialWall;
       this.prevCtxMs = this.readContextClockMs(ctx);
       this.lastClockMs = 0;
+      void prepareOrderBell(ctx);
       return true;
     } catch {
       safeDisconnect(sfxBus);

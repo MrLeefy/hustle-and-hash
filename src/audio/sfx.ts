@@ -1,7 +1,7 @@
-// Procedural Web Audio API synthesizer for all 18 retro  Dizzys Diner SFX cues.
-// Strictly zero external audio files; every temporary node disconnects via onended.
+// Dizzys Diner sound effects. All cues work offline.
 
 import type { PlaySfxOptions, SoundEffectId } from '../types/audio';
+import { orderBellFor } from './orderBell';
 
 export const EPSILON_GAIN = 0.0001;
 export const MIN_FREQ_HZ = 20;
@@ -619,8 +619,26 @@ export function synthesizeSfx(
     }
 
     case 'cook_ready_bell': {
-      // A brass dinner bell. Two slightly split modes make the rim pulse as
-      // it rings out. The softer return stroke catches the still-vibrating bell.
+      const bell = orderBellFor(ctx);
+      if (bell) {
+        const source = ctx.createBufferSource();
+        const gain = ctx.createGain();
+        try {
+          source.buffer = bell;
+          gain.gain.setValueAtTime(g(1), t0);
+          source.connect(gain);
+          gain.connect(destination);
+          bindAutoDisconnect(source, [source, gain]);
+          source.start(t0);
+          source.stop(t0 + bell.duration);
+        } catch {
+          disconnectNodes([source, gain]);
+        }
+        break;
+      }
+
+      // Fall back immediately if the clip hasn't decoded. Never ring late
+      // or replay a previous order when the decoder finishes.
       const modes = [
         // Hz, peak, decay seconds
         [493, .185, 1.85], [497, .076, 1.55],
