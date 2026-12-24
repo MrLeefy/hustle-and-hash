@@ -888,7 +888,7 @@ describe('src/engine/hazards — Spills, Moppo/Swabbo, Rockets, Divert-O, Papara
   });
 
   it('preserves routine tasks ahead of TAP_ROCKET_WARNING during Gus chat and active cross-diner DROP_ORDER_WHEEL while enforcing MAX_WAITRESS_ACTION_QUEUE', () => {
-    // 1. moonbase_malt_1 Gus Gobble 1.5s chat taskTimer + queued DROP_ORDER_WHEEL + TAP_ROCKET_WARNING at t=22s
+    // 1. moonbase_malt_1 Gus Jabber 1.5s chat taskTimer + queued DROP_ORDER_WHEEL + TAP_ROCKET_WARNING at t=22s
     let sGus = makeState('moonbase_malt_1', { seed: 1023 });
     sGus.nextWaveIndex = sGus.totalPlannedParties;
     sGus.nextSpillAtSec = 0;

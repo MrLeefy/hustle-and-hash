@@ -5,8 +5,9 @@ import { MAX_ZOOM, OVERVIEW, cameraViewport, diningViewport, moveCamera } from '
 import type { HitTarget, Vec2, ViewportTransform } from '../../types';
 import { TOUCH_TARGET_SLOP } from './inputMapping';
 
-type Contact = { pos: Vec2; start: Vec2; hit: HitTarget | null; moved: boolean };
 type Pointer = Pick<PointerEvent, 'pointerId' | 'clientX' | 'clientY'>;
+type Tap = { clientX: number; clientY: number; hit: HitTarget | null };
+type Contact = { pos: Vec2; start: Vec2; hit: HitTarget | null; moved: boolean; following?: Tap };
 const STEPS = [1, 1.6, 2.25, 3, 3.5, 4.25, MAX_ZOOM];
 
 function localPoint(pointer: Pick<Pointer, 'clientX' | 'clientY'>, rect: DOMRect): Vec2 {
@@ -69,9 +70,8 @@ export function useRoomCamera(
       const el = canvas.current;
       if (!el || contacts.size >= 2) return;
       const pos = localPoint(e, el.getBoundingClientRect());
-      for (const contact of contacts.values()) contact.moved = true;
       const id = e.pointerId;
-      const contact: Contact = { pos, start: pos, hit, moved: contacts.size > 0 };
+      const contact: Contact = { pos, start: pos, hit, moved: [...contacts.values()].some(c => c.moved) };
       contacts.set(id, contact);
       try { el.setPointerCapture(e.pointerId); } catch { /* Synthetic pointer */ }
     }
@@ -81,12 +81,16 @@ export function useRoomCamera(
       const pos = localPoint(e, canvas.current.getBoundingClientRect());
       const other = [...contacts.values()].find(item => item !== contact);
       if (other) {
+        // Two thumbs may overlap briefly when seating or queuing jobs.
+        // Only commit to a pinch after either finger actually moves.
+        if (!contact.moved && Math.hypot(pos.x - contact.start.x, pos.y - contact.start.y) <= TOUCH_TARGET_SLOP) return true;
+        contact.moved = other.moved = true;
         const a = pair(contact.pos, other.pos);
         const b = pair(pos, other.pos);
         move(view.current.zoom * b.distance / a.distance, a.mid, b.mid);
       } else {
         // Allow a thumb to drift slightly while tapping a booth or station.
-        const slop = e.pointerType === 'touch' ? (contact.hit ? TOUCH_TARGET_SLOP : 10) : 7;
+        const slop = e.pointerType === 'touch' ? TOUCH_TARGET_SLOP : 7;
         if (!contact.moved && Math.hypot(pos.x - contact.start.x, pos.y - contact.start.y) <= slop) return true;
         contact.moved = true;
         pan(pos.x - contact.pos.x, pos.y - contact.pos.y);
@@ -94,11 +98,21 @@ export function useRoomCamera(
       contact.pos = pos;
       return true;
     }
-    function release(id: number) {
-      const contact = contacts.get(id);
-      contacts.delete(id);
-      return contact;
+    function finish(e: Pointer): Tap[] | undefined {
+      const contact = contacts.get(e.pointerId);
+      if (!contact) return;
+      const first = contacts.values().next().value;
+      contacts.delete(e.pointerId);
+      if (contact.moved) return [];
+      const tap = { clientX: e.clientX, clientY: e.clientY, hit: contact.hit };
+      // A second thumb that lifts first still acts second (guest, then booth).
+      if (first && contact !== first) {
+        first.following = tap;
+        return [];
+      }
+      return contact.following ? [tap, contact.following] : [tap];
     }
+    function release(id: number) { contacts.delete(id); }
     function clear() { contacts.clear(); }
     // A guest may be held near the screen edge to reveal an offscreen table.
     function scrollEdge(client: Vec2, dt: number) {
@@ -115,7 +129,7 @@ export function useRoomCamera(
       if (x || y) pan(x * 660 * dt, y * 660 * dt);
     }
     return {
-      step, move, pan, down, drag, release, clear, scrollEdge, focus,
+      step, move, pan, down, drag, finish, release, clear, scrollEdge, focus,
       hasContact: () => contacts.size > 0,
       snapshot: (): RoomViews => ({ landscape: view.current }),
       project: (base: ViewportTransform) => cameraViewport(diningViewport(base, deepBooths), view.current),

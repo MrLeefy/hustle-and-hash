@@ -673,12 +673,12 @@ const OPENING_SHIFTS: readonly LevelConfig[] = [
     comicIntro: {
       speaker: 'chef',
       headline: 'Welcome to Moonbase Malt Shop!',
-      line: 'Tap Rocket Blast warnings over booths so Dizzy shields the plates — and watch out for polite Gus Gobble chatting at tables!',
+      line: 'Tap Rocket Blast warnings over booths so Dizzy shields the plates — and watch out for polite Gus Jabber chatting at tables!',
       highlightArchetype: 'gus',
     },
     tutorialTips: [
       'Tap Rocket Blast warnings above booths so Dizzy shields the plates in time!',
-      'Gus Gobble lets others cut ahead in line and chats with Dizzy for 1.5s per table visit.',
+      'Gus Jabber lets others cut ahead in line and chats with Dizzy for 1.5s per table visit.',
     ],
   },
   {

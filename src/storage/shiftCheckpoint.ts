@@ -116,6 +116,16 @@ export function loadShift(store = localStore(), unlockedVenues?: readonly VenueI
         state.activeBoosts.some(id => !BOOST_LIST.some(boost => boost.id === id)) ||
         state.waitress.maxHands !== (state.activeBoosts.includes('carry_four') ? 4 : 2)) return null;
 
+    // Previous builds started another conversation after Gus had paid.
+    // Release only that hold, keeping any pending destinations and items.
+    for (const p of state.parties) {
+      if (p.archetype !== 'gus' || !p.chatTimer || partyLocation[p.state] !== 'leaving') continue;
+      p.chatTimer = 0;
+      if (state.waitress.animState === 'soothe') {
+        state.waitress.taskTimer = 0;
+        state.waitress.animState = 'idle';
+      }
+    }
     // Older shifts counted two cups. Credit cups already delivered and
     // never reopen a check that's already been requested or paid.
     if (!coffeeRounds) {

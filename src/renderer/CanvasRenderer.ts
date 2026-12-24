@@ -482,7 +482,7 @@ export class CanvasRenderer implements GameCanvasRenderer {
           showColorBadges,
         );
         drawHeartMeters(ctx, state, timeSec, this.heartChanges);
-        drawSpeechBubbles(ctx, state, timeSec);
+        drawSpeechBubbles(ctx, state, timeSec, vp.scale);
         this.taskFeedback.draw(ctx, state, vp, dtSec);
 
         // Pass 7: Pooled Juice VFX (Shockwaves, Particles, Flying Coins, Popups, Banners)

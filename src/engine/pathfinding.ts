@@ -421,7 +421,9 @@ export function assignCurrentTaskWithPath(state: GameState, task: QueuedAction):
  * assigning a service task overwrites it without consuming a queue slot. */
 export function walkToFloor(state: GameState, point: Vec2, tableId?: string): void {
   const dizzy = state.waitress;
-  if (dizzy.currentTask || dizzy.queue.length || dizzy.escortId || dizzy.taskTimer > 0) return;
+  // Keep the destination through a stationary action. A floor tap never
+  // cancels service or takes a queue slot, even during the last mop stroke.
+  if (dizzy.currentTask || dizzy.queue.length || dizzy.escortId) return;
   const bounds = VENUE_LAYOUTS[state.venueId].walkableBounds;
   const obstacles = buildVenueObstacles(state);
   const booth = tableId ? obstacles.find(o => o.kind === 'table' && o.id === tableId) : undefined;
@@ -602,6 +604,7 @@ export function enqueueWaitressTask(state: GameState, task: QueuedAction): boole
     });
     return false;
   }
+  if (!waitress.currentTask) waitress.waypoints = [];
   if (!addToCollectionTrip(state, task)) waitress.queue.push(task);
   return true;
 }

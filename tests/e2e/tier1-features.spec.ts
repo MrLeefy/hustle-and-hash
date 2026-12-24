@@ -210,7 +210,10 @@ test.describe('Tier 1 — Core Feature Coverage (@tier1)', () => {
     const panel = (await pause.boundingBox())!;
     const screen = page.viewportSize()!;
     expect(panel.width * panel.height).toBeLessThan(screen.width * screen.height * 0.22);
-    await expect(pause.getByRole('button')).toHaveCount(3);
+    // Three shift controls in the footer and a single guest guide in the header.
+    await expect(pause.getByRole('button')).toHaveCount(4);
+    await expect(pause.locator('.modal-footer').getByRole('button')).toHaveCount(3);
+    await expect(pause.getByRole('button', { name: 'Guest personalities' })).toBeVisible();
     await page.getByTestId('pause-backdrop').click({ position: { x: 12, y: 12 } });
     await expect(page.getByTestId('pause-goal-reminder')).toBeHidden();
     await expect(page.getByTestId('btn-resume')).toBeVisible();

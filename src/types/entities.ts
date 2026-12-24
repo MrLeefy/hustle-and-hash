@@ -148,7 +148,7 @@ export interface CustomerParty {
   snackServed: boolean;
   /** An ordered cup that has actually reached the booth this round. */
   orderedCoffeeOnTable?: boolean;
-  /** Gus Gobble table-chat hold timer in seconds (0 when not chatting). */
+  /** Gus Jabber table-chat hold timer in seconds (0 when not chatting). */
   chatTimer: number;
   /** True when hearts <= 1.0 (and not blueHearts) -> 3Hz warning flash. */
   isFlashing: boolean;

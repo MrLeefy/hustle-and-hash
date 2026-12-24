@@ -18,6 +18,18 @@ function walk(state: GameState, x: number, y: number) {
 }
 
 describe('Walking between tables', () => {
+  it('remembers a single floor tap during a handoff, with no queue slot or retry', () => {
+    const state = shift();
+    state.waitress.taskTimer = .25;
+    const tapped = walk(state, 659, 515);
+    expect(tapped.waitress.queue).toHaveLength(0);
+    expect(tapped.waitress.currentTask).toBeNull();
+    expect(stepSimulation(tapped, 3).waitress.pos).toEqual({ x: 659, y: 515 });
+    const work = dispatchAction(tapped, { type: 'TAP_COFFEE_STATION' });
+    expect(work.waitress.waypoints).toHaveLength(0);
+    expect(stepSimulation(work, 4).waitress.hands).toEqual([{ kind: 'COFFEE_CUP' }]);
+  });
+
   it('leaves clear aisles and a reachable service point at every career booth', () => {
     for (const venue of ['hustle_hash', 'lagoon_luau', 'moonbase_malt'] as const) {
       for (const [n, count] of [[1, 4], [6, 5], [11, 6], [21, 7]]) {

@@ -555,7 +555,7 @@ export const BOOSTS: Readonly<Record<BoostId, BoostConfig>> = {
     id: 'patient_people',
     name: 'Patient People',
     shortLabel: 'Patient+',
-    description: 'Slows customer patience decay by 35% and skips Gus Gobble’s table-chat delay.',
+    description: 'Slows customer patience decay by 35% and skips Gus Jabber’s table-chat delay.',
     costCoins: 80,
     iconKey: 'boost_patient',
   },

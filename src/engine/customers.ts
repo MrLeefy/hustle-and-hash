@@ -193,7 +193,7 @@ export function computeMoodTier(
 }
 
 // ============================================================================
-// Waiting Queue Management (5 Slots + Gus Gobble Cutting)
+// Waiting Queue Management (5 Slots + Gus Jabber Cutting)
 // ============================================================================
 
 export function syncQueueSlotTargets(state: GameState): void {
@@ -313,6 +313,7 @@ export function triggerAngryWalkout(
   party.isFlashing = false;
   party.hasFlamingEyes = !party.blueHearts;
   party.moodTier = 'flaming';
+  endGusChat(state, party);
   startDeparture(state, party, PARTY_WALKOUT_SPEED_PX);
   party.state = 'WALKOUT_ANGRY';
   party.assignedTableId = null;
@@ -865,9 +866,18 @@ function briskly(state: GameState, seconds: number) {
 }
 const serviceTime = (state: GameState) => briskly(state, .25);
 
+function endGusChat(state: GameState, party: CustomerParty): void {
+  if (party.chatTimer <= 0) return;
+  party.chatTimer = 0;
+  if (state.waitress.animState === 'soothe') {
+    state.waitress.taskTimer = 0;
+    state.waitress.animState = 'idle';
+  }
+}
+
 function applyGusChatDelayIfNeeded(state: GameState, party: CustomerParty): void {
   const arch = CUSTOMER_ARCHETYPES[party.archetype];
-  if (arch.chatDelaySec <= 0) return;
+  if (arch.chatDelaySec <= 0 || !party.assignedTableId) return;
   if (
     state.activeBoosts.includes('patient_people') &&
     BOOST_EFFECTS.patient_people.jinxGusChat
@@ -1158,6 +1168,7 @@ export function interactWithTable(
     table.dirtyDishCount = party.size;
     table.snackRequestedDishId = null;
 
+    endGusChat(state, party);
     startDeparture(state, party, PARTY_LEAVE_SPEED_PX);
     party.state = 'PAID_LEAVING';
     party.assignedTableId = null;
@@ -1179,8 +1190,6 @@ export function interactWithTable(
       ...(award.extraTip ? { extraTip: award.extraTip } : {}),
       chainStreak: award.chainStreak,
     });
-
-    applyGusChatDelayIfNeeded(state, party);
 
     if (doubleTapBus) {
       if (table.wreckedTimer > 0) {

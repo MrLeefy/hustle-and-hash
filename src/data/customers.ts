@@ -282,7 +282,7 @@ const original = {
   },
   gus: {
     id: 'gus',
-    name: 'Gus Gobble',
+    name: 'Gus Jabber',
     subtitle: 'Polite Gentleman',
     debutVenue: 'moonbase_malt',
     isVip: false,
@@ -307,7 +307,7 @@ const original = {
     spawnsPaparazzi: false,
     triggersBossAttacks: false,
     wrecksTableOnCritical: false,
-    description: 'Lets others go ahead in line, then chats with Dizzy each time she visits.',
+    description: 'Lets others go ahead in line. When the bubbles appear, he chats for 1.5 seconds. You can still tap your next stop.',
     allowedPartySizes: [1, 2, 4, 6],
   },
   otto: {

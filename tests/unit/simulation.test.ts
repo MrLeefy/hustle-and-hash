@@ -1357,7 +1357,7 @@ describe('src/engine/simulation — Purity, Determinism, Frozen DebugSnapshot, 3
     const henRej = consumeEvents(sHen).events.find((e) => e.type === 'ACTION_REJECTED');
     expect(henRej?.type === 'ACTION_REJECTED' && henRej.reason).toBe('mopsy_needs_menu');
 
-    // 3. Gus Gobble line-cutting (moonbase_malt_1): newcomer cuts in while ARRIVING from door,
+    // 3. Gus Jabber line-cutting (moonbase_malt_1): newcomer cuts in while ARRIVING from door,
     //    and WAITING_IN_LINE Gus immediately snaps back to Slot 1 with zero hitbox drift
     const rdLayout = VENUE_LAYOUTS.moonbase_malt.stations;
     const rdSlot0 = rdLayout.queueSlots[0];

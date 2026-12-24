@@ -3,7 +3,7 @@ import { TipsOn } from '../components/TipsOn';
 import { Coin } from '../components/Coin';
 import { dialogFocus } from '../helpers/dialogFocus';
 import { patienceLossMultiplier } from '../../engine/patience';
-import { partyRoles } from '../../engine/extreme';
+import { expectedGuests } from '../helpers/shiftGuests';
 import { DizzyPortrait } from '../components/WardrobePreview';
 import { guestPortraitStyle, prepareShiftArtwork } from '../../renderer/art';
 import { useEffect, useMemo, useState } from 'react';
@@ -22,9 +22,7 @@ import {
   VENUES,
   getEndlessById,
   getLevelById,
-  guestSchedule,
-  guestUnlocked,
-  guestVenueIndex,
+  guestsThrough,
   locals,
 } from '../../data';
 import type { BoostId, CustomerArchetypeId, SaveData, VenueId } from '../../types';
@@ -86,26 +84,11 @@ export function PreShiftModal({
   const endlessCfg = getEndlessById(levelId);
   const venueId: VenueId = careerLevel?.venueId ?? endlessCfg?.venueId ?? 'hustle_hash';
   const venue = VENUES[venueId];
-  const through = guestVenueIndex(venueId, save.unlockedVenues);
+  const through = guestsThrough(careerLevel ?? {}, venueId, save.unlockedVenues);
 
   useEffect(() => prepareShiftArtwork(venueId, save.equippedHat), [venueId, save.equippedHat]);
 
-  const featuredArchetypes: CustomerArchetypeId[] = useMemo(() => {
-    if (careerLevel) {
-      const schedule = guestSchedule(careerLevel, through);
-      if (!careerLevel.id.startsWith('extreme_')) return schedule.featuredArchetypes;
-      return [...new Set([...schedule.featuredArchetypes, ...schedule.waves.flatMap((w, i) =>
-        partyRoles({ archetype: w.archetype, size: w.partySize }, i, through))])];
-    }
-    if (endlessCfg) {
-      const unique = new Set<CustomerArchetypeId>();
-      for (const tier of endlessCfg.archetypePoolByWave) {
-        for (const id of tier.archetypes) unique.add(id);
-      }
-      return Array.from(unique).filter(id => guestUnlocked(id, through));
-    }
-    return ['poppy', 'tilly', 'bruno'];
-  }, [careerLevel, endlessCfg, through]);
+  const featuredArchetypes = useMemo(() => expectedGuests(levelId, through), [levelId, through]);
 
   const weekly = careerLevel?.weekly;
   const featured = !careerLevel || weekly ? undefined : featuredArchetypes.find(id => Object.hasOwn(locals, id));

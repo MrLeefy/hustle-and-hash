@@ -2407,18 +2407,6 @@ function drawCustomerMember(
       ctx.restore();
     }
   }
-  if (party.archetype === 'gus' && party.chatTimer > 0) {
-    drawInkedRoundedRect(ctx, 10, headY - 14, 18, 11, 5, {
-      fill: '#FFFDF7',
-      lineWidth: 1.5,
-    });
-    ctx.fillStyle = INK_PRIMARY;
-    for (let i = 0; i < 3; i++) {
-      ctx.beginPath();
-      ctx.arc(15 + i * 4, headY - 8.5, 1.3, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
   if (party.moodTier === 'ecstatic' || party.sootheSparkleTimer > 0) {
     const orbit = timeSec * 4;
     drawSparkleStar(

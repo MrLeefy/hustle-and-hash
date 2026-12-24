@@ -1,4 +1,5 @@
 import type { VenueId } from '../types';
+import { VenueMusic } from './venueMusic';
 // 1950s Soda-Fountain Swing-Diner BGM Lookahead Sequencer (Procedural Web Audio API).
 // 8-bar C6-Am7-Dm7-G7 walking upright bass, 62% swung brushed snare/ride, and vibraphone/EP comping.
 
@@ -74,6 +75,7 @@ const MENU_COMP_STEPS = new Set<number>([0, 4]);
 export class SwingBgmSequencer {
   private readonly ctx: AudioContext;
   private readonly duckGain: GainNode;
+  private readonly theme: VenueMusic;
   private venue: VenueId = 'hustle_hash';
   private phase: BgmPhase = 'menu';
   private timerId: ReturnType<typeof globalThis.setInterval> | null = null;
@@ -90,10 +92,18 @@ export class SwingBgmSequencer {
   constructor(ctx: AudioContext, duckGain: GainNode) {
     this.ctx = ctx;
     this.duckGain = duckGain;
+    this.theme = new VenueMusic(ctx, duckGain);
   }
 
   public setVenue(venue: VenueId): void {
     this.venue = venue;
+    this.syncTheme();
+  }
+
+  private syncTheme(): void {
+    if (this.phase === 'menu') this.theme.reset();
+    else if (this.isRunning() && this.phase !== 'paused' && !this.record) this.theme.play(this.venue);
+    else this.theme.pause();
   }
 
   public setPhase(phase: BgmPhase): void {
@@ -105,6 +115,7 @@ export class SwingBgmSequencer {
     if (phase === 'paused') {
       this.stop();
     }
+    this.syncTheme();
   }
 
   public clearJukebox(): void {
@@ -114,6 +125,7 @@ export class SwingBgmSequencer {
   public playJukebox(): void {
     if (!this.isRunning() || this.phase === 'menu') return;
     this.record = this.deck.next();
+    this.theme.pause();
     this.recordStep = 0;
     // Give the coin time to land, then start on a fresh downbeat. Only one
     // record can be active, even at 1.5x speed with the shortest cooldown.
@@ -145,9 +157,11 @@ export class SwingBgmSequencer {
     this.timerId = globalThis.setInterval(() => {
       this.tick();
     }, BGM_LOOKAHEAD_INTERVAL_MS);
+    this.syncTheme();
   }
 
   public stop(): void {
+    this.theme.pause();
     if (this.timerId !== null) {
       globalThis.clearInterval(this.timerId);
       this.timerId = null;
@@ -194,6 +208,7 @@ export class SwingBgmSequencer {
   public dispose(): void {
     this.disposed = true;
     this.stop();
+    this.theme.reset();
     this.duckHoldUntilSec = 0;
   }
 
@@ -219,6 +234,12 @@ export class SwingBgmSequencer {
 
       while (this.nextNoteTime < horizon && stepsScheduled < BGM_MAX_STEPS_PER_TICK) {
         const record = this.record;
+        if (!record && this.phase !== 'menu') {
+          // Return from the jukebox on its last beat. No second beat track
+          // under a recording, including during rush hour or async decode.
+          if (!this.theme.replacesScore) this.syncTheme();
+          if (this.theme.replacesScore) return;
+        }
         const beatSec = 60 / (record?.bpm ?? this.getCurrentBpm());
         const stepTime = Math.max(now, this.nextNoteTime);
         const step = record ? this.recordStep : this.currentStep;

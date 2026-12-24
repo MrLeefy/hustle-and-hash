@@ -6,7 +6,7 @@ import { stridePhase } from '../../renderer/figureLayout';
 import { MAX_ZOOM } from '../../renderer/camera';
 import { invalidateCanvasLayers } from '../../renderer/canvasLayers';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { MAX_FRAME_DT, WORLD_HEIGHT, WORLD_WIDTH } from '../../data';
+import { DOUBLE_TAP_WINDOW_MS, MAX_FRAME_DT, WORLD_HEIGHT, WORLD_WIDTH } from '../../data';
 import {
   consumeEvents,
   dispatchAction,
@@ -93,6 +93,7 @@ export interface GameCanvasProps {
 interface PendingDragState {
   pointerId: number;
   partyId: string;
+  hit: HitTarget;
   startClientX: number;
   startClientY: number;
   isDragging: boolean;
@@ -184,6 +185,7 @@ export function GameCanvas({
     canvasRef, playable, dragRef, hoveredTargetRef, deepBooths, run.initial.views,
   );
   const doubleTapRef = useRef<DoubleTapTracker | null>(null);
+  const partySelectedAt = useRef(-Infinity);
   const renderTimeMsRef = useRef(run.initial.state.elapsedSec * 1000);
   const nextCheckpointAt = useRef(0);
   const [checkpointFailed, setCheckpointFailed] = useState(false);
@@ -334,7 +336,15 @@ export function GameCanvas({
       }
       const current = stateRef.current;
       if (!current) return;
+      // Select on the first tap. A quick confirmation tap on that same
+      // guest shouldn't undo it. Menu deliveries still accept repeated taps.
+      const now = performance.now();
+      if (action.type === 'TAP_WAITING_PARTY' && current.selectedPartyId === action.partyId &&
+          now - partySelectedAt.current <= DOUBLE_TAP_WINDOW_MS) return;
+      partySelectedAt.current = -Infinity;
       const next = dispatchAction(current, action);
+      if (action.type === 'TAP_WAITING_PARTY' && next.selectedPartyId === action.partyId &&
+          current.selectedPartyId !== action.partyId) partySelectedAt.current = now;
       rendererRef.current?.taskFeedback.confirm(current, next);
       const consumed = consumeEvents(next);
       stateRef.current = consumed.state;
@@ -639,9 +649,7 @@ export function GameCanvas({
           pointerId: pending.pointerId,
           clientX: pending.client.x,
           clientY: pending.client.y,
-        }, null);
-        camera.down(event, null);
-        return;
+        }, pending.hit);
       }
       audio.unlock();
 
@@ -656,16 +664,17 @@ export function GameCanvas({
       const worldPos = clientToWorld(event.clientX, event.clientY, synced.rect, synced.vp);
       const hit = hitTestWorld(cur, worldPos.x, worldPos.y, synced.vp.scale);
 
-      // A second finger belongs to a pinch. A party being carried by the
-      // first finger retains ownership via the early return above.
+      // Keep both targets until motion distinguishes a pinch from two taps.
       if (camera.hasContact()) {
-        camera.down(event, null);
+        camera.down(event, hit);
         return;
       }
       if (hit?.kind === 'waiting_party' && isPartyDraggable(cur, hit.id)) {
+        doubleTapRef.current = null;
         dragRef.current = {
           pointerId: event.pointerId,
           partyId: hit.id,
+          hit,
           startClientX: event.clientX,
           startClientY: event.clientY,
           isDragging: false,
@@ -749,19 +758,21 @@ export function GameCanvas({
       // A fast swipe can arrive as just down/up. Apply the same slop as
       // pointermove before deciding whether the original target was tapped.
       camera.drag(event);
-      const contact = camera.release(event.pointerId);
-      if (contact) {
-        const state = stateRef.current;
+      const taps = camera.finish(event);
+      if (taps) {
         const element = canvasRef.current;
-        if (contact.moved || !element || !state || (state.status !== 'active' && state.status !== 'last_call')) return;
+        if (!taps.length || !element) return;
         const synced = syncCanvasViewport(element, camera.project);
         if (!synced) return;
-        const point = clientToWorld(event.clientX, event.clientY, synced.rect, synced.vp);
-        // Lock a real target at touch-down. If the finger just missed it,
-        // a short slide onto the artwork also counts. Pans exit above.
-        const hit = contact.hit ?? (event.pointerType === 'touch'
-          ? hitTestWorld(state, point.x, point.y, synced.vp.scale) : null);
-        tapAt(state, hit, point);
+        for (const tap of taps) {
+          const state = stateRef.current;
+          if (!state || (state.status !== 'active' && state.status !== 'last_call')) return;
+          const point = clientToWorld(tap.clientX, tap.clientY, synced.rect, synced.vp);
+          // Lock the original target but allow a small slide onto its art.
+          const hit = tap.hit ?? (event.pointerType === 'touch'
+            ? hitTestWorld(state, point.x, point.y, synced.vp.scale) : null);
+          tapAt(state, hit, point);
+        }
         return;
       }
       const drag = dragRef.current;

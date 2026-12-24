@@ -7,6 +7,7 @@ import { drawTumbleweed } from './tumbleweedArt';
 import { drawNapkin } from './layoutRenderer';
 import { artwork, sprite } from './art';
 import {
+  GUS_CHAT_DURATION_SEC,
   HUD_SAFE_TOP_Y,
   INK_DEEP,
   INK_PRIMARY,
@@ -1777,10 +1778,70 @@ function drawBubbleShell(
   ctx.stroke();
 }
 
+// The exchange follows simulation time so pause, speed and saved shifts all
+// agree with the actual hold. Neither bubble participates in hit testing.
+function drawConversation(ctx: CanvasRenderingContext2D, state: GameState, scale: number) {
+  const dizzy = state.waitress;
+  if (dizzy.taskTimer <= 0 || dizzy.animState !== 'soothe') return;
+  const gus = state.parties.find(p => p.archetype === 'gus' && p.chatTimer > 0);
+  if (!gus) return;
+  const progress = 1 - Math.min(gus.chatTimer, dizzy.taskTimer) / GUS_CHAT_DURATION_SEC;
+  const table = state.tables.find(t => t.id === gus.assignedTableId && t.occupiedByPartyId === gus.id);
+  if (!table) return;
+  const member = gus.members?.findIndex(m => m.archetype === 'gus') ?? 0;
+  const offset = table.seatOffsets[member];
+  if (!offset) return;
+  const seat = seatAnchor(table, offset, gus);
+  const guest = { x: table.pos.x + seat.x, y: table.pos.y + seat.y - 36 };
+  const side = guest.x <= dizzy.pos.x ? -1 : 1;
+  const size = clamp(.72 / scale, 1, 1.55);
+
+  function say(pos: Vec2, dir: number, phase: number, reply: boolean) {
+    if (phase < 0 || phase >= 1) return;
+    const pop = clamp(Math.min(phase * 6 + .12, (1 - phase) * 6), 0, 1);
+    const zoom = size * (.65 + .35 * pop + .06 * Math.sin(pop * Math.PI));
+    const x = clamp(pos.x + dir * (27 + 22 * size), 26 * size, WORLD_WIDTH - 26 * size);
+    const y = Math.max(HUD_SAFE_TOP_Y + 17 * size, pos.y - 22 - 3 * Math.sin(phase * Math.PI));
+    ctx.save();
+    try {
+      ctx.translate(x, y);
+      ctx.scale(zoom, zoom);
+      ctx.globalAlpha *= pop;
+      const fill = reply ? '#adfff1' : '#ffe18a';
+      drawInkedRoundedRect(ctx, -23, -14, 46, 28, 13, {
+        fill, highlight: '#fffdf2', shadow: reply ? '#4bbcae' : '#ec9e39', stroke: INK_DEEP, lineWidth: 3,
+      });
+      ctx.beginPath();
+      ctx.moveTo(-dir * 7, 11);
+      ctx.quadraticCurveTo(-dir * 12, 19, -dir * 24, 19);
+      ctx.quadraticCurveTo(-dir * 19, 14, -dir * 18, 8);
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.strokeStyle = INK_DEEP;
+      ctx.lineWidth = 2.8;
+      ctx.stroke();
+      for (let i = 0; i < 3; i++) {
+        const beat = Math.max(0, Math.sin(phase * Math.PI * 4 - i * 1.2));
+        ctx.beginPath();
+        ctx.arc((i - 1) * 10, 1 - 4 * beat, 3 + .8 * beat, 0, Math.PI * 2);
+        ctx.fillStyle = INK_DEEP;
+        ctx.fill();
+      }
+    } finally { ctx.restore(); }
+  }
+
+  say(guest, side, progress / .68, false);
+  // Below the booth the reply sits beside Dizzy, under the seat edge.
+  const below = dizzy.pos.y > table.pos.y;
+  say({ x: dizzy.pos.x - (below ? side * 15 : 0), y: dizzy.pos.y - (below ? 23 : 67) },
+    -side, (progress - .34) / .66, true);
+}
+
 export function drawSpeechBubbles(
   ctx: CanvasRenderingContext2D,
   state: GameState,
   timeSec: number,
+  scale = 1,
 ): void {
   const timeMs = timeSec * 1000;
   const tableById = new Map<string, TableState>();
@@ -1805,6 +1866,7 @@ export function drawSpeechBubbles(
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
 
+    drawConversation(ctx, state, scale);
     for (const party of state.parties) {
       const table =
         party.assignedTableId !== null ? tableById.get(party.assignedTableId) ?? null : null;

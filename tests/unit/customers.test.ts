@@ -29,7 +29,9 @@ import {
   dispatchAction,
   evaluateSeatingPreview,
   insertPartyIntoWaitingQueue,
+  interactWithTable,
   stepSimulation,
+  triggerAngryWalkout,
   triggerBaronCrumbTableWreck,
 } from '../../src/engine';
 
@@ -439,7 +441,29 @@ describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 20 
     expect(sHen.parties.find((p) => p.id === mopsy.id)?.state).toBe('WALKING_TO_TABLE');
   });
 
-  it('implements Dahlia, Marlowe, Gus Gobble (+ Patient People chat jinx), Otto, Nook, and all 3 VIPs', () => {
+  it('ends a conversation if Gus leaves and never starts one on payment', () => {
+    let s = makeState('moonbase_malt_1');
+    const id = injectWaitingParty(s, 'gus', ['green', 'green']).id;
+    s = stepSimulation(dispatchAction(s, { type: 'SEAT_PARTY', partyId: id, tableId: 'table_1' }), 8.5);
+    const guest = s.parties.find(p => p.id === id)!;
+    s.waitress.pos = { ...s.tables[0].servicePos };
+    const takingOrder = stepSimulation(dispatchAction(s, { type: 'TAP_TABLE', tableId: 'table_1' }), .05);
+    const waiting = dispatchAction(takingOrder, { type: 'TAP_COFFEE_STATION' });
+    const leaving = waiting.parties.find(p => p.id === id)!;
+    expect(leaving.chatTimer).toBeGreaterThan(1);
+    triggerAngryWalkout(waiting, leaving);
+    expect(leaving.chatTimer).toBe(0);
+    expect(waiting.waitress.taskTimer).toBe(0);
+    expect(stepSimulation(waiting, .05).waitress.currentTask?.targetId).toBe('coffee');
+
+    guest.state = 'READY_FOR_CHECK';
+    expect(interactWithTable(s, 'table_1', true)).toBe(true);
+    expect(guest.state).toBe('PAID_LEAVING');
+    expect(guest.chatTimer).toBe(0);
+    expect(s.waitress.taskTimer).toBeLessThanOrEqual(.25);
+  });
+
+  it('implements Dahlia, Marlowe, Gus Jabber (+ Patient People chat jinx), Otto, Nook, and all 3 VIPs', () => {
     // 1. Dahlia starts at 1.5 hearts and gets +1.5 soothe
     const sMad = makeState('lagoon_luau_3');
     const dahlia = injectWaitingParty(sMad, 'dahlia', ['yellow', 'yellow']);
@@ -462,6 +486,11 @@ describe('src/engine/customers — 13-State FSM, 3-Heart Gauge, Color Match, 20 
       sGus = stepSimulation(sGus, 0.05);
     }
     expect(sGus.waitress.taskTimer).toBeGreaterThanOrEqual(GUS_CHAT_DURATION_SEC - 0.1);
+    // Even one tap during the conversation is enough. It must neither
+    // interrupt the exchange nor disappear when control returns.
+    const floor = dispatchAction(sGus, { type: 'TAP_FLOOR', pos: { x: 659, y: 515 } });
+    expect(stepSimulation(floor, .5).waitress.pos).toEqual(sGus.waitress.pos);
+    expect(stepSimulation(floor, 5).waitress.pos).toEqual({ x: 659, y: 515 });
 
     // With patient_people boost: Gus chat delay is bypassed!
     let sGusFast = makeState('moonbase_malt_1', { activeBoosts: ['patient_people'] });

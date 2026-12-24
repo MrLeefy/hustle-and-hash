@@ -2690,6 +2690,53 @@ canvas {
 }
 .pause-panel .modal-header .btn-enamel, .pause-panel .modal-footer .btn-green { padding-inline: 10px; }
 .pause-panel .modal-footer .btn-green { font-size: 16px; }
+.pause-panel .modal-header:has([data-testid="btn-guest-guide"]) .modal-title { font-size: 17px; }
+.guest-guide { --modal-max-w: 790px; }
+.guest-guide .modal-header { padding: 7px 13px; flex-wrap: nowrap; }
+.guest-guide .modal-header button { min-height: 44px; flex: none; }
+.guest-guide .modal-body { padding: 10px 13px 16px; touch-action: pan-y; }
+.guest-guide h3 {
+  margin: 0 0 7px;
+  color: #7c2342;
+  font: 900 17px/1.15 var(--font-display);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.guest-guide h3::after {
+  content: '';
+  flex: 1;
+  border-top: 2px dashed #c99666;
+}
+.guide-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 272px), 1fr));
+  gap: 9px;
+}
+.guide-cards article {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px;
+  border: 2px solid #8d5137;
+  border-radius: 14px;
+  background: #fffaf0;
+  box-shadow: 0 2px #dcae78;
+}
+.guide-portrait {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 58px;
+  height: 58px;
+  border: 2px solid #a85d26;
+  border-radius: 50%;
+  background: radial-gradient(#fffbe5, #ffcd6f);
+}
+.guide-portrait .guest-face { width: 50px; height: 50px; }
+.guide-cards h4 { margin: 0; font: 900 17px/1.1 var(--font-display); }
+.guide-cards strong { color: #006461; font-size: 13px; }
+.guide-cards p { margin: 4px 0 0; font-size: 14px; line-height: 1.26; font-weight: 650; }
 @media (orientation: portrait) {
   .modal-backdrop.pause-backdrop {
     align-items: flex-end;
